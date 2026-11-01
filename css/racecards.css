@@ -225,12 +225,14 @@ body.dark .rc-cloth     { color: var(--txt); }
 body.dark .rc-meeting   { background: var(--sur); border-color: var(--bdr); }
 body.dark .rc-view-tog  { background: var(--sur); border-color: var(--bdr); }
 
-/* ── Race simulation: a real racecourse scene, not a bare progress list ──
-   Track surface and obstacles vary by race type (set via .sim-course-turf /
-   .sim-course-aw, and the presence of .sim-jump elements for Hurdle/Chase).
-   .sim-stage hosts the 3D perspective; .sim-course is the tilted "ground
-   plane" inside it — a trackside broadcast-camera angle instead of a flat
-   strip, the closest a pure-CSS scene gets to 14-0 without custom art. */
+/* ── Race simulation: a real racecourse scene with a curved bend, not a
+   dead-straight strip — the course geometry is built per-race in JS
+   (simulate.js: SIM_TRACK_PTS, _simLayoutTrack) from the real measured
+   viewport, and every on-track element (rails, surface, poles, post,
+   stand, horses) is positioned off that one curved SVG path. .sim-stage
+   hosts the 3D perspective; .sim-course is the tilted "ground plane"
+   inside it — a trackside broadcast-camera angle, panning with the field
+   as it comes round the bend into the straight. */
 .sim-stage {
   perspective: 900px;
   border-radius: 12px;
@@ -242,24 +244,35 @@ body.dark .rc-view-tog  { background: var(--sur); border-color: var(--bdr); }
 .sim-course {
   position: relative;
   height: 320px;
+  overflow: hidden; /* clips the long scrolling world strip to the viewport */
   /* A shallow tilt reads as standing trackside at the rail, roughly eye-level
      with the horses — a steep tilt reads as an aerial/crane shot looking
      down at the track, which is the opposite of "by the side of the track". */
   transform: rotateX(5deg) scale(1.015);
   transform-origin: center bottom;
-  /* sky · hazy distant hills · far grass bands fixed; the track band
-     (18%-82%) is painted by the surface-specific rule below. Track gets
-     the lion's share of the height so runners have real room to be seen
-     clearly, not squeezed into a thin strip. */
+  /* sky · hazy distant hills — a fixed, non-scrolling backdrop so distant
+     scenery reads as far away while the world strip pans underneath it. */
   background: linear-gradient(180deg,
     #afe3f7 0%,  #afe3f7 7%,
     #8fc7c9 7%,  #8fc7c9 11%,
-    #6abf5e 11%, #6abf5e 18%,
-    transparent 18%, transparent 82%,
-    #6abf5e 82%, #6abf5e 100%);
+    #6abf5e 11%, #6abf5e 100%);
 }
+/* The race plays out on a strip 3x wider than the visible viewport;
+   simulate.js pans this via translateX (in real px, following the curve)
+   so the camera follows the leader instead of squeezing the whole trip
+   onto one static screen — the winning post and grandstand only scroll
+   into view in the closing stages, same as a real trackside camera. */
+.sim-world {
+  position: absolute; top: 0; left: 0; height: 100%;
+  transition: transform .32s linear;
+  will-change: transform;
+}
+/* The curved course itself — surface fill, rails and the (invisible)
+   centerline every other element is positioned from — drawn as one SVG
+   so it can genuinely bend instead of faking it with straight divs. */
+.sim-track-svg { position: absolute; top: 0; left: 0; pointer-events: none; }
 .sim-grandstand {
-  position: absolute; top: 2px; right: 6%; width: 46px; height: 13px;
+  position: absolute; top: 0; left: 0; width: 46px; height: 13px;
   background: linear-gradient(180deg, #8a93a6 0%, #8a93a6 55%, #5d6578 55%, #5d6578 100%);
   border-radius: 2px 2px 0 0; opacity: .8; pointer-events: none;
 }
@@ -267,73 +280,39 @@ body.dark .rc-view-tog  { background: var(--sur); border-color: var(--bdr); }
   content: ''; position: absolute; top: -4px; left: 2px; right: 2px; height: 5px;
   background: #5d6578; border-radius: 2px 2px 0 0;
 }
-/* Turf (Flat or Jumps on grass) — mown-stripe pattern, distinct from the border grass */
-.sim-course-turf {
-  background-color: #4f9a46;
-  /* Mowing stripes run lengthwise with the direction of travel, like a real
-     racecourse straight — not across it. */
-  background-image: repeating-linear-gradient(0deg, #4f9a46 0 10px, #5aab50 10px 20px);
-  background-position: 0 18%;
-  background-size: 100% 64%;
-  background-repeat: no-repeat;
-}
-/* All-Weather (Polytrack/Tapeta/Fibresand) — sandy synthetic surface, no mowing lines */
-.sim-course-aw {
-  background-color: #c99056;
-  /* Harrow/groomer lines also run lengthwise with the direction of travel */
-  background-image: repeating-linear-gradient(0deg, #c99056 0 4px, #d29d62 4px 8px);
-  background-position: 0 18%;
-  background-size: 100% 64%;
-  background-repeat: no-repeat;
-}
 .sim-scenery {
   position: absolute; top: 2px; left: 0; right: 0; height: 22px;
   display: flex; align-items: flex-end; justify-content: space-around;
   font-size: 15px; opacity: .85; pointer-events: none; user-select: none;
 }
-/* Running rail — a raised white rail tube (light/shadow gradient for
-   roundness) on evenly-spaced posts, not a flat painted line, so it reads
-   as a real trackside rail rather than a dashed stripe. */
-.sim-rail { position: absolute; left: 0; right: 0; height: 10px; pointer-events: none; }
-.sim-rail-top { top: 18%; margin-top: -10px; }
-.sim-rail-bottom { top: 82%; margin-top: 0; }
-.sim-rail-bar {
-  position: absolute; left: 0; right: 0; top: 0; height: 4px; border-radius: 2px;
-  background: linear-gradient(180deg, #fff 0%, #fff 40%, #c7cbd1 40%, #c7cbd1 65%, #fff 65%, #fff 100%);
-  box-shadow: 0 2px 2px rgba(0,0,0,.3);
-}
-.sim-rail-posts {
-  position: absolute; left: 0; right: 0; top: 4px; height: 6px;
-  background: repeating-linear-gradient(90deg,
-    rgba(120,125,135,.9) 0 2px, rgba(230,232,236,.9) 2px 3px, transparent 3px 42px);
-  opacity: .9;
-}
 /* Hurdle/Chase obstacles — a plain birch-brush bar, same for both disciplines */
 .sim-jump {
-  position: absolute; top: 18%; bottom: 18%; width: 7px;
+  position: absolute; top: 0; left: 0; width: 7px; height: 64px;
   background: repeating-linear-gradient(0deg, #8b5a2b 0 4px, #a9744f 4px 8px);
   border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.2);
 }
-/* The winning post — taller and capped, so it reads as the one marker that
-   matters, not just another pole. Rises above the running rail into the
-   grass border on both sides. */
+/* The winning post — a real UK-style red-and-white striped post standing
+   just outside the rail, same as the furlong poles rather than a barrier
+   spanning the whole track (a post that wide would be unrealistic — horses
+   run past it, not through it). Capped with a disc so it reads as the one
+   marker that matters. */
 .sim-finish-post {
-  position: absolute; right: 6%; top: 9%; bottom: 9%; width: 6px;
-  background: repeating-linear-gradient(45deg, #111 0 5px, #fff 5px 10px);
+  position: absolute; top: 0; left: 0; width: 6px; height: 38px;
+  background: repeating-linear-gradient(45deg, #c0392b 0 5px, #fff 5px 10px);
   box-shadow: 0 0 0 1px rgba(0,0,0,.3);
   z-index: 3;
 }
 .sim-finish-post::after {
   content: ''; position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
   width: 13px; height: 13px; border-radius: 50%;
-  background: #fff; border: 2px solid #111;
+  background: #fff; border: 2px solid #c0392b;
   box-shadow: 0 1px 2px rgba(0,0,0,.35);
 }
-/* Furlong poles — real distance markers standing just outside the rail (in
-   the far grass band), each labelled with furlongs still to run. Kept off
-   the runway itself so they never visually collide with a horse marker. */
+/* Furlong poles — real distance markers standing just outside the rail,
+   each labelled with furlongs still to run. Kept off the track itself so
+   they never visually collide with a horse marker. */
 .sim-furlong-pole {
-  position: absolute; top: 12%; height: 7%; width: 3px;
+  position: absolute; top: 0; left: 0; width: 3px; height: 22px;
   background: repeating-linear-gradient(0deg, #222 0 3px, #fff 3px 6px);
   box-shadow: 0 0 0 1px rgba(0,0,0,.2);
 }
@@ -342,20 +321,39 @@ body.dark .rc-view-tog  { background: var(--sur); border-color: var(--bdr); }
   font-size: 7px; font-weight: 800; color: #fff; background: rgba(0,0,0,.55);
   border-radius: 2px; padding: 0 2px; white-space: nowrap;
 }
-/* Live "distance to go" readout — a small broadcast-style graphic pinned to
-   the top of the scene, updated every step of simPlay(). */
-.sim-distance-hud {
-  position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
-  font-family: var(--font); font-size: 10px; font-weight: 800; letter-spacing: .06em;
-  color: #fff; background: rgba(0,0,0,.55); border-radius: 4px; padding: 3px 8px;
-  text-transform: uppercase; white-space: nowrap; z-index: 5; pointer-events: none;
+/* Corner broadcast-style readouts — elapsed time (left) and furlongs-to-go
+   (right), pinned to the viewport so they never scroll with the world. */
+.sim-hud-row {
+  position: absolute; top: 6px; left: 6px; right: 6px;
+  display: flex; justify-content: space-between; z-index: 6; pointer-events: none;
 }
-.sim-runway { position: absolute; left: 0; right: 0; top: 18%; bottom: 18%; }
+.sim-hud-box {
+  font-family: var(--font); font-size: 11px; font-weight: 800; letter-spacing: .04em;
+  color: #fff; background: rgba(10,14,22,.62); border: 1px solid rgba(255,255,255,.15);
+  border-radius: 5px; padding: 4px 9px; white-space: nowrap;
+}
+.sim-hud-box-accent { color: #ffd166; }
+/* Live running-order leaderboard, overlaid on the scene itself rather than
+   sitting below it, updated every tick of simPlay(). */
+.sim-leaderboard {
+  position: absolute; left: 6px; bottom: 6px; z-index: 6;
+  background: rgba(10,14,22,.6); border: 1px solid rgba(255,255,255,.12);
+  border-radius: 6px; padding: 4px 7px; pointer-events: none;
+  max-width: 62%;
+}
+.sim-lb-row { display: flex; align-items: center; gap: 5px; padding: 1.5px 0; }
+.sim-lb-pos { width: 11px; font-size: 9px; font-weight: 800; color: #ffd166; flex-shrink: 0; }
+.sim-lb-swatch { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; object-fit: contain; }
+.sim-lb-num { font-size: 8px; font-weight: 800; color: #fff; opacity: .7; flex-shrink: 0; }
+.sim-lb-name {
+  font-size: 9.5px; font-weight: 600; color: #fff; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 108px;
+}
 .sim-horse-marker {
-  position: absolute; transform: translate(-50%, -50%);
+  position: absolute; top: 0; left: 0;
   display: flex; align-items: center; gap: 3px;
-  transition: left .3s linear;
-  will-change: left;
+  transition: transform .3s linear;
+  will-change: transform;
   animation: sim-gallop .35s ease-in-out infinite alternate;
 }
 /* A short speed-blur streak trailing behind each runner, for a sense of pace */

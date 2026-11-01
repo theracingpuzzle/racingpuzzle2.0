@@ -14,6 +14,7 @@ let _simTotalSteps = 24;
 let _simTimer = null;
 let _simRunning = false;
 let _simMeta = {isJumps:false, isAW:false}; // drives track styling — see simRenderTrack()
+let _simPathLen = 0; // cached length of the course centerline — see _simLayoutTrack()
 
 // Deterministic fallback colour for a runner with no real silk_url, so every
 // horse still has a distinct, consistent identity across replays.
@@ -89,10 +90,14 @@ function simOpen(idx){
   const rType=(race.type||'').trim();
   const rSurface=(race.surface||'').trim();
   const distF=parseFloat(race.distance_f);
+  const simFurlongs=(distF&&distF>0) ? distF : 8; // sensible fallback when the API has no distance
   _simMeta={
     isJumps: rType==='Hurdle'||rType==='Chase',
     isAW: rSurface==='AW',
-    furlongs: (distF&&distF>0) ? distF : 8 // sensible fallback when the API has no distance
+    furlongs: simFurlongs,
+    // A rough pace estimate (~12.5s/furlong) purely for the elapsed-time HUD —
+    // flavour, not a real sectional, since the API gives us no timing data.
+    estSeconds: Math.max(10, Math.round(simFurlongs*12.5))
   };
 
   const time=race.off||race.off_time||race.time||'';
@@ -119,20 +124,244 @@ function _simToast(msg){
   alert(msg);
 }
 
+// ── Course geometry ──
+// The race no longer runs along one straight strip: it plays out on a world
+// 3x wider than the visible viewport, shaped like a real back-straight-into-
+// the-home-turn (SIM_TRACK_PTS), built fresh each race from the actual
+// measured viewport so it scales correctly on any device. Every on-track
+// element (rails, surface, poles, post, grandstand, horses) is positioned
+// from one invisible centerline <path> via real SVG arc length, so pacing
+// stays even through the bend exactly as it would on a real curved track —
+// see _simLayoutTrack() and _simPointOnTrack().
+const SIM_WORLD_SCALE = 3;
+const SIM_CAMERA_LEAD = 0.32; // leader's position as a fraction across the viewport
+const SIM_TRACK_PTS = [ // [xFrac, yFrac] shape of the centerline across the world strip
+  [0.00, 0.74],
+  [0.16, 0.705],
+  [0.32, 0.615],
+  [0.46, 0.515],
+  [0.57, 0.46],
+  [0.68, 0.44],
+  [0.84, 0.435],
+  [1.00, 0.435]
+];
+
+// A smooth curve through a list of [x,y] points — quadratic joins at each
+// midpoint, using the real point as the control, cheap and good enough for
+// a decorative course shape (no external curve-fitting library needed).
+function _simSmoothPathD(pts){
+  if(pts.length<2)return '';
+  const mid=function(a,b){return [(a[0]+b[0])/2,(a[1]+b[1])/2];};
+  let d='M '+pts[0][0].toFixed(1)+','+pts[0][1].toFixed(1)+' ';
+  const m0=mid(pts[0],pts[1]);
+  d+='L '+m0[0].toFixed(1)+','+m0[1].toFixed(1)+' ';
+  for(let i=1;i<pts.length-1;i++){
+    const m=mid(pts[i],pts[i+1]);
+    d+='Q '+pts[i][0].toFixed(1)+','+pts[i][1].toFixed(1)+' '+m[0].toFixed(1)+','+m[1].toFixed(1)+' ';
+  }
+  const last=pts[pts.length-1];
+  d+='L '+last[0].toFixed(1)+','+last[1].toFixed(1);
+  return d;
+}
+
+// Offsets a point list sideways (perpendicular to the local direction of
+// travel) by a fixed pixel amount — used to derive the two rail lines from
+// the single centerline point list.
+function _simOffsetPoints(pts, offsetPx){
+  return pts.map(function(p,i){
+    const prev=pts[Math.max(0,i-1)], next=pts[Math.min(pts.length-1,i+1)];
+    let dx=next[0]-prev[0], dy=next[1]-prev[1];
+    const len=Math.hypot(dx,dy)||1;
+    dx/=len; dy/=len;
+    const nx=-dy, ny=dx;
+    return [p[0]+nx*offsetPx, p[1]+ny*offsetPx];
+  });
+}
+
+// The single source of truth every on-track element is positioned from:
+// a point at a given fraction (0-1) along the real course centerline,
+// offset sideways by lateralPx (positive = toward the outside rail), plus
+// a depth scale — points further round the bend (higher up, smaller y)
+// read as further away, same as a real trackside camera.
+function _simPointOnTrack(frac, lateralPx){
+  const pathEl=document.getElementById('sim-centerline');
+  if(!pathEl||!_simPathLen)return {x:0,y:0,scale:1};
+  const L=Math.max(0, Math.min(_simPathLen, frac*_simPathLen));
+  const p=pathEl.getPointAtLength(L);
+  let x=p.x, y=p.y;
+  if(lateralPx){
+    const L2=Math.max(0, Math.min(_simPathLen, L+1));
+    const p2=pathEl.getPointAtLength(L2);
+    let dx=p2.x-p.x, dy=p2.y-p.y;
+    const len=Math.hypot(dx,dy)||1;
+    dx/=len; dy/=len;
+    x+=(-dy)*lateralPx; y+=dx*lateralPx;
+  }
+  const yMin=_simMeta._yMin, yMax=_simMeta._yMax;
+  const scale=(yMin!=null&&yMax!=null&&yMax>yMin)
+    ? 0.74+0.26*((y-yMin)/(yMax-yMin))
+    : 1;
+  return {x:x, y:y, scale:Math.max(0.7,Math.min(1,scale))};
+}
+
+function _simPlace(id, pt, anchorBottom){
+  const el=document.getElementById(id);
+  if(!el)return;
+  const yAnchor=anchorBottom?'100%':'50%';
+  el.style.transform='translate(calc('+pt.x.toFixed(1)+'px - 50%), calc('+pt.y.toFixed(1)+'px - '+yAnchor+')) scale('+pt.scale.toFixed(2)+')';
+}
+
+// Builds the curved course SVG (surface + rails + centerline) from the
+// real measured viewport, then positions every fixed on-track element
+// (grandstand, winning post, furlong poles, jumps) and the horses' lanes
+// off it. Runs once per race render; _simUpdateFrame() re-reads the same
+// centerline every tick to move the horses and pan the camera.
+function _simLayoutTrack(){
+  const course=document.getElementById('sim-track');
+  const world=document.getElementById('sim-world');
+  const svg=document.getElementById('sim-track-svg');
+  if(!course||!world||!svg)return;
+  const viewportW=course.clientWidth||300;
+  const viewportH=course.clientHeight||320;
+  const worldW=viewportW*SIM_WORLD_SCALE;
+  const worldH=viewportH;
+  world.style.width=worldW+'px';
+  svg.setAttribute('width', worldW);
+  svg.setAttribute('height', worldH);
+  svg.setAttribute('viewBox', '0 0 '+worldW+' '+worldH);
+
+  const centerPts=SIM_TRACK_PTS.map(function(p){return [p[0]*worldW, p[1]*worldH];});
+  const yVals=centerPts.map(function(p){return p[1];});
+  _simMeta._yMin=Math.min.apply(null,yVals);
+  _simMeta._yMax=Math.max.apply(null,yVals);
+
+  const halfW=Math.max(34, Math.round(worldH*0.15));
+  const outerPts=_simOffsetPoints(centerPts, halfW);
+  const innerPts=_simOffsetPoints(centerPts, -halfW);
+  const centerD=_simSmoothPathD(centerPts);
+  const outerD=_simSmoothPathD(outerPts);
+  const innerD=_simSmoothPathD(innerPts);
+  // The filled surface is the outer rail curve, a straight cross-connector at
+  // the finish end, the inner rail curve back, then Z closes with a straight
+  // cross-connector at the start end — smoothing the whole loop as one list
+  // (outer points then reversed inner points) pulls a stray curve through
+  // those two far-apart end points instead of a clean straight join, so the
+  // two rail curves are built separately and spliced with explicit "L"s.
+  const innerRevD=_simSmoothPathD(innerPts.slice().reverse()).replace(/^M\s*/, 'L ');
+  const surfaceD=outerD+' '+innerRevD+' Z';
+  const surfaceFill=_simMeta.isAW?'#c99056':'#4f9a46';
+
+  svg.innerHTML=
+    '<path d="'+surfaceD+'" fill="'+surfaceFill+'" stroke="none"></path>'
+    +'<path id="sim-centerline" d="'+centerD+'" fill="none" stroke="none"></path>'
+    +'<path d="'+outerD+'" fill="none" stroke="#fff" stroke-width="3"></path>'
+    +'<path d="'+outerD+'" fill="none" stroke="rgba(90,100,115,.5)" stroke-width="3" stroke-dasharray="2 11"></path>'
+    +'<path d="'+innerD+'" fill="none" stroke="#fff" stroke-width="3"></path>'
+    +'<path d="'+innerD+'" fill="none" stroke="rgba(90,100,115,.5)" stroke-width="3" stroke-dasharray="2 11"></path>';
+
+  _simPathLen=document.getElementById('sim-centerline').getTotalLength();
+
+  _simPlace('sim-grandstand', _simPointOnTrack(0.9, halfW+34), true);
+  _simPlace('sim-finish-post', _simPointOnTrack(0.94, halfW+9), true);
+
+  // Furlong poles, placed from the race's real distance
+  const F=Math.max(2, Math.round(_simMeta.furlongs||8));
+  const poleHtml=[];
+  for(let k=1;k<F;k++){
+    const frac=(94-(94/F)*k)/100;
+    if(frac<0.04)continue;
+    const pt=_simPointOnTrack(frac, halfW+8);
+    poleHtml.push('<div class="sim-furlong-pole" id="sim-pole-'+k+'"><span class="sim-furlong-label">'+k+'</span></div>');
+  }
+  const polesEl=document.getElementById('sim-poles');
+  if(polesEl){
+    polesEl.innerHTML=poleHtml.join('');
+    for(let k=1;k<F;k++){
+      const frac=(94-(94/F)*k)/100;
+      if(frac<0.04)continue;
+      _simPlace('sim-pole-'+k, _simPointOnTrack(frac, halfW+8), true);
+    }
+  }
+
+  // Jump obstacles only for Hurdle/Chase — NH Flat ("bumper") races have none
+  const jumpsEl=document.getElementById('sim-jumps');
+  if(jumpsEl){
+    if(_simMeta.isJumps){
+      const jumpFracs=[0.18,0.38,0.58,0.78];
+      jumpsEl.innerHTML=jumpFracs.map(function(f,i){return '<div class="sim-jump" id="sim-jump-'+i+'"></div>';}).join('');
+      jumpFracs.forEach(function(f,i){ _simPlace('sim-jump-'+i, _simPointOnTrack(f,0)); });
+    } else {
+      jumpsEl.innerHTML='';
+    }
+  }
+
+  // Horses are spread across the track width as fixed lateral lanes
+  _simHorses.forEach(function(h,i){
+    h._lane=-halfW+((i+0.5)/_simHorses.length)*(2*halfW);
+  });
+
+  _simUpdateFrame(0);
+}
+
+// Moves every horse to its position for this step, pans the camera to keep
+// the leader framed, and refreshes the HUD + live leaderboard. Shared by
+// simPlay()'s tick loop and simSkip() so both paths stay in sync.
+function _simUpdateFrame(step){
+  if(!_simHorses)return;
+  let leaderPct=0;
+  _simHorses.forEach(function(h,i){
+    const pct=h._pct[step]||0;
+    if(pct>leaderPct)leaderPct=pct;
+    _simPlace('sim-marker-'+i, _simPointOnTrack(pct/100, h._lane||0));
+  });
+  const course=document.getElementById('sim-track');
+  const world=document.getElementById('sim-world');
+  if(course&&world){
+    const viewportW=course.clientWidth||300;
+    const worldW=viewportW*SIM_WORLD_SCALE;
+    const leadX=_simPointOnTrack(leaderPct/100, 0).x;
+    const camX=Math.max(0, Math.min(worldW-viewportW, leadX-viewportW*SIM_CAMERA_LEAD));
+    world.style.transform='translateX(-'+camX.toFixed(1)+'px)';
+  }
+  const hud=document.getElementById('sim-distance-hud');
+  if(hud)hud.textContent=_simDistanceLabel(step);
+  const timeHud=document.getElementById('sim-time-hud');
+  if(timeHud)timeHud.textContent=_simTimeLabel(step);
+  _simRenderLeaderboard(step);
+}
+
+// Live running order, overlaid on the scene itself (not a static post-race
+// list) — re-sorted by current progress every tick.
+function _simRenderLeaderboard(step){
+  const panel=document.getElementById('sim-leaderboard');
+  if(!panel||!_simHorses)return;
+  const ranked=_simHorses.slice().sort(function(a,b){return (b._pct[step]||0)-(a._pct[step]||0);});
+  panel.innerHTML=ranked.slice(0,5).map(function(h,i){
+    const fc=_simSilkColor(h.horse);
+    const swatch=h.silkUrl
+      ? '<img src="'+h.silkUrl+'" alt="" class="sim-lb-swatch" onerror="this.outerHTML=\'<span class=&quot;sim-lb-swatch&quot; style=&quot;background:'+fc.body+';&quot;></span>\';">'
+      : '<span class="sim-lb-swatch" style="background:'+fc.body+';"></span>';
+    return '<div class="sim-lb-row">'
+      +'<span class="sim-lb-pos">'+(i+1)+'</span>'
+      +swatch
+      +'<span class="sim-lb-num">'+(h.number||'')+'</span>'
+      +'<span class="sim-lb-name">'+h.horse+'</span>'
+    +'</div>';
+  }).join('');
+}
+
 function simRenderTrack(){
   const body=document.getElementById('sim-body');
-  const n=_simHorses.length;
-  const trees=['🌳','🌲','🌳','🌲','🌳','🌲','🌳'].join('');
+  const trees=new Array(20).fill(0).map(function(_,i){return i%2?'🌳':'🌲';}).join('');
 
   const markers=_simHorses.map(function(h,i){
-    const topPct=((i+0.5)/n*100).toFixed(1);
     const fc=_simSilkColor(h.horse);
     // Real silk colours when the API has them; a deterministic fallback swatch
     // otherwise, so every runner still reads as a distinct, consistent "colours".
     const silk=h.silkUrl
       ? '<img src="'+h.silkUrl+'" alt="" class="sim-silk" onerror="this.outerHTML=\'<span class=&quot;sim-silk&quot; style=&quot;background:'+fc.body+';border-color:'+fc.accent+';&quot;></span>\';">'
       : '<span class="sim-silk" style="background:'+fc.body+';border-color:'+fc.accent+';"></span>';
-    return '<div id="sim-marker-'+i+'" class="sim-horse-marker" style="left:0%;top:'+topPct+'%;">'
+    return '<div id="sim-marker-'+i+'" class="sim-horse-marker">'
       +'<span class="sim-horse-label">'+(h.number||(i+1))+'</span>'
       +'<span class="sim-silk-wrap">'+silk+'</span>'
       +'<span class="sim-horse-icon">🐎</span>'
@@ -147,36 +376,23 @@ function simRenderTrack(){
     return '<div class="sim-key-row">'+swatch+'<span class="sim-key-num">'+(h.number||'')+'</span><span class="sim-key-name">'+h.horse+'</span></div>';
   }).join('');
 
-  // Jump obstacles only for Hurdle/Chase — NH Flat ("bumper") races have no jumps
-  const jumps=_simMeta.isJumps
-    ? [18,38,58,78].map(function(l){return '<div class="sim-jump" style="left:'+l+'%;"></div>';}).join('')
-    : '';
-  const courseClass='sim-course'+(_simMeta.isAW?' sim-course-aw':' sim-course-turf');
-
-  // Furlong poles — real distance-to-go markers at every whole furlong, standing
-  // just outside the rail so they never collide with the runners. The number on
-  // each pole is furlongs still to run, matching how UK courses mark them.
-  const F=Math.max(2, Math.round(_simMeta.furlongs||8));
-  const poles=[];
-  for(let k=1;k<F;k++){
-    const pct=94-(94/F)*k;
-    if(pct<4)continue; // too close to the stalls to read cleanly
-    poles.push('<div class="sim-furlong-pole" style="left:'+pct.toFixed(1)+'%;"><span class="sim-furlong-label">'+k+'</span></div>');
-  }
-  const polesHtml=poles.join('');
-
   body.innerHTML=
     '<div class="sim-stage">'
-      +'<div class="'+courseClass+'" id="sim-track">'
-        +'<div class="sim-scenery">'+trees+'</div>'
-        +'<div class="sim-grandstand"></div>'
-        +'<div class="sim-distance-hud" id="sim-distance-hud">'+_simDistanceLabel(0)+'</div>'
-        +'<div class="sim-rail sim-rail-top"><div class="sim-rail-bar"></div><div class="sim-rail-posts"></div></div>'
-        +'<div class="sim-rail sim-rail-bottom"><div class="sim-rail-bar"></div><div class="sim-rail-posts"></div></div>'
-        +polesHtml
-        +jumps
-        +'<div class="sim-finish-post"></div>'
-        +'<div class="sim-runway">'+markers+'</div>'
+      +'<div class="sim-course" id="sim-track">'
+        +'<div class="sim-hud-row">'
+          +'<div class="sim-hud-box" id="sim-time-hud">0:00.0</div>'
+          +'<div class="sim-hud-box sim-hud-box-accent" id="sim-distance-hud">'+_simDistanceLabel(0)+'</div>'
+        +'</div>'
+        +'<div class="sim-world" id="sim-world">'
+          +'<svg class="sim-track-svg" id="sim-track-svg"></svg>'
+          +'<div class="sim-scenery">'+trees+'</div>'
+          +'<div class="sim-grandstand" id="sim-grandstand"></div>'
+          +'<div id="sim-poles"></div>'
+          +'<div id="sim-jumps"></div>'
+          +'<div class="sim-finish-post" id="sim-finish-post"></div>'
+          +'<div id="sim-runway">'+markers+'</div>'
+        +'</div>'
+        +'<div class="sim-leaderboard" id="sim-leaderboard"></div>'
       +'</div>'
     +'</div>'
     +'<div class="sim-key">'+key+'</div>'
@@ -184,6 +400,8 @@ function simRenderTrack(){
       +'<button id="sim-skip-btn" onclick="simSkip()" class="btn bout" style="flex:1;">Skip to result</button>'
     +'</div>'
     +'<div id="sim-result-panel" style="margin-top:16px;"></div>';
+
+  _simLayoutTrack();
 }
 
 // Live "distance to go" readout, derived from the race's real distance_f and
@@ -196,18 +414,22 @@ function _simDistanceLabel(step){
   return Math.ceil(remaining-0.001)+'F TO GO';
 }
 
+// Elapsed-race-time readout — a rough pace estimate (_simMeta.estSeconds),
+// not a real sectional, purely to echo the broadcast-style corner clock.
+function _simTimeLabel(step){
+  const elapsed=(_simMeta.estSeconds||100)*(step/_simTotalSteps);
+  const m=Math.floor(elapsed/60);
+  const s=elapsed-m*60;
+  return m+':'+(s<10?'0':'')+s.toFixed(1);
+}
+
 function simPlay(){
   if(_simRunning)return;
   _simRunning=true;
   function tick(){
     if(_simStep>=_simTotalSteps){ simFinish(); return; }
     _simStep++;
-    _simHorses.forEach(function(h,i){
-      const el=document.getElementById('sim-marker-'+i);
-      if(el)el.style.left=h._pct[_simStep]+'%';
-    });
-    const hud=document.getElementById('sim-distance-hud');
-    if(hud)hud.textContent=_simDistanceLabel(_simStep);
+    _simUpdateFrame(_simStep);
     _simTimer=setTimeout(tick, 320);
   }
   tick();
@@ -218,10 +440,11 @@ function simSkip(){
   _simStep=_simTotalSteps;
   _simHorses.forEach(function(h,i){
     const el=document.getElementById('sim-marker-'+i);
-    if(el){el.style.transition='none';el.style.left=h._pct[_simTotalSteps]+'%';}
+    if(el)el.style.transition='none';
   });
-  const hud=document.getElementById('sim-distance-hud');
-  if(hud)hud.textContent=_simDistanceLabel(_simTotalSteps);
+  const world=document.getElementById('sim-world');
+  if(world)world.style.transition='none';
+  _simUpdateFrame(_simTotalSteps);
   simFinish();
 }
 

@@ -364,7 +364,7 @@ async function loadTodayMeetings(){
   if(stEl)stEl.textContent='Loading…';
   // Credentials are server-side (Cloudflare Worker) — no client check needed
   try{
-    if(!window._todayMeetingsCache||window._todayMeetingsCacheDate!==td()){window._todayMeetingsCache=await callRacingAPI('racecards/basic',{});window._todayMeetingsCacheDate=td();}
+    if(!window._todayMeetingsCache||window._todayMeetingsCacheDate!==td()){window._todayMeetingsCache=await callRacingAPI('racecards/free',{});window._todayMeetingsCacheDate=td();}
     const data=window._todayMeetingsCache;
     const races=data.racecards||data.races||[];
     if(typeof wlPatchSilksFromRunners==='function') wlPatchSilksFromRunners(races);
@@ -587,7 +587,7 @@ function markStudyDone(){
 // ── Combined "Running Today" — watchlist + edge in one section ──
 // Cross-reference a watched horse against today's results cache (already fetched for Track Pulse).
 // Returns {position, result, going} once the race has actually finished, else null.
-// NOTE: Now using results/today (basic plan) which adds sp and btn (beaten distance).
+// NOTE: Using results/today/free (Free plan) — sp and beaten distance are not available on this tier, so those fields will be blank.
 function _wlFindResult(horseName, course){
   const results=window._todayResultsCache||[];
   if(!results.length)return null;
@@ -2051,7 +2051,7 @@ async function fetchTodayResults(){
   }
   // 2. Fetch from the correct results endpoint (paginated — busy days exceed the 50/page default)
   try{
-    const res=await callRacingAPIAll('results/today',{},'results');
+    const res=await callRacingAPIAll('results/today/free',{},'results');
     if(res.length){
       window._todayResultsCache=res;
       if(typeof wlPatchSilksFromRunners==='function') wlPatchSilksFromRunners(res);
@@ -2405,7 +2405,7 @@ async function initTrackPulse(){
   window._tpRefreshTimer=setInterval(async function(){
     window._todayResultsCache=null;
     if(typeof rcSwResultsData!=='undefined')rcSwResultsData=[];
-    try{ window._todayMeetingsCache=await callRacingAPI('racecards/basic',{}); }catch(e){}
+    try{ window._todayMeetingsCache=await callRacingAPI('racecards/free',{}); }catch(e){}
     await fetchTodayResults();
     renderTrackPulse();
     if(typeof checkWatchlistRunners==='function'){

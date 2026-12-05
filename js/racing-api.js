@@ -44,7 +44,7 @@ async function callRacingAPI(endpoint, params={}){
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({type:'racing',endpoint,params})
   });
-  if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error||'API error '+resp.status);}
+  if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error||e.detail||'API error '+resp.status);}
   return await resp.json();
 }
 
@@ -71,9 +71,9 @@ async function testRacingAPI(){
   if(st){st.innerHTML='<div style="font-family:monospace;font-size:11px;color:var(--mut);">Testing…</div>';}
   const lines=['Credentials: stored server-side (Cloudflare Worker)','---'];
   const tests=[
-    {label:'racecards/basic (today)',endpoint:'racecards/basic',params:{}},
-    {label:'results/today',endpoint:'results/today',params:{}},
-    {label:'results/yesterday',endpoint:'results/yesterday',params:{}},
+    {label:'racecards/free (today)',endpoint:'racecards/free',params:{}},
+    {label:'results/today/free',endpoint:'results/today/free',params:{}},
+    {label:'results/yesterday (needs paid plan)',endpoint:'results/yesterday',params:{}},
   ];
   for(const t of tests){
     try{

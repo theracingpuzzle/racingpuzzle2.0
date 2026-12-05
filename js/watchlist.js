@@ -551,9 +551,9 @@ async function wlFetchAndPatchSilks(){
   if(btn){btn.textContent='Fetching…';btn.disabled=true;}
   try{
     const [todayData,yestData,cardsData]=await Promise.allSettled([
-      callRacingAPIAll('results/today',{},'results'),
+      callRacingAPIAll('results/today/free',{},'results'),
       callRacingAPIAll('results/yesterday',{},'results'),
-      callRacingAPI('racecards/basic',{})
+      callRacingAPI('racecards/free',{})
     ]);
     const allRaces=[
       ...((todayData.status==='fulfilled'&&todayData.value)||[]),

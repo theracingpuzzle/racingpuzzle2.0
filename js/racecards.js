@@ -88,7 +88,7 @@ async function rcSwLoadMeetings(){
   try{
     // Credentials are server-side (Cloudflare Worker) — no client check needed
     // Share cache with today.js to avoid double-fetching
-    if(!window._todayMeetingsCache) window._todayMeetingsCache=await callRacingAPI('racecards/basic',{});
+    if(!window._todayMeetingsCache) window._todayMeetingsCache=await callRacingAPI('racecards/free',{});
     const data=window._todayMeetingsCache;
     rcSwCurrentRaces=data.racecards||data.races||[];
     if(typeof wlPatchSilksFromRunners==='function') wlPatchSilksFromRunners(rcSwCurrentRaces);
@@ -1167,7 +1167,7 @@ async function rcSwLoadResults(){
   if(filterEl) filterEl.style.display='none';
 
   try{
-    rcSwResultsData=await callRacingAPIAll('results/today',{},'results');
+    rcSwResultsData=await callRacingAPIAll('results/today/free',{},'results');
     if(stEl) stEl.style.display='none';
     autoMatchBetResults(rcSwResultsData);
     if(!rcSwResultsData.length){
@@ -1539,7 +1539,7 @@ async function rcLoadResults(){
   const el=document.getElementById('rc-results-list');
   if(el)el.innerHTML='';
   try{
-    const results=await callRacingAPIAll('results/today',{},'results');
+    const results=await callRacingAPIAll('results/today/free',{},'results');
     rcSetStatus('');
     autoMatchBetResults(results);
     if(typeof wlPatchSilksFromRunners==='function') wlPatchSilksFromRunners(results);

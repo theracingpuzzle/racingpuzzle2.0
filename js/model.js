@@ -1,14 +1,17 @@
 // ─── MODEL ─── Race Day Bet Shortlister's virtual bets — stats tab (Dan-only)
 // Reads shortlister.model_bets via the shortlister-stats Edge Function, which
-// checks the caller's user id server-side. This tab only renders for that one
-// account — this app has other users, and the shortlister schema is private.
-const MODEL_OWNER_ID = '2f0b52af-4219-4508-b10d-f4ecf91b558c';
+// checks the caller's user id server-side. This tab only renders for these
+// accounts — this app has other users, and the shortlister schema is private.
+const MODEL_OWNER_IDS = [
+  '2f0b52af-4219-4508-b10d-f4ecf91b558c', // dan.hill7@hotmail.com
+  '0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f', // theracingpuzzle@gmail.com
+];
 
 let _mdlFiltersBuilt = false;
 let _mdlFilters = { course: '', code: '', handicap: '', model_version: '' };
 
 function initModelTab() {
-  if (SUPA_USER_ID !== MODEL_OWNER_ID) return;
+  if (!MODEL_OWNER_IDS.includes(SUPA_USER_ID)) return;
   const tab = document.getElementById('set-tab-model');
   if (tab) tab.style.display = '';
 }

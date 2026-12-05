@@ -58,6 +58,8 @@ async function bootApp() {
     }
   }
 
+  if (typeof initModelTab === 'function') initModelTab();
+
   // Show user initial in the header profile button
   if (window._rpUserEmail) {
     const btn = document.getElementById('hdr-profile-btn');

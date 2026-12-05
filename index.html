@@ -497,6 +497,10 @@
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10M6 9l4 4 4-4"/><path d="M4 15h12"/></svg>
             <span>Data</span>
           </button>
+          <button class="set-tab" id="set-tab-model" style="display:none;" onclick="setTab('model',this)">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15l4-6 4 3 5-8"/><circle cx="3" cy="15" r="1.3" fill="currentColor"/><circle cx="7" cy="9" r="1.3" fill="currentColor"/><circle cx="11" cy="12" r="1.3" fill="currentColor"/><circle cx="16" cy="4" r="1.3" fill="currentColor"/></svg>
+            <span>Model</span>
+          </button>
         </div>
 
         <!-- ── Tab: Banks ── -->
@@ -681,6 +685,16 @@
             </div>
           </div>
 
+        </div>
+
+        <!-- ── Tab: Model (Dan-only — hidden for every other account) ── -->
+        <div class="set-panel" id="set-panel-model">
+          <div class="blk">
+            <div class="bttl">🧮 Model Virtual Bets</div>
+            <div style="font-size:12px;color:var(--mut);margin-bottom:12px;">Race Day Bet Shortlister's own value bets, staked from its own virtual bank and tracked separately from your real and virtual betting above.</div>
+            <div id="mdl-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;"></div>
+            <div id="mdl-body"><div style="padding:24px;text-align:center;color:var(--mut);font-size:13px;">Loading…</div></div>
+          </div>
         </div>
 
       </div>
@@ -1291,6 +1305,7 @@
 <script src="js/notifications.js"></script>
 <script src="js/help.js"></script>
 <script src="js/install-guide.js"></script>
+<script src="js/model.js?v=1796494757"></script>
 <script src="js/init.js?v=1783632393"></script>
 
 

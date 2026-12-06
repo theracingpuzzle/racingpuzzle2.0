@@ -1,9 +1,11 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-// Reads and saves the plain-English "how the method works" blurb shown on
-// the Model tab (backed by shortlister.model_versions.notes on whichever
-// version is currently latest). GET-like by default (no body or {} body);
-// pass {notes: "..."} to save an edit.
+// Reads and saves the Model tab's method config: the plain-English "how the
+// method works" blurb, and the weighting ("Adjust") sliders — both backed by
+// shortlister.model_versions on whichever version is currently latest.
+// GET-like by default (no body or {} body); pass {notes: "..."} to save the
+// blurb, or {weights, softmax_k, market_mix_pct, value_threshold_pct} to save
+// the weighting.
 //
 // Owner-gated the same way as the other shortlister functions.
 const OWNER_USER_IDS = [
@@ -42,6 +44,17 @@ Deno.serve(async (req) => {
 
   if (typeof body.notes === "string") {
     const { data, error } = await db.rpc("shortlister_save_method_notes", { p_notes: body.notes });
+    if (error) return json({ error: error.message }, 500);
+    return json(data);
+  }
+
+  if (body.weights && typeof body.weights === "object") {
+    const { data, error } = await db.rpc("shortlister_save_model_weights", {
+      p_weights: body.weights,
+      p_softmax_k: body.softmax_k,
+      p_market_mix_pct: body.market_mix_pct,
+      p_value_threshold_pct: body.value_threshold_pct,
+    });
     if (error) return json({ error: error.message }, 500);
     return json(data);
   }

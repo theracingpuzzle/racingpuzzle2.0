@@ -67,13 +67,131 @@ async function _mdlCallMethod(payload) {
 
 async function _mdlLoadMethod() {
   const el = document.getElementById('mdl-method');
+  const adjEl = document.getElementById('mdl-adjust');
   if (!el) return;
   el.innerHTML = '<div style="font-size:12px;color:var(--mut);">Loading method…</div>';
   try {
     const data = await _mdlCallMethod({});
     _mdlRenderMethod(data.model_version, data.notes || '');
+    if (adjEl) _mdlRenderAdjust(data);
   } catch (e) {
     el.innerHTML = '<div style="font-size:12px;color:var(--red);">' + _mdlEsc(e.message) + '</div>';
+  }
+}
+
+// ─── Adjust — the weighting sliders, mirroring the Shortlister artifact's own
+// Weighting panel (same factors, presets and ranges). Auto-saves on release
+// (the 'change' event), not while dragging.
+const _MDL_F = [
+  ['ab', 'Ability (best RPR)', 'var(--blu)'],
+  ['fm', 'Current form (last RPR)', 'var(--grn)'],
+  ['gg', 'Going record', 'var(--gld)'],
+  ['tr', 'Trainer form', 'var(--pur)'],
+  ['cd', 'Course / distance', '#06b6d4'],
+  ['fr', 'Freshness', 'var(--ora)'],
+  ['jp', 'Jumping record', '#64748b'],
+  ['ts', 'Topspeed (time)', '#0ea5a5'],
+  ['sp', 'Spotlight view', 'var(--red)'],
+];
+const _MDL_P = {
+  'Balanced': { ab: 25, fm: 20, gg: 13, tr: 8, cd: 5, fr: 9, jp: 8, ts: 7, sp: 5, k: 6 },
+  'Ratings only': { ab: 40, fm: 25, gg: 10, tr: 0, cd: 0, fr: 0, jp: 0, ts: 25, sp: 0, k: 9 },
+  'Form and fitness': { ab: 12, fm: 30, gg: 12, tr: 18, cd: 0, fr: 13, jp: 10, ts: 5, sp: 0, k: 7 },
+  'Going specialists': { ab: 18, fm: 12, gg: 40, tr: 5, cd: 5, fr: 8, jp: 7, ts: 5, sp: 0, k: 8 },
+};
+
+function _mdlAdjustSummary(w, k) {
+  const match = Object.entries(_MDL_P).find(([, v]) => _MDL_F.every(f => v[f[0]] === +w[f[0]]) && +v.k === +k);
+  return (match ? match[0] : 'Custom') + ' settings';
+}
+
+function _mdlRenderAdjust(cfg) {
+  const el = document.getElementById('mdl-adjust');
+  if (!el) return;
+  const w = Object.assign({}, cfg.weights || {});
+  const k = cfg.softmax_k, mix = cfg.market_mix_pct, thr = cfg.value_threshold_pct;
+  const dial = (label, color, id, min, max, step, val) =>
+    '<label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:7px;">' +
+    '<i style="width:9px;height:9px;border-radius:50%;background:' + color + ';flex-shrink:0;"></i>' +
+    '<span style="flex:0 0 140px;color:var(--txt);">' + label + '</span>' +
+    '<input type="range" class="mdl-dial" data-w="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" style="flex:1;">' +
+    '<output style="width:28px;text-align:right;color:var(--mut);font-size:11px;">' + val + '</output>' +
+    '</label>';
+  el.innerHTML =
+    '<details id="mdl-adjust-det">' +
+    '<summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:10px 14px;">' +
+    '<span style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);">Adjust weighting</span>' +
+    '<span id="mdl-wsum" style="font-size:11px;color:var(--pur);">' + _mdlAdjustSummary(w, k) + '</span>' +
+    '</summary>' +
+    '<div style="background:var(--sur);border:1px solid var(--bdr);border-top:none;border-radius:0 0 10px 10px;padding:12px 14px;">' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">' +
+    Object.keys(_MDL_P).map(name => '<button data-preset="' + _mdlEsc(name) + '" class="btn bout" style="padding:5px 10px;font-size:11px;">' + _mdlEsc(name) + '</button>').join('') +
+    '</div>' +
+    _MDL_F.map(f => dial(f[1], f[2], f[0], 0, 60, 5, w[f[0]] != null ? w[f[0]] : 0)).join('') +
+    '<div style="height:1px;background:var(--bdr);margin:10px 0;"></div>' +
+    dial('Confidence', 'var(--mut)', 'k', 2, 16, 1, k != null ? k : 6) +
+    dial('Model vs market', 'var(--mut)', 'mix', 0, 100, 10, mix != null ? mix : 30) +
+    dial('Value flag at', 'var(--mut)', 'thr', 0, 80, 5, thr != null ? thr : 10) +
+    '<div id="mdl-adjust-status" style="font-size:11px;color:var(--mut);margin-top:4px;"></div>' +
+    '</div></details>';
+
+  const container = el.querySelector('div[style*="border-top:none"]');
+
+  const readState = () => {
+    const weights = {};
+    _MDL_F.forEach(f => { weights[f[0]] = +el.querySelector('[data-w="' + f[0] + '"]').value; });
+    return {
+      weights: weights,
+      softmax_k: +el.querySelector('[data-w="k"]').value,
+      market_mix_pct: +el.querySelector('[data-w="mix"]').value,
+      value_threshold_pct: +el.querySelector('[data-w="thr"]').value,
+    };
+  };
+
+  const applyState = (w2, k2) => {
+    _MDL_F.forEach(f => {
+      const inp = el.querySelector('[data-w="' + f[0] + '"]');
+      inp.value = w2[f[0]] != null ? w2[f[0]] : 0;
+      inp.nextElementSibling.textContent = inp.value;
+    });
+    const kInp = el.querySelector('[data-w="k"]');
+    kInp.value = k2;
+    kInp.nextElementSibling.textContent = kInp.value;
+    document.getElementById('mdl-wsum').textContent = _mdlAdjustSummary(w2, k2);
+  };
+
+  el.addEventListener('input', e => {
+    const inp = e.target.closest('.mdl-dial');
+    if (!inp) return;
+    inp.nextElementSibling.textContent = inp.value;
+    const s = readState();
+    document.getElementById('mdl-wsum').textContent = _mdlAdjustSummary(s.weights, s.softmax_k);
+  });
+
+  el.addEventListener('change', async e => {
+    if (!e.target.closest('.mdl-dial')) return;
+    await _mdlSaveAdjust(readState());
+  });
+
+  el.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-preset]');
+    if (!btn) return;
+    const p = _MDL_P[btn.dataset.preset];
+    applyState(p, p.k);
+    const weights = {};
+    _MDL_F.forEach(f => { weights[f[0]] = p[f[0]]; });
+    await _mdlSaveAdjust({ weights: weights, softmax_k: p.k, market_mix_pct: +el.querySelector('[data-w="mix"]').value, value_threshold_pct: +el.querySelector('[data-w="thr"]').value });
+  });
+}
+
+async function _mdlSaveAdjust(state) {
+  const statusEl = document.getElementById('mdl-adjust-status');
+  if (statusEl) { statusEl.style.color = 'var(--mut)'; statusEl.textContent = 'Saving…'; }
+  try {
+    await _mdlCallMethod(state);
+    if (statusEl) { statusEl.style.color = 'var(--mut)'; statusEl.textContent = 'Saved'; setTimeout(() => { if (statusEl) statusEl.textContent = ''; }, 1500); }
+  } catch (e) {
+    if (statusEl) { statusEl.style.color = 'var(--red)'; statusEl.textContent = e.message; }
   }
 }
 

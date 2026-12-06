@@ -253,11 +253,14 @@ function buildResultMap(races) {
 
 // ── Cron: settle pending real/virtual bets and league picks server-side ───────
 // Mirrors syncBetResults() (js/today.js) and lgSyncResults() (js/leagues.js),
-// but runs independently of any device opening the app, and additionally
-// covers "yesterday" — the client only ever checks bets placed the same day,
-// so a bet/pick is otherwise stuck pending forever if the app isn't opened
-// again before the next day's cards push it out of the API's 2-day window
-// (the Basic plan has no historical date-range results endpoint).
+// but runs independently of any device opening the app. Originally also
+// covered "yesterday" as a catch-up for bets the app didn't settle same-day,
+// but the account is now on the Racing API Free plan: results/today/free is
+// the only results endpoint it grants at all (results/yesterday/free doesn't
+// exist — confirmed 404, not just a plan-tier block — and plain
+// results/today used to 401/404 the same way until this fix). So same-day
+// settlement works again; the overnight catch-up for anything still pending
+// from a prior day does not, and can't be restored without a paid plan.
 async function settleResults(env, subs) {
   const now = new Date();
   const month = now.getUTCMonth();
@@ -268,8 +271,8 @@ async function settleResults(env, subs) {
 
   let resultsToday = [], resultsYesterday = [];
   try {
-    resultsToday = await fetchResultsPaginated(env, 'results/today');
-    resultsYesterday = await fetchResultsPaginated(env, 'results/yesterday');
+    resultsToday = await fetchResultsPaginated(env, 'results/today/free');
+    resultsYesterday = await fetchResultsPaginated(env, 'results/yesterday'); // always empty on Free — see comment above
   } catch (e) {
     console.error('settleResults: results fetch failed', e);
     return;

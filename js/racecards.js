@@ -861,6 +861,16 @@ async function rcSwEnhanceWithAnalysis(course,race,el){
 
 function _rcEvColor(ev){return ev>=0?'var(--grn)':'var(--red)';}
 
+// Price movement since the model decided — informational only (see the rule:
+// live prices never change value_flag or an already-placed bet, only what
+// CLV looks like right now).
+function _rcDriftBadge(liveDec,forecastDec){
+  liveDec=parseFloat(liveDec);forecastDec=parseFloat(forecastDec);
+  if(!liveDec||!forecastDec||Math.abs(liveDec-forecastDec)<1e-9)return'';
+  const shortened=liveDec<forecastDec;
+  return '<small style="font-weight:700;color:'+(shortened?'var(--blu)':'var(--gld)')+';">'+(shortened?'▼ backed in':'▲ drifting out')+'</small>';
+}
+
 function rcSwAnalysisChart(runners){
   const W=400,Hh=220,pad={l:34,r:10,t:10,b:28};
   const mx=Math.max(.2,...runners.map(function(r){return Math.max(r.model_chance||0,r.market_chance||0);}))*1.08;
@@ -911,12 +921,14 @@ function rcSwInjectAnalysis(el,data){
     strip.dataset.raceId=data.race_id;
     strip.dataset.cloth=r.cloth;
     strip.dataset.modelChance=r.model_chance;
+    strip.dataset.forecastPriceDec=r.forecast_price_dec||'';
     strip.style.cssText='display:flex;align-items:center;gap:8px;margin-top:5px;padding:5px 8px;background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.18);border-radius:6px;font-size:11px;flex-wrap:wrap;';
     strip.innerHTML=
       '<span style="color:var(--mut);">Model <b style="color:var(--txt);">'+Math.round(r.model_chance*100)+'%</b></span>'
       +'<span style="color:var(--mut);">Market <b style="color:var(--txt);">'+Math.round((r.market_chance||0)*100)+'%</b></span>'
       +(r.ev!=null?'<span class="rc-sl-ev" style="font-weight:800;color:'+_rcEvColor(r.ev)+';">'+(r.ev>=0?'+':'')+Math.round(r.ev*100)+'% EV</span>':'')
-      +'<input class="rc-sl-price" value="'+_rcEsc(r.live_price||'')+'" placeholder="'+_rcEsc(r.forecast_price||'price')+'" title="Your price (fraction like 9/2, or evens)" style="margin-left:auto;width:60px;padding:3px 6px;border-radius:5px;border:1px solid var(--bdr);background:var(--sur2);color:var(--txt);font-size:11px;text-align:center;">'
+      +'<span class="rc-sl-drift">'+_rcDriftBadge(r.live_price_dec,r.forecast_price_dec)+'</span>'
+      +'<input class="rc-sl-price" value="'+_rcEsc(r.live_price||'')+'" placeholder="'+_rcEsc(r.forecast_price||'price')+'" title="Your price (fraction like 9/2, or evens) — forecast was '+_rcEsc(r.forecast_price||'')+'" style="margin-left:auto;width:60px;padding:3px 6px;border-radius:5px;border:1px solid var(--bdr);background:var(--sur2);color:var(--txt);font-size:11px;text-align:center;">'
       +'<span class="rc-sl-status" style="font-size:10px;color:var(--mut);"></span>';
     body.appendChild(strip);
   });
@@ -946,11 +958,15 @@ async function rcSwSaveLivePrice(strip,price){
     // percentage shown), using the newly-saved decimal price, so the figure
     // updates instantly without a full re-fetch.
     const modelChance=parseFloat(strip.dataset.modelChance);
-    if(evEl&&!isNaN(modelChance)&&data.live_price_dec){
-      const ev=modelChance*data.live_price_dec-1;
+    const forecastDec=parseFloat(strip.dataset.forecastPriceDec);
+    const effectiveDec=data.live_price_dec||forecastDec;
+    if(evEl&&!isNaN(modelChance)&&effectiveDec){
+      const ev=modelChance*effectiveDec-1;
       evEl.style.color=_rcEvColor(ev);
       evEl.textContent=(ev>=0?'+':'')+Math.round(ev*100)+'% EV';
     }
+    const driftEl=strip.querySelector('.rc-sl-drift');
+    if(driftEl)driftEl.innerHTML=_rcDriftBadge(data.live_price_dec,forecastDec);
   }catch(e){
     if(statusEl)statusEl.textContent='Save failed';
   }

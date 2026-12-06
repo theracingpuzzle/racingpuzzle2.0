@@ -967,6 +967,9 @@ async function rcSwSaveLivePrice(strip,price){
     }
     const driftEl=strip.querySelector('.rc-sl-drift');
     if(driftEl)driftEl.innerHTML=_rcDriftBadge(data.live_price_dec,forecastDec);
+    // Lets the Model tab's "Ones to note" list (a different part of the app)
+    // know its data may now be stale, without coupling the two files together.
+    window.dispatchEvent(new CustomEvent('shortlister:live-price-saved'));
   }catch(e){
     if(statusEl)statusEl.textContent='Save failed';
   }

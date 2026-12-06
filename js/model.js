@@ -7,6 +7,7 @@
 let _mdlFiltersBuilt = false;
 let _mdlFilters = { course: '', code: '', handicap: '', model_version: '' };
 let _mdlMethodLoaded = false;
+let _mdlOtnLoaded = false;
 
 function initModelTab() {
   if (!MODEL_OWNER_IDS.includes(SUPA_USER_ID)) return;
@@ -46,6 +47,7 @@ async function renderModelStats() {
     bodyEl.innerHTML = '<div style="padding:24px;text-align:center;color:var(--mut);font-size:13px;">Loading…</div>';
   }
   if (!_mdlMethodLoaded) { _mdlMethodLoaded = true; _mdlLoadMethod(); }
+  if (!_mdlOtnLoaded) { _mdlOtnLoaded = true; _mdlLoadOnesToNote(); }
   try {
     const data = await _mdlFetch(_mdlFilters);
     if (!_mdlFiltersBuilt) { _mdlBuildFilters(data.facets); _mdlFiltersBuilt = true; }
@@ -329,3 +331,83 @@ function _mdlRenderBody(data) {
     '<div class="card-sec-divider">Calibration</div>' + calTable +
     '<div style="font-size:10px;color:var(--mut);margin-top:8px;">Small sample — treat every number here as provisional until more days are logged.</div>';
 }
+
+// ─── Ones to note — value runners the model isn't backing ──────────────────
+// Read-only: never places a bet, never touches the virtual bank. Refetches
+// when a live price is saved anywhere in the app, and when this tab regains
+// focus, since both can change what's "live" here.
+const _MDL_FR = [[1,5],[2,9],[1,4],[2,7],[1,3],[4,11],[2,5],[4,9],[1,2],[8,15],[4,7],[8,13],[4,6],[8,11],[4,5],[5,6],[10,11],[1,1],[11,10],[6,5],[5,4],[11,8],[6,4],[13,8],[7,4],[15,8],[2,1],[9,4],[5,2],[11,4],[3,1],[10,3],[7,2],[4,1],[9,2],[5,1],[11,2],[6,1],[13,2],[7,1],[15,2],[8,1],[9,1],[10,1],[11,1],[12,1],[14,1],[16,1],[20,1],[25,1],[33,1],[40,1],[50,1],[66,1],[100,1]];
+function _mdlFrac(dec) {
+  if (dec == null || isNaN(dec)) return '—';
+  let best = _MDL_FR[0];
+  _MDL_FR.forEach(f => { if (Math.abs(1 + f[0] / f[1] - dec) < Math.abs(1 + best[0] / best[1] - dec)) best = f; });
+  return best[0] === best[1] ? 'evens' : best[0] + '/' + best[1];
+}
+function _mdlFinishLabel(pos) {
+  if (pos == null) return '';
+  if (pos === 1) return 'Won';
+  if (pos === 2) return '2nd';
+  if (pos === 3) return '3rd';
+  return 'Unplaced';
+}
+
+async function _mdlLoadOnesToNote() {
+  const el = document.getElementById('mdl-otn');
+  if (!el) return;
+  el.innerHTML = '<div class="card-sec-divider">Ones to note</div><div style="font-size:12px;color:var(--mut);">Loading…</div>';
+  try {
+    const token = _rpToken();
+    const hdrs = { 'apikey': SUPA_ANON, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+    const resp = await fetch(SUPA_URL + '/functions/v1/shortlister-ones-to-note', { method: 'POST', headers: hdrs, body: JSON.stringify({ race_date: td() }) });
+    const data = await resp.json().catch(() => []);
+    if (!resp.ok) throw new Error((data && data.error) || ('Server error ' + resp.status));
+    _mdlRenderOnesToNote(Array.isArray(data) ? data : []);
+  } catch (e) {
+    el.innerHTML = '<div class="card-sec-divider">Ones to note</div><div style="font-size:12px;color:var(--red);">' + _mdlEsc(e.message) + '</div>';
+  }
+}
+
+function _mdlRenderOnesToNote(list) {
+  const el = document.getElementById('mdl-otn');
+  if (!el) return;
+  const header = '<div class="card-sec-divider">Ones to note</div>' +
+    '<div style="font-size:11px;color:var(--mut);margin:-4px 0 10px;">Value the model isn\'t backing — not counted in the virtual bank</div>';
+  if (!list.length) {
+    el.innerHTML = header + '<div style="font-size:12px;color:var(--mut);">No other value runners today</div>';
+    return;
+  }
+  const cards = list.map(r => {
+    const finish = _mdlFinishLabel(r.finish_pos);
+    const finishChip = finish ? '<span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:5px;margin-left:6px;' +
+      (r.finish_pos === 1 ? 'background:rgba(22,163,74,.15);color:var(--grn);' : 'background:rgba(220,38,38,.12);color:var(--red);') +
+      '">' + finish + '</span>' : '';
+    return '<div style="background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:10px 12px;margin-bottom:8px;">' +
+      '<div style="display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;font-size:13px;color:var(--txt);">' +
+      '<b>' + _mdlEsc(r.off_time) + '</b>&nbsp;' + _mdlEsc(r.venue) +
+      '&nbsp;·&nbsp;<b>' + _mdlEsc(r.horse) + '</b>&nbsp;(' + r.cloth + ')' +
+      '&nbsp;·&nbsp;' + _mdlEsc(r.price) +
+      (r.is_live_price ? '&nbsp;<span style="font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--pur);background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.3);border-radius:4px;padding:1px 5px;">live</span>' : '') +
+      finishChip +
+      '</div>' +
+      '<div style="font-size:12px;color:var(--mut);margin-top:3px;">' +
+      '<span style="color:var(--grn);font-weight:700;">+' + Math.round((r.ev || 0) * 100) + '% value</span>' +
+      ' · fair price ' + _mdlFrac(r.fair_price_dec) +
+      '</div>' +
+      (r.note ? '<div style="font-size:12.5px;color:var(--txt);margin-top:5px;line-height:1.45;">' + _mdlEsc(r.note) + '</div>' : '') +
+      '</div>';
+  }).join('');
+  el.innerHTML = header + cards;
+}
+
+// Cross-module refetch triggers: a live price can be saved from the Races
+// card (js/racecards.js), in a different part of the app from this tab.
+window.addEventListener('shortlister:live-price-saved', () => {
+  if (_mdlOtnLoaded && document.getElementById('set-panel-model') && document.getElementById('set-panel-model').classList.contains('on')) {
+    _mdlLoadOnesToNote();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && _mdlOtnLoaded && document.getElementById('set-panel-model') && document.getElementById('set-panel-model').classList.contains('on')) {
+    _mdlLoadOnesToNote();
+  }
+});

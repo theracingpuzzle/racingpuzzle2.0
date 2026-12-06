@@ -855,11 +855,104 @@ async function rcSwEnhanceWithAnalysis(course,race,el){
     const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-race-analysis',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:race.off_dt||null})});
     const data=await resp.json().catch(function(){return{matched:false};});
     if(!data||!data.matched||!data.runners||!data.runners.length)return;
+    // Model%/Market%/EV shown on the strip come from the re-blended chances,
+    // not the stale morning-forecast figures on the match record — those are
+    // kept only for the chart (which still plots the model's original build-
+    // time view) and for the live-price input's forecast fallback/placeholder.
+    const chances=await rcSwFetchChances(data.race_id);
+    rcSwMergeChances(data.runners,chances);
     rcSwInjectAnalysis(el,data);
   }catch(e){/* enhancement only — never blocks the plain racecard */}
 }
 
-function _rcEvColor(ev){return ev>=0?'var(--grn)':'var(--red)';}
+async function rcSwFetchChances(raceId){
+  try{
+    const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
+    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-race-chances',{method:'POST',headers:hdrs,body:JSON.stringify({race_id:raceId})});
+    const data=await resp.json().catch(function(){return[];});
+    return Array.isArray(data)?data:[];
+  }catch(e){return[];}
+}
+
+function rcSwMergeChances(runners,chances){
+  const byCloth={};
+  (chances||[]).forEach(function(c){byCloth[c.cloth]=c;});
+  runners.forEach(function(r){
+    const c=byCloth[r.cloth];
+    if(!c)return;
+    r.live_model_chance=c.chance;
+    r.live_market_chance=c.market_chance;
+    r.live_ev=c.ev;
+    r.model_only=c.model_only;
+    r.fair_price_dec=c.fair_price_dec;
+    r.is_live_price=c.is_live_price;
+  });
+}
+
+// Refetches every runner's re-blended chance for one race (the market is
+// renormalised across the whole field, so one price change moves everyone's
+// numbers) and patches every matching strip currently in the document —
+// called after a live-price save, and whenever the app regains focus.
+async function rcSwRefreshRaceChances(raceId){
+  const strips=document.querySelectorAll('.rc-sl-strip[data-race-id="'+CSS.escape(raceId)+'"]');
+  if(!strips.length)return;
+  const chances=await rcSwFetchChances(raceId);
+  if(!chances.length)return;
+  const byCloth={};
+  chances.forEach(function(c){byCloth[c.cloth]=c;});
+  strips.forEach(function(strip){
+    const c=byCloth[parseInt(strip.dataset.cloth,10)];
+    if(c)rcSwApplyChanceToStrip(strip,c);
+  });
+}
+
+function rcSwRefreshAllVisibleRaceChances(){
+  const ids=new Set();
+  document.querySelectorAll('.rc-sl-strip[data-race-id]').forEach(function(s){ids.add(s.dataset.raceId);});
+  ids.forEach(rcSwRefreshRaceChances);
+}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible')rcSwRefreshAllVisibleRaceChances();
+});
+
+function rcSwApplyChanceToStrip(strip,c){
+  const modelEl=strip.querySelector('.rc-sl-model b');
+  const marketEl=strip.querySelector('.rc-sl-market b');
+  const evEl=strip.querySelector('.rc-sl-ev');
+  const driftEl=strip.querySelector('.rc-sl-drift');
+  const detailEl=strip.querySelector('.rc-sl-detail');
+  if(modelEl)modelEl.textContent=Math.round((c.chance||0)*100)+'%';
+  if(marketEl)marketEl.textContent=Math.round((c.market_chance||0)*100)+'%';
+  if(evEl&&c.ev!=null){
+    evEl.style.color=_rcEvColor3(c.ev);
+    evEl.textContent=(c.ev>=0?'+':'')+Math.round(c.ev*100)+'% EV';
+  }
+  const forecastDec=parseFloat(strip.dataset.forecastPriceDec);
+  if(driftEl)driftEl.innerHTML=_rcDriftBadge(c.is_live_price?c.price_dec:null,forecastDec);
+  strip.dataset.modelOnly=c.model_only==null?'':c.model_only;
+  strip.dataset.fairPriceDec=c.fair_price_dec||'';
+  if(detailEl)detailEl.innerHTML=_rcSlDetailText(c.model_only,c.fair_price_dec);
+}
+
+// EV colour: green at +10% or better, red below -5%, neutral in between.
+function _rcEvColor3(ev){
+  if(ev==null)return'var(--mut)';
+  if(ev>=0.10)return'var(--grn)';
+  if(ev<-0.05)return'var(--red)';
+  return'var(--mut)';
+}
+
+const _RC_FR=[[1,5],[2,9],[1,4],[2,7],[1,3],[4,11],[2,5],[4,9],[1,2],[8,15],[4,7],[8,13],[4,6],[8,11],[4,5],[5,6],[10,11],[1,1],[11,10],[6,5],[5,4],[11,8],[6,4],[13,8],[7,4],[15,8],[2,1],[9,4],[5,2],[11,4],[3,1],[10,3],[7,2],[4,1],[9,2],[5,1],[11,2],[6,1],[13,2],[7,1],[15,2],[8,1],[9,1],[10,1],[11,1],[12,1],[14,1],[16,1],[20,1],[25,1],[33,1],[40,1],[50,1],[66,1],[100,1]];
+function _rcFrac(dec){
+  if(dec==null||isNaN(dec))return'—';
+  let best=_RC_FR[0];
+  _RC_FR.forEach(function(f){if(Math.abs(1+f[0]/f[1]-dec)<Math.abs(1+best[0]/best[1]-dec))best=f;});
+  return best[0]===best[1]?'evens':best[0]+'/'+best[1];
+}
+function _rcSlDetailText(modelOnly,fairPriceDec){
+  if(modelOnly==null)return'Unrated – uses market';
+  return'Form-only view: '+Math.round(modelOnly*100)+'% · Fair price: '+_rcFrac(fairPriceDec);
+}
 
 // Price movement since the model decided — informational only (see the rule:
 // live prices never change value_flag or an already-placed bet, only what
@@ -916,20 +1009,29 @@ function rcSwInjectAnalysis(el,data){
     if(!r||r.model_chance==null)return;
     const body=rowEl.querySelector('.rc-runner-body');
     if(!body)return;
+    // Model%/Market%/EV on the strip are the re-blended chances at today's
+    // actual price (live if saved, else forecast) — not r.model_chance/
+    // r.market_chance/r.ev, which are the static build-time figures the chart
+    // above still plots. Falls back to those only if the chances fetch failed.
+    const modelPct=r.live_model_chance!=null?r.live_model_chance:r.model_chance;
+    const marketPct=r.live_market_chance!=null?r.live_market_chance:r.market_chance;
+    const evVal=r.live_ev!=null?r.live_ev:r.ev;
     const strip=document.createElement('div');
     strip.className='rc-sl-strip';
     strip.dataset.raceId=data.race_id;
     strip.dataset.cloth=r.cloth;
-    strip.dataset.modelChance=r.model_chance;
     strip.dataset.forecastPriceDec=r.forecast_price_dec||'';
-    strip.style.cssText='display:flex;align-items:center;gap:8px;margin-top:5px;padding:5px 8px;background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.18);border-radius:6px;font-size:11px;flex-wrap:wrap;';
+    strip.dataset.modelOnly=r.model_only==null?'':r.model_only;
+    strip.dataset.fairPriceDec=r.fair_price_dec||'';
+    strip.style.cssText='display:flex;align-items:center;gap:8px;margin-top:5px;padding:5px 8px;background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.18);border-radius:6px;font-size:11px;flex-wrap:wrap;cursor:pointer;';
     strip.innerHTML=
-      '<span style="color:var(--mut);">Model <b style="color:var(--txt);">'+Math.round(r.model_chance*100)+'%</b></span>'
-      +'<span style="color:var(--mut);">Market <b style="color:var(--txt);">'+Math.round((r.market_chance||0)*100)+'%</b></span>'
-      +(r.ev!=null?'<span class="rc-sl-ev" style="font-weight:800;color:'+_rcEvColor(r.ev)+';">'+(r.ev>=0?'+':'')+Math.round(r.ev*100)+'% EV</span>':'')
+      '<span class="rc-sl-model" style="color:var(--mut);">Model <b style="color:var(--txt);">'+Math.round((modelPct||0)*100)+'%</b></span>'
+      +'<span class="rc-sl-market" style="color:var(--mut);">Market <b style="color:var(--txt);">'+Math.round((marketPct||0)*100)+'%</b></span>'
+      +(evVal!=null?'<span class="rc-sl-ev" style="font-weight:800;color:'+_rcEvColor3(evVal)+';">'+(evVal>=0?'+':'')+Math.round(evVal*100)+'% EV</span>':'')
       +'<span class="rc-sl-drift">'+_rcDriftBadge(r.live_price_dec,r.forecast_price_dec)+'</span>'
       +'<input class="rc-sl-price" value="'+_rcEsc(r.live_price||'')+'" placeholder="'+_rcEsc(r.forecast_price||'price')+'" title="Your price (fraction like 9/2, or evens) — forecast was '+_rcEsc(r.forecast_price||'')+'" style="margin-left:auto;width:60px;padding:3px 6px;border-radius:5px;border:1px solid var(--bdr);background:var(--sur2);color:var(--txt);font-size:11px;text-align:center;">'
-      +'<span class="rc-sl-status" style="font-size:10px;color:var(--mut);"></span>';
+      +'<span class="rc-sl-status" style="font-size:10px;color:var(--mut);"></span>'
+      +'<div class="rc-sl-detail" style="display:none;width:100%;margin-top:2px;padding-top:4px;border-top:1px solid rgba(124,58,237,.18);color:var(--mut);">'+_rcSlDetailText(r.model_only,r.fair_price_dec)+'</div>';
     body.appendChild(strip);
   });
 
@@ -940,11 +1042,20 @@ function rcSwInjectAnalysis(el,data){
     const strip=inp.closest('.rc-sl-strip');
     rcSwSaveLivePrice(strip,inp.value.trim());
   });
+  // Tap/click the strip (not the price input) to show the form-only/fair-
+  // price detail. stopPropagation so it doesn't also toggle the runner row's
+  // own profile panel underneath.
+  el.addEventListener('click',function(ev){
+    const strip=ev.target.closest('.rc-sl-strip');
+    if(!strip||ev.target.closest('.rc-sl-price'))return;
+    ev.stopPropagation();
+    const detail=strip.querySelector('.rc-sl-detail');
+    if(detail)detail.style.display=detail.style.display==='none'?'block':'none';
+  });
 }
 
 async function rcSwSaveLivePrice(strip,price){
   const statusEl=strip.querySelector('.rc-sl-status');
-  const evEl=strip.querySelector('.rc-sl-ev');
   if(statusEl)statusEl.textContent='Saving…';
   try{
     const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
@@ -954,19 +1065,10 @@ async function rcSwSaveLivePrice(strip,price){
     if(!resp.ok||data.error){if(statusEl)statusEl.textContent=data.error||'Save failed';return;}
     if(statusEl)statusEl.textContent='Saved';
     setTimeout(function(){if(statusEl)statusEl.textContent='';},1500);
-    // Recompute EV client-side from the precise model chance (not the rounded
-    // percentage shown), using the newly-saved decimal price, so the figure
-    // updates instantly without a full re-fetch.
-    const modelChance=parseFloat(strip.dataset.modelChance);
-    const forecastDec=parseFloat(strip.dataset.forecastPriceDec);
-    const effectiveDec=data.live_price_dec||forecastDec;
-    if(evEl&&!isNaN(modelChance)&&effectiveDec){
-      const ev=modelChance*effectiveDec-1;
-      evEl.style.color=_rcEvColor(ev);
-      evEl.textContent=(ev>=0?'+':'')+Math.round(ev*100)+'% EV';
-    }
-    const driftEl=strip.querySelector('.rc-sl-drift');
-    if(driftEl)driftEl.innerHTML=_rcDriftBadge(data.live_price_dec,forecastDec);
+    // The market is renormalised across the whole field on every price move,
+    // so every runner's Model%/Market%/EV in this race can change, not just
+    // the one just edited — refetch the lot rather than patching just this one.
+    await rcSwRefreshRaceChances(strip.dataset.raceId);
     // Lets the Model tab's "Ones to note" list (a different part of the app)
     // know its data may now be stale, without coupling the two files together.
     window.dispatchEvent(new CustomEvent('shortlister:live-price-saved'));

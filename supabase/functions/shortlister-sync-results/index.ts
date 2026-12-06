@@ -17,6 +17,14 @@ const OWNER_USER_IDS = [
   "0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f", // theracingpuzzle@gmail.com
 ];
 
+// Lets the Supabase pg_cron scheduled job call this function without a user
+// session (there isn't one to have — cron runs with nobody logged in). Not a
+// secret in the "protects money" sense: it just distinguishes "our own
+// scheduled job" from a random caller, the same role a webhook signing
+// secret plays. Deployed with verify_jwt:false because of this — the
+// function does its own auth entirely below, for both callers.
+const CRON_SECRET = "5133603a680b4650caaa7ea8123f2449f361e2c8e40e7242";
+
 const PROXY = "https://racing-proxy.theracingpuzzle.workers.dev";
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -57,17 +65,20 @@ Deno.serve(async (req) => {
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-  // ── Verify the caller is Dan, not just "some logged-in user" ──────────────
+  // ── Verify the caller is either the scheduled job or Dan himself ──────────
   const authHeader = req.headers.get("Authorization") || "";
   const jwt = authHeader.replace(/^Bearer\s+/i, "");
   if (!jwt) return json({ error: "missing bearer token" }, 401);
 
-  const authClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-    global: { headers: { Authorization: authHeader } },
-  });
-  const { data: userData, error: userErr } = await authClient.auth.getUser(jwt);
-  if (userErr || !userData?.user || !OWNER_USER_IDS.includes(userData.user.id)) {
-    return json({ error: "forbidden" }, 403);
+  const isCron = jwt === CRON_SECRET;
+  if (!isCron) {
+    const authClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: userData, error: userErr } = await authClient.auth.getUser(jwt);
+    if (userErr || !userData?.user || !OWNER_USER_IDS.includes(userData.user.id)) {
+      return json({ error: "forbidden" }, 403);
+    }
   }
 
   let body: any = {};

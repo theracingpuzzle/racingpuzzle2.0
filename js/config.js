@@ -27,6 +27,10 @@ const MODEL_OWNER_IDS = [
 ];
 
 // ─── SWIPE CARDS ───
+// Bet sources every user always has, in this order, ahead of their own saved sources.
+// 'Model' is the source on the Race Day Bet Shortlister model's virtual bets.
+const FIXED_SOURCES = ['Own Form Study', 'Model'];
+
 const CARDS = [
   {id:'today',    lbl:'Today',    col:'#ef4444'},
   {id:'cards',    lbl:'Races',    col:'#93c5fd'},

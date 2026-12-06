@@ -6,6 +6,7 @@
 
 let _mdlFiltersBuilt = false;
 let _mdlFilters = { course: '', code: '', handicap: '', model_version: '' };
+let _mdlMethodLoaded = false;
 
 function initModelTab() {
   if (!MODEL_OWNER_IDS.includes(SUPA_USER_ID)) return;
@@ -44,12 +45,88 @@ async function renderModelStats() {
   if (bodyEl && !_mdlFiltersBuilt) {
     bodyEl.innerHTML = '<div style="padding:24px;text-align:center;color:var(--mut);font-size:13px;">Loading…</div>';
   }
+  if (!_mdlMethodLoaded) { _mdlMethodLoaded = true; _mdlLoadMethod(); }
   try {
     const data = await _mdlFetch(_mdlFilters);
     if (!_mdlFiltersBuilt) { _mdlBuildFilters(data.facets); _mdlFiltersBuilt = true; }
     _mdlRenderBody(data);
   } catch (e) {
     if (bodyEl) bodyEl.innerHTML = '<div style="padding:24px;text-align:center;color:var(--red);font-size:13px;">' + _mdlEsc(e.message) + '</div>';
+  }
+}
+
+// ─── Method explanation — plain text, editable from the tab ────────────────
+async function _mdlCallMethod(payload) {
+  const token = _rpToken();
+  const hdrs = { 'apikey': SUPA_ANON, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const resp = await fetch(SUPA_URL + '/functions/v1/shortlister-method-notes', { method: 'POST', headers: hdrs, body: JSON.stringify(payload || {}) });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(data.error || ('Server error ' + resp.status));
+  return data;
+}
+
+async function _mdlLoadMethod() {
+  const el = document.getElementById('mdl-method');
+  if (!el) return;
+  el.innerHTML = '<div style="font-size:12px;color:var(--mut);">Loading method…</div>';
+  try {
+    const data = await _mdlCallMethod({});
+    _mdlRenderMethod(data.model_version, data.notes || '');
+  } catch (e) {
+    el.innerHTML = '<div style="font-size:12px;color:var(--red);">' + _mdlEsc(e.message) + '</div>';
+  }
+}
+
+function _mdlRenderMethod(modelVersion, notes) {
+  const el = document.getElementById('mdl-method');
+  if (!el) return;
+  el.innerHTML =
+    '<div style="background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:12px 14px;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px;">' +
+    '<div style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);">How it works (' + _mdlEsc(modelVersion) + ')</div>' +
+    '<button onclick="_mdlMethodEdit()" style="background:none;border:none;color:var(--pur);font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline;padding:0;">Edit</button>' +
+    '</div>' +
+    '<div id="mdl-method-text" style="font-size:13px;line-height:1.55;color:var(--txt);white-space:pre-wrap;">' + (notes ? _mdlEsc(notes) : '<span style="color:var(--mut);">No description yet — tap Edit to add one.</span>') + '</div>' +
+    '</div>';
+  el.dataset.notes = notes || '';
+  el.dataset.modelVersion = modelVersion || '';
+}
+
+function _mdlMethodEdit() {
+  const el = document.getElementById('mdl-method');
+  if (!el) return;
+  const notes = el.dataset.notes || '';
+  const modelVersion = el.dataset.modelVersion || '';
+  el.innerHTML =
+    '<div style="background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:12px 14px;">' +
+    '<div style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:6px;">How it works (' + _mdlEsc(modelVersion) + ')</div>' +
+    '<textarea id="mdl-method-input" rows="5" style="width:100%;box-sizing:border-box;background:var(--sur2);border:1px solid var(--bdr);border-radius:8px;color:var(--txt);font-family:var(--font);font-size:13px;line-height:1.5;padding:8px 10px;resize:vertical;">' + _mdlEsc(notes) + '</textarea>' +
+    '<div style="display:flex;gap:8px;margin-top:8px;">' +
+    '<button onclick="_mdlMethodSave()" class="btn bgld" style="padding:6px 14px;font-size:12px;">Save</button>' +
+    '<button onclick="_mdlMethodCancel()" class="btn bout" style="padding:6px 14px;font-size:12px;">Cancel</button>' +
+    '</div><div id="mdl-method-status" style="font-size:11px;margin-top:6px;"></div>' +
+    '</div>';
+  const ta = document.getElementById('mdl-method-input');
+  if (ta) ta.focus();
+}
+
+function _mdlMethodCancel() {
+  const el = document.getElementById('mdl-method');
+  if (!el) return;
+  _mdlRenderMethod(el.dataset.modelVersion || '', el.dataset.notes || '');
+}
+
+async function _mdlMethodSave() {
+  const ta = document.getElementById('mdl-method-input');
+  const statusEl = document.getElementById('mdl-method-status');
+  if (!ta) return;
+  const notes = ta.value;
+  if (statusEl) { statusEl.style.color = 'var(--mut)'; statusEl.textContent = 'Saving…'; }
+  try {
+    const data = await _mdlCallMethod({ notes: notes });
+    _mdlRenderMethod(data.model_version, data.notes);
+  } catch (e) {
+    if (statusEl) { statusEl.style.color = 'var(--red)'; statusEl.textContent = e.message; }
   }
 }
 

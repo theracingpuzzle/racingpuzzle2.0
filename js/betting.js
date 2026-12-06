@@ -277,7 +277,7 @@ function renderVBMini(){
 function getSourceOptions(){
   const saved=(D.settings&&D.settings.sources&&D.settings.sources.length)?D.settings.sources:[];
   const labels=saved.map(function(s){return typeof s==='object'?s.label:s;});
-  const all=['Own Form Study'].concat(labels.filter(function(s){return s!=='Own Form Study';}));
+  const all=FIXED_SOURCES.concat(labels.filter(function(s){return FIXED_SOURCES.indexOf(s)===-1;}));
   return all.map(function(s){return'<option value="'+s+'">'+s+'</option>';}).join('');
 }
 function populateSourceDropdowns(){

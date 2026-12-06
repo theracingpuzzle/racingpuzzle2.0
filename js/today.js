@@ -622,6 +622,10 @@ function _wlFindResult(horseName, course){
 }
 
 async function checkWatchlistRunners(races){
+  // Stashed so a review save elsewhere (js/watchlist.js) can reliably
+  // re-render this list from the same data, without depending on whatever
+  // racecard cache happens to still be populated at that later point.
+  if(races&&races.length)window._lastCheckedRaces=races;
   const wl=getWL();
   const watching=wl.filter(function(e){return e.horse;});
   const alertEl=document.getElementById('t-today-alerts');
@@ -825,6 +829,9 @@ async function checkWatchlistRunners(races){
     +alerts.map(function(a){
       const wid=(a.wlEntry&&a.wlEntry.id)?a.wlEntry.id:'';
       const alreadyReviewed=(D.reviews||[]).some(function(r){
+        return r.profileId===wid&&r.date===todayStr;
+      });
+      const _existingReview=(D.reviews||[]).find(function(r){
         return r.profileId===wid&&r.date===todayStr;
       });
       const _hasOR=a.or&&a.or>0,_hasMR=a.mr&&a.mr>0;
@@ -1288,7 +1295,7 @@ async function checkWatchlistRunners(races){
       }
 
       const reviewingCTA=alreadyReviewed
-        ?'<button'+_reviewDataAttrs+' class="t-wl-review-btn" style="width:100%;padding:7px 0;font-size:12px;font-weight:600;color:var(--mut);background:none;border:none;cursor:pointer;text-decoration:underline;text-align:center;">Logged — tap to edit review</button>'
+        ?'<button'+_reviewDataAttrs+(_existingReview?' data-review-id="'+_existingReview.id+'"':'')+' class="t-wl-review-btn" style="width:100%;padding:7px 0;font-size:12px;font-weight:600;color:var(--mut);background:none;border:none;cursor:pointer;text-decoration:underline;text-align:center;">Logged — tap to edit review</button>'
         :addedToday?''
         :(_riOrBet||raceMinsPast)
           ?'<button'+_reviewDataAttrs+' class="t-wl-review-btn t-review-btn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:9px 0;font-size:13px;">'
@@ -1338,6 +1345,13 @@ async function checkWatchlistRunners(races){
     alertEl.querySelectorAll('.t-wl-review-btn').forEach(function(btn){
       btn.addEventListener('click',function(ev){
         ev.stopPropagation();
+        // Already-reviewed state carries the existing review's id — editing
+        // it must update that record, never create another one alongside it.
+        const _reviewId=btn.getAttribute('data-review-id');
+        if(_reviewId&&typeof openWLEditReview==='function'){
+          openWLEditReview(_reviewId);
+          return;
+        }
         openWLPostRaceReview(
           btn.getAttribute('data-wlid'),
           btn.getAttribute('data-horse'),

@@ -1,0 +1,53 @@
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+// Serves the day's value runners (course + off time + horse + EV/price) so
+// the app's own Races/Racecard view can overlay a badge, matched client-side
+// by course+time+horse against whatever the Racing API returns for that card.
+//
+// Owner-gated the same way as the other shortlister functions: this is a
+// multi-user project, and seeing Dan's model's picks on a racecard is just
+// as private as the Model stats tab — verify_jwt only proves *some* valid
+// session, so the explicit user-id check is what actually restricts this.
+const OWNER_USER_IDS = [
+  "2f0b52af-4219-4508-b10d-f4ecf91b558c", // dan.hill7@hotmail.com
+  "0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f", // theracingpuzzle@gmail.com
+];
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+  const authHeader = req.headers.get("Authorization") || "";
+  const jwt = authHeader.replace(/^Bearer\s+/i, "");
+  if (!jwt) return json({ error: "missing bearer token" }, 401);
+
+  const authClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userData, error: userErr } = await authClient.auth.getUser(jwt);
+  if (userErr || !userData?.user || !OWNER_USER_IDS.includes(userData.user.id)) {
+    // Not an error for most callers — every other account just gets nothing
+    // to overlay. Keep that silent rather than surfacing 403s in the console
+    // for every other user's racecard view.
+    return json([]);
+  }
+
+  let body: any = {};
+  try { body = await req.json(); } catch { /* no body -> today */ }
+
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data, error } = await db.rpc("shortlister_value_runners", {
+    p_race_date: body.race_date || null,
+  });
+
+  if (error) return json({ error: error.message }, 500);
+  return json(data);
+});

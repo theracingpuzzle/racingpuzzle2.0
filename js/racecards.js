@@ -74,6 +74,37 @@ function rcHeadgearLabel(code){
 // ─── SWIPE RACECARDS / RESULTS ───
 let rcSwCurrentRaces=[], rcSwRacesByMeeting={}, rcSwView='time', _pendingRCBet=null, rcSwFilter='all', rcSwDensity='compact';
 
+// ─── Race Day Bet Shortlister value-runner badges (Dan-only) ──────────────────
+// Owner-gated the same way as the Model settings tab (MODEL_OWNER_IDS, config.js)
+// — the Edge Function itself also returns [] for every other account, so this
+// is belt-and-braces, mainly to skip a pointless fetch for everyone else.
+let rcSwValueRunners=[];
+function _rcValNormCourse(s){return(s||'').replace(/\([^)]*\)/g,'').trim().toLowerCase();}
+function _rcFindValueRunner(courseStr,offDt,strippedName){
+  if(!rcSwValueRunners||!rcSwValueRunners.length)return null;
+  const wantCourse=_rcValNormCourse(courseStr);
+  const wantName=(strippedName||'').trim().toLowerCase();
+  if(!wantName)return null;
+  const wantMs=offDt?new Date(offDt).getTime():null;
+  return rcSwValueRunners.find(function(v){
+    if(_rcValNormCourse(v.venue)!==wantCourse)return false;
+    if((v.horse||'').trim().toLowerCase()!==wantName)return false;
+    if(wantMs==null||!v.off_at)return true;
+    return Math.abs(new Date(v.off_at).getTime()-wantMs)<=5*60*1000;
+  })||null;
+}
+async function rcSwLoadValueRunners(){
+  if(typeof MODEL_OWNER_IDS==='undefined'||!MODEL_OWNER_IDS.includes(SUPA_USER_ID))return;
+  if(window._rcValueRunnersLoaded)return;
+  window._rcValueRunnersLoaded=true;
+  try{
+    const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
+    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-value-runners',{method:'POST',headers:hdrs,body:JSON.stringify({})});
+    const data=await resp.json().catch(function(){return[];});
+    rcSwValueRunners=Array.isArray(data)?data:[];
+  }catch(e){rcSwValueRunners=[];}
+}
+
 function rcSwipeInit(){
   if(!rcSwCurrentRaces.length) rcSwLoadMeetings();
 }
@@ -92,6 +123,7 @@ async function rcSwLoadMeetings(){
     const data=window._todayMeetingsCache;
     rcSwCurrentRaces=data.racecards||data.races||[];
     if(typeof wlPatchSilksFromRunners==='function') wlPatchSilksFromRunners(rcSwCurrentRaces);
+    await rcSwLoadValueRunners();
     if(stEl) stEl.style.display='none';
     if(!rcSwCurrentRaces.length){
       if(uiEl) uiEl.innerHTML='<div class="rc-empty">No racecards available.</div>';
@@ -748,6 +780,8 @@ function rcSwRenderRunners(idx, course, el){
               +'</span>';
           }());
           const _hg=rcHeadgearLabel(r.headgear||r.head_gear||'');
+          const _valRun=isNR?null:_rcFindValueRunner(course,race.off_dt,name);
+          const _valBadge=_valRun?'<span style="display:inline-flex;align-items:center;gap:2px;font-size:10px;font-weight:800;background:rgba(124,58,237,.14);border:1px solid rgba(124,58,237,.4);color:#a78bfa;border-radius:5px;padding:2px 6px;margin-left:5px;letter-spacing:.02em;" title="Race Day Bet Shortlister value pick">VALUE +'+Math.round(_valRun.ev*100)+'% @ '+_valRun.price+'</span>':'';
           return'<div class="rc-runner-name-row">'
             +'<span class="rc-runner-name'+(isNR?' rc-runner-name-nr':'')+'">'+name+'</span>'
             +(_hg?'<span style="font-size:10px;font-weight:700;color:#f59e0b;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);border-radius:4px;padding:1px 5px;margin-left:3px;letter-spacing:.03em;">'+_hg+'</span>':'')
@@ -755,6 +789,7 @@ function rcSwRenderRunners(idx, course, el){
             +(!isNR?'<span onclick="rcQuickRate(event,\''+name.replace(/'/g,"\\'")+'\',\''+rpr+'\',\''+trainer.replace(/'/g,"\\'")+'\',\''+String(r.age||'')+'\')" class="rc-mr-chip'+((_qr2)?' rc-mr-chip-set':'')+'" title="Log My Rating">MR '+(_qr2?_qr2.mr:'—')+'</span>':'')
             +(_badge?'<span class="rc-wl-pill">'+_pm.svg+'</span>':'')
             +_betChip
+            +_valBadge
             +(draw?'<span class="rc-runner-age">'+draw+'</span>':'')
           +'</div>'
           +(form

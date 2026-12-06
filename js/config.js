@@ -18,6 +18,14 @@ const SUPA_URL = 'https://stsmantobrvejfykstrl.supabase.co';
 const SUPA_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN0c21hbnRvYnJ2ZWpmeWtzdHJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyODg0MDAsImV4cCI6MjA5Mzg2NDQwMH0.mNxwB3lIBpTUNBXWIFJ6ODzrMFG4onvU4WIYsduo83E';
 let SUPA_USER_ID = 'racing-puzzle-default'; // update when auth is added
 
+// Accounts allowed to see the Race Day Bet Shortlister model's data (the
+// Model settings tab, and value-runner badges on racecards) — this project
+// has other users, and the shortlister schema/its data are private to these.
+const MODEL_OWNER_IDS = [
+  '2f0b52af-4219-4508-b10d-f4ecf91b558c', // dan.hill7@hotmail.com
+  '0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f', // theracingpuzzle@gmail.com
+];
+
 // ─── SWIPE CARDS ───
 const CARDS = [
   {id:'today',    lbl:'Today',    col:'#ef4444'},

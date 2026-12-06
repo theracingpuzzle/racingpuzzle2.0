@@ -1436,7 +1436,16 @@ function saveWLReview(profileId,horse,course){
   };
 
   if(!D.reviews)D.reviews=[];
-  D.reviews.push(review);
+  // One review per profile+date — always update any existing one in place,
+  // never add a second row alongside it (whatever path called this).
+  const _existingIdx=D.reviews.findIndex(function(r){return r.profileId===profileId&&r.date===date;});
+  if(_existingIdx>-1){
+    review.id=D.reviews[_existingIdx].id;
+    review.createdAt=D.reviews[_existingIdx].createdAt;
+    D.reviews[_existingIdx]=review;
+  } else {
+    D.reviews.push(review);
+  }
 
   // Apply MR adjustment and log to mrHistory
   if(mrAdj){
@@ -1469,7 +1478,12 @@ function saveWLReview(profileId,horse,course){
   save();
   document.getElementById('wl-review-modal').remove();
   if(typeof checkWatchlistRunners==='function'){
-    const _rr=(typeof _mergeRacecardsAndResults==='function'?_mergeRacecardsAndResults():null)
+    // Prefer the exact race data this list last rendered from — more
+    // reliable than re-deriving it from caches that may have gone stale or
+    // failed to populate (leaving the "Review"/"Logged" button never
+    // refreshing, even though the save itself succeeded).
+    const _rr=window._lastCheckedRaces
+      ||(typeof _mergeRacecardsAndResults==='function'?_mergeRacecardsAndResults():null)
       ||(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))
       ||window._cachedRaces||[];
     if(_rr.length)checkWatchlistRunners(_rr);

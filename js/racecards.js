@@ -746,7 +746,7 @@ function rcSwRenderRunners(idx, course, el){
     const pid='sw-profile-'+course.replace(/\W/g,'_')+'-'+i;
     const _profileStrip=(!isNR&&!_bh&&_pm2)?'border-left:3px solid '+_pm2.col+';padding-left:11px;':'';
     const _dpId='rc-dp-'+course.replace(/\W/g,'_')+'-'+i;
-    return'<div class="rc-runner'+(isNR?' rc-runner-nr':_bh?(_bh.includes('96,165')?' rc-runner-bet-real':' rc-runner-bet-virt'):'')+'" style="'+_profileStrip+'cursor:pointer;" onclick="rcToggleDetail(\''+_dpId+'\',this)">'
+    return'<div class="rc-runner'+(isNR?' rc-runner-nr':_bh?(_bh.includes('96,165')?' rc-runner-bet-real':' rc-runner-bet-virt'):'')+'" data-horse="'+name.replace(/"/g,'&quot;').toLowerCase()+'" style="'+_profileStrip+'cursor:pointer;" onclick="rcToggleDetail(\''+_dpId+'\',this)">'
       +(isNR
         ?'<div class="rc-cloth"><span class="rc-nr-chip">NR</span></div>'
         :'<div class="rc-cloth"><span>'+no+'</span></div>'
@@ -838,6 +838,122 @@ function rcSwRenderRunners(idx, course, el){
     +'</div>';
   }
   el.innerHTML=html;
+  if(typeof MODEL_OWNER_IDS!=='undefined'&&MODEL_OWNER_IDS.includes(SUPA_USER_ID)){
+    rcSwEnhanceWithAnalysis(course,race,el);
+  }
+}
+
+// ─── Blend in the Shortlister's full race analysis (Dan-only) ─────────────────
+// Lazy per-race fetch, triggered when a race is expanded (rcSwRenderRunners
+// already only runs for the race currently open). Adds a model-vs-market
+// chart above the runner list and a model%/market%/EV/live-price strip under
+// each matched runner — on top of the lighter "VALUE" badge already shown
+// from the day-level value-runner fetch (rcSwLoadValueRunners).
+async function rcSwEnhanceWithAnalysis(course,race,el){
+  try{
+    const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
+    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-race-analysis',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:race.off_dt||null})});
+    const data=await resp.json().catch(function(){return{matched:false};});
+    if(!data||!data.matched||!data.runners||!data.runners.length)return;
+    rcSwInjectAnalysis(el,data);
+  }catch(e){/* enhancement only — never blocks the plain racecard */}
+}
+
+function _rcEvColor(ev){return ev>=0?'var(--grn)':'var(--red)';}
+
+function rcSwAnalysisChart(runners){
+  const W=400,Hh=220,pad={l:34,r:10,t:10,b:28};
+  const mx=Math.max(.2,...runners.map(function(r){return Math.max(r.model_chance||0,r.market_chance||0);}))*1.08;
+  const X=function(v){return pad.l+v/mx*(W-pad.l-pad.r);};
+  const Y=function(v){return Hh-pad.b-v/mx*(Hh-pad.t-pad.b);};
+  const step=mx>.6?.2:mx>.3?.1:.05;
+  let g='';
+  for(let v=0;v<=mx+1e-9;v+=step){
+    g+='<line x1="'+X(0)+'" x2="'+X(mx)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--bdr)"/>'
+      +'<text x="'+(pad.l-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="9" fill="var(--mut)">'+Math.round(v*100)+'%</text>'
+      +'<text x="'+X(v)+'" y="'+(Hh-pad.b+16)+'" text-anchor="middle" font-size="9" fill="var(--mut)">'+Math.round(v*100)+'%</text>';
+  }
+  g+='<polygon points="'+X(0)+','+Y(0)+' '+X(mx)+','+Y(mx)+' '+X(0)+','+Y(mx)+'" fill="var(--pur)" opacity=".08"/>'
+    +'<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+X(mx)+'" y2="'+Y(mx)+'" stroke="var(--mut)" stroke-dasharray="4 4"/>'
+    +'<text x="'+(X(mx)-4)+'" y="'+(Hh-6)+'" text-anchor="end" font-size="9" fill="var(--mut)">market chance →</text>';
+  runners.forEach(function(r){
+    if(r.model_chance==null||r.market_chance==null)return;
+    const val=!!r.value_flag;
+    g+='<g><title>'+_rcEsc(r.horse)+': model '+Math.round(r.model_chance*100)+'%, market '+Math.round(r.market_chance*100)+'%</title>'
+      +'<circle cx="'+X(r.market_chance)+'" cy="'+Y(r.model_chance)+'" r="11" fill="'+(val?'var(--pur)':'var(--sur)')+'" stroke="'+(val?'var(--pur)':'var(--bdr)')+'" stroke-width="2"/>'
+      +'<text x="'+X(r.market_chance)+'" y="'+(Y(r.model_chance)+3.5)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+(val?'#fff':'var(--txt)')+'">'+r.cloth+'</text>'
+      +'</g>';
+  });
+  return '<div style="background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:8px 6px 4px;margin-bottom:10px;">'
+    +'<svg viewBox="0 0 '+W+' '+Hh+'" width="100%" height="200" role="img" aria-label="Model versus market chance">'+g+'</svg>'
+    +'<div style="font-size:10px;color:var(--mut);text-align:center;padding:2px 0 4px;">Shaded corner = model rates it higher than the market (value). Filled dots are value runners.</div>'
+    +'</div>';
+}
+
+function _rcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';';});}
+
+function rcSwInjectAnalysis(el,data){
+  const chartHtml=rcSwAnalysisChart(data.runners);
+  const firstChild=el.firstChild;
+  const chartWrap=document.createElement('div');
+  chartWrap.innerHTML=chartHtml;
+  el.insertBefore(chartWrap.firstChild,firstChild);
+
+  const byName={};
+  data.runners.forEach(function(r){byName[(r.horse||'').trim().toLowerCase()]=r;});
+  el.querySelectorAll('.rc-runner[data-horse]').forEach(function(rowEl){
+    const r=byName[rowEl.getAttribute('data-horse')];
+    if(!r||r.model_chance==null)return;
+    const body=rowEl.querySelector('.rc-runner-body');
+    if(!body)return;
+    const strip=document.createElement('div');
+    strip.className='rc-sl-strip';
+    strip.dataset.raceId=data.race_id;
+    strip.dataset.cloth=r.cloth;
+    strip.dataset.modelChance=r.model_chance;
+    strip.style.cssText='display:flex;align-items:center;gap:8px;margin-top:5px;padding:5px 8px;background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.18);border-radius:6px;font-size:11px;flex-wrap:wrap;';
+    strip.innerHTML=
+      '<span style="color:var(--mut);">Model <b style="color:var(--txt);">'+Math.round(r.model_chance*100)+'%</b></span>'
+      +'<span style="color:var(--mut);">Market <b style="color:var(--txt);">'+Math.round((r.market_chance||0)*100)+'%</b></span>'
+      +(r.ev!=null?'<span class="rc-sl-ev" style="font-weight:800;color:'+_rcEvColor(r.ev)+';">'+(r.ev>=0?'+':'')+Math.round(r.ev*100)+'% EV</span>':'')
+      +'<input class="rc-sl-price" value="'+_rcEsc(r.live_price||'')+'" placeholder="'+_rcEsc(r.forecast_price||'price')+'" title="Your price (fraction like 9/2, or evens)" style="margin-left:auto;width:60px;padding:3px 6px;border-radius:5px;border:1px solid var(--bdr);background:var(--sur2);color:var(--txt);font-size:11px;text-align:center;">'
+      +'<span class="rc-sl-status" style="font-size:10px;color:var(--mut);"></span>';
+    body.appendChild(strip);
+  });
+
+  // One delegated listener per enhanced race, not one per input.
+  el.addEventListener('change',function(ev){
+    const inp=ev.target.closest('.rc-sl-price');
+    if(!inp)return;
+    const strip=inp.closest('.rc-sl-strip');
+    rcSwSaveLivePrice(strip,inp.value.trim());
+  });
+}
+
+async function rcSwSaveLivePrice(strip,price){
+  const statusEl=strip.querySelector('.rc-sl-status');
+  const evEl=strip.querySelector('.rc-sl-ev');
+  if(statusEl)statusEl.textContent='Saving…';
+  try{
+    const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
+    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-save-live-price',{method:'POST',headers:hdrs,
+      body:JSON.stringify({race_id:strip.dataset.raceId,cloth:parseInt(strip.dataset.cloth,10),price:price})});
+    const data=await resp.json().catch(function(){return{};});
+    if(!resp.ok||data.error){if(statusEl)statusEl.textContent=data.error||'Save failed';return;}
+    if(statusEl)statusEl.textContent='Saved';
+    setTimeout(function(){if(statusEl)statusEl.textContent='';},1500);
+    // Recompute EV client-side from the precise model chance (not the rounded
+    // percentage shown), using the newly-saved decimal price, so the figure
+    // updates instantly without a full re-fetch.
+    const modelChance=parseFloat(strip.dataset.modelChance);
+    if(evEl&&!isNaN(modelChance)&&data.live_price_dec){
+      const ev=modelChance*data.live_price_dec-1;
+      evEl.style.color=_rcEvColor(ev);
+      evEl.textContent=(ev>=0?'+':'')+Math.round(ev*100)+'% EV';
+    }
+  }catch(e){
+    if(statusEl)statusEl.textContent='Save failed';
+  }
 }
 
 // ── Overlay flow: Racecard R/V → Checklist overlay → Log Bet overlay → back to Racecards ──

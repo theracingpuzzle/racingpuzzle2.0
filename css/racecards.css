@@ -86,8 +86,9 @@
 /* Watchlist reason pill */
 .rc-wl-pill { font-size:12px; }
 
-/* Runner action column */
-.rc-runner-actions { display:flex; flex-direction:row; align-items:center; justify-content:flex-end; flex-wrap:nowrap; gap:5px; flex-shrink:0; }
+/* Runner action column — icon row, with the live-price input stacked below it */
+.rc-runner-actions { display:flex; flex-direction:column; align-items:flex-end; justify-content:center; gap:6px; flex-shrink:0; }
+.rc-runner-actions-icons { display:flex; flex-direction:row; align-items:center; justify-content:flex-end; flex-wrap:nowrap; gap:5px; }
 
 /* Unified action icon buttons */
 .rc-act-btn { width:30px; height:30px; padding:0; border-radius:7px; border:1px solid; background:transparent; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:all .12s; flex-shrink:0; -webkit-tap-highlight-color:transparent; }

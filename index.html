@@ -18,7 +18,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <link rel="stylesheet" href="css/app.css?v=1783632393">
 
-<link rel="stylesheet" href="css/racecards.css?v=1783632393">
+<link rel="stylesheet" href="css/racecards.css?v=1796593039">
 <link rel="stylesheet" href="css/today.css?v=1783632393">
 <link rel="stylesheet" href="css/watchlist.css?v=1783632393">
 </head>
@@ -442,8 +442,8 @@
             <div class="blk">
               <div class="bttl">All Bets</div>
               <div class="row-g7" style="margin-bottom:10px;">
-                <input type="text" id="hfs" class="inp-flex" oninput="renderHist()" placeholder="Search horse or track…">
-                <select id="hfr" onchange="renderHist()" class="inp-110"><option value="">All results</option><option value="pending">Pending</option><option value="win">Win</option><option value="place">Place</option><option value="loss">Loss</option><option value="nr">NR</option><option value="needs-review">Needs Review</option></select>
+                <input type="text" id="hfs" class="inp-flex" oninput="_histVisible=20;renderHist()" placeholder="Search horse or track…">
+                <select id="hfr" onchange="_histVisible=20;renderHist()" class="inp-110"><option value="">All results</option><option value="pending">Pending</option><option value="win">Win</option><option value="place">Place</option><option value="loss">Loss</option><option value="nr">NR</option><option value="needs-review">Needs Review</option></select>
                 <button class="btn bout bsm" onclick="clrHF()">Clear</button>
                 <span style="font-family:var(--font);font-size:10px;color:var(--mut);align-self:center;" id="hcnt"></span>
               </div>
@@ -458,8 +458,8 @@
             <div class="blk">
               <div class="bttl">All Virtual Bets</div>
               <div class="row-g7" style="margin-bottom:10px;">
-                <input type="text" id="hvfs" oninput="renderVirtHist()" placeholder="Search horse or track…" style="flex:1;min-width:140px;font-size:13px;">
-                <select id="hvfr" onchange="renderVirtHist()" class="inp-110"><option value="">All results</option><option value="pending">Pending</option><option value="win">Win</option><option value="place">Place</option><option value="loss">Loss</option><option value="nr">NR</option></select>
+                <input type="text" id="hvfs" oninput="_vHistVisible=20;renderVirtHist()" placeholder="Search horse or track…" style="flex:1;min-width:140px;font-size:13px;">
+                <select id="hvfr" onchange="_vHistVisible=20;renderVirtHist()" class="inp-110"><option value="">All results</option><option value="pending">Pending</option><option value="win">Win</option><option value="place">Place</option><option value="loss">Loss</option><option value="nr">NR</option></select>
                 <button class="btn bout bsm" onclick="clrVHF()">Clear</button>
                 <span style="font-family:monospace;font-size:10px;color:var(--mut);align-self:center;" id="hvcnt"></span>
               </div>
@@ -1291,13 +1291,13 @@
 <script src="js/supabase.js?v=1783632393"></script>
 <script src="js/auth.js?v=1783632393"></script>
 <script src="js/racing-api.js?v=1783632393"></script>
-<script src="js/racecards.js?v=1796567668"></script>
+<script src="js/racecards.js?v=1796593039"></script>
 <script src="js/simulate.js?v=1783632393"></script>
 <script src="js/ui-shell.js?v=1783632393"></script>
-<script src="js/today.js?v=1796512242"></script>
-<script src="js/betting.js?v=1783632393"></script>
+<script src="js/today.js?v=1796682056"></script>
+<script src="js/betting.js?v=1796592806"></script>
 <script src="js/rules.js?v=1783632393"></script>
-<script src="js/dashboard.js?v=1783748221"></script>
+<script src="js/dashboard.js?v=1796575299"></script>
 <script src="js/virtual.js?v=1783632393"></script>
 <script src="js/watchlist.js?v=1796512242"></script>
 <script src="js/coach.js?v=1783632393"></script>

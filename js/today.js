@@ -2045,7 +2045,7 @@ function renderOutstanding(){
       const os=b.oddsDisplay||(b.odds||'—');
       return'<div class="mb pending" onclick="'+fn+'(\''+b.id+'\')" style="cursor:pointer;border-left-color:'+(isV?'var(--ora)':'var(--blu)')+';">'
         +'<div class="mbl"><div class="mh">'+b.horse+(isV?' <span class="t-virt-lbl">VIRT</span>':'')+'</div>'
-        +'<div class="mm">'+b.date+' · '+(b.track||'—')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+fp(b.stake)+'</div></div>'
+        +'<div class="mm">'+fdate(b.date)+' · '+(b.track||'—')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+fp(b.stake)+'</div></div>'
         +'<div class="mbr"><span class="bdg bdg-settle">settle</span></div></div>';
     }).join('');
   }
@@ -2387,6 +2387,7 @@ function _mergeRacecardsAndResults(){
 
 async function initTrackPulse(){
   await fetchTodayResults();
+  window._tpLastRefreshAt=Date.now();
   renderTrackPulse();
 
   // Pass merged racecard+results data to watchlist checker so it sees
@@ -2416,24 +2417,48 @@ async function initTrackPulse(){
 
   // Refresh every 10 minutes — bust caches so results are genuinely fresh
   if(window._tpRefreshTimer)clearInterval(window._tpRefreshTimer);
-  window._tpRefreshTimer=setInterval(async function(){
-    window._todayResultsCache=null;
-    if(typeof rcSwResultsData!=='undefined')rcSwResultsData=[];
-    try{ window._todayMeetingsCache=await callRacingAPI('racecards/free',{}); }catch(e){}
-    await fetchTodayResults();
-    renderTrackPulse();
-    if(typeof checkWatchlistRunners==='function'){
-      const merged=_mergeRacecardsAndResults();
-      if(merged.length)checkWatchlistRunners(merged);
-    }
-    if(typeof lgSyncResults==='function'&&window._todayResultsCache&&window._todayResultsCache.length){
-      lgSyncResults(window._todayResultsCache);
-    }
-    if(window._todayResultsCache&&window._todayResultsCache.length){
-      syncBetResults(window._todayResultsCache);
-    }
-  },10*60*1000);
+  window._tpRefreshTimer=setInterval(_tpRefreshResults,10*60*1000);
 }
+
+// Shared by the 10-minute timer above and the visibilitychange listener below.
+// Pulled out so returning to a backgrounded tab/PWA can force the same fresh
+// refetch without waiting on the interval, which mobile browsers routinely
+// suspend while the app isn't in the foreground — see the visibilitychange
+// listener's comment for why that matters here.
+async function _tpRefreshResults(){
+  window._todayResultsCache=null;
+  if(typeof rcSwResultsData!=='undefined')rcSwResultsData=[];
+  try{ window._todayMeetingsCache=await callRacingAPI('racecards/free',{}); }catch(e){}
+  await fetchTodayResults();
+  renderTrackPulse();
+  if(typeof checkWatchlistRunners==='function'){
+    const merged=_mergeRacecardsAndResults();
+    if(merged.length)checkWatchlistRunners(merged);
+  }
+  if(typeof lgSyncResults==='function'&&window._todayResultsCache&&window._todayResultsCache.length){
+    lgSyncResults(window._todayResultsCache);
+  }
+  if(window._todayResultsCache&&window._todayResultsCache.length){
+    syncBetResults(window._todayResultsCache);
+  }
+  window._tpLastRefreshAt=Date.now();
+}
+
+// A watched horse's race can finish while the app is backgrounded/suspended —
+// common on mobile, where the OS throttles or kills the 10-minute setInterval
+// above once the tab/PWA isn't foregrounded. Without this, reopening the app
+// just re-renders Today from whatever stale _todayResultsCache it already had
+// (possibly from before the race), so the "Running Today" list never shows
+// the finish and the Review button never gets its prefilled position/SP.
+// Force a fresh pull whenever the app comes back to the foreground, throttled
+// so rapid tab-switching doesn't hammer the API.
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState!=='visible')return;
+  if(typeof initTrackPulse!=='function')return;
+  const last=window._tpLastRefreshAt||0;
+  if(Date.now()-last<60000)return; // already fresh within the last minute
+  _tpRefreshResults();
+});
 
 // ── Auto-settle personal bets from race results ───────────────────────────────
 function syncBetResults(results){

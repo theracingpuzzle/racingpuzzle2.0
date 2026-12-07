@@ -804,10 +804,12 @@ function rcSwRenderRunners(idx, course, el){
         +(trainer?'<div class="rc-runner-detail-row"><span class="rc-detail-lbl">Trainer</span><span class="rc-runner-jt">'+trainer+(r.trainer_rtf?'<span style="margin-left:5px;font-size:10px;color:var(--mut);">'+r.trainer_rtf+'</span>':'')+'</span></div>':'')
       +'</div>'
       +'<div class="rc-runner-actions">'
-        +(isNR?''
-          :'<button onclick="event.stopPropagation();rcRunnerBet('+_rdi+')" class="rc-act-btn rc-bet-btn" title="Log a bet"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg></button>')
-        +(!isNR&&typeof _lgMyLeagues!=='undefined'&&_lgMyLeagues.length?'<button onclick="event.stopPropagation();lgPickFromRacecard(\''+name.replace(/'/g,"\\'")+'\',\''+course+'\',\''+time+'\',\''+(r.sp||r.price||r.odds||'')+'\')" title="Pick for League" class="rc-act-btn" style="border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.08);color:#10b981;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></button>':'')
-        +(_pr2&&!isNR?'<button onclick="rcToggleProfile(\''+pid+'\',this)" class="rc-profile-tog" style="border-color:'+_pm2.col+';color:'+_pm2.col+';">\u25bc</button>':'')
+        +'<div class="rc-runner-actions-icons">'
+          +(isNR?''
+            :'<button onclick="event.stopPropagation();rcRunnerBet('+_rdi+')" class="rc-act-btn rc-bet-btn" title="Log a bet"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg></button>')
+          +(!isNR&&typeof _lgMyLeagues!=='undefined'&&_lgMyLeagues.length?'<button onclick="event.stopPropagation();lgPickFromRacecard(\''+name.replace(/'/g,"\\'")+'\',\''+course+'\',\''+time+'\',\''+(r.sp||r.price||r.odds||'')+'\')" title="Pick for League" class="rc-act-btn" style="border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.08);color:#10b981;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg></button>':'')
+          +(_pr2&&!isNR?'<button onclick="rcToggleProfile(\''+pid+'\',this)" class="rc-profile-tog" style="border-color:'+_pm2.col+';color:'+_pm2.col+';">\u25bc</button>':'')
+        +'</div>'
       +'</div>'
     +'</div>'
     +(function(){
@@ -1028,19 +1030,35 @@ function rcSwInjectAnalysis(el,data){
       '<span class="rc-sl-model" style="color:var(--mut);">Model <b style="color:var(--txt);">'+Math.round((modelPct||0)*100)+'%</b></span>'
       +'<span class="rc-sl-market" style="color:var(--mut);">Market <b style="color:var(--txt);">'+Math.round((marketPct||0)*100)+'%</b></span>'
       +(evVal!=null?'<span class="rc-sl-ev" style="font-weight:800;color:'+_rcEvColor3(evVal)+';">'+(evVal>=0?'+':'')+Math.round(evVal*100)+'% EV</span>':'')
-      +'<span class="rc-sl-drift">'+_rcDriftBadge(r.live_price_dec,r.forecast_price_dec)+'</span>'
-      +'<input class="rc-sl-price" value="'+_rcEsc(r.live_price||'')+'" placeholder="'+_rcEsc(r.forecast_price||'price')+'" title="Your price (fraction like 9/2, or evens) — forecast was '+_rcEsc(r.forecast_price||'')+'" style="margin-left:auto;width:60px;padding:3px 6px;border-radius:5px;border:1px solid var(--bdr);background:var(--sur2);color:var(--txt);font-size:11px;text-align:center;">'
+      +'<span class="rc-sl-drift" style="margin-left:auto;">'+_rcDriftBadge(r.live_price_dec,r.forecast_price_dec)+'</span>'
       +'<span class="rc-sl-status" style="font-size:10px;color:var(--mut);"></span>'
       +'<div class="rc-sl-detail" style="display:none;width:100%;margin-top:2px;padding-top:4px;border-top:1px solid rgba(124,58,237,.18);color:var(--mut);">'+_rcSlDetailText(r.model_only,r.fair_price_dec)+'</div>';
     body.appendChild(strip);
+
+    // Live-price input lives under the bet-log/league icons instead of inside
+    // the purple strip — carries its own race-id/cloth since it's no longer a
+    // descendant of .rc-sl-strip (see the delegated 'change' listener below).
+    const actions=rowEl.querySelector('.rc-runner-actions');
+    if(actions){
+      const priceInp=document.createElement('input');
+      priceInp.className='rc-sl-price';
+      priceInp.dataset.raceId=data.race_id;
+      priceInp.dataset.cloth=r.cloth;
+      priceInp.value=r.live_price||'';
+      priceInp.placeholder=r.forecast_price||'price';
+      priceInp.title='Your price (fraction like 9/2, or evens) — forecast was '+(r.forecast_price||'');
+      priceInp.style.cssText='width:76px;padding:6px 7px;border-radius:5px;border:1px solid var(--bdr);background:var(--sur2);color:var(--txt);font-size:14px;text-align:center;';
+      actions.appendChild(priceInp);
+    }
   });
 
   // One delegated listener per enhanced race, not one per input.
   el.addEventListener('change',function(ev){
     const inp=ev.target.closest('.rc-sl-price');
     if(!inp)return;
-    const strip=inp.closest('.rc-sl-strip');
-    rcSwSaveLivePrice(strip,inp.value.trim());
+    const row=inp.closest('.rc-runner');
+    const strip=row?row.querySelector('.rc-sl-strip'):null;
+    rcSwSaveLivePrice(inp,strip,inp.value.trim());
   });
   // Tap/click the strip (not the price input) to show the form-only/fair-
   // price detail. stopPropagation so it doesn't also toggle the runner row's
@@ -1054,13 +1072,13 @@ function rcSwInjectAnalysis(el,data){
   });
 }
 
-async function rcSwSaveLivePrice(strip,price){
-  const statusEl=strip.querySelector('.rc-sl-status');
+async function rcSwSaveLivePrice(inp,strip,price){
+  const statusEl=strip?strip.querySelector('.rc-sl-status'):null;
   if(statusEl)statusEl.textContent='Saving…';
   try{
     const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
     const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-save-live-price',{method:'POST',headers:hdrs,
-      body:JSON.stringify({race_id:strip.dataset.raceId,cloth:parseInt(strip.dataset.cloth,10),price:price})});
+      body:JSON.stringify({race_id:inp.dataset.raceId,cloth:parseInt(inp.dataset.cloth,10),price:price})});
     const data=await resp.json().catch(function(){return{};});
     if(!resp.ok||data.error){if(statusEl)statusEl.textContent=data.error||'Save failed';return;}
     if(statusEl)statusEl.textContent='Saved';
@@ -1068,7 +1086,7 @@ async function rcSwSaveLivePrice(strip,price){
     // The market is renormalised across the whole field on every price move,
     // so every runner's Model%/Market%/EV in this race can change, not just
     // the one just edited — refetch the lot rather than patching just this one.
-    await rcSwRefreshRaceChances(strip.dataset.raceId);
+    await rcSwRefreshRaceChances(inp.dataset.raceId);
     // Lets the Model tab's "Ones to note" list (a different part of the app)
     // know its data may now be stale, without coupling the two files together.
     window.dispatchEvent(new CustomEvent('shortlister:live-price-saved'));

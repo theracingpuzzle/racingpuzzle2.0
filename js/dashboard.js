@@ -99,6 +99,8 @@ function setStatsHistView(view){ _statsHistView='stats'; renderStats(); }
 
 // ─── HISTORY ───
 let histMode='real';
+let _histVisible=20;
+let _vHistVisible=20;
 function setHistMode(m){
   histMode=m;
   document.getElementById('hist-real-section').style.display=m==='real'?'block':'none';
@@ -152,9 +154,10 @@ function renderVirtHist(){
     return;
   }
   var bg={win:'bw1',place:'bp1',loss:'bl1',pending:'bpend',void:'bnr',nr:'bnr'};
+  var visible=filtered.slice(0,_vHistVisible);
   var html='';
-  for(var li=0;li<filtered.length;li++){
-    var b=filtered[li];
+  for(var li=0;li<visible.length;li++){
+    var b=visible[li];
     var p2=(b.result&&b.result!=='pending'&&b.result!=='nr')?(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0):null;
     var os=b.oddsDisplay||(b.odds||'—');
     html+='<div class="mb '+(b.result||'pending')+'" data-id="'+b.id+'" data-virt="1" style="cursor:pointer;border-left-color:#fb923c;">'
@@ -164,11 +167,11 @@ function renderVirtHist(){
       +'<div class="mbr"><span class="bdg '+(bg[b.result]||'bpend')+'">'+(b.result||'pend')+'</span>'
       +'<div class="mp '+(p2===null?'':p2>=0?'pos':'neg')+'" style="margin-top:3px;">'+(p2===null?'—':fmt(p2))+'</div></div></div>';
   }
+  if(filtered.length>_vHistVisible)html+='<button class="btn bout bsm" onclick="_vHistVisible+=20;renderVirtHist()" style="width:100%;margin-top:10px;">Show more ('+(filtered.length-_vHistVisible)+' older)</button>';
   listEl.innerHTML=html;
   listEl.querySelectorAll('[data-id]').forEach(function(el){el.addEventListener('click',function(){openVEM(el.getAttribute('data-id'));});});
 }
-function clrVHF(){var f=document.getElementById('hvfs');var r=document.getElementById('hvfr');if(f)f.value='';if(r)r.value='';renderVirtHist();}
-function clrVHF(){const f=document.getElementById('hvfs');const r=document.getElementById('hvfr');if(f)f.value='';if(r)r.value='';renderVirtHist();}
+function clrVHF(){const f=document.getElementById('hvfs');const r=document.getElementById('hvfr');if(f)f.value='';if(r)r.value='';_vHistVisible=20;renderVirtHist();}
 function renderHist(){
   // Pending section — action required
   const pendingEl=document.getElementById('hist-pending');
@@ -190,9 +193,10 @@ function renderHist(){
   if(rf==='needs-review')bets=bets.filter(b=>b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr'&&!b.postNotes);
   else if(rf)bets=bets.filter(b=>b.result===rf);
   if(sf)bets=bets.filter(b=>(b.horse||'').toLowerCase().includes(sf)||(b.track||'').toLowerCase().includes(sf));
-  const cnt=document.getElementById('hcnt');if(cnt)cnt.textContent=bets.length+' bet'+(bets.length!==1?'s':'');
+  const total=bets.length;
+  const cnt=document.getElementById('hcnt');if(cnt)cnt.textContent=total+' bet'+(total!==1?'s':'');
   const listEl=document.getElementById('hist-list');if(!listEl)return;
-  if(!bets.length){
+  if(!total){
     const isFiltered=rf||sf;
 
     listEl.innerHTML=isFiltered
@@ -205,8 +209,9 @@ function renderHist(){
         +'</div>';
     return;
   }
+  const visible=bets.slice(0,_histVisible);
   const bg={win:'bw1',place:'bp1',loss:'bl1',pending:'bpend',void:'bnr',nr:'bnr'};
-  listEl.innerHTML=bets.map(b=>{
+  listEl.innerHTML=visible.map(b=>{
     const p2=pnl(b),os=b.oddsDisplay||(b.odds||'—');
     return'<div class="mb '+(b.result||'pending')+'" onclick="openEM(\''+b.id+'\')" style="cursor:pointer;">'
       +'<div class="mbl">'
@@ -218,9 +223,9 @@ function renderHist(){
         +'<span class="bdg '+(bg[b.result]||'bpend')+'">'+(b.result||'pend')+'</span>'
         +'<div class="mp '+(p2===null?'':p2>=0?'pos':'neg')+'" style="margin-top:3px;">'+(p2===null?'—':fmt(p2))+'</div>'
       +'</div></div>';
-  }).join('');
+  }).join('')+(total>_histVisible?'<button class="btn bout bsm" onclick="_histVisible+=20;renderHist()" style="width:100%;margin-top:10px;">Show more ('+(total-_histVisible)+' older)</button>':'');
 }
-function clrHF(){const hfr=document.getElementById('hfr');const hfs=document.getElementById('hfs');if(hfr)hfr.value='';if(hfs)hfs.value='';renderHist();}
+function clrHF(){const hfr=document.getElementById('hfr');const hfs=document.getElementById('hfs');if(hfr)hfr.value='';if(hfs)hfs.value='';_histVisible=20;renderHist();}
 
 // ─── STATS ───
 let _statsCache = null; // { key, html }

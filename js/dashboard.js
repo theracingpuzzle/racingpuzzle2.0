@@ -1344,6 +1344,11 @@ function _mdlBetExplanationHtml(b,data){
   if(!data||!data.found)return'No explanation data found for this bet.';
   const pct=function(v){return v==null?'—':Math.round(v*100)+'%';};
   const evPct=b.ev!=null?Math.round(b.ev*100):null;
+  // Fair price = what the price would need to be for the model's own chance
+  // to break even (1/chance) — the actual yardstick for "was this worth
+  // backing": if the price on offer is bigger than fair, there's value.
+  const fairDec=data.model_chance?1/data.model_chance:null;
+  const fairFrac=(fairDec!=null&&typeof _rcFrac==='function')?_rcFrac(fairDec):null;
   const ratingParts=[
     data.official_rating!=null?'OR '+data.official_rating:null,
     data.rpr_best!=null?'RPR '+data.rpr_best+' (best)':null,
@@ -1353,7 +1358,8 @@ function _mdlBetExplanationHtml(b,data){
     data.model_score!=null?'Model score '+data.model_score:null,
   ].filter(Boolean);
   return '<div>Model rated it a '+pct(data.model_chance)+' chance vs the market\'s '+pct(data.market_chance)
-    +' — backed at '+(b.oddsDisplay||b.odds||'—')+(evPct!=null?' for '+(evPct>=0?'+':'')+evPct+'% EV':'')+'.</div>'
+    +(fairFrac?' — fair price <strong>'+fairFrac+'</strong>, backed at '+(b.oddsDisplay||b.odds||'—'):' — backed at '+(b.oddsDisplay||b.odds||'—'))
+    +(evPct!=null?' for '+(evPct>=0?'+':'')+evPct+'% EV':'')+'.</div>'
     +(ratingParts.length?'<div style="margin-top:8px;color:var(--mut);font-size:12px;">'+ratingParts.join(' · ')+'</div>':'');
 }
 function closeEM(){

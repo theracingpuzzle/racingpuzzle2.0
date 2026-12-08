@@ -442,6 +442,13 @@ async function supaLoad(){
         checklistScore:b.checklist_score||0,checklistAnswers:b.checklist_answers||{},
         result:b.result,returns:b.returns||0,
         finishPosition:b.finish_position||null,
+        // Links a model-placed bet back to the shortlister schema's own
+        // ratings/chances — read-only, never written back by the app, so
+        // omitting them from _syncBets' upsert payload is safe (PostgREST's
+        // merge-duplicates upsert only touches columns actually submitted).
+        ev:b.ev!=null?Number(b.ev):null,
+        shortlisterRaceId:b.shortlister_race_id||null,
+        shortlisterCloth:b.shortlister_cloth!=null?Number(b.shortlister_cloth):null,
         createdAt:new Date(b.created_at).getTime()
       };});
     }

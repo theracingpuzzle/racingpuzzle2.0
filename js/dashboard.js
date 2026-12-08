@@ -1311,7 +1311,50 @@ function _openModal(b,type){
   document.getElementById('emret').value=b.returns||'';
   document.getElementById('emnotes').value=b.postNotes||'';
   const fpEl=document.getElementById('em-finish-pos');if(fpEl)fpEl.value=b.finishPosition||'';
+  _mdlShowBetExplanation(b,type);
   const scr=document.getElementById('emod');scr.style.display='block';scr.scrollTop=0;
+}
+
+// "Why The Model Picked This" — only for virtual bets the shortlister model
+// placed itself (source='Model'), linked back to its own ratings/chances via
+// shortlister_race_id/shortlister_cloth already stored on the bet row.
+async function _mdlShowBetExplanation(b,type){
+  const sec=document.getElementById('em-model-explain');
+  if(!sec)return;
+  const isModelBet=type==='virt'&&/model/i.test(b.source||'')&&b.shortlisterRaceId&&b.shortlisterCloth!=null;
+  if(!isModelBet){sec.style.display='none';return;}
+  sec.style.display='block';
+  const bodyEl=document.getElementById('em-model-explain-body');
+  if(bodyEl)bodyEl.textContent='Loading…';
+  try{
+    const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
+    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-bet-explanation',{method:'POST',headers:hdrs,
+      body:JSON.stringify({race_id:b.shortlisterRaceId,cloth:b.shortlisterCloth})});
+    const data=await resp.json().catch(function(){return{found:false};});
+    // The modal may have been closed/reopened on a different bet while this
+    // was in flight — bail if we're no longer looking at the same one.
+    if(document.getElementById('emid').value!==b.id)return;
+    if(bodyEl)bodyEl.innerHTML=_mdlBetExplanationHtml(b,data);
+  }catch(e){
+    if(bodyEl)bodyEl.textContent='Could not load — try again.';
+  }
+}
+
+function _mdlBetExplanationHtml(b,data){
+  if(!data||!data.found)return'No explanation data found for this bet.';
+  const pct=function(v){return v==null?'—':Math.round(v*100)+'%';};
+  const evPct=b.ev!=null?Math.round(b.ev*100):null;
+  const ratingParts=[
+    data.official_rating!=null?'OR '+data.official_rating:null,
+    data.rpr_best!=null?'RPR '+data.rpr_best+' (best)':null,
+    data.rpr_last!=null?'RPR '+data.rpr_last+' (last)':null,
+    data.topspeed!=null?'Topspeed '+data.topspeed:null,
+    data.spotlight_score!=null?'Spotlight '+data.spotlight_score:null,
+    data.model_score!=null?'Model score '+data.model_score:null,
+  ].filter(Boolean);
+  return '<div>Model rated it a '+pct(data.model_chance)+' chance vs the market\'s '+pct(data.market_chance)
+    +' — backed at '+(b.oddsDisplay||b.odds||'—')+(evPct!=null?' for '+(evPct>=0?'+':'')+evPct+'% EV':'')+'.</div>'
+    +(ratingParts.length?'<div style="margin-top:8px;color:var(--mut);font-size:12px;">'+ratingParts.join(' · ')+'</div>':'');
 }
 function closeEM(){
   document.getElementById('emod').style.display='none';

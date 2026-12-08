@@ -170,6 +170,38 @@ project.
 
 ---
 
+## shortlister-bet-explanation
+
+Powers "Why The Model Picked This" in the bet edit modal (`js/dashboard.js`
+`_openModal`/`_mdlShowBetExplanation`) — shown only for virtual bets with
+`source` matching `/model/i` (the shortlister places these as `'Model'`,
+capital M). Looks up the ratings/chances behind the pick (official rating,
+RPR best/last, topspeed, spotlight score, model score, model/market chance)
+from `shortlister.runners`, keyed by the `shortlister_race_id`/
+`shortlister_cloth` already stored on the `public.bets` row
+(`shortlister_bet_explanation(p_race_id, p_cloth)` RPC, migration
+`shortlister_bet_explanation_rpc`). The bet's own `ev` and odds are read
+straight off the bet row client-side — no need to recompute those.
+
+```bash
+supabase functions deploy shortlister-bet-explanation
+```
+
+Keeps default JWT verification — does its own owner-id check on top, same
+pattern as the rest of the shortlister functions.
+
+### How the client uses it
+
+`js/supabase.js`'s bet-load mapping now carries `ev`/`shortlisterRaceId`/
+`shortlisterCloth` through onto `D.vBank.bets` entries (read-only — omitting
+them from `_syncBets`'s upsert payload is safe, since PostgREST's
+merge-duplicates upsert only touches columns actually submitted). Opening a
+virtual bet with those fields set calls this function with
+`{race_id, cloth}` and renders the response as a short explanation sentence
+plus a line of the underlying ratings.
+
+---
+
 ## Adding more functions
 
 Create a new folder under `supabase/functions/<function-name>/` with an `index.ts`,

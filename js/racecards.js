@@ -137,21 +137,32 @@ async function rcSwLoadMeetings(){
   }
 }
 
-function rcSwRenderUI(){
-  const uiEl=document.getElementById('sw-rc-ui');
-  if(!uiEl)return;
-
-  const v=rcSwView;
-  const f=rcSwFilter;
+// Shared by the Races view (rcSwFilter/rcSwRenderUI) and the Results view
+// (rcSwResultsFilter/rcSwRenderResultsUI) — same pills, same icons, each
+// view just tracks its own active filter + re-render function.
+function _rcFilterPillsHtml(activeKey,varName,renderFn){
   const _svgTarget='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>';
   const _svgTrophy='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4a2 2 0 0 1-2-2V5h4"/><path d="M18 9h2a2 2 0 0 0 2-2V5h-4"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M6 9a6 6 0 0 0 12 0V3H6z"/></svg>';
   const _svgEye='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
   const filters=[
     {k:'all',  lbl:'All Races', icon:''},
-    {k:'bets', lbl:'My Bets',   icon:_svgTarget},
+    {k:'bets', lbl:'Bets',      icon:_svgTarget},
     {k:'league',lbl:'League',   icon:_svgTrophy},
     {k:'watchlist',lbl:'Watchlist',icon:_svgEye},
   ];
+  return '<div style="display:flex;gap:6px;padding:0 2px 10px;flex-wrap:wrap;">'
+    +filters.map(function(opt){
+      const on=activeKey===opt.k;
+      return'<button onclick="'+varName+'=\''+opt.k+'\';'+renderFn+'();" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:4px 11px;border-radius:20px;border:1px solid '+(on?'var(--blu)':'var(--bdr)')+';background:'+(on?'var(--blu)':'transparent')+';color:'+(on?'#fff':'var(--mut)')+';cursor:pointer;white-space:nowrap;">'+(opt.icon?opt.icon+' ':'')+opt.lbl+'</button>';
+    }).join('')
+    +'</div>';
+}
+
+function rcSwRenderUI(){
+  const uiEl=document.getElementById('sw-rc-ui');
+  if(!uiEl)return;
+
+  const v=rcSwView;
   let html='<div style="display:flex;gap:6px;align-items:center;width:100%;margin-bottom:2px;">'
     +'<div class="rc-view-tog" style="flex:1;">'
       +'<button class="rc-view-btn '+(v==='time'?'on':'off')+'" onclick="rcSwView=\'time\';rcSwRenderUI();">Time</button>'
@@ -160,12 +171,7 @@ function rcSwRenderUI(){
     +'<div class="rc-view-tog">'
     +'</div>'
   +'</div>'
-    +'<div style="display:flex;gap:6px;padding:0 2px 10px;flex-wrap:wrap;">'
-    +filters.map(function(opt){
-      const on=f===opt.k;
-      return'<button onclick="rcSwFilter=\''+opt.k+'\';rcSwRenderUI();" style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:4px 11px;border-radius:20px;border:1px solid '+(on?'var(--blu)':'var(--bdr)')+';background:'+(on?'var(--blu)':'transparent')+';color:'+(on?'#fff':'var(--mut)')+';cursor:pointer;white-space:nowrap;">'+(opt.icon?opt.icon+' ':'')+opt.lbl+'</button>';
-    }).join('')
-    +'</div>';
+    +_rcFilterPillsHtml(rcSwFilter,'rcSwFilter','rcSwRenderUI');
 
   uiEl.innerHTML=html;
 
@@ -176,15 +182,16 @@ function rcSwRenderUI(){
   else           rcSwRenderCourse(listEl);
 }
 
-function _rcFilterHorseNames(){
-  if(rcSwFilter==='all') return null; // null = no filter
+function _rcFilterHorseNames(filterKey){
+  if(filterKey==null)filterKey=rcSwFilter;
+  if(filterKey==='all') return null; // null = no filter
   const norm=function(s){return(s||'').toLowerCase().trim();};
   const today=td();
-  if(rcSwFilter==='bets'){
+  if(filterKey==='bets'){
     // Local bets use b.date (not b.bet_date)
     return new Set((D.bets||[]).filter(function(b){return b.date===today;}).map(function(b){return norm(b.horse);}));
   }
-  if(rcSwFilter==='league'){
+  if(filterKey==='league'){
     // Picks live in _lgMyPicks {leagueId: pick[]} in leagues.js, each pick has pick_date + horse
     const picks=[];
     if(typeof _lgMyPicks!=='undefined'){
@@ -194,14 +201,14 @@ function _rcFilterHorseNames(){
     }
     return new Set(picks.filter(Boolean));
   }
-  if(rcSwFilter==='watchlist'){
+  if(filterKey==='watchlist'){
     return new Set((D.watchlist||[]).map(function(e){return norm(e.horse);}));
   }
   return null;
 }
 
-function _rcRaceMatchesFilter(r){
-  const names=_rcFilterHorseNames();
+function _rcRaceMatchesFilter(r,filterKey){
+  const names=_rcFilterHorseNames(filterKey);
   if(!names) return true;
   const runners=r.runners||r.horses||[];
   return runners.some(function(h){
@@ -1462,7 +1469,7 @@ function _lboBackToChecklist(){
 }
 
 
-let rcSwResultsData = [], rcSwResultsView = 'time', rcSwResultsOpenCourse = '', rcSwResultsDesc = false;
+let rcSwResultsData = [], rcSwResultsView = 'time', rcSwResultsOpenCourse = '', rcSwResultsDesc = false, rcSwResultsFilter = 'all';
 const _rcResTimeOpen = {}; // tracks which time-view result races are expanded
 
 function rcSwToggleResTime(idx){
@@ -1526,7 +1533,8 @@ function rcSwRenderResultsUI(){
     + '<button class="rc-view-btn '+(!onT?'on':'off')+'" onclick="rcSwResultsView=\'course\';rcSwResultsOpenCourse=\'\';rcSwRenderResultsUI();">Course</button>'
     + '</div>'
     + '</div>'
-    + (onT?'<div style="margin-bottom:8px;"><button onclick="rcSwResultsDesc=!rcSwResultsDesc;rcSwRenderResultsUI();" style="background:none;border:1px solid var(--bdr);border-radius:8px;padding:5px 12px;font-size:11px;font-weight:700;color:var(--mut);cursor:pointer;white-space:nowrap;">'+(rcSwResultsDesc?'↓ Latest first':'↑ Earliest first')+'</button></div>':'');
+    + (onT?'<div style="margin-bottom:8px;"><button onclick="rcSwResultsDesc=!rcSwResultsDesc;rcSwRenderResultsUI();" style="background:none;border:1px solid var(--bdr);border-radius:8px;padding:5px 12px;font-size:11px;font-weight:700;color:var(--mut);cursor:pointer;white-space:nowrap;">'+(rcSwResultsDesc?'↓ Latest first':'↑ Earliest first')+'</button></div>':'')
+    + _rcFilterPillsHtml(rcSwResultsFilter,'rcSwResultsFilter','rcSwRenderResultsUI');
 
   const listEl = document.getElementById('sw-results-list');
   if(!listEl) return;
@@ -1634,10 +1642,15 @@ function rcSwRaceCard(race, course){
 
 function rcSwRenderResultsTime(listEl){
   // Sort chronologically — ascending by default (earliest first), toggle for latest first
-  const all = rcSwResultsData.slice().sort(function(a,b){
+  const all = rcSwResultsData.filter(function(r){return _rcRaceMatchesFilter(r,rcSwResultsFilter);}).sort(function(a,b){
     const ta=a.off_time||a.off||a.time||'', tb=b.off_time||b.off||b.time||'';
     return rcSwResultsDesc ? cmpTime(tb,ta) : cmpTime(ta,tb);
   });
+
+  if(!all.length){
+    listEl.innerHTML='<div class="rc-empty">No results match this filter.</div>';
+    return;
+  }
 
   let idx = 0;
   let html = all.map(function(race){
@@ -1678,7 +1691,7 @@ function rcSwToggleResCourse(course, safeId){
 }
 function rcSwRenderResultsCourse(listEl){
   const meetings = {};
-  rcSwResultsData.forEach(function(r){
+  rcSwResultsData.filter(function(r){return _rcRaceMatchesFilter(r,rcSwResultsFilter);}).forEach(function(r){
     const c = r.course||r.venue||'Unknown';
     if(!meetings[c]) meetings[c] = [];
     meetings[c].push(r);
@@ -1690,6 +1703,11 @@ function rcSwRenderResultsCourse(listEl){
     if(oa!==ob)return oa-ob;
     return a.localeCompare(b);
   });
+
+  if(!courses.length){
+    listEl.innerHTML='<div class="rc-empty">No results match this filter.</div>';
+    return;
+  }
 
   listEl.innerHTML = courses.map(function(course){
     const races = meetings[course].slice().sort(function(a,b){

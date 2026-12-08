@@ -1964,7 +1964,8 @@ function undoCheckIn(){
 function renderTodayBets(tb, vtb){
   const le=document.getElementById('tbets');
   if(!le) return;
-  const allBets=[...tb.map(b=>({...b,_type:'real'})),...vtb.map(b=>({...b,_type:'virt'}))];
+  const allBets=[...tb.map(b=>({...b,_type:'real'})),...vtb.map(b=>({...b,_type:'virt'}))]
+    .sort((a,b)=>cmpTime(a.time||'',b.time||''));
   if(!allBets.length){
     le.innerHTML='<div style="text-align:center;padding:28px 16px;">'
       +'<div style="display:flex;justify-content:center;margin-bottom:10px;"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="color:var(--mut);opacity:.7;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div>'

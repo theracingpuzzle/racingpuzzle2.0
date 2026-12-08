@@ -437,7 +437,10 @@ function lgRenderDetail(el){
         +(function(){var admin=members.find(function(m){return m.user_id===l.created_by;});return admin?'<div style="margin-top:6px;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mut);">'+SVG_ADMIN_KEY+'<span>League Admin: <strong style="color:var(--txt);">'+_lgEsc(admin.display_name||'Unknown')+'</strong></span></div>':'';})()
         +(_lgIsEnded(l)?'<div style="margin-top:6px;display:inline-flex;align-items:center;gap:5px;font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:5px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);color:#f87171;">Competition Ended</div>':'')
       +'</div>'
-      +'<div style="text-align:right;flex-shrink:0;">'
+      // Invite code only makes sense for a private league you invite people
+      // into — a community league auto-includes everyone, so there's
+      // nothing to share and this whole column was pure clutter there.
+      +(_isCommunity?'':'<div style="text-align:right;flex-shrink:0;">'
         +'<div class="bttl" style="border:none;padding:0;margin-bottom:4px;">Invite Code</div>'
         +'<div onclick="lgCopyCode(\''+l.invite_code+'\')" style="font-family:var(--font);font-size:18px;font-weight:900;letter-spacing:.2em;color:var(--txt);cursor:pointer;background:rgba(30,58,95,.08);border:1px solid rgba(30,58,95,.25);border-radius:7px;padding:4px 10px;margin-bottom:6px;">'+l.invite_code+'</div>'
         +(!_lgIsEnded(l)?'<div style="display:flex;gap:6px;justify-content:flex-end;">'
@@ -450,7 +453,7 @@ function lgRenderDetail(el){
             +'WhatsApp'
           +'</button>'
         +'</div>':'')
-      +'</div>'
+      +'</div>')
     +'</div>'
   +'</div>';
 
@@ -1517,6 +1520,10 @@ function lgRenderFeed(leagueId){
 
 // ─── Reactions ────────────────────────────────────────────────────────────────
 const LG_EMOJIS = ['💰','💥','🎯','🔥','🏆','👍','😬'];
+// Which picks currently have their full emoji picker expanded — by default a
+// pick only shows the reactions it already has (usually none), not all 7
+// possible emojis ghosted at low opacity; tapping the + reveals the rest.
+let _lgReactOpen={};
 
 async function lgLoadReactions(leagueId){
   try{
@@ -1577,13 +1584,21 @@ function _lgMemberColour(name){
   return cols[h%cols.length];
 }
 
+function _lgToggleReactPicker(pickId, leagueId){
+  _lgReactOpen[pickId]=!_lgReactOpen[pickId];
+  const bar=document.getElementById('lg-react-'+pickId);
+  if(bar)bar.innerHTML=_lgReactionBar(pickId,leagueId);
+}
+
 function _lgReactionBar(pickId, leagueId){
   const uid=_lgUid();
   const reactions=_lgReactions[pickId]||{};
-  const hasAny=LG_EMOJIS.some(function(e){return(reactions[e]||[]).length>0;});
-  // Show all emojis as small ghosts, highlight ones with reactions
-  return'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">'
-    +LG_EMOJIS.map(function(emoji){
+  const open=!!_lgReactOpen[pickId];
+  // Only show emojis someone's actually used, unless the picker's expanded —
+  // avoids ghosting all 7 possible reactions under every single pick by default.
+  const emojis=open?LG_EMOJIS:LG_EMOJIS.filter(function(e){return(reactions[e]||[]).length>0;});
+  return'<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px;">'
+    +emojis.map(function(emoji){
       const users=reactions[emoji]||[];
       const iMine=users.some(function(r){return r.user_id===uid;});
       const count=users.length;
@@ -1600,6 +1615,10 @@ function _lgReactionBar(pickId, leagueId){
         +(count?'<span style="font-size:11px;font-weight:700;color:'+(iMine?'var(--navy)':'var(--txt)')+';">'+count+'</span>':'')
       +'</button>';
     }).join('')
+    +'<button onclick="_lgToggleReactPicker(\''+pickId+'\',\''+leagueId+'\')" title="'+(open?'Hide':'Add a reaction')+'" '
+      +'style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:transparent;color:var(--mut);cursor:pointer;font-size:13px;line-height:1;opacity:.6;">'
+      +(open?'×':'+')
+    +'</button>'
   +'</div>';
 }
 

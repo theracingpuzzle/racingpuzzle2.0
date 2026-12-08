@@ -1061,10 +1061,10 @@
       </div>
     </div>
 
-    <!-- Tab bar -->
-    <div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--bdr);flex-shrink:0;">
-      <button id="prof-tab-account" onclick="profileTab('account')" style="padding:11px 0;border:none;border-bottom:2px solid var(--navy);background:transparent;font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--navy);cursor:pointer;">Account</button>
-      <button id="prof-tab-history" onclick="profileTab('history')" style="padding:11px 0;border:none;border-bottom:2px solid transparent;background:transparent;font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);cursor:pointer;">Bet History</button>
+    <!-- Section label (tab bar removed — Account was the only tab left once
+         Bet History moved to the Stats card's own Bet Log tab) -->
+    <div style="padding:14px 20px 0;border-bottom:1px solid var(--bdr);flex-shrink:0;">
+      <div style="padding:0 0 11px;font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--txt);">Account</div>
     </div>
 
     <!-- Scrollable body -->
@@ -1139,11 +1139,6 @@
           <span style="color:rgba(239,68,68,.4);font-size:16px;">›</span>
         </button>
         <button onclick="profileClose()" style="width:100%;padding:13px;border-radius:12px;border:1px solid var(--bdr);background:transparent;color:var(--mut);font-family:var(--font);font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;">Close</button>
-      </div>
-
-      <!-- History panel — content moved to Stats card Bet Log tab -->
-      <div id="prof-panel-history" style="display:none;padding:16px 20px 28px;">
-        <p style="color:var(--mut);font-size:13px;text-align:center;padding:24px 0;">Your bet log has moved to the <strong>Stats</strong> card — tap the Bet Log tab there.</p>
       </div>
 
     </div>
@@ -1289,7 +1284,7 @@
 <script src="js/state.js?v=1783632393"></script>
 <script src="js/utils.js?v=1783632393"></script>
 <script src="js/supabase.js?v=1783632393"></script>
-<script src="js/auth.js?v=1783632393"></script>
+<script src="js/auth.js?v=1796758616"></script>
 <script src="js/racing-api.js?v=1783632393"></script>
 <script src="js/racecards.js?v=1796755517"></script>
 <script src="js/simulate.js?v=1783632393"></script>
@@ -1297,11 +1292,11 @@
 <script src="js/today.js?v=1796758059"></script>
 <script src="js/betting.js?v=1796757390"></script>
 <script src="js/rules.js?v=1783632393"></script>
-<script src="js/dashboard.js?v=1796575299"></script>
+<script src="js/dashboard.js?v=1796758616"></script>
 <script src="js/virtual.js?v=1783632393"></script>
 <script src="js/watchlist.js?v=1796512242"></script>
 <script src="js/coach.js?v=1783632393"></script>
-<script src="js/leagues.js?v=1783632393"></script>
+<script src="js/leagues.js?v=1796759032"></script>
 <script src="js/onboarding.js"></script>
 <script src="js/legal.js"></script>
 <script>window._VAPID_PUBLIC_KEY = 'BC7c5IlhQYZj68dgxNJVVYYlllx9gs8-ZuvsehMqSeyN7oi-76c1K_YRFPLBA9G29Askp91wK-LvZgWHqE_RLyU';</script>

@@ -93,7 +93,8 @@ function renderCompare(set){
   }
 
 // ─── STATS / HISTORY VIEW TOGGLE ───
-// History has moved to the Profile overlay (profile button → Bet History tab)
+// History lives in the Stats card's own Bet Log tab (the profile overlay's
+// old "Bet History" tab — which only ever redirected here — has been removed)
 let _statsHistView='stats';
 function setStatsHistView(view){ _statsHistView='stats'; renderStats(); }
 

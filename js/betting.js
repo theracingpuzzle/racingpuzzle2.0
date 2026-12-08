@@ -278,10 +278,11 @@ function getSourceOptions(){
   const saved=(D.settings&&D.settings.sources&&D.settings.sources.length)?D.settings.sources:[];
   const labels=saved.map(function(s){return typeof s==='object'?s.label:s;});
   const custom=labels.filter(function(s){return s!=='Own Form Study'&&String(s).toLowerCase()!=='model';});
-  // value="model" (lowercase) matches the source the shortlister model writes to every
-  // virtual bet it places (public.bets.source='model') — keep the case exact so the
-  // edit modal's select.value=b.source actually matches this option and round-trips on save.
-  return '<option value="Own Form Study">Own Form Study</option><option value="model">Model</option>'
+  // value="Model" (capital M, confirmed against live data) matches the source the
+  // shortlister model writes to every virtual bet it places (public.bets.source='Model')
+  // — keep the case exact so the edit modal's select.value=b.source actually matches
+  // this option and round-trips on save instead of silently clearing it.
+  return '<option value="Own Form Study">Own Form Study</option><option value="Model">Model</option>'
     +custom.map(function(s){return'<option value="'+s+'">'+s+'</option>';}).join('');
 }
 function populateSourceDropdowns(){

@@ -73,8 +73,14 @@ data deletion + sign out automatically — so the app works either way.
 ## shortlister-stats / shortlister-sync-results
 
 Serve stats for, and settle, the Race Day Bet Shortlister model's own virtual
-bets (`shortlister.model_bets` — a private schema, separate from the app's
-`public.bets`). Both are locked to two hardcoded owner user ids (`dan.hill7@
+bets. These live in `public.bets` (`source='Model'`, `is_virtual=true`,
+`user_id='0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f'` — the app's own `bets` table,
+not a separate shortlister-only one), with `ev`/`kelly_pct`/`model_version`/
+`shortlister_race_id`/`shortlister_cloth` added as extra columns to tie each
+bet back to its match in the private `shortlister` schema (races/runners/
+results — course+time+horse matching, calibration, etc. all still live there
+and stay off PostgREST's exposed-schema list). Both functions are locked to
+two hardcoded owner user ids (`dan.hill7@
 hotmail.com` and `theracingpuzzle@gmail.com`) checked via `auth.getUser()`,
 since `verify_jwt` only proves *some* valid session on this multi-user project.
 
@@ -104,6 +110,34 @@ their own owner-id check on top of that.
 the Model tab, and would call `shortlister-sync-results` to settle a day's
 bets once results are in (not yet wired to a button — currently triggered
 manually via the Supabase dashboard/SQL).
+
+---
+
+## shortlister_submit_league_picks (DB function, no edge function)
+
+Auto-submits the model's single highest-EV virtual bet for a race day as
+that day's pick in every Community League (`public.leagues.is_community =
+true`), under the model's own account (`0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f`
+— already a `league_members` row in existing community leagues; the function
+inserts one for any new community league it hasn't joined yet).
+
+Not a standalone cron/edge function — `shortlister_place_bets(p_race_date)`
+calls it directly at the end of its own run, so it fires automatically
+whenever that function places/updates a day's bets, with no new scheduling.
+Safe to re-run for the same date (e.g. as more of the day's races get
+decided): it recomputes the best bet so far and can upgrade to it, but only
+ever replaces a row it created itself (`league_picks.source = 'model'`),
+never a pick a human made manually under the same account.
+
+Respects each community league's own `pick_days`/`end_date` the same way the
+manual "Pick for League" button does. Settlement of these picks still goes
+through the existing client-side `lgSyncResults()` (`js/today.js`) — same as
+every other league pick — so it resolves once any logged-in user's browser
+loads that day's results, not purely server-side.
+
+Applied directly to the live project (migration
+`model_auto_submits_community_league_pick`; this repo doesn't track
+migrations locally yet, same as the shortlister functions above).
 
 ---
 

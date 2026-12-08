@@ -484,6 +484,7 @@ function lgRenderDetail(el){
       )
     +'</div>';
 
+  if(tab==='today'){
   if(!allTodayPicks.length){
     h+='<div style="padding:12px;border-radius:8px;border:1px dashed var(--bdr);text-align:center;font-size:12px;color:var(--mut);">No picks yet today</div>';
   }else{
@@ -500,14 +501,17 @@ function lgRenderDetail(el){
           +'<span style="font-size:12px;color:var(--mut);">'+memberPicks.length+' pick'+(memberPicks.length!==1?'s':'')+'</span>'
         +'</div>'
         +'<div style="display:flex;flex-direction:column;gap:5px;">';
-      memberPicks.forEach(function(p){
+      memberPicks.forEach(function(p,pi){
         const res=p.result||'pending';
         const resCol=res==='win'?'var(--grn)':res==='loss'?'#f87171':'var(--mut)';
         const resBg=res==='win'?'rgba(30,58,95,.08)':res==='loss'?'rgba(248,113,113,.1)':'rgba(255,255,255,.04)';
         const canEditOdds=(isMe||isAdmin)&&!p.odds;
         const canOverrideOdds=(isMe||isAdmin)&&p.odds;
-        h+='<div style="display:flex;flex-direction:column;gap:4px;">'
-          +'<div style="display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:8px;background:var(--bg);border:1px solid var(--bdr);">'
+        // Flat row, matching the Leaderboard/Feed tabs' style — a bordered
+        // card per pick here was the odd one out and ate side padding that
+        // matters more on narrow screens than the extra framing was worth.
+        h+='<div style="display:flex;flex-direction:column;gap:4px;'+(pi?'border-top:1px solid var(--bdr);padding-top:8px;':'')+'">'
+          +'<div style="display:flex;align-items:center;gap:10px;padding:2px 0;">'
             +'<div style="flex:1;min-width:0;">'
               +'<div style="font-size:16px;font-weight:700;color:var(--txt);">'+_lgEsc(p.horse)+'</div>'
               +'<div style="font-size:12px;color:var(--mut);">'+(p.race_time||'')+(p.course?' · '+p.course:'')+(p.odds?' · <span style="color:var(--gld);font-weight:700;">'+(p.odds_display||p.odds)+'</span>':'')+'</div>'
@@ -539,6 +543,7 @@ function lgRenderDetail(el){
       });
       h+='</div>';
     }
+  }
   }
   if(tab==='today') h+='</div>';
 

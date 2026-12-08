@@ -861,7 +861,15 @@ function rcSwRenderRunners(idx, course, el){
 async function rcSwEnhanceWithAnalysis(course,race,el){
   try{
     const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
-    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-race-analysis',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:race.off_dt||null})});
+    // Tell the DB which runners the live racecard currently shows as NR —
+    // same detection the runner row itself uses — so a withdrawal announced
+    // after the model built today's card gets flagged and excluded from the
+    // market re-blend, instead of still being counted when another
+    // runner's live price gets saved. See shortlister-race-analysis/index.ts.
+    const nrHorses=(race.runners||race.horses||[]).filter(function(r){
+      return !!(r.non_runner||r.isNonRunner||(''+r.number).toUpperCase()==='NR'||r.status==='non_runner'||(''+r.status).toLowerCase()==='nr'||(''+r.jockey).toUpperCase()==='NON-RUNNER');
+    }).map(function(r){return r.horse||r.name||'';}).filter(Boolean);
+    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-race-analysis',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:race.off_dt||null,nr_horses:nrHorses})});
     const data=await resp.json().catch(function(){return{matched:false};});
     if(!data||!data.matched||!data.runners||!data.runners.length)return;
     // Model%/Market%/EV shown on the strip come from the re-blended chances,
@@ -1092,6 +1100,10 @@ function rcSwInjectAnalysis(el,data){
       priceInp.placeholder=r.forecast_price||'price';
       priceInp.title='Your price (fraction like 9/2, or evens) — forecast was '+(r.forecast_price||'');
       priceInp.style.cssText='width:76px;padding:6px 7px;border-radius:5px;border:1px solid var(--bdr);background:var(--sur2);color:var(--txt);font-size:14px;text-align:center;';
+      // Row itself toggles the extra-info panel on click — same guard the
+      // bet-log/league icons next to it already use, so tapping in to type
+      // a price doesn't also expand/collapse the runner.
+      priceInp.addEventListener('click',function(ev){ev.stopPropagation();});
       actions.appendChild(priceInp);
     }
   });

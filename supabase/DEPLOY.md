@@ -141,6 +141,35 @@ migrations locally yet, same as the shortlister functions above).
 
 ---
 
+## shortlister-race-analysis — live non-runner flagging
+
+`shortlister.runners.non_runner` was only ever set once, when the model
+first built the day's card — nothing updated it if a horse was withdrawn
+afterward, so `shortlister.current_chances()` (the live Model/Market/EV
+re-blend used by the racecard strip and chart) kept counting a withdrawn
+horse in the market when another runner's live price got saved.
+
+Fixed without a new sync job: the client already knows a runner's current
+NR status in real time from the Racing API's own racecard feed (it's what
+renders the "NR" chip), so `rcSwEnhanceWithAnalysis()` (`js/racecards.js`)
+now sends that list as `nr_horses` on every `shortlister-race-analysis`
+call. The RPC (`public.shortlister_race_analysis`, rewritten as plpgsql in
+migration `shortlister_race_analysis_flag_then_select_separately` — the
+first attempt used a single SQL statement with a data-modifying CTE, which
+doesn't work: a sibling CTE's `UPDATE` isn't visible to the main `SELECT`
+in the same statement, both read the same pre-statement snapshot) flags
+any matching `shortlister.runners` rows as `non_runner = true` before
+computing the response, so every subsequent chance/EV recompute for that
+race — including ones triggered by someone else saving a live price —
+sees the field as it actually stands today.
+
+No deploy needed beyond the existing `shortlister-race-analysis` function
+(already redeployed to pick up the `p_nr_horses` passthrough); the matching
+logic lives entirely in the DB function, applied directly to the live
+project.
+
+---
+
 ## Adding more functions
 
 Create a new folder under `supabase/functions/<function-name>/` with an `index.ts`,

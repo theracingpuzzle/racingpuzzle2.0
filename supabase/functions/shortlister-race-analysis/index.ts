@@ -41,6 +41,12 @@ Deno.serve(async (req) => {
   const { data, error } = await db.rpc("shortlister_race_analysis", {
     p_course: body.course,
     p_off_at: body.off_at || null,
+    // Horse names the live racecard currently shows as non-runners — lets
+    // the RPC flag shortlister.runners before computing anything, so a
+    // withdrawal announced after the card was built gets excluded from the
+    // market re-blend instead of sitting there stale. See migration
+    // shortlister_race_analysis_flags_live_non_runners.
+    p_nr_horses: Array.isArray(body.nr_horses) ? body.nr_horses : null,
   });
 
   if (error) return json({ error: error.message }, 500);

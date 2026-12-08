@@ -934,6 +934,11 @@ function rcSwApplyChanceToStrip(strip,c){
   strip.dataset.modelOnly=c.model_only==null?'':c.model_only;
   strip.dataset.fairPriceDec=c.fair_price_dec||'';
   if(detailEl)detailEl.innerHTML=_rcSlDetailText(c.model_only,c.fair_price_dec);
+  // Keep the model-vs-market chart above the runner list in sync with the
+  // same live re-blend, so the dot doesn't sit frozen at the morning forecast
+  // while the strip beside it shows different numbers.
+  const chartEl=strip.closest('.rc-runner')&&strip.closest('.rc-runner').parentElement&&strip.closest('.rc-runner').parentElement.querySelector('.rc-sl-chart');
+  if(chartEl)_rcChartUpdateDot(chartEl,strip.dataset.cloth,c.chance,c.market_chance);
 }
 
 // EV colour: green at +10% or better, red below -5%, neutral in between.
@@ -966,33 +971,65 @@ function _rcDriftBadge(liveDec,forecastDec){
   return '<small style="font-weight:700;color:'+(shortened?'var(--blu)':'var(--gld)')+';">'+(shortened?'▼ backed in':'▲ drifting out')+'</small>';
 }
 
+// Fixed chart geometry, shared with _rcChartUpdateDot so a later live-price
+// re-blend can reposition a dot using the exact same mapping it was drawn
+// with originally — only `mx` (the axis scale, chosen per-race from the
+// runners' chances) varies, and that's stashed on the chart's data-mx.
+const _RC_CHART_W=400,_RC_CHART_H=220,_RC_CHART_PAD={l:34,r:10,t:10,b:28};
+function _rcChartX(mx,v){return _RC_CHART_PAD.l+v/mx*(_RC_CHART_W-_RC_CHART_PAD.l-_RC_CHART_PAD.r);}
+function _rcChartY(mx,v){return _RC_CHART_H-_RC_CHART_PAD.b-v/mx*(_RC_CHART_H-_RC_CHART_PAD.t-_RC_CHART_PAD.b);}
+
 function rcSwAnalysisChart(runners){
-  const W=400,Hh=220,pad={l:34,r:10,t:10,b:28};
   const mx=Math.max(.2,...runners.map(function(r){return Math.max(r.model_chance||0,r.market_chance||0);}))*1.08;
-  const X=function(v){return pad.l+v/mx*(W-pad.l-pad.r);};
-  const Y=function(v){return Hh-pad.b-v/mx*(Hh-pad.t-pad.b);};
+  const X=function(v){return _rcChartX(mx,v);};
+  const Y=function(v){return _rcChartY(mx,v);};
   const step=mx>.6?.2:mx>.3?.1:.05;
   let g='';
   for(let v=0;v<=mx+1e-9;v+=step){
     g+='<line x1="'+X(0)+'" x2="'+X(mx)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--bdr)"/>'
-      +'<text x="'+(pad.l-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="9" fill="var(--mut)">'+Math.round(v*100)+'%</text>'
-      +'<text x="'+X(v)+'" y="'+(Hh-pad.b+16)+'" text-anchor="middle" font-size="9" fill="var(--mut)">'+Math.round(v*100)+'%</text>';
+      +'<text x="'+(_RC_CHART_PAD.l-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="9" fill="var(--mut)">'+Math.round(v*100)+'%</text>'
+      +'<text x="'+X(v)+'" y="'+(_RC_CHART_H-_RC_CHART_PAD.b+16)+'" text-anchor="middle" font-size="9" fill="var(--mut)">'+Math.round(v*100)+'%</text>';
   }
   g+='<polygon points="'+X(0)+','+Y(0)+' '+X(mx)+','+Y(mx)+' '+X(0)+','+Y(mx)+'" fill="var(--pur)" opacity=".08"/>'
     +'<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+X(mx)+'" y2="'+Y(mx)+'" stroke="var(--mut)" stroke-dasharray="4 4"/>'
-    +'<text x="'+(X(mx)-4)+'" y="'+(Hh-6)+'" text-anchor="end" font-size="9" fill="var(--mut)">market chance →</text>';
+    +'<text x="'+(X(mx)-4)+'" y="'+(_RC_CHART_H-6)+'" text-anchor="end" font-size="9" fill="var(--mut)">market chance →</text>';
   runners.forEach(function(r){
     if(r.model_chance==null||r.market_chance==null)return;
     const val=!!r.value_flag;
-    g+='<g><title>'+_rcEsc(r.horse)+': model '+Math.round(r.model_chance*100)+'%, market '+Math.round(r.market_chance*100)+'%</title>'
+    g+='<g data-cloth="'+r.cloth+'"><title>'+_rcEsc(r.horse)+': model '+Math.round(r.model_chance*100)+'%, market '+Math.round(r.market_chance*100)+'%</title>'
       +'<circle cx="'+X(r.market_chance)+'" cy="'+Y(r.model_chance)+'" r="11" fill="'+(val?'var(--pur)':'var(--sur)')+'" stroke="'+(val?'var(--pur)':'var(--bdr)')+'" stroke-width="2"/>'
       +'<text x="'+X(r.market_chance)+'" y="'+(Y(r.model_chance)+3.5)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+(val?'#fff':'var(--txt)')+'">'+r.cloth+'</text>'
       +'</g>';
   });
-  return '<div style="background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:8px 6px 4px;margin-bottom:10px;">'
-    +'<svg viewBox="0 0 '+W+' '+Hh+'" width="100%" height="200" role="img" aria-label="Model versus market chance">'+g+'</svg>'
+  return '<div class="rc-sl-chart" data-mx="'+mx+'" style="background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:8px 6px 4px;margin-bottom:10px;">'
+    +'<svg viewBox="0 0 '+_RC_CHART_W+' '+_RC_CHART_H+'" width="100%" height="200" role="img" aria-label="Model versus market chance">'+g+'</svg>'
     +'<div style="font-size:10px;color:var(--mut);text-align:center;padding:2px 0 4px;">Shaded corner = model rates it higher than the market (value). Filled dots are value runners.</div>'
     +'</div>';
+}
+
+// Moves one runner's dot (and its cloth-number label) to the live re-blended
+// chance, after a price save — same mapping rcSwAnalysisChart drew it with,
+// clamped to the chart's original axis scale so a big swing doesn't fly off
+// the plotted area. Doesn't touch the dot's fill colour — whether a runner
+// counts as "value" is a build-time model decision that live prices never
+// retroactively change (same rule the strip/bet logic already follows).
+function _rcChartUpdateDot(chartEl,cloth,modelChance,marketChance){
+  if(modelChance==null||marketChance==null)return;
+  const mx=parseFloat(chartEl.dataset.mx);
+  if(!mx)return;
+  const g=chartEl.querySelector('g[data-cloth="'+cloth+'"]');
+  if(!g)return;
+  const cx=_rcChartX(mx,Math.min(marketChance,mx));
+  const cy=_rcChartY(mx,Math.min(modelChance,mx));
+  const circle=g.querySelector('circle');
+  const text=g.querySelector('text');
+  if(circle){circle.setAttribute('cx',cx);circle.setAttribute('cy',cy);}
+  if(text){text.setAttribute('x',cx);text.setAttribute('y',cy+3.5);}
+  const title=g.querySelector('title');
+  if(title){
+    const horseName=title.textContent.split(':')[0];
+    title.textContent=horseName+': model '+Math.round(modelChance*100)+'%, market '+Math.round(marketChance*100)+'%';
+  }
 }
 
 function _rcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';';});}

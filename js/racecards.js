@@ -414,8 +414,13 @@ function rcSwRaceCardPreview(r, course, isNext, isPast){
     +'<div class="rc-meeting-hdr rc-mtg-blue" onclick="rcSwToggleFlatRace('+idx+')">'
       +'<span class="rc-meeting-flag">'+flag+'</span>'
       +'<div class="rc-meeting-info">'
+        // NEXT badge on its own line above time/course — it used to sit
+        // inside the time span and push the course name sideways by however
+        // wide the badge was, so the course column jumped out of line with
+        // every other meeting row whenever a race was "next".
+        +(isNext?'<div style="margin-bottom:3px;"><span class="rc-next-badge">NEXT</span></div>':'')
         +'<div style="display:flex;align-items:baseline;gap:10px;">'
-          +'<span class="rc-mtg-course" style="letter-spacing:.5px;">'+(isNext?'<span class="rc-next-badge" style="vertical-align:middle;">NEXT</span> ':'')+time+'</span>'
+          +'<span class="rc-mtg-course" style="letter-spacing:.5px;">'+time+'</span>'
           +'<span class="rc-mtg-course" style="color:rgba(255,255,255,.9);letter-spacing:.2px;display:inline-flex;align-items:center;gap:6px;">'+course+(function(){const s=_rcCourseStats(course);return s?' '+s:'';})()+'</span>'
         +'</div>'
         +'<div class="rc-mtg-meta">'+activeRunners+' runners'+(name?' · '+name:'')+'</div>'

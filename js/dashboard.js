@@ -43,7 +43,7 @@ function renderCompare(set){
 
     // Virtual stats
     const vb=getVBank();
-    const vset=vb.bets.filter(b=>b.result&&b.result!=='pending'&&b.result!=='nr');
+    const vset=vb.bets.filter(b=>b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr');
     const vStaked=vset.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
     const vRets=vset.reduce((a,b)=>a+(parseFloat(b.returns)||0),0);
     const vP=vRets-vStaked;
@@ -364,11 +364,12 @@ function renderStats(){
   const summaryEl=document.getElementById('st-summary');
   if(summaryEl){
     const _vb=getVBank();
+    const _isPending=function(b){return(!b.result||b.result==='pending')&&_matchMonth(b);};
     const pendingCount=scope==='virt'
-      ?_vb.bets.filter(function(b){return !b.result||b.result==='pending';}).length
+      ?_vb.bets.filter(_isPending).length
       :scope==='real'
-        ?D.bets.filter(function(b){return !b.result||b.result==='pending';}).length
-        :[...D.bets,..._vb.bets].filter(function(b){return !b.result||b.result==='pending';}).length;
+        ?D.bets.filter(_isPending).length
+        :[...D.bets,..._vb.bets].filter(_isPending).length;
     // Bank: for 'both' show combined start/current across real+virtual
     const bankStart=scope==='virt'?(_vb.start||0):scope==='real'?(D.bank.start||0):((D.bank.start||0)+(_vb.start||0));
     const bankCurrent=scope==='virt'?(_vb.current||0):scope==='real'?(D.bank.current||0):((D.bank.current||0)+(_vb.current||0));
@@ -487,8 +488,10 @@ function renderStats(){
   // Confidence calibration
   const highConf=disciplineSet.filter(b=>b.conf>=4),lowConf=disciplineSet.filter(b=>b.conf<=2);
   if(highConf.length>=3&&lowConf.length>=3){
-    const hcROI=highConf.reduce((a,b)=>a+(pnl(b)||0),0)/highConf.reduce((a,b)=>a+(parseFloat(b.stake)||0),1)*100;
-    const lcROI=lowConf.reduce((a,b)=>a+(pnl(b)||0),0)/lowConf.reduce((a,b)=>a+(parseFloat(b.stake)||0),1)*100;
+    const hcStaked=highConf.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
+    const lcStaked=lowConf.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
+    const hcROI=hcStaked>0?highConf.reduce((a,b)=>a+(pnl(b)||0),0)/hcStaked*100:0;
+    const lcROI=lcStaked>0?lowConf.reduce((a,b)=>a+(pnl(b)||0),0)/lcStaked*100:0;
     if(hcROI>lcROI+10)insights.push({icon:'target',msg:'High-confidence bets (4-5) outperform low-confidence by '+(hcROI-lcROI).toFixed(0)+'% ROI. Back your convictions more.'});
     else if(lcROI>hcROI+10)insights.push({icon:'info',msg:'Your lower-confidence bets are actually outperforming high-confidence by '+(lcROI-hcROI).toFixed(0)+'% ROI. Are you overthinking your best bets?'});
     else insights.push({icon:'chart',msg:'No significant difference between high and low confidence ROI yet. Keep logging.'});
@@ -1112,7 +1115,7 @@ function renderCkSignals(set){
     const st=bb.reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
     const p=bb.reduce(function(a,b){return a+(pnl(b)||0);},0);
     const w=bb.filter(function(b){return _statInFrame(b);}).length;
-    return{n:bb.length,sr:st>0?(w/bb.length*100):0,pl:p,roi:st>0?(p/st*100):0};
+    return{n:bb.length,sr:w/bb.length*100,pl:p,roi:st>0?(p/st*100):0};
   }
 
   // Helper — render a single signal card with rows of bands
@@ -1263,8 +1266,8 @@ function renderCkTip(){
       +'<td style="padding:7px 0 7px;border-bottom:1px solid var(--bdr);font-size:13px;max-width:130px;line-height:1.3;">'+q.label+'</td>'
       +'<td style="font-family:var(--font);text-align:right;padding:7px 0;border-bottom:1px solid var(--bdr);color:var(--mut);">'+(ys?ys.n:'—')+'</td>'
       +'<td style="font-family:var(--font);text-align:right;padding:7px 0;border-bottom:1px solid var(--bdr);">'+(ys?ys.sr.toFixed(0)+'%':'—')+'</td>'
-      +'<td style="font-family:var(--font);text-align:right;padding:7px 0;border-bottom:1px solid var(--bdr);color:'+(ys?(ys.roi>=0?'var(--grn)':'var(--red)'):'var(--mut)')+';">'+(ys?yMath.round(s.roi)+'%':'—')+'</td>'
-      +'<td style="font-family:var(--font);text-align:right;padding:7px 0;border-bottom:1px solid var(--bdr);color:'+(ns?(ns.roi>=0?'var(--grn)':'var(--red)'):'var(--mut)')+';">'+(ns?nMath.round(s.roi)+'%':'—')+'</td>'
+      +'<td style="font-family:var(--font);text-align:right;padding:7px 0;border-bottom:1px solid var(--bdr);color:'+(ys?(ys.roi>=0?'var(--grn)':'var(--red)'):'var(--mut)')+';">'+(ys?Math.round(ys.roi)+'%':'—')+'</td>'
+      +'<td style="font-family:var(--font);text-align:right;padding:7px 0;border-bottom:1px solid var(--bdr);color:'+(ns?(ns.roi>=0?'var(--grn)':'var(--red)'):'var(--mut)')+';">'+(ns?Math.round(ns.roi)+'%':'—')+'</td>'
     +'</tr>';
   }).join('');
 

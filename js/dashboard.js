@@ -14,6 +14,28 @@ function _statPlaced(b){
 // Win or placed — used for strike rate calculations.
 function _statInFrame(b){return _statWon(b)||_statPlaced(b);}
 
+// A bet's confidence level is supposed to imply its stake tier (CONF_PTS x
+// point value) — but bets inserted directly rather than logged through the
+// form (the shortlister model's own virtual bets, staked by quarter-Kelly)
+// never set confidence at all. Defaulting every one of those to the same
+// bucket made the By-Confidence breakdown misleading: every model bet
+// landed in "3 — Solid" regardless of how differently they were actually
+// staked. Derive an effective level from the stake itself instead, using
+// the same points scale real bets are built on, so a bet with no recorded
+// confidence still lands where its stake size actually implies.
+function _statConf(b){
+  if(b.conf!=null&&b.conf>0)return b.conf;
+  const pv=getPointValue();
+  const stake=parseFloat(b.stake)||0;
+  if(!pv||!stake)return 3;
+  let best=3,bestDiff=Infinity;
+  CONF_PTS.forEach(function(pts,i){
+    const diff=Math.abs(stake-pts*pv);
+    if(diff<bestDiff){bestDiff=diff;best=i+1;}
+  });
+  return best;
+}
+
 // ─── CMD DASHBOARD ───
 function renderDash(){} // Dashboard removed - stats is now the default tab
 
@@ -486,7 +508,7 @@ function renderStats(){
     if(worst.roi<-10)insights.push({icon:'warn',msg:'<strong style="color:var(--red);">'+worst.k+'</strong> is costing you — ROI of '+Math.round(worst.roi)+'% from '+worst.n+' bets. Consider cutting it.'});
   }
   // Confidence calibration
-  const highConf=disciplineSet.filter(b=>b.conf>=4),lowConf=disciplineSet.filter(b=>b.conf<=2);
+  const highConf=disciplineSet.filter(b=>_statConf(b)>=4),lowConf=disciplineSet.filter(b=>_statConf(b)<=2);
   if(highConf.length>=3&&lowConf.length>=3){
     const hcStaked=highConf.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
     const lcStaked=lowConf.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
@@ -653,7 +675,7 @@ function renderStats(){
   if(confEl){
     const confRows=[];
     for(let c=1;c<=5;c++){
-      const cb=disciplineSet.filter(b=>(b.conf||3)===c);
+      const cb=disciplineSet.filter(b=>_statConf(b)===c);
       if(!cb.length)continue;
       const cW=cb.filter(b=>_statInFrame(b)).length;
       const cSt=cb.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);

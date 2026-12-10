@@ -188,8 +188,11 @@ function _rcFilterHorseNames(filterKey){
   const norm=function(s){return(s||'').toLowerCase().trim();};
   const today=td();
   if(filterKey==='bets'){
-    // Local bets use b.date (not b.bet_date)
-    return new Set((D.bets||[]).filter(function(b){return b.date===today;}).map(function(b){return norm(b.horse);}));
+    // Local bets use b.date (not b.bet_date) — real AND virtual (the
+    // shortlister model's own bets are virtual-only, so checking D.bets
+    // alone missed every model-placed bet, which today is most of them).
+    const todaysBets=[...(D.bets||[]),...((getVBank().bets)||[])].filter(function(b){return b.date===today;});
+    return new Set(todaysBets.map(function(b){return norm(b.horse);}));
   }
   if(filterKey==='league'){
     // Picks live in _lgMyPicks {leagueId: pick[]} in leagues.js, each pick has pick_date + horse
@@ -232,7 +235,12 @@ function rcSwRenderTime(listEl){
   allRaces.sort(function(a,b){
     return timeToMins(a.off||a.off_time||a.time||'',a._course) - timeToMins(b.off||b.off_time||b.time||'',b._course);
   });
-  const filteredRaces=allRaces.filter(_rcRaceMatchesFilter);
+  // NOT a bare function reference — Array.filter calls its callback with
+  // (element, index, array), and that index would otherwise land in
+  // _rcRaceMatchesFilter's filterKey parameter (a number is never ==null,
+  // so its "fall back to the global rcSwFilter" check never fires and
+  // every race silently matches, regardless of which pill is selected).
+  const filteredRaces=allRaces.filter(function(r){return _rcRaceMatchesFilter(r);});
   const nowMins=new Date().getHours()*60+new Date().getMinutes();
   const upcoming=[],past=[];
   filteredRaces.forEach(function(r){
@@ -311,7 +319,10 @@ function rcSwRenderCourse(listEl){
     return a.localeCompare(b);
   });
   const filteredSorted=rcSwFilter==='all'?sorted:sorted.filter(function(course){
-    return meetings[course].some(_rcRaceMatchesFilter);
+    // Not a bare function reference — see the matching comment in
+    // rcSwRenderTime for why Array.some's (element, index, array) callback
+    // signature breaks _rcRaceMatchesFilter's default-filter fallback.
+    return meetings[course].some(function(r){return _rcRaceMatchesFilter(r);});
   });
   if(!filteredSorted.length){
     listEl.innerHTML='<div class="rc-empty">No races today matching this filter.</div>'; return;

@@ -1344,26 +1344,57 @@ async function _mdlShowBetExplanation(b,type){
 }
 
 function _mdlBetExplanationHtml(b,data){
-  if(!data||!data.found)return'No explanation data found for this bet.';
+  if(!data||!data.found)return'<div style="color:var(--mut);font-size:13px;">No explanation data found for this bet.</div>';
   const pct=function(v){return v==null?'—':Math.round(v*100)+'%';};
   const evPct=b.ev!=null?Math.round(b.ev*100):null;
+  const evColor=(b.ev!=null&&typeof _rcEvColor3==='function')?_rcEvColor3(b.ev):'var(--txt)';
   // Fair price = what the price would need to be for the model's own chance
   // to break even (1/chance) — the actual yardstick for "was this worth
   // backing": if the price on offer is bigger than fair, there's value.
   const fairDec=data.model_chance?1/data.model_chance:null;
   const fairFrac=(fairDec!=null&&typeof _rcFrac==='function')?_rcFrac(fairDec):null;
+  const backedAt=b.oddsDisplay||b.odds||'—';
+
+  // Plain-English verdict first. The model backs bets for two different
+  // reasons (see shortlister.contenders): either the market is genuinely
+  // underpricing it (value_flag=true), or it's simply the model's own
+  // top-rated runner in the race, backed as long as the price isn't too
+  // far below what the model thinks is fair (value_flag=false, EV can even
+  // be slightly negative). Without spelling out which one applies, a
+  // negative-EV pick reads like a bug rather than a deliberate rule.
+  let verdict;
+  if(data.value_flag){
+    verdict='The market was underpricing this — backed for <strong>value</strong>.';
+  }else if(evPct!=null&&evPct<0){
+    verdict='Not a value pick — this is the model\'s own <strong>top-rated runner</strong> in the race, backed as a banker since the price wasn\'t too far below fair.';
+  }else{
+    verdict='The model\'s own <strong>top-rated runner</strong> in the race.';
+  }
+
+  const chip=function(label,val,color){
+    return '<div style="flex:1 1 72px;min-width:72px;text-align:center;padding:7px 4px;border-radius:8px;background:var(--sur2);border:1px solid var(--bdr);">'
+      +'<div style="font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-bottom:2px;">'+label+'</div>'
+      +'<div style="font-family:var(--font);font-size:15px;font-weight:800;color:'+(color||'var(--txt)')+';">'+val+'</div>'
+    +'</div>';
+  };
+  const chips='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">'
+    +chip('Model',pct(data.model_chance))
+    +chip('Market',pct(data.market_chance))
+    +(fairFrac?chip('Fair Price',fairFrac):'')
+    +chip('Backed At',backedAt)
+    +(evPct!=null?chip('EV',(evPct>=0?'+':'')+evPct+'%',evColor):'')
+  +'</div>';
+
   const ratingParts=[
     data.official_rating!=null?'OR '+data.official_rating:null,
     data.rpr_best!=null?'RPR '+data.rpr_best+' (best)':null,
     data.rpr_last!=null?'RPR '+data.rpr_last+' (last)':null,
     data.topspeed!=null?'Topspeed '+data.topspeed:null,
-    data.spotlight_score!=null?'Spotlight '+data.spotlight_score:null,
-    data.model_score!=null?'Model score '+data.model_score:null,
   ].filter(Boolean);
-  return '<div>Model rated it a '+pct(data.model_chance)+' chance vs the market\'s '+pct(data.market_chance)
-    +(fairFrac?' — fair price <strong>'+fairFrac+'</strong>, backed at '+(b.oddsDisplay||b.odds||'—'):' — backed at '+(b.oddsDisplay||b.odds||'—'))
-    +(evPct!=null?' for '+(evPct>=0?'+':'')+evPct+'% EV':'')+'.</div>'
-    +(ratingParts.length?'<div style="margin-top:8px;color:var(--mut);font-size:12px;">'+ratingParts.join(' · ')+'</div>':'');
+
+  return '<div style="font-size:13px;color:var(--txt);line-height:1.5;">'+verdict+'</div>'
+    +chips
+    +(ratingParts.length?'<div style="margin-top:10px;color:var(--mut);font-size:12px;">'+ratingParts.join(' · ')+'</div>':'');
 }
 function closeEM(){
   document.getElementById('emod').style.display='none';

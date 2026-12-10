@@ -21,6 +21,44 @@ function fmtJockey(j){return(j||'—').replace(/([a-zA-Z])\(/g,'$1 (');}
 // Converts a decimal beaten-distance (racing API 'btn' convention, in lengths) into
 // racing shorthand below 1 length, and "N 1/4/1/2/3/4 lengths" at and above it.
 // Non-numeric input (already-formatted text, "dist", etc.) passes through unchanged.
+// Normalises free-text beaten-distance input (fractions like "1/2", mixed
+// numbers like "1 3/4" or the same with a missing space "13/4", a trailing
+// "l"/"lengths" suffix, leading-dot or trailing-.0 decimals, and the special
+// terms Head/Neck/Short Head/Nose) into the plain decimal string
+// formatBeatenDistance() expects — however it's typed, it's stored one way.
+function _bdFmtNum(f){
+  if(f===Math.trunc(f))return String(f);
+  return String(Math.round(f*100)/100);
+}
+function normBeatenDistance(raw){
+  if(raw==null)return'';
+  let s=String(raw).trim();
+  if(!s)return'';
+  const low=s.toLowerCase();
+  const SPECIAL={'head':0.2,'neck':0.3,'short head':0.1,'short-head':0.1,'shorthead':0.1,'nose':0.05,'dead-heat':0,'dead heat':0};
+  if(SPECIAL[low]!=null)return _bdFmtNum(SPECIAL[low]);
+  // strip a trailing lengths/length/'l' suffix, e.g. "2l", "2 lengths"
+  s=s.replace(/\s*(lengths?|l)\s*$/i,'').trim();
+  // mixed number with space: "1 3/4"
+  let m=s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+  if(m){
+    const whole=parseInt(m[1],10),num=parseInt(m[2],10),den=parseInt(m[3],10);
+    return den?_bdFmtNum(whole+num/den):s;
+  }
+  // plain fraction, with or without a missing space (e.g. "1/2", "13/4")
+  m=s.match(/^(\d+)\/(\d+)$/);
+  if(m){
+    const num=parseInt(m[1],10),den=parseInt(m[2],10);
+    if(!den)return s;
+    if(num<den)return _bdFmtNum(num/den);
+    // looks like a missing-space mixed number (e.g. "13/4" meaning "1 3/4")
+    const whole=Math.floor(num/10),fracNum=num%10;
+    if(whole&&fracNum<den)return _bdFmtNum(whole+fracNum/den);
+    return _bdFmtNum(num/den);
+  }
+  const f=parseFloat(s);
+  return isNaN(f)?s:_bdFmtNum(f);
+}
 function formatBeatenDistance(v){
   if(v===null||v===undefined||v==='')return '';
   const n=parseFloat(v);

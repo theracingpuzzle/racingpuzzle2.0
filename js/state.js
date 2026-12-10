@@ -83,7 +83,11 @@ const _EARLY_MORNING_COURSES = ['sha tin','happy valley','sha-tin'];
 // Apply a PM-bump for times before 09:30, UNLESS the course is a known early-morning venue.
 function timeToMins(t, course) {
   if (!t) return 9999;
-  const p = String(t).split(':');
+  // Race times show up in both "H:MM" (Racing API racecards) and "H.MM"
+  // (the shortlister model's own race_time, written in traditional UK
+  // racecard notation e.g. "2.20") -- split on either so neither format
+  // silently falls through to the 9999 "unknown" fallback below.
+  const p = String(t).split(/[:.]/);
   if (p.length < 2) return 9999;
   let h = parseInt(p[0])||0, m = parseInt(p[1])||0;
   const isEarlyVenue = course && _EARLY_MORNING_COURSES.some(function(c){return (course+'').toLowerCase().includes(c);});

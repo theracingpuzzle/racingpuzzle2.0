@@ -1121,7 +1121,7 @@ function openWLEditReview(reviewId){
         r.going=r.groundConditions||(document.getElementById('rvw-going-prefill')||{value:''}).value||r.going||'';
         r.raceClass=(document.getElementById('rvw-class')||{value:''}).value.trim();
         r.position=(document.getElementById('rvw-pos').value||'').trim();
-        r.beatenDistance=(document.getElementById('rvw-beaten').value||'').trim();
+        r.beatenDistance=normBeatenDistance(document.getElementById('rvw-beaten').value);
         r.odds=(document.getElementById('rvw-odds')||{value:''}).value.trim();
         r.result=_rvwGet('result')||r.result;
         r.verdict=_rvwGet('verdict')||r.verdict;
@@ -1427,7 +1427,7 @@ function saveWLReview(profileId,horse,course){
     raceClass:(document.getElementById('rvw-class')||{value:''}).value.trim(),
     result:_rvwGet('result'),
     position:(document.getElementById('rvw-pos').value||'').trim(),
-    beatenDistance:(document.getElementById('rvw-beaten').value||'').trim(),
+    beatenDistance:normBeatenDistance(document.getElementById('rvw-beaten').value),
     odds:(document.getElementById('rvw-odds')||{value:''}).value.trim(),
     verdict:_rvwGet('verdict'),
     mrAdjustment:mrAdj,

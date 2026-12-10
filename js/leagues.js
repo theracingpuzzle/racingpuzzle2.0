@@ -494,11 +494,17 @@ function lgRenderDetail(el){
       if(!memberPicks.length)return;
       const isMe=m.user_id===uid;
       h+='<div style="'+(mi>0?'margin-top:10px;border-top:1px solid var(--bdr);padding-top:10px;':'')+'">'
-        +'<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">'
-          +'<span style="font-family:var(--font);font-size:15px;font-weight:800;letter-spacing:.04em;color:var(--txt);">'+_lgEsc(m.display_name||'Member')+'</span>'
-          +(m.user_id===l.created_by?'<span style="display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);background:var(--sur2);border:1px solid var(--bdr);border-radius:4px;padding:1px 6px;">'+SVG_ADMIN_KEY+' League Admin</span>':'')
-          +(isMe?'<span style="font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--txt);background:rgba(30,58,95,.08);border:1px solid var(--bdr);border-radius:4px;padding:1px 5px;">You</span>':'')
-          +'<span style="font-size:12px;color:var(--mut);">'+memberPicks.length+' pick'+(memberPicks.length!==1?'s':'')+'</span>'
+        // Name + badges grouped on the left (wraps onto its own line if a
+        // long display name and both badges don't fit together), pick
+        // count anchored on the right — was all one unwrapped row, which
+        // squeezed name+badges+count together on narrow screens.
+        +'<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">'
+          +'<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">'
+            +'<span style="font-family:var(--font);font-size:15px;font-weight:800;letter-spacing:.04em;color:var(--txt);">'+_lgEsc(m.display_name||'Member')+'</span>'
+            +(m.user_id===l.created_by?'<span style="display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);background:var(--sur2);border:1px solid var(--bdr);border-radius:4px;padding:1px 6px;white-space:nowrap;">'+SVG_ADMIN_KEY+' Admin</span>':'')
+            +(isMe?'<span style="font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--txt);background:rgba(30,58,95,.08);border:1px solid var(--bdr);border-radius:4px;padding:1px 5px;white-space:nowrap;">You</span>':'')
+          +'</div>'
+          +'<span style="font-size:12px;color:var(--mut);flex-shrink:0;white-space:nowrap;">'+memberPicks.length+' pick'+(memberPicks.length!==1?'s':'')+'</span>'
         +'</div>'
         +'<div style="display:flex;flex-direction:column;gap:5px;">';
       memberPicks.forEach(function(p,pi){

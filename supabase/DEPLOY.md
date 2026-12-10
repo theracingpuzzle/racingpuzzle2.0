@@ -135,8 +135,16 @@ through the existing client-side `lgSyncResults()` (`js/today.js`) — same as
 every other league pick — so it resolves once any logged-in user's browser
 loads that day's results, not purely server-side.
 
-Applied directly to the live project (migration
-`model_auto_submits_community_league_pick`; this repo doesn't track
+Also writes a `public.league_activity` row (`type='pick_made'`, same message
+format the client's own `lgWriteActivity()` uses) whenever the picked horse
+actually changes from what was there before — so the auto-pick shows up in
+a league's Activity feed like any human pick, without spamming a fresh entry
+every time this re-runs for a day whose pick hasn't moved (migration
+`shortlister_league_pick_writes_activity`).
+
+Applied directly to the live project (migrations
+`model_auto_submits_community_league_pick` and
+`shortlister_league_pick_writes_activity`; this repo doesn't track
 migrations locally yet, same as the shortlister functions above).
 
 ---

@@ -409,6 +409,31 @@ function stripCountrySuffix(name){
   return (name||'').replace(/\s*\([A-Z]{2,3}\)\s*$/,'').trim();
 }
 
+// Deterministic silk colour pair for a horse name — used whenever the API
+// doesn't give us a real silk image, so every runner without one still gets
+// a consistent (not random-on-every-render) colour rather than nothing.
+function _rcSilkColor(str){
+  let h=0;for(let i=0;i<str.length;i++){h=((h<<5)-h)+str.charCodeAt(i);h|=0;}
+  const P=[
+    {body:'#7c3aed',accent:'#fbbf24'},{body:'#ef4444',accent:'#ffffff'},
+    {body:'#0ea5e9',accent:'#fbbf24'},{body:'#16a34a',accent:'#fbbf24'},
+    {body:'#db2777',accent:'#ffffff'},{body:'#d97706',accent:'#1e1e2e'},
+    {body:'#0891b2',accent:'#fbbf24'},{body:'#1d4ed8',accent:'#ffffff'},
+    {body:'#be185d',accent:'#fbbf24'},{body:'#065f46',accent:'#ffffff'},
+  ];
+  return P[Math.abs(h)%P.length];
+}
+// Small (44x44) generated silk, for compact runner rows.
+function _rcSilkSmallSVG(name,cloth,extraStyle){
+  const c=_rcSilkColor(name);
+  return '<svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;'+(extraStyle||'')+'" aria-hidden="true">'
+    +'<ellipse cx="22" cy="24" rx="13" ry="15" fill="'+c.body+'"/>'
+    +'<path d="M9 24 Q22 18 35 24 Q22 30 9 24Z" fill="'+c.accent+'" opacity=".7"/>'
+    +'<ellipse cx="22" cy="10" rx="7" ry="4" fill="'+c.body+'"/>'
+    +'<text x="22" y="28" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="11" font-weight="900" fill="#fff">'+(cloth||'')+'</text>'
+  +'</svg>';
+}
+
 // The Racing API already tells us a race's real status in race_status —
 // 'abandoned' means the meeting/race was called off, not just that its
 // scheduled time has passed. Read this directly instead of guessing from
@@ -797,7 +822,10 @@ function rcSwRenderRunners(idx, course, el){
       +(isNR
         ?'<div class="rc-cloth"><span class="rc-nr-chip">NR</span></div>'
         :'<div class="rc-cloth"><span>'+no+'</span></div>'
-         +((r.silk_url||r.silk)?'<img src="'+(r.silk_url||r.silk)+'" alt="" width="44" height="44" style="object-fit:contain;flex-shrink:0;" onerror="this.style.display=\'none\'">':''))
+         +((r.silk_url||r.silk)
+            ?'<img src="'+(r.silk_url||r.silk)+'" alt="" width="44" height="44" style="object-fit:contain;flex-shrink:0;" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\';">'
+             +_rcSilkSmallSVG(name,no,'display:none;')
+            :_rcSilkSmallSVG(name,no)))
       +'<div class="rc-runner-body">'
         +(function(){
           const _wl=getWL();const _nl=(name||'').toLowerCase().trim();
@@ -2381,17 +2409,7 @@ function rcSlRenderCard(){
 
   // ── Silk: use real image from API, fall back to generated SVG ──
   const _silkUrl=r.silk_url||r.silk||r.colours_url||r.color_url||'';
-  const _slkC=(function(str){
-    let h=0;for(let i=0;i<str.length;i++){h=((h<<5)-h)+str.charCodeAt(i);h|=0;}
-    const P=[
-      {body:'#7c3aed',accent:'#fbbf24'},{body:'#ef4444',accent:'#ffffff'},
-      {body:'#0ea5e9',accent:'#fbbf24'},{body:'#16a34a',accent:'#fbbf24'},
-      {body:'#db2777',accent:'#ffffff'},{body:'#d97706',accent:'#1e1e2e'},
-      {body:'#0891b2',accent:'#fbbf24'},{body:'#1d4ed8',accent:'#ffffff'},
-      {body:'#be185d',accent:'#fbbf24'},{body:'#065f46',accent:'#ffffff'},
-    ];
-    return P[Math.abs(h)%P.length];
-  })(name);
+  const _slkC=_rcSilkColor(name);
 
   // Large Top-Trumps silk — real image preferred, generated SVG fallback
   const silkSVG=_silkUrl

@@ -2329,6 +2329,50 @@ function _tpBuildItems(races){
   return items.length?items:[totalRacesResult+' result'+(totalRacesResult>1?'s':'')+' processed today'];
 }
 
+// News items the ticker never surfaces: abandoned meetings and declared
+// non-runners. Pulled separately from _tpBuildItems (which is result/form
+// focused) so both the ticker and the expanded feed panel can show them.
+function _tpNewsItems(races){
+  var items=[];
+  var filtered=(races||[]).filter(function(m){return _tpIsGB(m.course||m.venue||'');});
+  var abandonedCourses=[];
+  var nrList=[];
+  filtered.forEach(function(meeting){
+    var course=meeting.course||meeting.venue||'';
+    var meetingRaces=meeting.runners?[meeting]:(meeting.races||[]);
+    meetingRaces.forEach(function(race){
+      if((race.race_status||'')==='abandoned'&&course&&abandonedCourses.indexOf(course)===-1){
+        abandonedCourses.push(course);
+      }
+      var runners=race.runners||race.horses||[];
+      runners.forEach(function(r){
+        var isNR=r.non_runner||r.isNonRunner||String(r.status||'').toLowerCase()==='nr'||
+          String(r.jockey||'').toUpperCase()==='NON-RUNNER'||String(r.jockey||'').toUpperCase()==='NR'||
+          String(r.number||'').toUpperCase()==='NR';
+        if(isNR){
+          var horse=r.horse||r.name||'';
+          if(horse)nrList.push(horse+(course?' ('+course+')':''));
+        }
+      });
+    });
+  });
+  abandonedCourses.forEach(function(c){items.push('[ABANDON] '+c+' meeting abandoned');});
+  if(nrList.length){
+    if(nrList.length<=3){nrList.forEach(function(n){items.push('[NR] Non-runner: '+n);});}
+    else{items.push('[NR] '+nrList.length+' non-runners declared today');}
+  }
+  return items;
+}
+
+function _tpRelTime(ts){
+  if(!ts)return'';
+  var s=Math.floor((Date.now()-ts)/1000);
+  if(s<60)return'just now';
+  var m=Math.floor(s/60);
+  if(m<60)return m+'m ago';
+  return Math.floor(m/60)+'h ago';
+}
+
 function renderTrackPulse(){
   var el=document.getElementById('t-track-pulse');
   if(!el)return;
@@ -2336,7 +2380,7 @@ function renderTrackPulse(){
     (window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races)))||[];
   if(!races.length){el.style.display='none';return;}
 
-  var items=_tpBuildItems(races);
+  var items=_tpNewsItems(races).concat(_tpBuildItems(races));
   // No results processed yet — show a standing-by message rather than hiding
   if(!items.length){
     var rcRaces=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
@@ -2352,7 +2396,7 @@ function renderTrackPulse(){
 
   el.style.display='block';
   el.innerHTML=
-    '<div class="tp-bar">'
+    '<div class="tp-bar" onclick="toggleTodayFeed()" style="cursor:pointer;">'
       +'<div class="tp-label"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><rect x="2" y="9" width="4" height="6" rx="1"/><path d="M6 9l6-6v18l-6-6"/></svg></div>'
       +'<div class="tp-track-wrap">'
         +'<div class="tp-track">'
@@ -2365,11 +2409,51 @@ function renderTrackPulse(){
             else if(t.startsWith('[TR]')){display=t.slice(4).trimStart();}
             else if(t.startsWith('[FAV_UP]')){cls+=' tp-item-highlight';display=t.slice(8).trimStart();}
             else if(t.startsWith('[FAV_DN]')){cls+=' tp-item-warn';display=t.slice(8).trimStart();}
+            else if(t.startsWith('[ABANDON]')){cls+=' tp-item-warn';display=t.slice(9).trimStart();}
+            else if(t.startsWith('[NR]')){display=t.slice(4).trimStart();}
             return'<span class="'+cls+'">'+display+'</span><span class="tp-sep">·</span>';
           }).join('')
         +'</div>'
       +'</div>'
+      +'<div class="tp-chevron'+(window._tpFeedOpen?' tp-chevron-open':'')+'"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></div>'
     +'</div>';
+}
+
+function toggleTodayFeed(){
+  window._tpFeedOpen=!window._tpFeedOpen;
+  renderTrackPulse();
+  renderFeedPanel();
+}
+
+function renderFeedPanel(){
+  var el=document.getElementById('t-feed-panel');
+  if(!el)return;
+  if(!window._tpFeedOpen){el.style.display='none';return;}
+  var races=(window._todayResultsCache||
+    (window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races)))||[];
+  if(!races.length){el.style.display='none';return;}
+
+  var items=_tpNewsItems(races).concat(_tpBuildItems(races));
+  if(!items.length){el.style.display='none';return;}
+
+  function rowFor(t){
+    var cls='feed-neutral',display=t;
+    if(t.startsWith('[WIN]')){cls='feed-win';display=t.slice(5).trimStart();}
+    else if(t.startsWith('[HOT_JK]')){cls='feed-hot';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[HOT_TR]')){cls='feed-hot';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[TR]')){display=t.slice(4).trimStart();}
+    else if(t.startsWith('[FAV_UP]')){cls='feed-good';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[FAV_DN]')){cls='feed-bad';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[ABANDON]')){cls='feed-bad';display=t.slice(9).trimStart();}
+    else if(t.startsWith('[NR]')){cls='feed-warn';display=t.slice(4).trimStart();}
+    return'<div class="feed-item '+cls+'"><span class="feed-dot"></span><span class="feed-text">'+display+'</span></div>';
+  }
+
+  el.style.display='block';
+  el.innerHTML='<div class="feed-panel">'
+    +'<div class="feed-list">'+items.map(rowFor).join('')+'</div>'
+    +'<div class="feed-footer">Updated '+_tpRelTime(window._tpLastRefreshAt)+' · refreshes every 10 min</div>'
+  +'</div>';
 }
 
 // Merge racecard + results into a unified race list so checkWatchlistRunners
@@ -2401,6 +2485,7 @@ async function initTrackPulse(){
   await fetchTodayResults();
   window._tpLastRefreshAt=Date.now();
   renderTrackPulse();
+  renderFeedPanel();
 
   // Pass merged racecard+results data to watchlist checker so it sees
   // both declared runners AND finishing positions in a single pass
@@ -2443,6 +2528,7 @@ async function _tpRefreshResults(){
   try{ window._todayMeetingsCache=await callRacingAPI('racecards/free',{}); }catch(e){}
   await fetchTodayResults();
   renderTrackPulse();
+  renderFeedPanel();
   if(typeof checkWatchlistRunners==='function'){
     const merged=_mergeRacecardsAndResults();
     if(merged.length)checkWatchlistRunners(merged);

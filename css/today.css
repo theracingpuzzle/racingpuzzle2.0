@@ -260,6 +260,71 @@
   100% { transform: translateX(-50%); }
 }
 
+.tp-chevron {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  color: rgba(0,0,0,.45);
+  transition: transform .2s;
+}
+.tp-chevron-open { transform: rotate(180deg); }
+
+/* ══════════════════════════════════════════════
+   TODAY FEED — expanded list beneath Track Pulse
+══════════════════════════════════════════════ */
+.feed-panel {
+  background: var(--sur2);
+  border: 1px solid var(--bdr);
+  border-radius: 10px;
+  overflow: hidden;
+  animation: feed-in .18s ease-out;
+}
+
+@keyframes feed-in {
+  0%   { opacity: 0; transform: translateY(-4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.feed-list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.feed-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--txt);
+  border-bottom: 1px solid var(--bdr);
+}
+.feed-item:last-child { border-bottom: none; }
+
+.feed-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+  background: var(--mut);
+}
+
+.feed-win .feed-dot, .feed-good .feed-dot { background: #2ecc71; }
+.feed-hot .feed-dot { background: #f5c500; }
+.feed-bad .feed-dot { background: #e74c3c; }
+.feed-warn .feed-dot { background: #f39c12; }
+
+.feed-footer {
+  padding: 6px 10px;
+  font-size: 10px;
+  color: var(--mut);
+  text-align: center;
+  border-top: 1px solid var(--bdr);
+}
+
 /* ── League reminder banner ── */
 .t-league-banner {
   cursor: pointer; display: flex; align-items: center; gap: 12px;

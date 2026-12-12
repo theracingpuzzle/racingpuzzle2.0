@@ -12,6 +12,18 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "4322"],
       "port": 4322
+    },
+    {
+      "name": "racingpuzzle-py2",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "4323"],
+      "port": 4323
+    },
+    {
+      "name": "racingpuzzle-py3",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "4324"],
+      "port": 4324
     }
   ]
 }

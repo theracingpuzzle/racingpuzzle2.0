@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="css/app.css?v=1797080223">
 
 <link rel="stylesheet" href="css/racecards.css?v=1796593039">
-<link rel="stylesheet" href="css/today.css?v=1783632393">
+<link rel="stylesheet" href="css/today.css?v=1797104143">
 <link rel="stylesheet" href="css/watchlist.css?v=1783632393">
 </head>
 <body class="swipe-mode">
@@ -107,6 +107,9 @@
 
         <!-- ── TRACK PULSE ── -->
         <div id="t-track-pulse" style="display:none;margin-top:8px;"></div>
+
+        <!-- ── TODAY FEED (expands from Track Pulse tap) ── -->
+        <div id="t-feed-panel" style="display:none;margin-top:6px;"></div>
 
         <!-- ── LEAGUE REMINDER ── -->
         <div id="t-league-reminder" style="display:none;margin-top:10px;"></div>
@@ -368,6 +371,10 @@
           </div>
           <div id="st-month-bar" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none;-webkit-overflow-scrolling:touch;"></div>
           <div id="st-summary" style="margin-bottom:14px;"></div>
+          <div class="blk" id="st-coach-blk">
+            <div class="bttl">Coach's Take</div>
+            <div id="st-coach"></div>
+          </div>
           <div class="blk">
             <div class="bttl" style="display:flex;align-items:center;justify-content:space-between;">
               <span style="color:var(--txt);">Monthly P&amp;L</span>
@@ -1297,7 +1304,7 @@
 <script src="js/racecards.js?v=1797082275"></script>
 <script src="js/simulate.js?v=1783632393"></script>
 <script src="js/ui-shell.js?v=1797078720"></script>
-<script src="js/today.js?v=1797101969"></script>
+<script src="js/today.js?v=1797104143"></script>
 <script src="js/betting.js?v=1797067306"></script>
 <script src="js/rules.js?v=1783632393"></script>
 <script src="js/dashboard.js?v=1797068088"></script>

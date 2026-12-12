@@ -334,7 +334,7 @@ function setStatsScope(scope){
   renderStats();
 }
 
-const _STATS_ELS=['st-summary','st-insights-body','st-src-table','st-conf-table','st-type-table','st-monthly','st-trk','st-ck-impact','st-ck-signals','st-ck-table','st-ck-tip','st-jockey','st-trainer','dc-compare','st-profiler-perf'];
+const _STATS_ELS=['st-summary','st-coach','st-src-table','st-conf-table','st-type-table','st-monthly','st-trk','st-ck-impact','st-ck-signals','st-ck-table','st-ck-tip','st-jockey','st-trainer','dc-compare','st-profiler-perf'];
 
 function renderStats(){
   const ck=_statsCacheKey();
@@ -373,9 +373,9 @@ function renderStats(){
       +'<button onclick="navTo(\'today\')" style="padding:10px 22px;border-radius:10px;border:none;background:var(--navy);color:#fff;font-family:var(--font);font-size:14px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;">Go to Today →</button>'
       +'</div>';
     const sumEl=document.getElementById('st-summary');if(sumEl)sumEl.innerHTML='';
-    ['st-insights-body','st-src-table','st-conf-table','st-type-table','st-monthly','st-trk','st-ck-impact','st-ck-signals','st-ck-table','st-ck-tip','st-jockey','st-trainer'].forEach(id=>{
+    ['st-coach','st-src-table','st-conf-table','st-type-table','st-monthly','st-trk','st-ck-impact','st-ck-signals','st-ck-table','st-ck-tip','st-jockey','st-trainer'].forEach(id=>{
       const el=document.getElementById(id);
-      if(el)el.innerHTML=id==='st-insights-body'?statsEmpty:'<div style="color:var(--mut);font-style:italic;font-size:15px;padding:8px 0;">Nothing to show yet.</div>';
+      if(el)el.innerHTML=id==='st-coach'?statsEmpty:'<div style="color:var(--mut);font-style:italic;font-size:15px;padding:8px 0;">Nothing to show yet.</div>';
     });
     const dc=document.getElementById('d-compare');
     const dcblk=document.getElementById('d-compare-blk');
@@ -488,8 +488,9 @@ function renderStats(){
     +'</div>';
   }
 
-  // ── Auto-observations ──
-  const insights=[];
+  // ── Coach's Take — reads the same numbers as the tables below, but tells
+  // the story: what's working, what's not, and what's worth watching. ──
+  const alerts=[],working=[],notworking=[],explore=[];
   // Virtual vs Real comparison — only in 'both' mode and NOT own study
   if(scope==='both'&&!ownStudyOnly){
     const vBets2=getVBank().bets.filter(b=>b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr');
@@ -501,19 +502,18 @@ function renderStats(){
       const rRet=realBets.reduce((a,b)=>a+(parseFloat(b.returns)||0),0);
       const rROI=rSt>0?((rRet-rSt)/rSt*100):0;
       const diff=vROI-rROI;
-      if(diff>8)insights.push({icon:'grn',msg:'<strong>Virtual ROI ('+Math.round(vROI)+'%) is beating real ('+Math.round(rROI)+'%) by '+diff.toFixed(0)+'%.</strong> You may be second-guessing yourself in real betting.'});
-      else if(diff<-8)insights.push({icon:'up',msg:'Real ROI ('+Math.round(rROI)+'%) is beating virtual ('+Math.round(vROI)+'%) by '+Math.abs(diff).toFixed(0)+'%. Real money focus sharpens your decisions.'});
-      else insights.push({icon:'chart',msg:'Virtual and real closely aligned ('+Math.round(vROI)+'% vs '+Math.round(rROI)+'% ROI). Process is consistent.'});
+      if(diff>8)notworking.push('Your virtual ROI ('+Math.round(vROI)+'%) is beating your real-money ROI ('+Math.round(rROI)+'%) by '+diff.toFixed(0)+'%. Something changes between picking a bet and actually staking it — worth noticing what you do differently once real money is on it.');
+      else if(diff<-8)working.push('Real-money bets are outperforming virtual ones ('+Math.round(rROI)+'% vs '+Math.round(vROI)+'% ROI). Having something at stake is sharpening your decisions, not clouding them.');
     }
   }
-  // Best source — only when NOT in own study mode (all bets are own study then)
+  // Best/worst source — only when NOT in own study mode (all bets are own study then)
   const srcMap={};disciplineSet.forEach(b=>{const k=b.source||'Unknown';if(!srcMap[k])srcMap[k]={p:0,n:0,staked:0,wins:0};srcMap[k].p+=(pnl(b)||0);srcMap[k].n++;srcMap[k].staked+=(parseFloat(b.stake)||0);if(_statInFrame(b))srcMap[k].wins++;});
   const srcArr=Object.entries(srcMap).map(([k,v])=>({k,roi:v.staked>0?v.p/v.staked*100:0,p:v.p,n:v.n,sr:v.n>0?(v.wins/v.n*100):0}));
   if(!ownStudyOnly&&srcArr.length>1){
     srcArr.sort((a,b)=>b.roi-a.roi);
     const best=srcArr[0],worst=srcArr[srcArr.length-1];
-    if(best.roi>0)insights.push({icon:'check',msg:'<strong style="color:var(--grn);">'+best.k+'</strong> is your best source — ROI of '+Math.round(best.roi)+'% from '+best.n+' bets.'});
-    if(worst.roi<-10)insights.push({icon:'warn',msg:'<strong style="color:var(--red);">'+worst.k+'</strong> is costing you — ROI of '+Math.round(worst.roi)+'% from '+worst.n+' bets. Consider cutting it.'});
+    if(best.roi>0&&best.n>=2)working.push('<strong>'+best.k+'</strong> is carrying you — '+Math.round(best.roi)+'% ROI from '+best.n+' bets. Whatever process sits behind that source, it\'s working.');
+    if(worst.roi<-10&&worst.n>=2)notworking.push('<strong>'+worst.k+'</strong> is dragging you down — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets. Worth asking whether it\'s adding anything you couldn\'t work out yourself.');
   }
   // Confidence calibration
   const highConf=disciplineSet.filter(b=>_statConf(b)>=4),lowConf=disciplineSet.filter(b=>_statConf(b)<=2);
@@ -522,38 +522,84 @@ function renderStats(){
     const lcStaked=lowConf.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
     const hcROI=hcStaked>0?highConf.reduce((a,b)=>a+(pnl(b)||0),0)/hcStaked*100:0;
     const lcROI=lcStaked>0?lowConf.reduce((a,b)=>a+(pnl(b)||0),0)/lcStaked*100:0;
-    if(hcROI>lcROI+10)insights.push({icon:'target',msg:'High-confidence bets (4-5) outperform low-confidence by '+(hcROI-lcROI).toFixed(0)+'% ROI. Back your convictions more.'});
-    else if(lcROI>hcROI+10)insights.push({icon:'info',msg:'Your lower-confidence bets are actually outperforming high-confidence by '+(lcROI-hcROI).toFixed(0)+'% ROI. Are you overthinking your best bets?'});
-    else insights.push({icon:'chart',msg:'No significant difference between high and low confidence ROI yet. Keep logging.'});
+    if(hcROI>lcROI+10)working.push('Your high-confidence bets (4-5) are beating your low-confidence ones by '+(hcROI-lcROI).toFixed(0)+'% ROI. When you\'re sure, you\'re usually right — stake like it.');
+    else if(lcROI>hcROI+10)explore.push('Your lower-confidence bets are actually outperforming your high-confidence ones by '+(lcROI-hcROI).toFixed(0)+'% ROI so far. Small pattern, but worth watching — are you overthinking the ones you\'re most sure about?');
   }
-  // Chasing pattern — use scope-matched bets, not all bets
+  // ── Checklist habits — which ones actually move your ROI ──
+  const ckBetsAll=disciplineSet.filter(b=>b.checklistAnswers&&Object.keys(b.checklistAnswers).length>0);
+  function _ckStat(bb){
+    if(bb.length<3)return null;
+    const st=bb.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
+    const pl=bb.reduce((a,b)=>a+(pnl(b)||0),0);
+    return{n:bb.length,p:pl,roi:st>0?pl/st*100:0};
+  }
+  function ckHabit(habit,goodLabel,badLabel,g,b2){
+    if(!g||!b2)return;
+    const diff=g.roi-b2.roi;
+    if(diff>=12){
+      if(g.n>=b2.n)working.push(habit+' is paying off — '+goodLabel+' bets return '+Math.round(g.roi)+'% ROI vs '+Math.round(b2.roi)+'% when you don\'t ('+g.n+' vs '+b2.n+' bets). Keep making time for it.');
+      else notworking.push('Skipping '+habit.toLowerCase()+' is costing you — '+badLabel+' bets return '+Math.round(b2.roi)+'% ROI against '+Math.round(g.roi)+'% when you do it ('+b2.n+' vs '+g.n+' bets). Make it the default, not the exception.');
+    } else if(diff<=-12){
+      explore.push('Counter to what you\'d expect, '+badLabel+' bets are outperforming '+goodLabel+' ones on '+habit.toLowerCase()+' ('+Math.round(b2.roi)+'% vs '+Math.round(g.roi)+'% ROI, '+b2.n+' vs '+g.n+' bets). Small sample — worth watching rather than acting on yet.');
+    }
+  }
+  ckHabit('Checking form & distance','checking','skipping',
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['form-distance']==='yes')),
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['form-distance']==='no')));
+  ckHabit('Watching the replay','watched','unwatched',
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['video']==='yes')),
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['video']==='no')));
+  ckHabit('Working the ratings on handicaps','worked-ratings','skipped-ratings',
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['ratings']==='Yes — ratings worked')),
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['ratings']==='No')));
+  ckHabit('Deep research over a quick glance','deep-study','quick-glance',
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['research-time']==='Deep study')),
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['research-time']==='Quick glance')));
+  ckHabit('Only backing value prices','value-priced','forced',
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['price']==='Value')),
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['price']==='Forced')));
+  ckHabit('Betting to a plan rather than on impulse','planned','impulse',
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['why']==='Planned')),
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['why']==='Impulse')));
+  ckHabit('Getting in early rather than at the last minute','2h+ before','under-20-mins',
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['time-of-day']==='2h+ before')),
+    _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['time-of-day']==='Under 20 mins / race starting')));
+  // Avg odds — a style note, not yet a verdict
+  if(avg>8)explore.push('Your average odds are '+_rcFrac(avg)+'. At that price you need a strike rate north of 12% to turn a profit — worth checking your form study backs that up.');
+  else if(avg>0&&avg<2.5)explore.push('Average odds of '+_rcFrac(avg)+' — you\'re mostly backing short-priced horses. That needs a strike rate above 40% to show a profit.');
+  // ── Right now — time-sensitive flags, shown above the three sections ──
   const recentScoped=[...statBets].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,10);
   let consLosses=0;for(const b of recentScoped){if(b.result==='loss')consLosses++;else if(b.result&&b.result!=='pending')break;}
-  if(consLosses>=3)insights.push({icon:'alert',msg:'You\'re on <strong style="color:var(--red);">'+consLosses+' consecutive losses</strong>. This is the highest-risk time for chasing. Step back before the next bet.'});
-  // Bet frequency
+  if(consLosses>=3)alerts.push('Heads up — you\'re <strong style="color:var(--red);">'+consLosses+' losses in a row</strong> right now. This is exactly when chasing feels most tempting. Worth sitting the next one out, or dropping stakes until it breaks.');
   const today=disciplineSet.filter(b=>b.date===td()).length;
-  if(today>=4)insights.push({icon:'clock',msg:today+' settled bets today. Volume is your enemy — quality over quantity.'});
-  // Avg odds insight
-  if(avg>8)insights.push({icon:'info',msg:'Your average odds are '+_rcFrac(avg)+'. At this level you need a 12%+ strike rate to profit. Make sure your form study supports this.'});
-  else if(avg<2.5)insights.push({icon:'info',msg:'Average odds of '+_rcFrac(avg)+' — backing short-priced horses. Strike rate needs to be very high (40%+) to show profit.'});
+  if(today>=4)alerts.push(today+' bets settled already today. Volume tends to be the enemy, not the edge — make sure each one still earns its place before adding more.');
 
-  // SVG icon map for insight types
-  const _ISVG={
-    check:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
-    warn: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
-    alert:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
-    grn:  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
-    up:   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><polyline points="18 15 12 9 6 15"/></svg>',
-    chart:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--mut)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
-    target:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
-    info: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
-    clock:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
-  };
-  const iBody=document.getElementById('st-insights-body');
-  if(iBody)iBody.innerHTML=insights.length?insights.map(function(i){
-    const svg=_ISVG[i.icon]||_ISVG.info;
-    return'<div style="display:flex;align-items:flex-start;gap:9px;padding:8px 0;border-bottom:1px solid var(--bdr);line-height:1.6;">'+svg+'<span>'+i.msg+'</span></div>';
-  }).join(''):'<div style="color:var(--mut);font-style:italic;">Looking good — no major concerns in your current data.</div>';
+  const coachEl=document.getElementById('st-coach');
+  if(coachEl){
+    const _ck='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+    const _wn='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    const _ex='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>';
+    const _al='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+    function section(title,icon,items,emptyMsg){
+      return'<div style="margin-bottom:16px;">'
+        +'<div style="font-family:var(--font);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:8px;">'+title+'</div>'
+        +(items.length?items.map(function(msg){
+          return'<div style="display:flex;align-items:flex-start;gap:9px;padding:7px 0;border-bottom:1px solid var(--bdr);line-height:1.6;font-size:15px;">'+icon+'<span>'+msg+'</span></div>';
+        }).join(''):'<div style="color:var(--mut);font-style:italic;font-size:14px;padding:4px 0;">'+emptyMsg+'</div>')
+        +'</div>';
+    }
+    if(statBets.length<5){
+      coachEl.innerHTML='<div style="color:var(--mut);font-style:italic;font-size:15px;">Still early days — log a few more settled bets and I\'ll start spotting real patterns for you here.</div>';
+    } else {
+      coachEl.innerHTML=
+        (alerts.length?'<div style="margin-bottom:14px;">'+alerts.map(function(msg){
+          return'<div style="display:flex;align-items:flex-start;gap:9px;padding:9px 11px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.25);border-radius:8px;margin-bottom:8px;line-height:1.6;font-size:15px;">'+_al+'<span>'+msg+'</span></div>';
+        }).join('')+'</div>':'')
+        +section('What\'s working',_ck,working,'Nothing stands out yet — keep logging and I\'ll flag what\'s earning its keep.')
+        +section('What\'s not working',_wn,notworking,'No red flags right now.')
+        +section('Angles to explore',_ex,explore,'Nothing unusual to flag yet.');
+    }
+  }
 
   // ── Source leaderboard ──
   const srcEl=document.getElementById('st-src-table');

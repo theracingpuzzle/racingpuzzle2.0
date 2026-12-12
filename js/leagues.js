@@ -270,7 +270,7 @@ function lgRenderList(el){
     const actionBg=canDelete?'#dc2626':'#f59e0b';
     const actionFn=canDelete?'lgDeleteLeague(\''+l.id+'\')':'lgLeaveLeague(\''+l.id+'\')';
     const communityBadge=isCommunity
-      ?'<span style="display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border-radius:4px;background:rgba(30,58,95,.1);border:1px solid rgba(30,58,95,.25);color:var(--navy);vertical-align:middle;margin-left:6px;">'+SVG_GLOBE+' Community</span>'
+      ?'<span style="display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:1px 6px;border-radius:4px;background:rgba(30,58,95,.1);border:1px solid rgba(30,58,95,.25);color:var(--navy-fg);vertical-align:middle;margin-left:6px;">'+SVG_GLOBE+' Community</span>'
       :'';
     const rowContent='<div style="flex:1;min-width:0;">'
       +'<div style="font-family:var(--font);font-size:20px;font-weight:800;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1;">'+_lgEsc(l.name)+communityBadge+'</div>'
@@ -313,7 +313,7 @@ function lgRenderList(el){
   // ── Community leagues section (joined) ────────────────────────────────────
   if(communityLeagues.length){
     h+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:0 2px;">'
-      +'<span style="color:var(--navy);">'+SVG_GLOBE+'</span>'
+      +'<span style="color:var(--navy-fg);">'+SVG_GLOBE+'</span>'
       +'<span style="font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);">Community Leagues</span>'
     +'</div>'
     +'<div class="blk" style="padding:0;margin-bottom:14px;">';
@@ -326,7 +326,7 @@ function lgRenderList(el){
   const availableCommunity=(_lgAllCommunity||[]).filter(function(l){return !myJoinedIds.has(l.id)&&!_lgIsEnded(l);});
   if(availableCommunity.length){
     h+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:0 2px;">'
-      +'<span style="color:var(--navy);">'+SVG_GLOBE+'</span>'
+      +'<span style="color:var(--navy-fg);">'+SVG_GLOBE+'</span>'
       +'<span style="font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);">Available to Join</span>'
     +'</div>'
     +'<div class="blk" style="padding:0;margin-bottom:14px;">';
@@ -357,7 +357,7 @@ function lgRenderList(el){
 
   if(!_lgMyLeagues.length){
     h+='<div class="blk" style="text-align:center;padding:30px 16px;">'
-      +'<div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:rgba(30,58,95,.08);border:1px solid rgba(30,58,95,.15);color:var(--navy);margin-bottom:14px;">'+SVG_TROPHY+'</div>'
+      +'<div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:rgba(30,58,95,.08);border:1px solid rgba(30,58,95,.15);color:var(--navy-fg);margin-bottom:14px;">'+SVG_TROPHY+'</div>'
       +'<div style="font-family:var(--font);font-size:14px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--txt);margin-bottom:6px;">No leagues yet</div>'
       +'<div style="font-size:12px;color:var(--mut);line-height:1.6;">Create a league or join one with a friend\'s invite code.</div>'
     +'</div>';
@@ -431,7 +431,7 @@ function lgRenderDetail(el){
   h+='<div class="blk" style="background:'+(_isCommunity?'rgba(30,58,95,.04)':'rgba(16,185,129,.05)')+';border-color:rgba(30,58,95,.15);">'
     +'<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">'
       +'<div>'
-        +(_isCommunity?'<div style="display:inline-flex;align-items:center;gap:4px;font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:4px;background:rgba(30,58,95,.1);border:1px solid rgba(30,58,95,.25);color:var(--navy);margin-bottom:6px;">'+SVG_GLOBE+' Community League · Everyone is a member</div>':'')
+        +(_isCommunity?'<div style="display:inline-flex;align-items:center;gap:4px;font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:4px;background:rgba(30,58,95,.1);border:1px solid rgba(30,58,95,.25);color:var(--navy-fg);margin-bottom:6px;">'+SVG_GLOBE+' Community League · Everyone is a member</div>':'')
         +'<div style="font-family:var(--font);font-size:22px;font-weight:900;letter-spacing:.02em;color:var(--txt);">'+_lgEsc(l.name)+'</div>'
         +'<div style="font-size:13px;color:var(--mut);margin-top:3px;">'+(l.scoring==='wins'?'Win count scoring':'£1 level stakes scoring')+(l.end_date?' · Ends '+_lgFmtDate(l.end_date):'')+(l.pick_days?(' · '+_lgFmtPickDays(l.pick_days)):'')+'</div>'
         +(function(){var admin=members.find(function(m){return m.user_id===l.created_by;});return admin?'<div style="margin-top:6px;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mut);">'+SVG_ADMIN_KEY+'<span>League Admin: <strong style="color:var(--txt);">'+_lgEsc(admin.display_name||'Unknown')+'</strong></span></div>':'';})()
@@ -940,15 +940,25 @@ function lgRenderPick(el){
       const raceName=r.race_name||r.name||r.title||'Race';
       const runners=(r.runners||r.horses||[]).filter(function(x){return !x.non_runner&&!x.isNonRunner;});
       if(!runners.length)return;
+      // _lgRaceIsOff is just a clock check (has the scheduled time passed) —
+      // it says nothing about whether the meeting was actually abandoned.
+      // race_status, when the API provides it, is the real signal and takes
+      // priority; a race is "not pickable" either way, but the label and
+      // reason shown to the user must not conflate the two.
+      const raceAbandoned=typeof _rcIsAbandoned==='function'&&_rcIsAbandoned(r);
       const raceOff=_lgRaceIsOff(time);
-      h+='<div class="blk" style="padding:0;margin-bottom:10px;overflow:hidden;'+(raceOff?'opacity:.6;':'') +'">'
+      const notPickable=raceOff||raceAbandoned;
+      const statusBadge=raceAbandoned
+        ?'<span style="font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:5px;background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.35);color:var(--red);">Abandoned</span>'
+        :'<span style="font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:5px;background:rgba(107,114,128,.1);border:1px solid rgba(107,114,128,.25);color:var(--mut);">Race Off</span>';
+      h+='<div class="blk" style="padding:0;margin-bottom:10px;overflow:hidden;'+(notPickable?'opacity:.6;':'') +'">'
         +'<div onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display===\'none\'?\'block\':\'none\'" style="display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;">'
-          +'<span style="font-family:var(--font);font-size:18px;font-weight:900;color:'+(raceOff?'var(--mut)':'var(--txt)')+';flex-shrink:0;">'+time+'</span>'
+          +'<span style="font-family:var(--font);font-size:18px;font-weight:900;color:'+(notPickable?'var(--mut)':'var(--txt)')+';flex-shrink:0;">'+time+'</span>'
           +'<div style="flex:1;min-width:0;">'
             +'<div style="font-size:15px;font-weight:700;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+item.course+'</div>'
             +'<div style="font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+raceName+'</div>'
           +'</div>'
-          +(raceOff?'<span style="font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:5px;background:rgba(107,114,128,.1);border:1px solid rgba(107,114,128,.25);color:var(--mut);">Race Off</span>':'<span style="color:var(--mut);">›</span>')
+          +(notPickable?statusBadge:'<span style="color:var(--mut);">›</span>')
         +'</div>'
         +'<div style="display:none;">'
         +runners.map(function(runner){
@@ -963,8 +973,8 @@ function lgRenderPick(el){
             +'</div>'
             +(isPicked
               ?'<span style="font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:5px;background:rgba(22,163,74,.1);border:1px solid rgba(22,163,74,.25);color:var(--grn);">Picked ✓</span>'
-              :raceOff
-                ?'<span style="font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:5px;background:rgba(107,114,128,.1);border:1px solid rgba(107,114,128,.25);color:var(--mut);">Race Off</span>'
+              :notPickable
+                ?statusBadge
               :(function(){
                   const isStakes=l.scoring==='stakes';
                   const safeKey=_lgEsc(horse.replace(/\s/g,'_'));
@@ -1186,13 +1196,13 @@ function _lgShowLeaguePicker(horse, course, time, odds, leagues){
     const disabled=alreadyPicked||dayBlocked;
     h+='<div onclick="'+(disabled?'':'_lgPickerSelect(\''+l.id+'\',\''+horse.replace(/'/g,"\\'")+'\''+',\''+course.replace(/'/g,"\\'")+'\',\''+time+'\',\''+odds+'\')')+'" '
       +'style="display:flex;align-items:center;gap:12px;padding:13px 18px;cursor:'+(disabled?'default':'pointer')+';'+(disabled?'opacity:.45;':'')+'border-top:1px solid var(--bdr);">'
-      +'<div style="width:32px;height:32px;border-radius:8px;background:rgba(30,58,95,.08);border:1px solid rgba(30,58,95,.15);display:flex;align-items:center;justify-content:center;color:var(--navy);flex-shrink:0;">'+SVG_TROPHY+'</div>'
+      +'<div style="width:32px;height:32px;border-radius:8px;background:rgba(30,58,95,.08);border:1px solid rgba(30,58,95,.15);display:flex;align-items:center;justify-content:center;color:var(--navy-fg);flex-shrink:0;">'+SVG_TROPHY+'</div>'
       +'<div style="flex:1;">'
         +'<div style="font-family:var(--font);font-size:14px;font-weight:800;color:var(--txt);">'+_lgEsc(l.name)+'</div>'
         +'<div style="font-size:10px;color:var(--mut);">'+(dayBlocked?'Picks allowed: '+_lgFmtPickDays(l.pick_days):(l.scoring==='wins'?'Win count':'Stakes P&L')+' · '+(l.end_date?'Ends '+_lgFmtDate(l.end_date)+' · ':'')+myPicks.length+' pick'+(myPicks.length!==1?'s':'')+' today')+'</div>'
       +'</div>'
       +(alreadyPicked
-        ?'<span style="font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:rgba(30,58,95,.08);border:1px solid rgba(30,58,95,.25);color:var(--navy);">Picked ✓</span>'
+        ?'<span style="font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:rgba(30,58,95,.08);border:1px solid rgba(30,58,95,.25);color:var(--navy-fg);">Picked ✓</span>'
         :dayBlocked?'<span style="font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.25);color:var(--red);">Not today</span>'
         :'<span style="color:var(--mut);font-size:18px;">›</span>'
       )

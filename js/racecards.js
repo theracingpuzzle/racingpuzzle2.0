@@ -409,6 +409,17 @@ function stripCountrySuffix(name){
   return (name||'').replace(/\s*\([A-Z]{2,3}\)\s*$/,'').trim();
 }
 
+// The Racing API already tells us a race's real status in race_status —
+// 'abandoned' means the meeting/race was called off, not just that its
+// scheduled time has passed. Read this directly instead of guessing from
+// the clock.
+function _rcIsAbandoned(r){ return (r&&r.race_status)==='abandoned'; }
+function _rcAbandonedBadge(r){
+  return _rcIsAbandoned(r)
+    ?'<span style="display:inline-flex;align-items:center;font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:4px;background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.35);color:var(--red);flex-shrink:0;">Abandoned</span>'
+    :'';
+}
+
 
 
 function rcSwRaceCardPreview(r, course, isNext, isPast){
@@ -433,6 +444,7 @@ function rcSwRaceCardPreview(r, course, isNext, isPast){
         +'<div style="display:flex;align-items:baseline;gap:10px;">'
           +'<span class="rc-mtg-course" style="letter-spacing:.5px;">'+time+'</span>'
           +'<span class="rc-mtg-course" style="color:rgba(255,255,255,.9);letter-spacing:.2px;display:inline-flex;align-items:center;gap:6px;">'+course+(function(){const s=_rcCourseStats(course);return s?' '+s:'';})()+'</span>'
+          +_rcAbandonedBadge(r)
         +'</div>'
         +'<div class="rc-mtg-meta">'+activeRunners+' runners'+(name?' · '+name:'')+'</div>'
       +'</div>'
@@ -465,7 +477,7 @@ function rcSwFullRaceCard(r, course){
     +'<div onclick="rcSwToggleFlatRace('+idx+')" class="rc-race-hdr">'
       +'<div class="rc-race-hdr-left">'
         +'<div class="rc-race-time">'+time+'</div>'
-        +'<div class="rc-race-name">'+name+'</div>'
+        +'<div class="rc-race-name" style="display:flex;align-items:center;gap:6px;">'+name+_rcAbandonedBadge(r)+'</div>'
         +'<div class="rc-race-meta" style="display:flex;align-items:center;gap:5px;">'+_rcClassChip(r.race_name||r.name||r.title,r.race_class||r.class)+' <span class="rc-race-count">'+runnerCount+' runners'+(nrCount?' ('+nrCount+' NR)':'')+'</span></div>'
       +'</div>'
       +'<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">'
@@ -613,7 +625,7 @@ function rcSwRenderMeetingRaces(course, el){
             +_betDot
           +'</div>'
           +'<div class="rc-race-meta-row">'+(dist?'<span class="rc-dist-chip">'+dist+'</span>':'')+(r.going?'<span class="rc-dist-chip" style="color:var(--mut);">'+r.going+'</span>':'')+classChip+' '+runners+' runners</div>'
-          +'<div class="rc-race-name" style="color:'+nameCol+';">'+name+'</div>'
+          +'<div class="rc-race-name" style="display:flex;align-items:center;gap:6px;color:'+nameCol+';">'+name+_rcAbandonedBadge(r)+'</div>'
         +'</div>'
         +'<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">'
           +'<button onclick="event.stopPropagation();rcSlStartFromExpanded(\''+course.replace(/'/g,"\\'")+'\','+i+')" title="Shortlist runners" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:1px solid var(--bdr);background:var(--sur2);color:var(--txt);cursor:pointer;flex-shrink:0;padding:0;">'
@@ -704,6 +716,13 @@ function rcRunnerWatch(i){var d=window._rcRunnerData[i];if(!d)return;rcAddToWatc
 
 function rcSwRenderRunners(idx, course, el){
   const race=(rcSwRacesByMeeting[course]||rcSwSortedRaces||[])[idx];if(!race){el.innerHTML='';return;}
+  if(_rcIsAbandoned(race)){
+    el.innerHTML='<div style="padding:16px;text-align:center;background:rgba(220,38,38,.06);border:1px solid rgba(220,38,38,.2);border-radius:10px;margin:8px;">'
+      +'<div style="font-family:var(--font);font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--red);margin-bottom:4px;">Meeting Abandoned</div>'
+      +'<div style="font-size:12px;color:var(--mut);">This race was called off — no bets can be placed on it.</div>'
+    +'</div>';
+    return;
+  }
   const runners=race.runners||race.horses||[];
   const time=race.off||race.off_time||race.time||'—';
   const dist=formatDist(race.distance_f||race.distance_round||race.distance||race.dist||race.distance_furlongs||race.distance_yards||'');

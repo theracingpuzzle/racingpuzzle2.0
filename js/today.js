@@ -451,7 +451,7 @@ function renderNextRace(){
     const dt=new Date(todayStr+'T'+(String(h).padStart(2,'0'))+':'+String(m).padStart(2,'0')+':00');
     if(isNaN(dt.getTime()))return null;
     return{race:item.race,course:item.course,dt,diff:Math.round((dt-now)/60000)};
-  }).filter(Boolean);
+  }).filter(Boolean).filter(function(r){return typeof _rcIsAbandoned!=='function'||!_rcIsAbandoned(r.race);});
 
   if(!allTimed.length){el.style.display='none';return;}
 
@@ -500,7 +500,7 @@ function renderNextRace(){
   content.innerHTML=
     '<div class="t-next-card" style="border-left:3px solid '+urgency+';cursor:pointer;" onclick="goToNextRace()">'
       +'<div style="flex:1;min-width:0;">'
-        +'<div class="t-next-title">'+raceTime+(raceTime&&course?' · ':'')+course+'</div>'
+        +'<div class="t-next-title" style="display:flex;align-items:center;gap:6px;">'+raceTime+(raceTime&&course?' · ':'')+course+(typeof _rcAbandonedBadge==='function'?_rcAbandonedBadge(next.race):'')+'</div>'
         +(raceName?'<div class="mm" style="margin-top:2px;">'+raceName+'</div>':'')
         +'<div class="mm" style="margin-top:2px;display:flex;gap:6px;flex-wrap:wrap;">'
           +(runners?'<span>'+runners+' runners</span>':'')

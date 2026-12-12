@@ -210,6 +210,46 @@ plus a line of the underlying ratings.
 
 ---
 
+## Silk colours on the racecard (`silk_1`/`silk_2`/`silk_3`)
+
+`shortlister.runners` has three new nullable text columns — `silk_1`,
+`silk_2`, `silk_3` — any valid CSS colour value. Same idea as the separate
+"Race Day Bet Shortlister" artifact's own `COL` map: real jockey silk
+colours read off the Racing Post card, not generated/guessed. There's no
+ingestion path for these yet — they're populated by hand (migration
+`add_silk_colours_to_runners`) until the Racing Post PDF import feature
+(proposed, not built) exists to fill them automatically.
+
+`shortlister_race_analysis` (both overloads — migration
+`shortlister_race_analysis_include_silks`) now includes these three fields
+per runner in its existing `runners` array, so no edge function changes
+were needed; `shortlister-race-analysis` already just forwards whatever the
+RPC returns.
+
+Client-side, `js/racecards.js`'s `rcSwEnhanceWithAnalysis` (the existing
+lazy per-race fetch, Dan-only) calls `_rcApplySilkPlates(el, data.runners)`
+after that fetch resolves. It matches each returned runner to its
+already-rendered `.rc-runner` row by horse name (not re-rendering), and —
+only when `silk_1` is actually present — recolours the `.rc-runner-name`
+span as a two-tone plate and the cloth-number chip to match, with text
+colour picked for contrast via `_rcReadableTextOn()`. A runner with no silk
+data in the DB is left plain — no generated/guessed colour. (There used to
+be a hashed-colour fallback here too; removed, since a colour that isn't the
+real one shouldn't show next to the runner's name at all.)
+
+The Shortlist "Top Trumps" card (`rcSlRenderCard`) is a separate, older flow
+with its own pre-existing hashed-colour fallback (`_rcSilkColor`) for when
+there's no real `silk_url` image — that one's a full-panel background and
+needs *some* colour to not look broken, so the fallback stays as a last
+resort. It now prefers real data first: `rcSlStartRace`/
+`rcSlStartFromExpanded` (the two entry points) kick off
+`_rcSlEnhanceSilks(course, race)`, the same per-race fetch, which merges
+`silk_1/2/3` onto `_rcSlRunners` by horse name; `rcSlRenderCard`'s `_slkC`
+then uses the real colours when present, falling back to the hash only when
+neither a real image nor real DB colours exist.
+
+---
+
 ## Adding more functions
 
 Create a new folder under `supabase/functions/<function-name>/` with an `index.ts`,

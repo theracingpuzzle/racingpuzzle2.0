@@ -423,15 +423,59 @@ function _rcSilkColor(str){
   ];
   return P[Math.abs(h)%P.length];
 }
-// Small (44x44) generated silk, for compact runner rows.
-function _rcSilkSmallSVG(name,cloth,extraStyle){
-  const c=_rcSilkColor(name);
-  return '<svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;'+(extraStyle||'')+'" aria-hidden="true">'
-    +'<ellipse cx="22" cy="24" rx="13" ry="15" fill="'+c.body+'"/>'
-    +'<path d="M9 24 Q22 18 35 24 Q22 30 9 24Z" fill="'+c.accent+'" opacity=".7"/>'
-    +'<ellipse cx="22" cy="10" rx="7" ry="4" fill="'+c.body+'"/>'
-    +'<text x="22" y="28" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="11" font-weight="900" fill="#fff">'+(cloth||'')+'</text>'
-  +'</svg>';
+// Readable text colour (black or white) for a given CSS colour value — used
+// for the real silk-colour plates below. Resolves via a throwaway element's
+// computed style rather than hand-parsing hex, so it works for any valid CSS
+// colour (hex, named, rgb()), not just hex.
+function _rcColorLuminance(cssColor){
+  try{
+    const probe=document.createElement('div');
+    probe.style.display='none';
+    probe.style.color=cssColor;
+    document.body.appendChild(probe);
+    const rgb=getComputedStyle(probe).color;
+    document.body.removeChild(probe);
+    const m=rgb.match(/\d+/g);
+    if(!m||m.length<3)return 0.5;
+    const f=function(c){c=parseInt(c,10)/255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4);};
+    return .2126*f(m[0])+.7152*f(m[1])+.0722*f(m[2]);
+  }catch(e){return 0.5;}
+}
+function _rcReadableTextOn(cssColor){
+  return _rcColorLuminance(cssColor)>0.45?'#141414':'#ffffff';
+}
+// Real silk colours (from shortlister.runners, ultimately sourced from the
+// Racing Post card — same idea as the Shortlister artifact's own COL map) —
+// applied as a coloured plate behind the horse name and cloth number, once
+// the per-race analysis fetch resolves. Matches rows already in the DOM by
+// horse name rather than re-rendering, since this always runs after
+// rcSwRenderRunners has already written the plain rows.
+function _rcApplySilkPlates(el,runners){
+  if(!el||!runners||!runners.length)return;
+  const rows=el.querySelectorAll('.rc-runner');
+  runners.forEach(function(r){
+    if(!r.silk_1)return;
+    const hn=stripCountrySuffix(r.horse||'').toLowerCase().trim();
+    if(!hn)return;
+    let row=null;
+    for(let i=0;i<rows.length;i++){if(rows[i].dataset.horse===hn){row=rows[i];break;}}
+    if(!row)return;
+    const s1=r.silk_1,s2=r.silk_2||r.silk_1,s3=r.silk_3||r.silk_1;
+    const nameEl=row.querySelector('.rc-runner-name');
+    if(nameEl){
+      nameEl.style.background='linear-gradient(105deg,'+s1+' 0 60%,'+s2+' 60% 80%,'+s1+' 80% 90%,'+s2+' 90%)';
+      nameEl.style.color=_rcReadableTextOn(s1);
+      nameEl.style.padding='2px 10px';
+      nameEl.style.borderRadius='999px';
+      nameEl.style.boxShadow='0 0 0 1px rgba(0,0,0,.18)';
+    }
+    const clothSpan=row.querySelector('.rc-cloth span:not(.rc-nr-chip)');
+    if(clothSpan){
+      clothSpan.style.background=s3;
+      clothSpan.style.color=_rcReadableTextOn(s3);
+      clothSpan.style.borderRadius='50%';
+    }
+  });
 }
 
 // The Racing API already tells us a race's real status in race_status —
@@ -822,10 +866,7 @@ function rcSwRenderRunners(idx, course, el){
       +(isNR
         ?'<div class="rc-cloth"><span class="rc-nr-chip">NR</span></div>'
         :'<div class="rc-cloth"><span>'+no+'</span></div>'
-         +((r.silk_url||r.silk)
-            ?'<img src="'+(r.silk_url||r.silk)+'" alt="" width="44" height="44" style="object-fit:contain;flex-shrink:0;" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\';">'
-             +_rcSilkSmallSVG(name,no,'display:none;')
-            :_rcSilkSmallSVG(name,no)))
+         +((r.silk_url||r.silk)?'<img src="'+(r.silk_url||r.silk)+'" alt="" width="44" height="44" style="object-fit:contain;flex-shrink:0;" onerror="this.style.display=\'none\'">':''))
       +'<div class="rc-runner-body">'
         +(function(){
           const _wl=getWL();const _nl=(name||'').toLowerCase().trim();
@@ -947,6 +988,7 @@ async function rcSwEnhanceWithAnalysis(course,race,el){
     const chances=await rcSwFetchChances(data.race_id);
     rcSwMergeChances(data.runners,chances);
     rcSwInjectAnalysis(el,data);
+    _rcApplySilkPlates(el,data.runners);
   }catch(e){/* enhancement only — never blocks the plain racecard */}
 }
 
@@ -2313,6 +2355,31 @@ function rcSlStartFromExpanded(course, raceIdx){
   _rcSlIdx=0;
   _rcSlShortlist=[];
   rcSlRenderCard();
+  if(typeof MODEL_OWNER_IDS!=='undefined'&&MODEL_OWNER_IDS.includes(SUPA_USER_ID)){
+    _rcSlEnhanceSilks(course,race);
+  }
+}
+
+// Merges real silk colours (shortlister.runners silk_1/2/3) onto the Top-
+// Trumps runners once the per-race analysis fetch resolves, matched by horse
+// name — same data and same "enhancement only" pattern as
+// rcSwEnhanceWithAnalysis, just feeding rcSlRenderCard's silk resolution
+// instead of the racecard runner row.
+async function _rcSlEnhanceSilks(course,race){
+  try{
+    const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
+    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-race-analysis',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:race.off_dt||null})});
+    const data=await resp.json().catch(function(){return{matched:false};});
+    if(!data||!data.matched||!data.runners||!data.runners.length)return;
+    if(race!==_rcSlRace)return; // user already moved to a different race
+    data.runners.forEach(function(dr){
+      if(!dr.silk_1)return;
+      const hn=stripCountrySuffix(dr.horse||'').toLowerCase().trim();
+      const match=_rcSlRunners.find(function(r){return stripCountrySuffix(r.horse||r.name||'').toLowerCase().trim()===hn;});
+      if(match){match.silk_1=dr.silk_1;match.silk_2=dr.silk_2;match.silk_3=dr.silk_3;}
+    });
+    rcSlRenderCard();
+  }catch(e){/* enhancement only — never blocks the shortlist flow */}
 }
 
 function rcSlBackToRace(){
@@ -2346,6 +2413,9 @@ function rcSlStartRace(idx){
   _rcSlIdx=0;
   _rcSlShortlist=[];
   rcSlRenderCard();
+  if(typeof MODEL_OWNER_IDS!=='undefined'&&MODEL_OWNER_IDS.includes(SUPA_USER_ID)){
+    _rcSlEnhanceSilks(item.course,item.race);
+  }
 }
 
 // ── Step 3: Render the current runner card ─────────────────────────
@@ -2407,9 +2477,10 @@ function rcSlRenderCard(){
     +'</div>';
   }
 
-  // ── Silk: use real image from API, fall back to generated SVG ──
+  // ── Silk: real image from API first, then real DB colours (silk_1/2,
+  // merged in by _rcSlEnhanceSilks), and only a generated guess as last resort ──
   const _silkUrl=r.silk_url||r.silk||r.colours_url||r.color_url||'';
-  const _slkC=_rcSilkColor(name);
+  const _slkC=r.silk_1?{body:r.silk_1,accent:r.silk_2||r.silk_1}:_rcSilkColor(name);
 
   // Large Top-Trumps silk — real image preferred, generated SVG fallback
   const silkSVG=_silkUrl

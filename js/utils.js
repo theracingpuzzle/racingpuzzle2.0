@@ -79,27 +79,18 @@ function fp(n){return'£'+(parseFloat(n)||0).toFixed(2);}
 function fdate(d){if(!d)return d;const p=String(d).split('-');return p.length===3?p[2]+'-'+p[1]+'-'+p[0]:d;}
 
 function fo(s){if(!s)return 0;s=String(s).trim().toUpperCase().replace(/\s/g,'');if(s==='EVS'||s==='EVENS'||s==='1/1')return 2;const m=s.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);if(m){const n=parseFloat(m[1]),d=parseFloat(m[2]);return d>0?parseFloat((n/d+1).toFixed(4)):0;}const n=parseFloat(s);return isNaN(n)?0:n;}
-// Converts a decimal odds value to a fractional string e.g. 4.5 → "7/2"
-function decToFrac(dec){
-  dec=parseFloat(dec);if(!dec||dec<=1)return'—';
-  const frac=dec-1;
-  const denoms=[1,2,3,4,5,6,7,8,10,12,14,16];
-  let best='',bestErr=999;
-  for(const d of denoms){
-    const n=Math.round(frac*d);
-    if(n<=0)continue;
-    const err=Math.abs(frac-n/d);
-    if(err<bestErr){bestErr=err;best=n+'/'+d;}
-  }
-  if(bestErr>0.05){const n=Math.round(frac);return n+'/1';}
-  // Simplify e.g. 2/2→1/1 (Evs)
-  const parts=best.split('/');const n=parseInt(parts[0]),d=parseInt(parts[1]);
-  const g=(a,b)=>b?g(b,a%b):a;const div=g(n,d);
-  const sn=n/div,sd=d/div;
-  if(sn===1&&sd===1)return'Evs';
-  return sn+'/'+sd;
-}
 function dOdds(s){return s?s:'—';}
+
+// Snaps a decimal odds value to the nearest realistic bookmaker fraction,
+// e.g. 4.33 → "10/3". Shared by racecards.js (_rcFrac) and model.js
+// (_mdlFrac) — both used to keep their own copy of this exact table.
+const _RC_FR=[[1,5],[2,9],[1,4],[2,7],[1,3],[4,11],[2,5],[4,9],[1,2],[8,15],[4,7],[8,13],[4,6],[8,11],[4,5],[5,6],[10,11],[1,1],[11,10],[6,5],[5,4],[11,8],[6,4],[13,8],[7,4],[15,8],[2,1],[9,4],[5,2],[11,4],[3,1],[10,3],[7,2],[4,1],[9,2],[5,1],[11,2],[6,1],[13,2],[7,1],[15,2],[8,1],[9,1],[10,1],[11,1],[12,1],[14,1],[16,1],[20,1],[25,1],[33,1],[40,1],[50,1],[66,1],[100,1]];
+function _rcFrac(dec){
+  if(dec==null||isNaN(dec))return'—';
+  let best=_RC_FR[0];
+  _RC_FR.forEach(function(f){if(Math.abs(1+f[0]/f[1]-dec)<Math.abs(1+best[0]/best[1]-dec))best=f;});
+  return best[0]===best[1]?'evens':best[0]+'/'+best[1];
+}
 
 function pnl(b){if(!b.result||b.result==='pending')return null;if(b.result==='void'||b.result==='nr')return 0;const outlay=parseFloat(b.stake)||0;return(parseFloat(b.returns)||0)-outlay;}
 

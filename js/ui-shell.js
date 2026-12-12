@@ -254,18 +254,24 @@ function updHdr(){
   // ── Virtual bank — settled P&L minus pending stakes ──
   const vs=D.vBank&&D.vBank.start!=null?D.vBank.start:500;
   const virtSettledPnl=(D.vBank&&D.vBank.bets||[]).filter(function(b){return b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr';}).reduce(function(a,b){return a+(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0);},0);
-  // Only count pending stake that was actually taken out of the bank at
-  // logging time — the shortlister model's own bets never pre-deduct (see
-  // _vbWasPreDeducted), so including them here was subtracting a stake
-  // that was never removed, understating the bank every time this runs.
-  const virtPendingStake=(D.vBank&&D.vBank.bets||[]).filter(function(b){return (!b.result||b.result==='pending')&&_vbWasPreDeducted(b);}).reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
+  const virtPendingBets=(D.vBank&&D.vBank.bets||[]).filter(function(b){return !b.result||b.result==='pending';});
+  // The stored ledger (D.vBank.current, synced to Supabase, used by Stats/
+  // settlement maths) only ever subtracts stake actually taken out of the
+  // bank at logging time — the shortlister model's own bets never pre-deduct
+  // (see _vbWasPreDeducted), so this must match the server's real accounting.
+  const virtPendingStake=virtPendingBets.filter(_vbWasPreDeducted).reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
   const vc=vs+virtSettledPnl-virtPendingStake;
   if(D.vBank)D.vBank.current=vc;
-  const vdiff=vc-vs;
+  // The header display, though, is "what's actually available to spend" —
+  // so it also nets out stake sitting in pending model bets, even though
+  // that stake was never literally removed from the ledger above.
+  const virtPendingStakeAll=virtPendingBets.reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
+  const vAvail=vs+virtSettledPnl-virtPendingStakeAll;
+  const vdiff=vAvail-vs;
   const varrow=!vs?'':vdiff>0?'<span style="color:#4ade80;font-size:9px;">▲</span>':vdiff<0?'<span style="color:#f87171;font-size:9px;">▼</span>':'';
   const hvbank=document.getElementById('hvbank');
   const hvbankArrow=document.getElementById('hvbank-arrow');
-  if(hvbank)hvbank.textContent=vc.toFixed(2);
+  if(hvbank)hvbank.textContent=vAvail.toFixed(2);
   if(hvbankArrow)hvbankArrow.innerHTML=varrow;
 
   // ── Streak ──

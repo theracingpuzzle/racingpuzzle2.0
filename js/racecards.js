@@ -443,9 +443,12 @@ function rcSwRaceCardPreview(r, course, isNext, isPast){
         +(isNext?'<div style="margin-bottom:3px;"><span class="rc-next-badge">NEXT</span></div>':'')
         +'<div style="display:flex;align-items:baseline;gap:10px;">'
           +'<span class="rc-mtg-course" style="letter-spacing:.5px;">'+time+'</span>'
-          +'<span class="rc-mtg-course" style="color:rgba(255,255,255,.9);letter-spacing:.2px;display:inline-flex;align-items:center;gap:6px;">'+course+(function(){const s=_rcCourseStats(course);return s?' '+s:'';})()+'</span>'
-          +_rcAbandonedBadge(r)
+          +'<span class="rc-mtg-course" style="color:rgba(255,255,255,.9);letter-spacing:.2px;">'+course+(function(){const s=_rcCourseStats(course);return s?' '+s:'';})()+'</span>'
         +'</div>'
+        // Abandoned badge on its own line, same reasoning as NEXT above —
+        // sharing a flex row with the course name let it get squeezed out
+        // or clipped on narrow (mobile) widths.
+        +(_rcIsAbandoned(r)?'<div style="margin:3px 0;">'+_rcAbandonedBadge(r)+'</div>':'')
         +'<div class="rc-mtg-meta">'+activeRunners+' runners'+(name?' · '+name:'')+'</div>'
       +'</div>'
       +'<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">'
@@ -477,7 +480,8 @@ function rcSwFullRaceCard(r, course){
     +'<div onclick="rcSwToggleFlatRace('+idx+')" class="rc-race-hdr">'
       +'<div class="rc-race-hdr-left">'
         +'<div class="rc-race-time">'+time+'</div>'
-        +'<div class="rc-race-name" style="display:flex;align-items:center;gap:6px;">'+name+_rcAbandonedBadge(r)+'</div>'
+        +(_rcIsAbandoned(r)?'<div style="margin:3px 0;">'+_rcAbandonedBadge(r)+'</div>':'')
+        +'<div class="rc-race-name">'+name+'</div>'
         +'<div class="rc-race-meta" style="display:flex;align-items:center;gap:5px;">'+_rcClassChip(r.race_name||r.name||r.title,r.race_class||r.class)+' <span class="rc-race-count">'+runnerCount+' runners'+(nrCount?' ('+nrCount+' NR)':'')+'</span></div>'
       +'</div>'
       +'<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">'
@@ -624,8 +628,9 @@ function rcSwRenderMeetingRaces(course, el){
             +'<div class="rc-race-time">'+time+'</div>'
             +_betDot
           +'</div>'
+          +(_rcIsAbandoned(r)?'<div style="margin:3px 0;">'+_rcAbandonedBadge(r)+'</div>':'')
           +'<div class="rc-race-meta-row">'+(dist?'<span class="rc-dist-chip">'+dist+'</span>':'')+(r.going?'<span class="rc-dist-chip" style="color:var(--mut);">'+r.going+'</span>':'')+classChip+' '+runners+' runners</div>'
-          +'<div class="rc-race-name" style="display:flex;align-items:center;gap:6px;color:'+nameCol+';">'+name+_rcAbandonedBadge(r)+'</div>'
+          +'<div class="rc-race-name" style="color:'+nameCol+';">'+name+'</div>'
         +'</div>'
         +'<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">'
           +'<button onclick="event.stopPropagation();rcSlStartFromExpanded(\''+course.replace(/'/g,"\\'")+'\','+i+')" title="Shortlist runners" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:1px solid var(--bdr);background:var(--sur2);color:var(--txt);cursor:pointer;flex-shrink:0;padding:0;">'

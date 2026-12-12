@@ -94,6 +94,7 @@ DB-level view/aggregate — **read only, never written by JS**.
 | checked_in | boolean | YES |
 | mood | text | YES (default 'neutral') |
 | notes | text | YES |
+| focus | text | YES |
 | tracks | text[] | YES |
 | created_at | timestamptz | YES |
 

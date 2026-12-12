@@ -352,6 +352,7 @@ async function _syncDailyLog(){
     user_id:uid,log_date:d.date,
     visited:!!d.visited,checked_in:!!d.checkedIn,
     mood:d.mood||'neutral',notes:d.notes||null,
+    focus:d.focus||null,
     tracks:d.tracks||[],
     created_at:d.createdAt?new Date(d.createdAt).toISOString():new Date().toISOString()
   };});
@@ -498,7 +499,7 @@ async function supaLoad(){
       logRows.forEach(function(d){logByDate[d.log_date]=d;});
       D.dailyLog=Object.values(logByDate).map(function(d){return{
         date:d.log_date,visited:d.visited,checkedIn:d.checked_in,
-        mood:d.mood,notes:d.notes||'',tracks:d.tracks||[],
+        mood:d.mood,notes:d.notes||'',focus:d.focus||'',tracks:d.tracks||[],
         createdAt:new Date(d.created_at).getTime()
       };});
     }

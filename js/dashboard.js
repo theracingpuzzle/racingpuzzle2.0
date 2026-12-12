@@ -1445,8 +1445,9 @@ function saveEM(){
     const oldReturnsV=parseFloat(b.returns)||0;
     // Step 1: fully reverse the current bank impact of this bet
     if(oldPending){
-      // Pending: stake was deducted at logging, no returns applied
-      vb.current=parseFloat((vb.current+oldStake).toFixed(2));
+      // Pending: stake was deducted at logging, no returns applied — unless
+      // this is a model bet, which was never pre-deducted (see _vbWasPreDeducted)
+      if(_vbWasPreDeducted(b)) vb.current=parseFloat((vb.current+oldStake).toFixed(2));
     } else if(b.result!=='nr'&&b.result!=='void'){
       // Settled: stake was deducted, returns were added
       vb.current=parseFloat((vb.current+oldStake-oldReturnsV).toFixed(2));
@@ -1460,8 +1461,8 @@ function saveEM(){
     const finalStake=parseFloat(b.stake)||0;
     // Step 3: apply new bank impact
     if(!newRes||newRes==='pending'){
-      // Still pending: deduct stake
-      vb.current=parseFloat((vb.current-finalStake).toFixed(2));
+      // Still pending: deduct stake — unless this is a model bet (never pre-deducted)
+      if(_vbWasPreDeducted(b)) vb.current=parseFloat((vb.current-finalStake).toFixed(2));
     } else if(newRes!=='nr'&&newRes!=='void'){
       // Settled win/place/loss: deduct stake, add returns
       vb.current=parseFloat((vb.current-finalStake+newRet).toFixed(2));
@@ -1494,8 +1495,9 @@ function delBetEM(){
       const isPending=!bet.result||bet.result==='pending';
       const outlay=(parseFloat(bet.stake)||0)*(bet.betType==='ew'?2:1);
       if(isPending){
-        // Stake was pre-deducted on log — restore it
-        vb.current=parseFloat(((vb.current||0)+outlay).toFixed(2));
+        // Stake was pre-deducted on log — restore it. Unless this is a
+        // model bet, which was never pre-deducted (see _vbWasPreDeducted).
+        if(_vbWasPreDeducted(bet)) vb.current=parseFloat(((vb.current||0)+outlay).toFixed(2));
       } else if(bet.result!=='nr'&&bet.result!=='void'){
         // Settled — reverse the P&L
         const betPnl=(parseFloat(bet.returns)||0)-outlay;

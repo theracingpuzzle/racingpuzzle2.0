@@ -390,8 +390,9 @@ function recalcBanks(){
     const isPending=!b.result||b.result==='pending';
     const outlay=(parseFloat(b.stake)||0)*(b.betType==='ew'?2:1);
     if(isPending){
-      // Pending: deduct stake
-      vb.current=parseFloat((vb.current-outlay).toFixed(2));
+      // Pending: deduct stake — but only if it was actually taken out when
+      // logged (see _vbWasPreDeducted) — the model's own bets never were.
+      if(_vbWasPreDeducted(b)) vb.current=parseFloat((vb.current-outlay).toFixed(2));
     } else if(b.result!=='nr'&&b.result!=='void'){
       // Settled: apply full P&L
       const betPnl=(parseFloat(b.returns)||0)-outlay;

@@ -259,7 +259,7 @@ function _showTodayDemo(){
     +'<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ea580c;margin-left:4px;"></span>'
     +'<span style="font-size:9px;color:var(--mut);">Virtual</span>'
     +'<span style="flex:1;"></span>'
-    +'<span style="font-size:11px;color:var(--mut);font-weight:600;">3 of 5 bets today</span>'
+    +'<span style="font-size:11px;color:var(--mut);font-weight:600;">2 real · 1 virtual today</span>'
     +'</div>';
 
   // ── Check-in ──

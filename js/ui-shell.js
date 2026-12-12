@@ -254,7 +254,11 @@ function updHdr(){
   // ── Virtual bank — settled P&L minus pending stakes ──
   const vs=D.vBank&&D.vBank.start!=null?D.vBank.start:500;
   const virtSettledPnl=(D.vBank&&D.vBank.bets||[]).filter(function(b){return b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr';}).reduce(function(a,b){return a+(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0);},0);
-  const virtPendingStake=(D.vBank&&D.vBank.bets||[]).filter(function(b){return !b.result||b.result==='pending';}).reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
+  // Only count pending stake that was actually taken out of the bank at
+  // logging time — the shortlister model's own bets never pre-deduct (see
+  // _vbWasPreDeducted), so including them here was subtracting a stake
+  // that was never removed, understating the bank every time this runs.
+  const virtPendingStake=(D.vBank&&D.vBank.bets||[]).filter(function(b){return (!b.result||b.result==='pending')&&_vbWasPreDeducted(b);}).reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
   const vc=vs+virtSettledPnl-virtPendingStake;
   if(D.vBank)D.vBank.current=vc;
   const vdiff=vc-vs;

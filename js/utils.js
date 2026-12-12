@@ -152,6 +152,16 @@ function ewOutlay(bet){
   // stake is now stored as total outlay for EW — no multiplier needed
   return parseFloat(bet.stake)||0;
 }
+// Virtual bets logged through the app (Log a Virtual Bet, racecard "R"/"V"
+// buttons) have their stake pulled out of the virtual bank immediately on
+// logging, before the result is known — every pending-bet bank calculation
+// below assumes that already happened. The shortlister model's own bets
+// are inserted directly into public.bets by a DB function and never go
+// through that logging flow, so their stake is never pre-deducted — the
+// bank only moves once, at settlement. Treating them the same as a
+// manually-logged pending bet double-counts the stake and leaves the
+// virtual bank short by however much is currently staked on model bets.
+function _vbWasPreDeducted(b){return !/model/i.test(b.source||'');}
 function applyBankDelta(bet,oldResult,oldReturns){
   // Accounting model:
   //   betBanked=true  + pending   → stake was pre-deducted on log (new model)
@@ -237,11 +247,15 @@ function calcStakeGuide(mode){
 
 function renderBetLimit(){
   const el=document.getElementById('tbetlimit');if(!el)return;
-  const limit=D.settings&&D.settings.dailyLimit?D.settings.dailyLimit:5;
-  const todayBets=D.bets.filter(b=>b.date===td());
-  const todayCount=todayBets.length;
-  const remaining=Math.max(0,limit-todayCount);
-  const limitCol=remaining===0?'#f87171':remaining<=1?'#fbbf24':'var(--mut)';
+  // Real-only count against the daily limit still drives the warning on
+  // the Log Bet form itself (renderLogBetCard, js/betting.js) — that's a
+  // real-money discipline guardrail and stays real-only on purpose. This
+  // strip is just a same-day activity summary, so it counts both: showing
+  // only the real count made it read "0 of 5" most days now the model
+  // places most of what happens here.
+  const todayStr=td();
+  const realTodayCount=(D.bets||[]).filter(b=>b.date===todayStr).length;
+  const virtTodayCount=((D.vBank&&D.vBank.bets)||[]).filter(b=>b.date===todayStr).length;
   // Last 5 bets (real + virtual) merged and sorted by most recent
   const realBets=(D.bets||[]).map(function(b){return Object.assign({},b,{_isVirt:false});});
   const virtBets=((D.vBank&&D.vBank.bets)||[]).map(function(b){return Object.assign({},b,{_isVirt:true});});
@@ -262,7 +276,7 @@ function renderBetLimit(){
       +'<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ea580c;margin-left:4px;"></span>'
       +'<span style="font-size:9px;color:var(--mut);">Virtual</span>'
       +'<span style="flex:1;"></span>'
-      +'<span style="font-size:11px;color:'+limitCol+';font-weight:600;">'+todayCount+' of '+limit+' bets today</span>'
+      +'<span style="font-size:11px;color:var(--mut);font-weight:600;">'+realTodayCount+' real · '+virtTodayCount+' virtual today</span>'
     +'</div>';
 }
 

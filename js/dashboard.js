@@ -1,15 +1,17 @@
 // ─── DASHBOARD ─── cmd dashboard, history, stats, edit modal, tab router
 
 // ─── STAT HELPERS ───
-// A bet counts as a "win" for stats if result is win, or horse physically finished 1st.
+// A bet counts as a "win" for stats only if it actually settled as a win
+// (finishPosition is a separate post-race analysis field and must never
+// override the real settlement result, or losing bets get counted as strikes).
 function _statWon(b){
-  return b.result==='win'||b.finishPosition===1;
+  return b.result==='win';
 }
-// A bet counts as "placed" for stats if it was an EW/place bet that placed,
-// OR the horse physically finished 2nd or 3rd (even on a win-only bet).
+// A bet counts as "placed" for stats only if it actually settled as a place
+// (e.g. an EW bet that cashed on the place part) — not just because the
+// horse physically finished 2nd/3rd on a bet type that didn't pay out on that.
 function _statPlaced(b){
-  return (b.result==='place')||
-         (b.finishPosition&&b.finishPosition>=2&&b.finishPosition<=3);
+  return b.result==='place';
 }
 // Win or placed — used for strike rate calculations.
 function _statInFrame(b){return _statWon(b)||_statPlaced(b);}
@@ -392,6 +394,12 @@ function renderStats(){
       :scope==='real'
         ?D.bets.filter(_isPending).length
         :[...D.bets,..._vb.bets].filter(_isPending).length;
+    const pendingStake=(scope==='virt'
+      ?_vb.bets.filter(_isPending)
+      :scope==='real'
+        ?D.bets.filter(_isPending)
+        :[...D.bets,..._vb.bets].filter(_isPending)
+    ).reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
     // Bank: for 'both' show combined start/current across real+virtual
     const bankStart=scope==='virt'?(_vb.start||0):scope==='real'?(D.bank.start||0):((D.bank.start||0)+(_vb.start||0));
     const bankCurrent=scope==='virt'?(_vb.current||0):scope==='real'?(D.bank.current||0):((D.bank.current||0)+(_vb.current||0));
@@ -459,7 +467,7 @@ function renderStats(){
       +'<div style="display:flex;border-bottom:1px solid var(--bdr);">'
         +metric('Bank',fmt(bankChange),'vs '+fmt(bankStart)+' start',bankCol)
         +metric('Avg Odds',avg>0?_rcFrac(avg):'—','fractional',null)
-        +metric('Pending',pendingCount,'awaiting results',pendingCount>0?'#f59e0b':null)
+        +metric('Pending',pendingCount,pendingStake>0?fmt(pendingStake)+' staked':'awaiting results',pendingCount>0?'#f59e0b':null)
       +'</div>'
       // Row 3 — best performers header
       +'<div style="padding:8px 12px 6px;border-bottom:1px solid var(--bdr);">'

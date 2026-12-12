@@ -1393,7 +1393,7 @@ function shareWatchlistAlerts(){
   const lines=alerts.map(function(a){
     const meta=[a.time,a.course,a.raceName].filter(Boolean).join(' · ');
     const edge=a.edge>0?' [MR '+a.mr+' OR '+a.or+' +'+a.edge+']':'';
-    return '🐎 '+a.horse+edge+'\n   '+meta+(a.jockey?'\n   J: '+a.jockey:'');
+    return a.horse.toUpperCase()+edge+'\n   '+meta+(a.jockey?'\n   J: '+a.jockey:'');
   });
   const text='Racing Puzzle — Tracker Alerts\n'+today+'\n\n'+lines.join('\n\n');
   if(navigator.share){
@@ -1896,6 +1896,7 @@ function setMood(mood){
   if(!log){log={date:t,checkedIn:false,mood:'neutral',notes:'',tracks:[],createdAt:Date.now()};D.dailyLog.push(log);}
   log.mood=mood;
   save();
+  if(typeof updHdr==='function')updHdr();
 }
 
 function saveFocus(val){
@@ -1905,6 +1906,7 @@ function saveFocus(val){
   if(!log){log={date:t,checkedIn:false,mood:'neutral',notes:'',tracks:[],createdAt:Date.now()};D.dailyLog.push(log);}
   log.focus=val.trim();
   save();
+  if(typeof updHdr==='function')updHdr();
 }
 
 function doCheckIn(){
@@ -1919,6 +1921,7 @@ function doCheckIn(){
   log.checkedIn=true;
   log.checkedInAt=Date.now();
   save();
+  if(typeof updHdr==='function')updHdr();
   renderCheckIn();
 }
 

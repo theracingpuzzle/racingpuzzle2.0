@@ -496,17 +496,30 @@ function _rcApplySilkPlates(el,runners){
     const s1=r.silk_1,s2=r.silk_2||r.silk_1,s3=r.silk_3||r.silk_1;
     const nameEl=row.querySelector('.rc-runner-name');
     if(nameEl){
-      nameEl.style.background='linear-gradient(105deg,'+s1+' 0 60%,'+s2+' 60% 80%,'+s1+' 80% 90%,'+s2+' 90%)';
+      // The secondary (sleeves) colour sits in a fixed-width zone reserved
+      // at the right edge via extra padding — not blended across the whole
+      // name — so it can never land on top of a letter regardless of how
+      // long or short the horse's name is. Same technique as the
+      // Shortlister artifact's own .plate.
+      nameEl.style.background='linear-gradient(105deg,'+s1+' 0 calc(100% - 28px),'+s2+' calc(100% - 28px) calc(100% - 18px),'+s1+' calc(100% - 18px) calc(100% - 12px),'+s2+' calc(100% - 12px))';
       nameEl.style.color=_rcReadableTextOn(s1);
-      nameEl.style.padding='2px 10px';
+      nameEl.style.padding='2px 34px 2px 10px';
       nameEl.style.borderRadius='999px';
       nameEl.style.boxShadow='0 0 0 1px rgba(0,0,0,.18)';
     }
-    const clothSpan=row.querySelector('.rc-cloth span:not(.rc-nr-chip)');
-    if(clothSpan){
-      clothSpan.style.background=s3;
-      clothSpan.style.color=_rcReadableTextOn(s3);
-      clothSpan.style.borderRadius='50%';
+    // Cloth number stays exactly as it renders everywhere else — the cap
+    // colour gets its own dot to the left of the name instead (below),
+    // rather than recolouring the cloth number itself.
+    const nameRow=row.querySelector('.rc-runner-name-row');
+    if(nameRow){
+      let dot=nameRow.querySelector('.rc-cap-dot');
+      if(!dot){
+        dot=document.createElement('span');
+        dot.className='rc-cap-dot';
+        dot.style.cssText='display:inline-block;width:11px;height:11px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,.25);';
+        nameRow.insertBefore(dot,nameRow.firstChild);
+      }
+      dot.style.background=s3;
     }
   });
 }

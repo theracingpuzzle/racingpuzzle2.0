@@ -212,7 +212,56 @@ function _rcRenderTomorrow(){
 }
 
 function _rcToggleTomorrowVenue(v){ _rcTomorrowOpenVenue=_rcTomorrowOpenVenue===v?'':v; _rcRenderTomorrow(); }
-function _rcToggleTomorrowRace(raceId){ _rcTomorrowOpenRace=_rcTomorrowOpenRace===raceId?'':raceId; _rcRenderTomorrow(); }
+function _rcToggleTomorrowRace(raceId){
+  const opening=_rcTomorrowOpenRace!==raceId;
+  _rcTomorrowOpenRace=opening?raceId:'';
+  _rcRenderTomorrow();
+  // Fetch model%/market%/EV against whatever price is on file (forecast,
+  // or a live price already saved) as soon as the race opens — same
+  // enhancement the Today racecard does, just re-rendering this view
+  // instead of patching a strip in place.
+  if(opening)_rcFetchTomorrowChances(raceId).then(_rcRenderTomorrow);
+}
+
+// Pulls model%/market%/EV for every runner in a race from the same
+// endpoint the Today racecard uses, and merges it onto the matching
+// runners in _rcTomorrowData so _rcRenderTomorrow can show it.
+async function _rcFetchTomorrowChances(raceId){
+  if(!_rcTomorrowData)return;
+  const race=(_rcTomorrowData.races||[]).find(function(r){return r.race_id===raceId;});
+  if(!race)return;
+  const chances=await rcSwFetchChances(raceId);
+  if(!chances||!chances.length)return;
+  const byCloth={};
+  chances.forEach(function(c){byCloth[c.cloth]=c;});
+  (race.runners||[]).forEach(function(x){
+    const c=byCloth[x.cloth];
+    if(!c)return;
+    x.live_model_chance=c.chance;
+    x.live_market_chance=c.market_chance;
+    x.live_ev=c.ev;
+    x.is_live_price=c.is_live_price;
+  });
+}
+
+// Saves a typed-in live price (same endpoint and shortlister.runners
+// column the Today racecard's own live-price input writes to), then
+// refetches this race's chances so the EV shown reflects it.
+async function _rcSaveTomorrowLivePrice(inp){
+  const raceId=inp.dataset.raceId,cloth=parseInt(inp.dataset.cloth,10),price=inp.value.trim();
+  if(!price||isNaN(cloth))return;
+  inp.disabled=true;
+  try{
+    const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
+    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-save-live-price',{method:'POST',headers:hdrs,body:JSON.stringify({race_id:raceId,cloth:cloth,price:price})});
+    const data=await resp.json().catch(function(){return{};});
+    if(!resp.ok||data.error)return; // re-render below will re-enable the input either way
+    await _rcFetchTomorrowChances(raceId);
+  }catch(e){/* best-effort — the input just re-renders with whatever's on file */}
+  finally{
+    _rcRenderTomorrow();
+  }
+}
 
 function _rcTomorrowRaceRow(r){
   const open=_rcTomorrowOpenRace===r.race_id;
@@ -228,14 +277,29 @@ function _rcTomorrowRaceRow(r){
       +'<div style="font-size:12px;color:var(--mut);margin-top:2px;">'+(r.race_name||'')+(goingLbl?' · '+goingLbl:'')+'</div>'
       +(r.spotlight_pick?'<div style="font-size:11px;color:var(--mut);margin-top:2px;">Spotlight: '+r.spotlight_pick+'</div>':'')
     +'</div>'
-    +(open?'<div style="padding:0 12px 10px;">'+runners.map(function(x){return _rcTomorrowRunnerRow(x);}).join('')+'</div>':'')
+    +(open?'<div style="padding:0 12px 10px;">'+_rcTomorrowChart(runners)+runners.map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+'</div>':'')
   +'</div>';
 }
 
-function _rcTomorrowRunnerRow(x){
+// Same "model vs market" scatter chart the Today racecard draws, fed with
+// whatever chances _rcFetchTomorrowChances has resolved so far — live if a
+// price's been entered for that runner, forecast-based otherwise. Skipped
+// until at least one runner has a chance to plot (the race was just opened
+// and the fetch hasn't resolved yet), rather than drawing an empty chart.
+function _rcTomorrowChart(runners){
+  const plottable=runners.filter(function(x){return x.live_model_chance!=null&&x.live_market_chance!=null;});
+  if(!plottable.length)return'';
+  const chartRunners=plottable.map(function(x){
+    return{cloth:x.cloth,horse:x.horse,model_chance:x.live_model_chance,market_chance:x.live_market_chance,value_flag:x.value_flag};
+  });
+  return rcSwAnalysisChart(chartRunners);
+}
+
+function _rcTomorrowRunnerRow(x,raceId){
   const s1=x.silk_1,s2=x.silk_2||x.silk_1,s3=x.silk_3||x.silk_1;
   const swatch=s1?'<span style="position:relative;display:inline-block;width:14px;height:14px;border-radius:4px;flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,.18);background:linear-gradient(135deg,'+s1+' 50%,'+s2+' 50%);margin-right:8px;"><span style="position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.25);background:'+s3+';"></span></span>':'<span style="width:22px;flex-shrink:0;"></span>';
   const ratings=[x.official_rating?('OR '+x.official_rating):'',x.rpr_best?('RPR '+x.rpr_best):'',x.topspeed?('TS '+x.topspeed):''].filter(Boolean).join(' · ');
+  const evBadge=(x.live_ev!=null)?('<div style="font-size:11px;font-weight:700;color:'+(x.live_ev>=0?'var(--grn)':'var(--red)')+';">'+(x.live_ev>=0?'+':'')+Math.round(x.live_ev*100)+'% EV'+(x.is_live_price?'':' (fcst)')+'</div>'):'';
   return '<div style="display:flex;align-items:center;padding:6px 0;border-bottom:1px solid var(--bdr);opacity:'+(x.non_runner?'.45':'1')+';">'
     +'<span style="width:22px;flex-shrink:0;text-align:center;font-weight:700;color:var(--mut);">'+(x.cloth||'')+'</span>'
     +swatch
@@ -244,7 +308,11 @@ function _rcTomorrowRunnerRow(x){
       +'<div style="font-size:11px;color:var(--mut);">'+(x.jockey||'')+' · '+(x.trainer||'')+(ratings?' · '+ratings:'')+'</div>'
       +(x.note?'<div style="font-size:11px;color:var(--mut);">'+x.note+'</div>':'')
     +'</div>'
-    +'<span style="font-family:var(--font-ui);font-size:13px;color:var(--mut);flex-shrink:0;">'+(x.forecast||'—')+'</span>'
+    +(x.non_runner?'':'<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;">'
+      +'<span style="font-family:var(--font-ui);font-size:13px;color:var(--mut);">fcst '+(x.forecast||'—')+'</span>'
+      +'<input type="text" value="'+(x.live_price||'')+'" placeholder="live price" data-race-id="'+raceId+'" data-cloth="'+x.cloth+'" onkeydown="if(event.key===\'Enter\')_rcSaveTomorrowLivePrice(this);" onclick="event.stopPropagation();" style="width:76px;font-size:12px;padding:3px 6px;border:1px solid var(--bdr);border-radius:6px;background:var(--sur2);color:var(--txt);text-align:right;">'
+      +evBadge
+    +'</div>')
   +'</div>';
 }
 

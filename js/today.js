@@ -2053,25 +2053,43 @@ function renderLeagueReminder(){
 
 function renderOutstanding(){
   const t=td();
-  const allPrev=[
-    ...D.bets.filter(b=>(!b.result||b.result==='pending')&&b.date!==t).map(b=>({...b,_type:'real'})),
-    ...getVBank().bets.filter(b=>(!b.result||b.result==='pending')&&b.date!==t).map(b=>({...b,_type:'virt'}))
-  ].sort(function(a,b){return a.date.localeCompare(b.date);});
+  // Overdue — pending bets from a day that's already passed, genuinely
+  // needing a result. Upcoming — pending bets dated AFTER today (e.g. the
+  // shortlister model's picks, placed the night before the race day they're
+  // for) — nothing to settle yet, so these get their own section instead of
+  // being lumped in with "Needs Settling".
+  const real=D.bets.filter(b=>!b.result||b.result==='pending').map(b=>({...b,_type:'real'}));
+  const virt=getVBank().bets.filter(b=>!b.result||b.result==='pending').map(b=>({...b,_type:'virt'}));
+  const all=[...real,...virt];
+  const overdue=all.filter(b=>b.date<t).sort(function(a,b){return a.date.localeCompare(b.date);});
+  const upcoming=all.filter(b=>b.date>t).sort(function(a,b){return a.date.localeCompare(b.date)||cmpTime(a.time||'',b.time||'');});
+
+  function betRow(b,badgeHtml){
+    const isV=b._type==='virt';
+    const fn=isV?'openVEM':'openEM';
+    const os=b.oddsDisplay||(b.odds||'—');
+    return'<div class="mb pending" onclick="'+fn+'(\''+b.id+'\')" style="cursor:pointer;border-left-color:'+(isV?'var(--ora)':'var(--blu)')+';">'
+      +'<div class="mbl"><div class="mh">'+b.horse+(isV?' <span class="t-virt-lbl">VIRT</span>':'')+'</div>'
+      +'<div class="mm">'+fdate(b.date)+(b.time?' · '+b.time:'')+' · '+(b.track||'—')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+_betPts(b)+'</div></div>'
+      +'<div class="mbr">'+badgeHtml+'</div></div>';
+  }
+
   const owrap=document.getElementById('t-outstanding-wrap');
   const olist=document.getElementById('t-outstanding');
   const ocnt=document.getElementById('t-outstanding-count');
-  if(owrap) owrap.style.display=allPrev.length?'block':'none';
-  if(ocnt) ocnt.textContent=allPrev.length+' pending';
-  if(olist&&allPrev.length){
-    olist.innerHTML=allPrev.map(function(b){
-      const isV=b._type==='virt';
-      const fn=isV?'openVEM':'openEM';
-      const os=b.oddsDisplay||(b.odds||'—');
-      return'<div class="mb pending" onclick="'+fn+'(\''+b.id+'\')" style="cursor:pointer;border-left-color:'+(isV?'var(--ora)':'var(--blu)')+';">'
-        +'<div class="mbl"><div class="mh">'+b.horse+(isV?' <span class="t-virt-lbl">VIRT</span>':'')+'</div>'
-        +'<div class="mm">'+fdate(b.date)+' · '+(b.track||'—')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+_betPts(b)+'</div></div>'
-        +'<div class="mbr"><span class="bdg bdg-settle">settle</span></div></div>';
-    }).join('');
+  if(owrap) owrap.style.display=overdue.length?'block':'none';
+  if(ocnt) ocnt.textContent=overdue.length+' pending';
+  if(olist&&overdue.length){
+    olist.innerHTML=overdue.map(function(b){return betRow(b,'<span class="bdg bdg-settle">settle</span>');}).join('');
+  }
+
+  const uwrap=document.getElementById('t-upcoming-wrap');
+  const ulist=document.getElementById('t-upcoming');
+  const ucnt=document.getElementById('t-upcoming-count');
+  if(uwrap) uwrap.style.display=upcoming.length?'block':'none';
+  if(ucnt) ucnt.textContent=upcoming.length+' upcoming';
+  if(ulist&&upcoming.length){
+    ulist.innerHTML=upcoming.map(function(b){return betRow(b,'<span class="bdg bpend">upcoming</span>');}).join('');
   }
 }
 function saveToday(){D.dailyLog=D.dailyLog||[];const ex=D.dailyLog.find(d=>d.date===td());const e={date:td(),checkedIn:true,mood:document.getElementById('tmood').value,notes:document.getElementById('tnotes').value.trim(),tracks:getTracks(),createdAt:Date.now()};if(ex)Object.assign(ex,e);else D.dailyLog.push(e);save();updHdr();flash('tsaved');renderToday();}

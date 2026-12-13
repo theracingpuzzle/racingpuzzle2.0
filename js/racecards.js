@@ -409,20 +409,6 @@ function stripCountrySuffix(name){
   return (name||'').replace(/\s*\([A-Z]{2,3}\)\s*$/,'').trim();
 }
 
-// Deterministic silk colour pair for a horse name — used whenever the API
-// doesn't give us a real silk image, so every runner without one still gets
-// a consistent (not random-on-every-render) colour rather than nothing.
-function _rcSilkColor(str){
-  let h=0;for(let i=0;i<str.length;i++){h=((h<<5)-h)+str.charCodeAt(i);h|=0;}
-  const P=[
-    {body:'#7c3aed',accent:'#fbbf24'},{body:'#ef4444',accent:'#ffffff'},
-    {body:'#0ea5e9',accent:'#fbbf24'},{body:'#16a34a',accent:'#fbbf24'},
-    {body:'#db2777',accent:'#ffffff'},{body:'#d97706',accent:'#1e1e2e'},
-    {body:'#0891b2',accent:'#fbbf24'},{body:'#1d4ed8',accent:'#ffffff'},
-    {body:'#be185d',accent:'#fbbf24'},{body:'#065f46',accent:'#ffffff'},
-  ];
-  return P[Math.abs(h)%P.length];
-}
 // The Racing API's silk_url (only present once the account is on a plan
 // that includes it — the free tier this app currently uses never returns
 // it) looks like
@@ -451,16 +437,14 @@ function _rcParseSilkUrl(url){
     return{silk_1:body,silk_2:pick('sleeves')||body,silk_3:pick('cap')||body};
   }catch(e){return null;}
 }
-// Resolves a colour for one runner: real (parsed from the live Racing API's
-// silk_url) wins when present, otherwise the deterministic per-name
-// fallback already used everywhere else on the racecard. Always returns a
-// triple, tagged with where it came from so callers know whether it's safe
-// to persist over an existing saved colour (see _rcSaveMissingSilks).
-function _rcResolveSilk(liveRunner,horseName){
+// Resolves a colour for one runner — only when the live Racing API actually
+// supplies a real silk_url (requires a paid plan; returns null otherwise).
+// No made-up colour: showing an invented colour next to a horse's name
+// reads as real information, which it isn't, so a runner with no real silk
+// data shows no colour at all rather than a guess.
+function _rcResolveSilk(liveRunner){
   const parsed=_rcParseSilkUrl(liveRunner&&(liveRunner.silk_url||liveRunner.silk||liveRunner.colours_url||liveRunner.color_url));
-  if(parsed)return{source:'real',silk_1:parsed.silk_1,silk_2:parsed.silk_2,silk_3:parsed.silk_3};
-  const fc=_rcSilkColor(horseName||'');
-  return{source:'fallback',silk_1:fc.body,silk_2:fc.accent,silk_3:fc.accent};
+  return parsed?{source:'real',silk_1:parsed.silk_1,silk_2:parsed.silk_2,silk_3:parsed.silk_3}:null;
 }
 // Readable text colour (black or white) for a given CSS colour value — used
 // for the real silk-colour plates below. Resolves via a throwaway element's
@@ -1038,14 +1022,14 @@ async function rcSwEnhanceWithAnalysis(course,race,el){
   }catch(e){/* enhancement only — never blocks the plain racecard */}
 }
 
-// Saves a colour back to shortlister.runners for any matched runner the DB
-// doesn't already have a real one for — so the next time this race is
+// Saves a colour back to shortlister.runners for any matched runner whose
+// real colour has changed or is missing — so the next time this race is
 // viewed (this device or another), the colour comes straight back from
 // shortlister_race_analysis instead of being recomputed, and the shortlister
-// artifact's own data benefits too. Real colours (resolved from a live
-// silk_url) always overwrite; the deterministic fallback only ever fills a
-// gap, so once the Racing API account is upgraded to a plan that returns
-// silk_url, real colours take over automatically — no further code changes.
+// artifact's own data benefits too. Only ever writes real colours (resolved
+// from a live silk_url, which requires a paid Racing API plan) — never a
+// guess, so there's nothing to "take over automatically" here beyond real
+// data actually arriving once that plan is in place.
 async function _rcSaveMissingSilks(course,race,dbRunners){
   try{
     const liveRunners=race.runners||race.horses||[];
@@ -1054,21 +1038,15 @@ async function _rcSaveMissingSilks(course,race,dbRunners){
       const n=parseInt(r.number||r.cloth,10);
       if(!isNaN(n))byCloth[n]=r;
     });
-    const realBatch=[],fallbackBatch=[];
+    const realBatch=[];
     dbRunners.forEach(function(dr){
-      const resolved=_rcResolveSilk(byCloth[dr.cloth],dr.horse);
-      if(resolved.source==='real'){
-        if(dr.silk_1!==resolved.silk_1||dr.silk_2!==resolved.silk_2||dr.silk_3!==resolved.silk_3)
-          realBatch.push({cloth:dr.cloth,silk_1:resolved.silk_1,silk_2:resolved.silk_2,silk_3:resolved.silk_3});
-      } else if(!dr.silk_1){
-        fallbackBatch.push({cloth:dr.cloth,silk_1:resolved.silk_1,silk_2:resolved.silk_2,silk_3:resolved.silk_3});
-      }
+      const resolved=_rcResolveSilk(byCloth[dr.cloth]);
+      if(resolved&&(dr.silk_1!==resolved.silk_1||dr.silk_2!==resolved.silk_2||dr.silk_3!==resolved.silk_3))
+        realBatch.push({cloth:dr.cloth,silk_1:resolved.silk_1,silk_2:resolved.silk_2,silk_3:resolved.silk_3});
     });
-    if(!realBatch.length&&!fallbackBatch.length)return;
+    if(!realBatch.length)return;
     const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
-    const off_at=race.off_dt||null;
-    if(realBatch.length)fetch(SUPA_URL+'/functions/v1/shortlister-save-silks',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:off_at,source:'real',runners:realBatch})}).catch(function(){});
-    if(fallbackBatch.length)fetch(SUPA_URL+'/functions/v1/shortlister-save-silks',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:off_at,source:'fallback',runners:fallbackBatch})}).catch(function(){});
+    fetch(SUPA_URL+'/functions/v1/shortlister-save-silks',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:race.off_dt||null,source:'real',runners:realBatch})}).catch(function(){});
   }catch(e){/* best-effort cache fill — never blocks rendering */}
 }
 
@@ -2558,9 +2536,10 @@ function rcSlRenderCard(){
   }
 
   // ── Silk: real image from API first, then real DB colours (silk_1/2,
-  // merged in by _rcSlEnhanceSilks), and only a generated guess as last resort ──
+  // merged in by _rcSlEnhanceSilks) — a flat neutral grey otherwise, never a
+  // per-horse guess, since an invented colour here would read as real. ──
   const _silkUrl=r.silk_url||r.silk||r.colours_url||r.color_url||'';
-  const _slkC=r.silk_1?{body:r.silk_1,accent:r.silk_2||r.silk_1}:_rcSilkColor(name);
+  const _slkC=r.silk_1?{body:r.silk_1,accent:r.silk_2||r.silk_1}:{body:'#64748b',accent:'#94a3b8'};
 
   // Large Top-Trumps silk — real image preferred, generated SVG fallback
   const silkSVG=_silkUrl

@@ -494,32 +494,25 @@ function _rcApplySilkPlates(el,runners){
     for(let i=0;i<rows.length;i++){if(rows[i].dataset.horse===hn){row=rows[i];break;}}
     if(!row)return;
     const s1=r.silk_1,s2=r.silk_2||r.silk_1,s3=r.silk_3||r.silk_1;
-    const nameEl=row.querySelector('.rc-runner-name');
-    if(nameEl){
-      // The secondary (sleeves) colour sits in a fixed-width zone reserved
-      // at the right edge via extra padding — not blended across the whole
-      // name — so it can never land on top of a letter regardless of how
-      // long or short the horse's name is. Same technique as the
-      // Shortlister artifact's own .plate.
-      nameEl.style.background='linear-gradient(105deg,'+s1+' 0 calc(100% - 28px),'+s2+' calc(100% - 28px) calc(100% - 18px),'+s1+' calc(100% - 18px) calc(100% - 12px),'+s2+' calc(100% - 12px))';
-      nameEl.style.color=_rcReadableTextOn(s1);
-      nameEl.style.padding='2px 34px 2px 10px';
-      nameEl.style.borderRadius='999px';
-      nameEl.style.boxShadow='0 0 0 1px rgba(0,0,0,.18)';
-    }
-    // Cloth number stays exactly as it renders everywhere else — the cap
-    // colour gets its own dot to the left of the name instead (below),
-    // rather than recolouring the cloth number itself.
+    // The name itself stays completely plain — all three colours live in a
+    // single flag-swatch icon to its left instead, so there's no way for a
+    // colour to ever land on top of a letter. Body/sleeves are the two
+    // diagonal halves, cap is the corner dot.
     const nameRow=row.querySelector('.rc-runner-name-row');
     if(nameRow){
-      let dot=nameRow.querySelector('.rc-cap-dot');
-      if(!dot){
-        dot=document.createElement('span');
-        dot.className='rc-cap-dot';
-        dot.style.cssText='display:inline-block;width:11px;height:11px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,.25);';
-        nameRow.insertBefore(dot,nameRow.firstChild);
+      let swatch=nameRow.querySelector('.rc-silk-swatch');
+      if(!swatch){
+        swatch=document.createElement('span');
+        swatch.className='rc-silk-swatch';
+        swatch.style.cssText='position:relative;display:inline-block;width:14px;height:14px;border-radius:4px;flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,.18);';
+        const cap=document.createElement('span');
+        cap.className='rc-silk-swatch-cap';
+        cap.style.cssText='position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.25);';
+        swatch.appendChild(cap);
+        nameRow.insertBefore(swatch,nameRow.firstChild);
       }
-      dot.style.background=s3;
+      swatch.style.background='linear-gradient(135deg,'+s1+' 50%,'+s2+' 50%)';
+      swatch.querySelector('.rc-silk-swatch-cap').style.background=s3;
     }
   });
 }

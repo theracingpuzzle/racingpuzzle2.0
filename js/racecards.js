@@ -423,6 +423,39 @@ function _rcSilkColor(str){
   ];
   return P[Math.abs(h)%P.length];
 }
+// The Racing API's silk_url (only present once the account is on a plan
+// that includes it — the free tier this app currently uses never returns
+// it) looks like
+// https://silks.theracingapi.com/silk?body=solid:ce1126&sleeves=solid:ffffff&cap=solid:ce1126
+// — pull the hex colours straight out of the query string rather than
+// loading the SVG, so there's a flat CSS colour to store and to use for the
+// small cloth-number plate. Only understands the "solid:" pattern; any other
+// pattern (stripes, hoops, etc.) returns null and the deterministic colour
+// is used instead rather than guessing.
+function _rcParseSilkUrl(url){
+  if(!url)return null;
+  try{
+    const u=new URL(url,location.href);
+    const pick=function(key){
+      const m=(u.searchParams.get(key)||'').match(/^solid:([0-9a-fA-F]{6})$/);
+      return m?'#'+m[1]:null;
+    };
+    const body=pick('body');
+    if(!body)return null;
+    return{silk_1:body,silk_2:pick('sleeves')||body,silk_3:pick('cap')||body};
+  }catch(e){return null;}
+}
+// Resolves a colour for one runner: real (parsed from the live Racing API's
+// silk_url) wins when present, otherwise the deterministic per-name
+// fallback already used everywhere else on the racecard. Always returns a
+// triple, tagged with where it came from so callers know whether it's safe
+// to persist over an existing saved colour (see _rcSaveMissingSilks).
+function _rcResolveSilk(liveRunner,horseName){
+  const parsed=_rcParseSilkUrl(liveRunner&&(liveRunner.silk_url||liveRunner.silk||liveRunner.colours_url||liveRunner.color_url));
+  if(parsed)return{source:'real',silk_1:parsed.silk_1,silk_2:parsed.silk_2,silk_3:parsed.silk_3};
+  const fc=_rcSilkColor(horseName||'');
+  return{source:'fallback',silk_1:fc.body,silk_2:fc.accent,silk_3:fc.accent};
+}
 // Readable text colour (black or white) for a given CSS colour value — used
 // for the real silk-colour plates below. Resolves via a throwaway element's
 // computed style rather than hand-parsing hex, so it works for any valid CSS
@@ -989,7 +1022,42 @@ async function rcSwEnhanceWithAnalysis(course,race,el){
     rcSwMergeChances(data.runners,chances);
     rcSwInjectAnalysis(el,data);
     _rcApplySilkPlates(el,data.runners);
+    _rcSaveMissingSilks(course,race,data.runners); // fire-and-forget — fills the DB cache, never blocks rendering
   }catch(e){/* enhancement only — never blocks the plain racecard */}
+}
+
+// Saves a colour back to shortlister.runners for any matched runner the DB
+// doesn't already have a real one for — so the next time this race is
+// viewed (this device or another), the colour comes straight back from
+// shortlister_race_analysis instead of being recomputed, and the shortlister
+// artifact's own data benefits too. Real colours (resolved from a live
+// silk_url) always overwrite; the deterministic fallback only ever fills a
+// gap, so once the Racing API account is upgraded to a plan that returns
+// silk_url, real colours take over automatically — no further code changes.
+async function _rcSaveMissingSilks(course,race,dbRunners){
+  try{
+    const liveRunners=race.runners||race.horses||[];
+    const byCloth={};
+    liveRunners.forEach(function(r){
+      const n=parseInt(r.number||r.cloth,10);
+      if(!isNaN(n))byCloth[n]=r;
+    });
+    const realBatch=[],fallbackBatch=[];
+    dbRunners.forEach(function(dr){
+      const resolved=_rcResolveSilk(byCloth[dr.cloth],dr.horse);
+      if(resolved.source==='real'){
+        if(dr.silk_1!==resolved.silk_1||dr.silk_2!==resolved.silk_2||dr.silk_3!==resolved.silk_3)
+          realBatch.push({cloth:dr.cloth,silk_1:resolved.silk_1,silk_2:resolved.silk_2,silk_3:resolved.silk_3});
+      } else if(!dr.silk_1){
+        fallbackBatch.push({cloth:dr.cloth,silk_1:resolved.silk_1,silk_2:resolved.silk_2,silk_3:resolved.silk_3});
+      }
+    });
+    if(!realBatch.length&&!fallbackBatch.length)return;
+    const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
+    const off_at=race.off_dt||null;
+    if(realBatch.length)fetch(SUPA_URL+'/functions/v1/shortlister-save-silks',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:off_at,source:'real',runners:realBatch})}).catch(function(){});
+    if(fallbackBatch.length)fetch(SUPA_URL+'/functions/v1/shortlister-save-silks',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:off_at,source:'fallback',runners:fallbackBatch})}).catch(function(){});
+  }catch(e){/* best-effort cache fill — never blocks rendering */}
 }
 
 async function rcSwFetchChances(raceId){

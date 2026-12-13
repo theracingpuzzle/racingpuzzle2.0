@@ -1965,6 +1965,18 @@ function undoCheckIn(){
 
 // renderEdgeAlerts merged into checkWatchlistRunners above
 
+// Points the bet was staked at (stake ÷ point value) — same formula the
+// stake guide shows while logging a bet (see js/utils.js), so what's shown
+// here always matches what was actually chosen at the time.
+function _betPts(b){
+  const pv=getPointValue();
+  const stake=parseFloat(b.stake)||0;
+  if(!pv||pv<=0)return fp(stake);
+  const pts=stake/pv;
+  const s=pts.toFixed(2).replace(/\.?0+$/,'');
+  return s+(pts===1?'pt':'pts');
+}
+
 function renderTodayBets(tb, vtb){
   const le=document.getElementById('tbets');
   if(!le) return;
@@ -1998,7 +2010,7 @@ function renderTodayBets(tb, vtb){
     el.style.cursor='pointer';
     el.setAttribute('onclick',isV?'openVEM("'+b.id+'")':'openEM("'+b.id+'")');
     el.innerHTML='<div class="mbl"><div class="mh">'+b.horse+(isV?' <span class="t-virt-lbl">VIRT</span>':'')+'</div>'
-      +'<div class="mm">'+(b.track||'—')+(b.time?' · '+b.time:'')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+fp(b.stake)+'</div></div>'
+      +'<div class="mm">'+(b.track||'—')+(b.time?' · '+b.time:'')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+_betPts(b)+'</div></div>'
       +'<div class="mbr"><span class="bdg '+pendBadge+'">'+(b.result||'pending')+(b.finishPosition&&b.result!=='win'?' · '+b.finishPosition+(b.finishPosition===1?'st':b.finishPosition===2?'nd':b.finishPosition===3?'rd':'th'):'')+'</span>'
       +'<div class="mp '+(p2===null?'':p2>=0?'pos':'neg')+'" style="margin-top:2px;">'+(p2===null?'—':fmt(p2))+'</div></div>';
     return el.outerHTML;

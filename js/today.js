@@ -2069,7 +2069,7 @@ function renderOutstanding(){
       const os=b.oddsDisplay||(b.odds||'—');
       return'<div class="mb pending" onclick="'+fn+'(\''+b.id+'\')" style="cursor:pointer;border-left-color:'+(isV?'var(--ora)':'var(--blu)')+';">'
         +'<div class="mbl"><div class="mh">'+b.horse+(isV?' <span class="t-virt-lbl">VIRT</span>':'')+'</div>'
-        +'<div class="mm">'+fdate(b.date)+' · '+(b.track||'—')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+fp(b.stake)+'</div></div>'
+        +'<div class="mm">'+fdate(b.date)+' · '+(b.track||'—')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+_betPts(b)+'</div></div>'
         +'<div class="mbr"><span class="bdg bdg-settle">settle</span></div></div>';
     }).join('');
   }

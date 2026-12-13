@@ -427,18 +427,24 @@ function _rcSilkColor(str){
 // that includes it — the free tier this app currently uses never returns
 // it) looks like
 // https://silks.theracingapi.com/silk?body=solid:ce1126&sleeves=solid:ffffff&cap=solid:ce1126
-// — pull the hex colours straight out of the query string rather than
-// loading the SVG, so there's a flat CSS colour to store and to use for the
-// small cloth-number plate. Only understands the "solid:" pattern; any other
-// pattern (stripes, hoops, etc.) returns null and the deterministic colour
-// is used instead rather than guessing.
+// — each part is "<pattern>:<colour1>[,<colour2>...]", e.g.
+// "large-spots:yellow,black" for a spotted silk. The pattern name (solid,
+// spots, stripes, hoops, large-spots, …) only matters for drawing the real
+// silk image — for our flat-colour swatch we just take the first colour
+// listed, whatever the pattern, rather than only understanding "solid".
+// Six hex digits get a '#' prefix; anything else (yellow, black, …) is
+// already a valid CSS colour keyword, used as-is.
 function _rcParseSilkUrl(url){
   if(!url)return null;
   try{
     const u=new URL(url,location.href);
     const pick=function(key){
-      const m=(u.searchParams.get(key)||'').match(/^solid:([0-9a-fA-F]{6})$/);
-      return m?'#'+m[1]:null;
+      const v=u.searchParams.get(key)||'';
+      const colourPart=v.split(':')[1];
+      if(!colourPart)return null;
+      const first=colourPart.split(',')[0].trim();
+      if(!first)return null;
+      return /^[0-9a-fA-F]{6}$/.test(first)?'#'+first:first;
     };
     const body=pick('body');
     if(!body)return null;

@@ -116,6 +116,7 @@ async function rcSwLoadMeetings(){
   const uiEl  = document.getElementById('sw-rc-ui');
   if(stEl){ stEl.style.display='block'; stEl.textContent='Loading…'; }
   if(uiEl) uiEl.innerHTML='';
+  _rcCheckTomorrowPreview(); // fire-and-forget — bonus tab, never blocks the real Today racecards
   try{
     // Credentials are server-side (Cloudflare Worker) — no client check needed
     // Share cache with today.js to avoid double-fetching
@@ -135,6 +136,116 @@ async function rcSwLoadMeetings(){
   }catch(e){
     if(stEl){ stEl.style.display='block'; stEl.textContent='⚠️ '+e.message; }
   }
+}
+
+// ─── TOMORROW PREVIEW ─── browses whatever's already built in the
+// shortlister schema (fed from Racing Post PDFs the night before) for the
+// day after today — the free Racing API only ever returns today's date, so
+// without this there's no way to see tomorrow's card until it becomes
+// "today" itself. A separate, simpler view from the main Today racecard
+// engine above on purpose: that engine's upcoming/past split is built
+// around the current clock time matching today's races, and would
+// misclassify every one of tomorrow's races as already run by evening.
+let _rcTomorrowData=null;
+let _rcDay='today';
+let _rcTomorrowOpenVenue='';
+let _rcTomorrowOpenRace='';
+
+async function _rcCheckTomorrowPreview(){
+  try{
+    const tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
+    const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
+    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-day-preview',{method:'POST',headers:hdrs,body:JSON.stringify({race_date:tomorrow})});
+    const data=await resp.json().catch(function(){return{matched:false};});
+    const btn=document.getElementById('rc-day-btn');
+    if(data&&data.matched&&data.races&&data.races.length){
+      _rcTomorrowData=data;
+      if(btn)btn.style.display='inline-block';
+    } else {
+      _rcTomorrowData=null;
+      if(btn)btn.style.display='none';
+      if(_rcDay==='tomorrow')rcSwSetDay('today'); // the day just rolled over, or the data's gone — fall back
+    }
+  }catch(e){/* tomorrow preview is a bonus — never blocks the real Today racecards */}
+}
+
+function rcSwToggleDay(){ rcSwSetDay(_rcDay==='tomorrow'?'today':'tomorrow'); }
+
+function rcSwSetDay(day){
+  _rcDay=day;
+  const btn=document.getElementById('rc-day-btn');
+  if(btn)btn.textContent=day==='tomorrow'?'← Today':'Tomorrow →';
+  const uiEl=document.getElementById('sw-rc-ui'),tomEl=document.getElementById('sw-rc-tomorrow'),statusEl=document.getElementById('sw-rc-status');
+  if(day==='tomorrow'){
+    if(uiEl)uiEl.style.display='none';
+    if(statusEl)statusEl.style.display='none';
+    if(tomEl){tomEl.style.display='block';_rcRenderTomorrow();}
+  } else {
+    if(tomEl)tomEl.style.display='none';
+    if(uiEl)uiEl.style.display='block';
+  }
+}
+
+function _rcRenderTomorrow(){
+  const el=document.getElementById('sw-rc-tomorrow');
+  if(!el||!_rcTomorrowData)return;
+  const races=_rcTomorrowData.races||[];
+  const byVenue={};const order=[];
+  races.forEach(function(r){
+    const v=r.venue||'Unknown';
+    if(!byVenue[v]){byVenue[v]=[];order.push(v);}
+    byVenue[v].push(r);
+  });
+  let html='<div style="font-size:12px;color:var(--mut);margin-bottom:10px;">'+(_rcTomorrowData.title||'Tomorrow')+(_rcTomorrowData.venues?' · '+_rcTomorrowData.venues:'')+'</div>';
+  html+=order.map(function(v){
+    const vRaces=byVenue[v];
+    const open=_rcTomorrowOpenVenue===v;
+    return '<div style="margin-bottom:8px;border:1px solid var(--bdr);border-radius:10px;overflow:hidden;">'
+      +'<div onclick="_rcToggleTomorrowVenue(\''+v.replace(/'/g,"\\'")+'\')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;cursor:pointer;background:var(--sur2);">'
+        +'<span style="font-weight:700;">'+v+'</span>'
+        +'<span style="font-size:12px;color:var(--mut);">'+vRaces.length+' race'+(vRaces.length!==1?'s':'')+' '+(open?'▴':'▾')+'</span>'
+      +'</div>'
+      +(open?'<div>'+vRaces.map(function(r){return _rcTomorrowRaceRow(r);}).join('')+'</div>':'')
+    +'</div>';
+  }).join('');
+  el.innerHTML=html||'<div class="rc-empty">No races.</div>';
+}
+
+function _rcToggleTomorrowVenue(v){ _rcTomorrowOpenVenue=_rcTomorrowOpenVenue===v?'':v; _rcRenderTomorrow(); }
+function _rcToggleTomorrowRace(raceId){ _rcTomorrowOpenRace=_rcTomorrowOpenRace===raceId?'':raceId; _rcRenderTomorrow(); }
+
+function _rcTomorrowRaceRow(r){
+  const open=_rcTomorrowOpenRace===r.race_id;
+  const runners=r.runners||[];
+  const nrCount=runners.filter(function(x){return x.non_runner;}).length;
+  const goingLbl={s:'Soft',g:'Good',aw:'AW'}[r.going_class]||r.going_class||'';
+  return '<div style="border-top:1px solid var(--bdr);">'
+    +'<div onclick="_rcToggleTomorrowRace(\''+String(r.race_id).replace(/'/g,"\\'")+'\')" style="padding:10px 12px;cursor:pointer;">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;">'
+        +'<span style="font-weight:700;">'+(r.off_time||'')+'</span>'
+        +'<span style="font-size:11px;color:var(--mut);">'+runners.length+' runners'+(nrCount?' ('+nrCount+' NR)':'')+'</span>'
+      +'</div>'
+      +'<div style="font-size:12px;color:var(--mut);margin-top:2px;">'+(r.race_name||'')+(goingLbl?' · '+goingLbl:'')+'</div>'
+      +(r.spotlight_pick?'<div style="font-size:11px;color:var(--mut);margin-top:2px;">Spotlight: '+r.spotlight_pick+'</div>':'')
+    +'</div>'
+    +(open?'<div style="padding:0 12px 10px;">'+runners.map(function(x){return _rcTomorrowRunnerRow(x);}).join('')+'</div>':'')
+  +'</div>';
+}
+
+function _rcTomorrowRunnerRow(x){
+  const s1=x.silk_1,s2=x.silk_2||x.silk_1,s3=x.silk_3||x.silk_1;
+  const swatch=s1?'<span style="position:relative;display:inline-block;width:14px;height:14px;border-radius:4px;flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,.18);background:linear-gradient(135deg,'+s1+' 50%,'+s2+' 50%);margin-right:8px;"><span style="position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.25);background:'+s3+';"></span></span>':'<span style="width:22px;flex-shrink:0;"></span>';
+  const ratings=[x.official_rating?('OR '+x.official_rating):'',x.rpr_best?('RPR '+x.rpr_best):'',x.topspeed?('TS '+x.topspeed):''].filter(Boolean).join(' · ');
+  return '<div style="display:flex;align-items:center;padding:6px 0;border-bottom:1px solid var(--bdr);opacity:'+(x.non_runner?'.45':'1')+';">'
+    +'<span style="width:22px;flex-shrink:0;text-align:center;font-weight:700;color:var(--mut);">'+(x.cloth||'')+'</span>'
+    +swatch
+    +'<div style="flex:1;min-width:0;">'
+      +'<div style="font-weight:600;font-size:14px;">'+(x.horse||'')+(x.non_runner?' <span style="font-size:10px;color:var(--red);">NR</span>':'')+(x.value_flag?' <span style="font-size:10px;color:#a78bfa;">VALUE</span>':'')+'</div>'
+      +'<div style="font-size:11px;color:var(--mut);">'+(x.jockey||'')+' · '+(x.trainer||'')+(ratings?' · '+ratings:'')+'</div>'
+      +(x.note?'<div style="font-size:11px;color:var(--mut);">'+x.note+'</div>':'')
+    +'</div>'
+    +'<span style="font-family:var(--font-ui);font-size:13px;color:var(--mut);flex-shrink:0;">'+(x.forecast||'—')+'</span>'
+  +'</div>';
 }
 
 // Shared by the Races view (rcSwFilter/rcSwRenderUI) and the Results view

@@ -320,10 +320,17 @@
             <div class="lbl">Today's Racing</div>
             <div class="card-title" style="color:var(--blu);">Racecards</div>
           </div>
-          <button class="btn-refresh" onclick="rcSwCurrentRaces=[];rcSwLoadMeetings();">↻ Refresh</button>
+          <div style="display:flex;gap:8px;">
+            <!-- Only shown once the shortlister has a day built for
+                 tomorrow — lets Dan browse that card before the free
+                 Racing API covers it (it only ever returns today's date). -->
+            <button id="rc-day-btn" class="btn-refresh" style="display:none;" onclick="rcSwToggleDay()">Tomorrow →</button>
+            <button class="btn-refresh" onclick="rcSwCurrentRaces=[];rcSwLoadMeetings();">↻ Refresh</button>
+          </div>
         </div>
         <div id="sw-rc-status" class="status-txt" style="display:none;padding:4px 0 8px;"></div>
         <div id="sw-rc-ui"></div>
+        <div id="sw-rc-tomorrow" style="display:none;"></div>
       </div>
     </div>
 

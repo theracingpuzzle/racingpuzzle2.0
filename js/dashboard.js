@@ -587,6 +587,47 @@ function renderStats(){
   ckHabit('Getting in early rather than at the last minute','2h+ before','under-20-mins',
     _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['time-of-day']==='2h+ before')),
     _ckStat(ckBetsAll.filter(b=>b.checklistAnswers['time-of-day']==='Under 20 mins / race starting')));
+  // ── Jockey / trainer / racecourse — same best/worst-by-ROI lens as the
+  // source and checklist habits above, just on a different field. ──
+  function _topBottomByField(key){
+    const map={};
+    disciplineSet.forEach(function(b){
+      const k=(b[key]||'').trim();if(!k)return;
+      if(!map[k])map[k]={p:0,n:0,staked:0};
+      map[k].p+=(pnl(b)||0);map[k].n++;map[k].staked+=(parseFloat(b.stake)||0);
+    });
+    return Object.entries(map).filter(function(e){return e[1].n>=3;})
+      .map(function(e){var k=e[0],v=e[1];return{k,roi:v.staked>0?v.p/v.staked*100:0,p:v.p,n:v.n};})
+      .sort(function(a,b){return b.roi-a.roi;});
+  }
+  function _fieldInsight(label,rows){
+    if(rows.length<2)return;
+    const best=rows[0],worst=rows[rows.length-1];
+    if(best.roi>15)working.push('<strong>'+best.k+'</strong> is your best '+label+' — '+Math.round(best.roi)+'% ROI from '+best.n+' bets.');
+    if(worst.roi<-15&&worst.k!==best.k)notworking.push('Bets involving <strong>'+worst.k+'</strong> ('+label+') are costing you — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets.');
+  }
+  _fieldInsight('jockey',_topBottomByField('jockey'));
+  _fieldInsight('trainer',_topBottomByField('trainer'));
+  _fieldInsight('racecourse',_topBottomByField('track'));
+  // ── Time of year — calendar month across all years, not month-by-month
+  // P&L (that's the chart below). Early days with less history, so this
+  // stays a pattern to watch rather than a working/not-working verdict. ──
+  (function(){
+    const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const map={};
+    disciplineSet.forEach(function(b){
+      const m=(b.date||'').slice(5,7);if(!m)return;
+      if(!map[m])map[m]={p:0,n:0,staked:0};
+      map[m].p+=(pnl(b)||0);map[m].n++;map[m].staked+=(parseFloat(b.stake)||0);
+    });
+    const rows=Object.entries(map).filter(function(e){return e[1].n>=3;})
+      .map(function(e){var m=e[0],v=e[1];return{name:MONTHS[parseInt(m,10)-1],roi:v.staked>0?v.p/v.staked*100:0,n:v.n};})
+      .sort(function(a,b){return b.roi-a.roi;});
+    if(rows.length<2)return;
+    const best=rows[0],worst=rows[rows.length-1];
+    if(best.roi>20)explore.push(best.name+' has been your strongest month so far — '+Math.round(best.roi)+'% ROI from '+best.n+' bets. Could be seasonal (going, field sizes, the jumps/flat calendar) or just a hot streak — worth watching if it repeats next year.');
+    if(worst.roi<-20&&worst.name!==best.name)explore.push(worst.name+' has been your weakest month so far — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets.');
+  })();
   // Avg odds — a style note, not yet a verdict
   if(avg>8)explore.push('Your average odds are '+_rcFrac(avg)+'. At that price you need a strike rate north of 12% to turn a profit — worth checking your form study backs that up.');
   else if(avg>0&&avg<2.5)explore.push('Average odds of '+_rcFrac(avg)+' — you\'re mostly backing short-priced horses. That needs a strike rate above 40% to show a profit.');

@@ -50,6 +50,18 @@ function setStatsTab(tab, btn){
   if(tab==='betlog') renderHist();
 }
 
+// Since the shortlister model launched, "virtual" bets are effectively the
+// model's own picks (source='Model'), not Dan paper-trading his own real
+// strategy — so a real-vs-virtual gap means "model vs you", not "are you
+// second-guessing yourself", and needs different wording. Checked by count
+// rather than assumed, since a handful of pre-model manual virtual bets
+// still exist from mid-2026.
+function _vIsModelDominated(vset){
+  if(!vset.length)return false;
+  const modelN=vset.filter(function(b){return /model/i.test(b.source||'');}).length;
+  return modelN/vset.length>=0.7;
+}
+
 function renderCompare(set){
   const dc=document.getElementById('d-compare');
   const dcblk=document.getElementById('d-compare-blk');
@@ -92,9 +104,15 @@ function renderCompare(set){
       let insight='';
       if(set.length>=3&&vset.length>=3){
         const diff=vROI-roi;
-        if(diff>8)insight='Virtual ROI is beating real by '+diff.toFixed(0)+'% — you may be second-guessing yourself in real betting.';
-        else if(diff<-8)insight='Real ROI is beating virtual by '+Math.abs(diff).toFixed(0)+'% — real stakes are sharpening your decisions.';
-        else insight='Real and virtual performance are closely aligned — your process is consistent.';
+        if(_vIsModelDominated(vset)){
+          if(diff>8)insight='The model is beating your real bets by '+diff.toFixed(0)+'% ROI — worth checking what it\'s backing that you\'re not.';
+          else if(diff<-8)insight='Your real bets are beating the model by '+Math.abs(diff).toFixed(0)+'% ROI — your own judgement is finding things it can\'t.';
+          else insight='You and the model are closely matched on ROI.';
+        } else {
+          if(diff>8)insight='Virtual ROI is beating real by '+diff.toFixed(0)+'% — you may be second-guessing yourself in real betting.';
+          else if(diff<-8)insight='Real ROI is beating virtual by '+Math.abs(diff).toFixed(0)+'% — real stakes are sharpening your decisions.';
+          else insight='Real and virtual performance are closely aligned — your process is consistent.';
+        }
       }
       dc.innerHTML='<div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:0;border:1px solid var(--bdr);border-radius:9px;overflow:hidden;">'
         +'<div style="background:var(--sur2);padding:8px 12px;font-family:var(--font);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--bdr);"></div>'
@@ -502,8 +520,13 @@ function renderStats(){
       const rRet=realBets.reduce((a,b)=>a+(parseFloat(b.returns)||0),0);
       const rROI=rSt>0?((rRet-rSt)/rSt*100):0;
       const diff=vROI-rROI;
-      if(diff>8)notworking.push('Your virtual ROI ('+Math.round(vROI)+'%) is beating your real-money ROI ('+Math.round(rROI)+'%) by '+diff.toFixed(0)+'%. Something changes between picking a bet and actually staking it — worth noticing what you do differently once real money is on it.');
-      else if(diff<-8)working.push('Real-money bets are outperforming virtual ones ('+Math.round(rROI)+'% vs '+Math.round(vROI)+'% ROI). Having something at stake is sharpening your decisions, not clouding them.');
+      if(_vIsModelDominated(vBets2)){
+        if(diff>8)notworking.push('The shortlister model\'s picks are beating your real-money bets ('+Math.round(vROI)+'% vs '+Math.round(rROI)+'% ROI). Worth a look at what it\'s backing that you\'re not.');
+        else if(diff<-8)working.push('Your real-money bets are beating the model ('+Math.round(rROI)+'% vs '+Math.round(vROI)+'% ROI). Your own judgement is adding something it can\'t see.');
+      } else {
+        if(diff>8)notworking.push('Your virtual ROI ('+Math.round(vROI)+'%) is beating your real-money ROI ('+Math.round(rROI)+'%) by '+diff.toFixed(0)+'%. Something changes between picking a bet and actually staking it — worth noticing what you do differently once real money is on it.');
+        else if(diff<-8)working.push('Real-money bets are outperforming virtual ones ('+Math.round(rROI)+'% vs '+Math.round(vROI)+'% ROI). Having something at stake is sharpening your decisions, not clouding them.');
+      }
     }
   }
   // Best/worst source — only when NOT in own study mode (all bets are own study then)

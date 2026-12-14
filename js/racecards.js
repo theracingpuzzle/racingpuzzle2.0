@@ -241,24 +241,49 @@ async function _rcFetchTomorrowChances(raceId){
     x.live_market_chance=c.market_chance;
     x.live_ev=c.ev;
     x.is_live_price=c.is_live_price;
+    // Without this the input you just typed into snaps back to blank on
+    // the next render (nothing else keeps it in sync with what actually
+    // got saved) — looks exactly like the save silently failed, even
+    // though the EV above it did update correctly.
+    if(c.is_live_price)x.live_price=c.price;
   });
 }
 
 // Saves a typed-in live price (same endpoint and shortlister.runners
 // column the Today racecard's own live-price input writes to), then
 // refetches this race's chances so the EV shown reflects it.
+function _rcFindTomorrowRunner(raceId,cloth){
+  if(!_rcTomorrowData)return null;
+  const race=(_rcTomorrowData.races||[]).find(function(r){return r.race_id===raceId;});
+  if(!race)return null;
+  return (race.runners||[]).find(function(x){return x.cloth===cloth;})||null;
+}
+
 async function _rcSaveTomorrowLivePrice(inp){
   const raceId=inp.dataset.raceId,cloth=parseInt(inp.dataset.cloth,10),price=inp.value.trim();
   if(!price||isNaN(cloth))return;
-  inp.disabled=true;
+  const runner=_rcFindTomorrowRunner(raceId,cloth);
+  // Shows "Saving…" immediately, then "Saved"/"Save failed" once it
+  // settles — same feedback the Today racecard's live-price input gives,
+  // so a failed save is visible instead of just silently doing nothing.
+  if(runner)runner._liveSaveStatus='Saving…';
+  _rcRenderTomorrow();
   try{
     const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
     const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-save-live-price',{method:'POST',headers:hdrs,body:JSON.stringify({race_id:raceId,cloth:cloth,price:price})});
     const data=await resp.json().catch(function(){return{};});
-    if(!resp.ok||data.error)return; // re-render below will re-enable the input either way
+    if(!resp.ok||data.error){
+      if(runner)runner._liveSaveStatus='Save failed';
+      return;
+    }
     await _rcFetchTomorrowChances(raceId);
-  }catch(e){/* best-effort — the input just re-renders with whatever's on file */}
-  finally{
+    if(runner){
+      runner._liveSaveStatus='Saved';
+      setTimeout(function(){runner._liveSaveStatus='';_rcRenderTomorrow();},1500);
+    }
+  }catch(e){
+    if(runner)runner._liveSaveStatus='Save failed';
+  }finally{
     _rcRenderTomorrow();
   }
 }
@@ -310,7 +335,8 @@ function _rcTomorrowRunnerRow(x,raceId){
     +'</div>'
     +(x.non_runner?'':'<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;">'
       +'<span style="font-family:var(--font-ui);font-size:13px;color:var(--mut);">fcst '+(x.forecast||'—')+'</span>'
-      +'<input type="text" value="'+(x.live_price||'')+'" placeholder="live price" data-race-id="'+raceId+'" data-cloth="'+x.cloth+'" onkeydown="if(event.key===\'Enter\')_rcSaveTomorrowLivePrice(this);" onclick="event.stopPropagation();" style="width:76px;font-size:12px;padding:3px 6px;border:1px solid var(--bdr);border-radius:6px;background:var(--sur2);color:var(--txt);text-align:right;">'
+      +'<input type="text" value="'+(x.live_price||'')+'" placeholder="live price" data-race-id="'+raceId+'" data-cloth="'+x.cloth+'" '+(x._liveSaveStatus==='Saving…'?'disabled':'')+' onkeydown="if(event.key===\'Enter\')_rcSaveTomorrowLivePrice(this);" onclick="event.stopPropagation();" style="width:76px;font-size:12px;padding:3px 6px;border:1px solid var(--bdr);border-radius:6px;background:var(--sur2);color:var(--txt);text-align:right;">'
+      +(x._liveSaveStatus?'<span style="font-size:10px;color:'+(x._liveSaveStatus==='Save failed'?'var(--red)':'var(--mut)')+';">'+x._liveSaveStatus+'</span>':'')
       +evBadge
     +'</div>')
   +'</div>';

@@ -281,7 +281,13 @@ function _statsCacheKey(){
   const vBets = (D.vBank&&D.vBank.bets)||[];
   const rSum  = rBets.reduce((a,b)=>a+(parseFloat(b.returns)||0)+(parseFloat(b.stake)||0),0).toFixed(2);
   const vSum  = vBets.reduce((a,b)=>a+(parseFloat(b.returns)||0)+(parseFloat(b.stake)||0),0).toFixed(2);
-  return scope+'|'+own+'|'+mon+'|'+rBets.length+'|'+vBets.length+'|'+rSum+'|'+vSum;
+  // Count + money sum alone miss an edit that changes a bet's
+  // classification without changing its money — e.g. fixing a blank
+  // source to "JD" after the bet was already logged. Fingerprint the
+  // fields the breakdowns below actually group by, so that kind of edit
+  // invalidates the cache too instead of showing stale groupings.
+  const fp=function(bets){return bets.map(function(b){return(b.source||'')+':'+(b.result||'')+':'+(b.conf||'')+':'+(b.jockey||'')+':'+(b.trainer||'');}).join('|');};
+  return scope+'|'+own+'|'+mon+'|'+rBets.length+'|'+vBets.length+'|'+rSum+'|'+vSum+'|'+fp(rBets)+'|'+fp(vBets);
 }
 
 function _buildMonthBar(){

@@ -566,6 +566,15 @@ function _betFlowConfirmTip(){
   const inp=document.getElementById('_bflow-tip-src');
   const val=(inp?inp.value.trim():'');
   if(!val){if(inp){inp.style.borderColor='var(--red)';inp.focus();}return;}
+  // Typing a brand-new source here only used to tag this one bet — it
+  // never made it into D.settings.sources, so it wouldn't show up next
+  // time (here, in Settings, or in the edit modal's dropdown) unless you
+  // separately added it again in Settings. Register it here too, same
+  // dedup rule settingsAddSource uses, so one entry is enough.
+  if(!D.settings)D.settings={};
+  if(!D.settings.sources)D.settings.sources=[];
+  const exists=D.settings.sources.some(function(s){return(typeof s==='object'?s.label:s)===val;});
+  if(!exists){D.settings.sources.push({label:val,type:'tip'});save();}
   _betFlowConfirmTipName(val);
 }
 function _betFlowConfirmTipName(name){

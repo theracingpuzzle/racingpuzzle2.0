@@ -302,7 +302,7 @@ function _rcTomorrowRaceRow(r){
       +'<div style="font-size:12px;color:var(--mut);margin-top:2px;">'+(r.race_name||'')+(goingLbl?' · '+goingLbl:'')+'</div>'
       +(r.spotlight_pick?'<div style="font-size:11px;color:var(--mut);margin-top:2px;">Spotlight: '+r.spotlight_pick+'</div>':'')
     +'</div>'
-    +(open?'<div style="padding:0 12px 10px;">'+_rcTomorrowChart(runners)+runners.map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+'</div>':'')
+    +(open?'<div style="padding:0 12px 10px;">'+_rcTomorrowChart(runners,r.race_id)+runners.map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+'</div>':'')
   +'</div>';
 }
 
@@ -311,13 +311,26 @@ function _rcTomorrowRaceRow(r){
 // price's been entered for that runner, forecast-based otherwise. Skipped
 // until at least one runner has a chance to plot (the race was just opened
 // and the fetch hasn't resolved yet), rather than drawing an empty chart.
-function _rcTomorrowChart(runners){
+function _rcTomorrowChart(runners,raceId){
   const plottable=runners.filter(function(x){return x.live_model_chance!=null&&x.live_market_chance!=null;});
   if(!plottable.length)return'';
   const chartRunners=plottable.map(function(x){
     return{cloth:x.cloth,horse:x.horse,model_chance:x.live_model_chance,market_chance:x.live_market_chance,value_flag:x.value_flag};
   });
-  return rcSwAnalysisChart(chartRunners);
+  return _rcChartSummaryBar(chartRunners,"_rcOpenTomorrowChartOverlay('"+String(raceId).replace(/'/g,"\\'")+"')");
+}
+
+// Looks the race's runners up fresh from _rcTomorrowData (always current —
+// unlike Today's engine, nothing here patches the DOM in place without
+// also updating this same data) and opens the shared expand overlay.
+function _rcOpenTomorrowChartOverlay(raceId){
+  if(!_rcTomorrowData)return;
+  const race=(_rcTomorrowData.races||[]).find(function(r){return r.race_id===raceId;});
+  if(!race)return;
+  const chartRunners=(race.runners||[]).filter(function(x){return x.live_model_chance!=null&&x.live_market_chance!=null;})
+    .map(function(x){return{cloth:x.cloth,horse:x.horse,model_chance:x.live_model_chance,market_chance:x.live_market_chance,value_flag:x.value_flag};});
+  if(!chartRunners.length)return;
+  _rcOpenChartOverlay(chartRunners,(race.venue||'')+(race.off_time?' · '+race.off_time:''));
 }
 
 function _rcTomorrowRunnerRow(x,raceId){
@@ -1221,7 +1234,7 @@ async function rcSwEnhanceWithAnalysis(course,race,el){
     // time view) and for the live-price input's forecast fallback/placeholder.
     const chances=await rcSwFetchChances(data.race_id);
     rcSwMergeChances(data.runners,chances);
-    rcSwInjectAnalysis(el,data);
+    rcSwInjectAnalysis(el,data,course+(race.off_time||race.time?' · '+(race.off_time||race.time):''));
     _rcApplySilkPlates(el,data.runners);
     _rcSaveMissingSilks(course,race,data.runners); // fire-and-forget — fills the DB cache, never blocks rendering
   }catch(e){/* enhancement only — never blocks the plain racecard */}
@@ -1294,6 +1307,11 @@ async function rcSwRefreshRaceChances(raceId){
     const c=byCloth[parseInt(strip.dataset.cloth,10)];
     if(c)rcSwApplyChanceToStrip(strip,c);
   });
+  // Keeps the expand-overlay chart's data source (see
+  // _rcResolveLiveChanceRunners) current too, same re-blend the strips above
+  // just got, so opening it later reflects this price move.
+  const cached=window._rcChanceRunnersCache[raceId];
+  if(cached)rcSwMergeChances(cached,chances);
 }
 
 function rcSwRefreshAllVisibleRaceChances(){
@@ -1322,11 +1340,6 @@ function rcSwApplyChanceToStrip(strip,c){
   strip.dataset.modelOnly=c.model_only==null?'':c.model_only;
   strip.dataset.fairPriceDec=c.fair_price_dec||'';
   if(detailEl)detailEl.innerHTML=_rcSlDetailText(c.model_only,c.fair_price_dec);
-  // Keep the model-vs-market chart above the runner list in sync with the
-  // same live re-blend, so the dot doesn't sit frozen at the morning forecast
-  // while the strip beside it shows different numbers.
-  const chartEl=strip.closest('.rc-runner')&&strip.closest('.rc-runner').parentElement&&strip.closest('.rc-runner').parentElement.querySelector('.rc-sl-chart');
-  if(chartEl)_rcChartUpdateDot(chartEl,strip.dataset.cloth,c.chance,c.market_chance);
 }
 
 // EV colour: green at +10% or better, red below -5%, neutral in between.
@@ -1353,75 +1366,133 @@ function _rcDriftBadge(liveDec,forecastDec){
   return '<small style="font-weight:700;color:'+(shortened?'var(--blu)':'var(--gld)')+';">'+(shortened?'▼ backed in':'▲ drifting out')+'</small>';
 }
 
-// Fixed chart geometry, shared with _rcChartUpdateDot so a later live-price
-// re-blend can reposition a dot using the exact same mapping it was drawn
-// with originally — only `mx` (the axis scale, chosen per-race from the
-// runners' chances) varies, and that's stashed on the chart's data-mx.
+// Chart geometry — W/H/pad are overridable per call (see opts below) so the
+// same chart can be drawn small inline or big in the expand overlay without
+// two copies of the drawing code.
 const _RC_CHART_W=400,_RC_CHART_H=220,_RC_CHART_PAD={l:34,r:10,t:10,b:28};
-function _rcChartX(mx,v){return _RC_CHART_PAD.l+v/mx*(_RC_CHART_W-_RC_CHART_PAD.l-_RC_CHART_PAD.r);}
-function _rcChartY(mx,v){return _RC_CHART_H-_RC_CHART_PAD.b-v/mx*(_RC_CHART_H-_RC_CHART_PAD.t-_RC_CHART_PAD.b);}
+function _rcChartX(w,pad,mx,v){return pad.l+v/mx*(w-pad.l-pad.r);}
+function _rcChartY(h,pad,mx,v){return h-pad.b-v/mx*(h-pad.t-pad.b);}
 
-function rcSwAnalysisChart(runners){
+// opts: {w,h,pad,cssHeight,showNames}. showNames prints the horse's name
+// under its dot instead of relying on the title tooltip — only worth the
+// extra space in the big expand-overlay version, not the compact inline one.
+function rcSwAnalysisChart(runners,opts){
+  opts=opts||{};
+  const W=opts.w||_RC_CHART_W,H=opts.h||_RC_CHART_H,pad=opts.pad||_RC_CHART_PAD;
+  const showNames=!!opts.showNames;
   const mx=Math.max(.2,...runners.map(function(r){return Math.max(r.model_chance||0,r.market_chance||0);}))*1.08;
-  const X=function(v){return _rcChartX(mx,v);};
-  const Y=function(v){return _rcChartY(mx,v);};
+  const X=function(v){return _rcChartX(W,pad,mx,v);};
+  const Y=function(v){return _rcChartY(H,pad,mx,v);};
   const step=mx>.6?.2:mx>.3?.1:.05;
   let g='';
   for(let v=0;v<=mx+1e-9;v+=step){
     g+='<line x1="'+X(0)+'" x2="'+X(mx)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--bdr)"/>'
-      +'<text x="'+(_RC_CHART_PAD.l-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="9" fill="var(--mut)">'+Math.round(v*100)+'%</text>'
-      +'<text x="'+X(v)+'" y="'+(_RC_CHART_H-_RC_CHART_PAD.b+16)+'" text-anchor="middle" font-size="9" fill="var(--mut)">'+Math.round(v*100)+'%</text>';
+      +'<text x="'+(pad.l-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="9" fill="var(--mut)">'+Math.round(v*100)+'%</text>'
+      +'<text x="'+X(v)+'" y="'+(H-pad.b+16)+'" text-anchor="middle" font-size="9" fill="var(--mut)">'+Math.round(v*100)+'%</text>';
   }
   g+='<polygon points="'+X(0)+','+Y(0)+' '+X(mx)+','+Y(mx)+' '+X(0)+','+Y(mx)+'" fill="var(--pur)" opacity=".08"/>'
     +'<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+X(mx)+'" y2="'+Y(mx)+'" stroke="var(--mut)" stroke-dasharray="4 4"/>'
-    +'<text x="'+(X(mx)-4)+'" y="'+(_RC_CHART_H-6)+'" text-anchor="end" font-size="9" fill="var(--mut)">market chance →</text>';
+    +'<text x="'+(X(mx)-4)+'" y="'+(H-6)+'" text-anchor="end" font-size="9" fill="var(--mut)">market chance →</text>';
   runners.forEach(function(r){
     if(r.model_chance==null||r.market_chance==null)return;
     const val=!!r.value_flag;
+    const cx=X(r.market_chance),cy=Y(r.model_chance);
     g+='<g data-cloth="'+r.cloth+'"><title>'+_rcEsc(r.horse)+': model '+Math.round(r.model_chance*100)+'%, market '+Math.round(r.market_chance*100)+'%</title>'
-      +'<circle cx="'+X(r.market_chance)+'" cy="'+Y(r.model_chance)+'" r="11" fill="'+(val?'var(--pur)':'var(--sur)')+'" stroke="'+(val?'var(--pur)':'var(--bdr)')+'" stroke-width="2"/>'
-      +'<text x="'+X(r.market_chance)+'" y="'+(Y(r.model_chance)+3.5)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+(val?'#fff':'var(--txt)')+'">'+r.cloth+'</text>'
+      +'<circle cx="'+cx+'" cy="'+cy+'" r="11" fill="'+(val?'var(--pur)':'var(--sur)')+'" stroke="'+(val?'var(--pur)':'var(--bdr)')+'" stroke-width="2"/>'
+      +'<text x="'+cx+'" y="'+(cy+3.5)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+(val?'#fff':'var(--txt)')+'">'+r.cloth+'</text>'
+      +(showNames?'<text x="'+cx+'" y="'+(cy+24)+'" text-anchor="middle" font-size="11" fill="var(--txt)">'+_rcEsc(r.horse)+'</text>':'')
       +'</g>';
   });
-  return '<div class="rc-sl-chart" data-mx="'+mx+'" style="background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:8px 6px 4px;margin-bottom:10px;">'
-    +'<svg viewBox="0 0 '+_RC_CHART_W+' '+_RC_CHART_H+'" width="100%" height="200" role="img" aria-label="Model versus market chance">'+g+'</svg>'
+  return '<div class="rc-sl-chart" style="background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:8px 6px 4px;">'
+    +'<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+(opts.cssHeight||200)+'" role="img" aria-label="Model versus market chance">'+g+'</svg>'
     +'<div style="font-size:10px;color:var(--mut);text-align:center;padding:2px 0 4px;">Shaded corner = model rates it higher than the market (value). Filled dots are value runners.</div>'
     +'</div>';
 }
 
-// Moves one runner's dot (and its cloth-number label) to the live re-blended
-// chance, after a price save — same mapping rcSwAnalysisChart drew it with,
-// clamped to the chart's original axis scale so a big swing doesn't fly off
-// the plotted area. Doesn't touch the dot's fill colour — whether a runner
-// counts as "value" is a build-time model decision that live prices never
-// retroactively change (same rule the strip/bet logic already follows).
-function _rcChartUpdateDot(chartEl,cloth,modelChance,marketChance){
-  if(modelChance==null||marketChance==null)return;
-  const mx=parseFloat(chartEl.dataset.mx);
-  if(!mx)return;
-  const g=chartEl.querySelector('g[data-cloth="'+cloth+'"]');
-  if(!g)return;
-  const cx=_rcChartX(mx,Math.min(marketChance,mx));
-  const cy=_rcChartY(mx,Math.min(modelChance,mx));
-  const circle=g.querySelector('circle');
-  const text=g.querySelector('text');
-  if(circle){circle.setAttribute('cx',cx);circle.setAttribute('cy',cy);}
-  if(text){text.setAttribute('x',cx);text.setAttribute('y',cy+3.5);}
-  const title=g.querySelector('title');
-  if(title){
-    const horseName=title.textContent.split(':')[0];
-    title.textContent=horseName+': model '+Math.round(modelChance*100)+'%, market '+Math.round(marketChance*100)+'%';
-  }
+// Compact one-line trigger shown inline instead of the full chart — tap to
+// open the same chart bigger, with horse names, in an overlay. Keeps the
+// runner list itself short even in big fields, where the old always-on
+// chart (duplicating the same numbers the per-runner strip already shows)
+// added a lot of scroll for not much extra information.
+function _rcChartSummaryBar(runners,onclickAttr){
+  const valueCount=runners.filter(function(r){return r.value_flag;}).length;
+  return '<button class="rc-chart-expand-btn" '+(onclickAttr?'onclick="'+onclickAttr+'" ':'')+'style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 12px;margin-bottom:10px;border-radius:9px;border:1px solid var(--bdr);background:var(--sur);color:var(--txt);font-size:12px;cursor:pointer;">'
+    +'<span>📊 Model vs Market'+(valueCount?' · <span style="color:var(--pur);font-weight:700;">'+valueCount+' value</span>':'')+'</span>'
+    +'<span style="color:var(--mut);">Expand ⤢</span>'
+    +'</button>';
 }
 
 function _rcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';';});}
 
-function rcSwInjectAnalysis(el,data){
-  const chartHtml=rcSwAnalysisChart(data.runners);
+// ─── CHART EXPAND OVERLAY ─── bigger version of the same chart, with horse
+// names, opened from the compact summary bar on either racecard view
+// (Today's live analysis and the Tomorrow preview).
+function _rcOpenChartOverlay(runners,label){
+  if(!runners||!runners.length)return;
+  _rcCloseChartOverlay();
+  const ov=document.createElement('div');
+  ov.id='_rc-chart-overlay';
+  ov.style.cssText='position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.7);display:flex;flex-direction:column;justify-content:flex-end;opacity:0;transition:opacity .2s;';
+  const chartHtml=rcSwAnalysisChart(runners,{w:600,h:460,cssHeight:380,showNames:true});
+  ov.innerHTML='<div id="_rc-chart-sheet" style="background:var(--sur);border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow-y:auto;box-sizing:border-box;transform:translateY(50px);transition:transform .28s cubic-bezier(.2,.8,.4,1),opacity .28s;opacity:0;">'
+    +'<div style="display:flex;justify-content:center;padding:0 0 10px;"><div style="width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);"></div></div>'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">'
+      +'<div style="font-weight:700;font-size:15px;">'+(label?_rcEsc(label):'Model vs Market')+'</div>'
+      +'<button id="_rc-chart-close" style="width:28px;height:28px;border-radius:50%;border:1px solid var(--bdr);background:rgba(255,255,255,.06);color:var(--mut);font-size:14px;cursor:pointer;">✕</button>'
+    +'</div>'
+    +chartHtml
+  +'</div>';
+  ov.addEventListener('click',function(e){if(e.target===ov)_rcCloseChartOverlay();});
+  document.body.appendChild(ov);
+  const closeBtn=document.getElementById('_rc-chart-close');
+  if(closeBtn)closeBtn.addEventListener('click',_rcCloseChartOverlay);
+  requestAnimationFrame(function(){
+    ov.style.opacity='1';
+    const sh=document.getElementById('_rc-chart-sheet');
+    if(sh){sh.style.transform='translateY(0)';sh.style.opacity='1';}
+  });
+}
+function _rcCloseChartOverlay(){
+  const ov=document.getElementById('_rc-chart-overlay');
+  if(!ov)return;
+  ov.style.opacity='0';
+  const sh=document.getElementById('_rc-chart-sheet');
+  if(sh)sh.style.transform='translateY(50px)';
+  setTimeout(function(){if(ov.parentNode)ov.parentNode.removeChild(ov);},220);
+}
+
+// Keeps the runners array handed to the expand overlay live-accurate — the
+// Today racecard's per-runner strips patch in place after a price save
+// (see rcSwRefreshRaceChances) without re-running the original analysis
+// fetch, so without this the overlay would show whatever was true the
+// moment the race was first expanded, not any live prices entered since.
+window._rcChanceRunnersCache=window._rcChanceRunnersCache||{};
+
+// Reads back whatever's currently true for a race's runners — live chance
+// if a price's been entered since the race was enhanced, the original
+// build-time figures otherwise — for the expand-overlay chart to plot.
+function _rcResolveLiveChanceRunners(raceId){
+  const runners=window._rcChanceRunnersCache[raceId];
+  if(!runners)return[];
+  return runners.map(function(r){
+    return{
+      cloth:r.cloth,horse:r.horse,value_flag:!!r.value_flag,
+      model_chance:r.live_model_chance!=null?r.live_model_chance:r.model_chance,
+      market_chance:r.live_market_chance!=null?r.live_market_chance:r.market_chance
+    };
+  });
+}
+
+function rcSwInjectAnalysis(el,data,raceLabel){
+  window._rcChanceRunnersCache[data.race_id]=data.runners;
+  const barWrap=document.createElement('div');
+  barWrap.innerHTML=_rcChartSummaryBar(data.runners);
+  const barBtn=barWrap.firstChild;
+  barBtn.addEventListener('click',function(){
+    _rcOpenChartOverlay(_rcResolveLiveChanceRunners(data.race_id),raceLabel);
+  });
   const firstChild=el.firstChild;
-  const chartWrap=document.createElement('div');
-  chartWrap.innerHTML=chartHtml;
-  el.insertBefore(chartWrap.firstChild,firstChild);
+  el.insertBefore(barBtn,firstChild);
 
   const byName={};
   data.runners.forEach(function(r){byName[(r.horse||'').trim().toLowerCase()]=r;});

@@ -302,8 +302,34 @@ function _rcTomorrowRaceRow(r){
       +'<div style="font-size:12px;color:var(--mut);margin-top:2px;">'+(r.race_name||'')+(goingLbl?' · '+goingLbl:'')+'</div>'
       +(r.spotlight_pick?'<div style="font-size:11px;color:var(--mut);margin-top:2px;">Spotlight: '+r.spotlight_pick+'</div>':'')
     +'</div>'
-    +(open?'<div style="padding:0 12px 10px;">'+_rcTomorrowChart(runners,r.race_id)+runners.map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+'</div>':'')
+    +(open?'<div style="padding:0 12px 10px;">'+_rcTomorrowSortToggleHtml()+_rcTomorrowChart(runners,r.race_id)+_rcSortTomorrowRunners(runners).map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+'</div>':'')
   +'</div>';
+}
+
+// Same rcSwRunnerSort preference as the Today racecard — one setting
+// shared across both views. A full-rebuild render (like this whole view
+// already is) makes this trivial: just sort the array before mapping it,
+// no DOM patching needed.
+function _rcTomorrowSortToggleHtml(){
+  const cardOn=rcSwRunnerSort==='card';
+  return '<div onclick="event.stopPropagation();" style="display:flex;gap:6px;margin-bottom:10px;">'
+    +'<button onclick="_rcSetTomorrowSort(\'card\')" style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid '+(cardOn?'var(--blu)':'var(--bdr)')+';background:'+(cardOn?'var(--blu)':'var(--sur)')+';color:'+(cardOn?'#fff':'var(--mut)')+';font-size:11px;font-weight:700;cursor:pointer;">Card Order</button>'
+    +'<button onclick="_rcSetTomorrowSort(\'ev\')" style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid '+(!cardOn?'var(--blu)':'var(--bdr)')+';background:'+(!cardOn?'var(--blu)':'var(--sur)')+';color:'+(!cardOn?'#fff':'var(--mut)')+';font-size:11px;font-weight:700;cursor:pointer;">Best Value First</button>'
+    +'</div>';
+}
+function _rcSetTomorrowSort(mode){
+  rcSwRunnerSort=mode;
+  _rcRenderTomorrow();
+}
+function _rcSortTomorrowRunners(runners){
+  if(rcSwRunnerSort!=='ev')return runners;
+  return runners.slice().sort(function(a,b){
+    const ea=a.live_ev==null?null:a.live_ev,eb=b.live_ev==null?null:b.live_ev;
+    if(ea==null&&eb==null)return(a.cloth||0)-(b.cloth||0);
+    if(ea==null)return 1;
+    if(eb==null)return -1;
+    return eb-ea;
+  });
 }
 
 // Same "model vs market" scatter chart the Today racecard draws, fed with
@@ -1312,6 +1338,10 @@ async function rcSwRefreshRaceChances(raceId){
   // just got, so opening it later reflects this price move.
   const cached=window._rcChanceRunnersCache[raceId];
   if(cached)rcSwMergeChances(cached,chances);
+  // A price move can reorder who's best value, so re-sort if that's the
+  // active view — same container every strip in this race shares.
+  const listEl=strips[0].closest('.rc-runners-inline');
+  if(listEl)_rcApplyRunnerSort(listEl);
 }
 
 function rcSwRefreshAllVisibleRaceChances(){
@@ -1340,6 +1370,8 @@ function rcSwApplyChanceToStrip(strip,c){
   strip.dataset.modelOnly=c.model_only==null?'':c.model_only;
   strip.dataset.fairPriceDec=c.fair_price_dec||'';
   if(detailEl)detailEl.innerHTML=_rcSlDetailText(c.model_only,c.fair_price_dec);
+  const row=strip.closest('.rc-runner');
+  if(row)row.dataset.evSort=c.ev!=null?c.ev:'';
 }
 
 // EV colour: green at +10% or better, red below -5%, neutral in between.
@@ -1424,6 +1456,54 @@ function _rcChartSummaryBar(runners,onclickAttr){
 
 function _rcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';';});}
 
+// ─── SORT RUNNER LIST BY VALUE ─── a session-level preference (not
+// per-race) — once you pick "Best Value First", every race you expand
+// after that sorts the same way, same idea as the Time/Course toggle.
+let rcSwRunnerSort='card'; // 'card' | 'ev'
+
+function _rcSortToggleHtml(){
+  const cardOn=rcSwRunnerSort==='card';
+  return '<div class="rc-runner-sort-tog" style="display:flex;gap:6px;margin-bottom:10px;">'
+    +'<button class="rc-sort-btn" data-mode="card" style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid '+(cardOn?'var(--blu)':'var(--bdr)')+';background:'+(cardOn?'var(--blu)':'var(--sur)')+';color:'+(cardOn?'#fff':'var(--mut)')+';font-size:11px;font-weight:700;cursor:pointer;">Card Order</button>'
+    +'<button class="rc-sort-btn" data-mode="ev" style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid '+(!cardOn?'var(--blu)':'var(--bdr)')+';background:'+(!cardOn?'var(--blu)':'var(--sur)')+';color:'+(!cardOn?'#fff':'var(--mut)')+';font-size:11px;font-weight:700;cursor:pointer;">Best Value First</button>'
+    +'</div>';
+}
+
+function _rcSetRunnerSort(btn,listEl){
+  const mode=btn.dataset.mode;
+  if(mode===rcSwRunnerSort)return;
+  rcSwRunnerSort=mode;
+  const tog=btn.closest('.rc-runner-sort-tog');
+  if(tog)tog.querySelectorAll('.rc-sort-btn').forEach(function(b){
+    const active=b.dataset.mode===mode;
+    b.style.background=active?'var(--blu)':'var(--sur)';
+    b.style.color=active?'#fff':'var(--mut)';
+    b.style.borderColor=active?'var(--blu)':'var(--bdr)';
+  });
+  _rcApplyRunnerSort(listEl);
+}
+
+// Reorders the already-rendered .rc-runner rows in place (appendChild just
+// moves an existing node, so this never re-renders anything — silk plates,
+// live-price inputs mid-edit etc. all stay exactly as they were). Runners
+// with no EV (non-runners, or the analysis fetch hasn't resolved yet) sink
+// to the bottom rather than sorting as if they were the worst price on offer.
+function _rcApplyRunnerSort(listEl){
+  const rows=Array.prototype.slice.call(listEl.querySelectorAll('.rc-runner[data-card-idx]'));
+  if(!rows.length)return;
+  rows.sort(function(a,b){
+    const idxA=parseInt(a.dataset.cardIdx,10)||0,idxB=parseInt(b.dataset.cardIdx,10)||0;
+    if(rcSwRunnerSort!=='ev')return idxA-idxB;
+    const evA=a.dataset.evSort===''||a.dataset.evSort==null?null:parseFloat(a.dataset.evSort);
+    const evB=b.dataset.evSort===''||b.dataset.evSort==null?null:parseFloat(b.dataset.evSort);
+    if(evA==null&&evB==null)return idxA-idxB;
+    if(evA==null)return 1;
+    if(evB==null)return -1;
+    return evB-evA;
+  });
+  rows.forEach(function(r){listEl.appendChild(r);});
+}
+
 // ─── CHART EXPAND OVERLAY ─── bigger version of the same chart, with horse
 // names, opened from the compact summary bar on either racecard view
 // (Today's live analysis and the Tomorrow preview).
@@ -1494,10 +1574,19 @@ function rcSwInjectAnalysis(el,data,raceLabel){
   const firstChild=el.firstChild;
   el.insertBefore(barBtn,firstChild);
 
+  const sortWrap=document.createElement('div');
+  sortWrap.innerHTML=_rcSortToggleHtml();
+  el.insertBefore(sortWrap.firstChild,barBtn.nextSibling);
+
   const byName={};
   data.runners.forEach(function(r){byName[(r.horse||'').trim().toLowerCase()]=r;});
-  el.querySelectorAll('.rc-runner[data-horse]').forEach(function(rowEl){
+  el.querySelectorAll('.rc-runner[data-horse]').forEach(function(rowEl,rowIdx){
+    // Stable original order to sort back to ("Card Order") — cloth number
+    // would usually do, but this is exact regardless of how the plain
+    // racecard happened to list runners.
+    rowEl.dataset.cardIdx=rowIdx;
     const r=byName[rowEl.getAttribute('data-horse')];
+    if(r)rowEl.dataset.evSort=(r.live_ev!=null?r.live_ev:r.ev)!=null?(r.live_ev!=null?r.live_ev:r.ev):'';
     if(!r||r.model_chance==null)return;
     const body=rowEl.querySelector('.rc-runner-body');
     if(!body)return;
@@ -1545,6 +1634,7 @@ function rcSwInjectAnalysis(el,data,raceLabel){
       actions.appendChild(priceInp);
     }
   });
+  _rcApplyRunnerSort(el); // honour whichever sort you already picked for an earlier race
 
   // One delegated listener per enhanced race, not one per input.
   el.addEventListener('change',function(ev){
@@ -1556,8 +1646,16 @@ function rcSwInjectAnalysis(el,data,raceLabel){
   });
   // Tap/click the strip (not the price input) to show the form-only/fair-
   // price detail. stopPropagation so it doesn't also toggle the runner row's
-  // own profile panel underneath.
+  // own profile panel underneath. Sort-toggle buttons are handled the same
+  // delegated way, checked first since they're a plain tap with no detail
+  // panel of their own.
   el.addEventListener('click',function(ev){
+    const sortBtn=ev.target.closest('.rc-sort-btn');
+    if(sortBtn){
+      ev.stopPropagation();
+      _rcSetRunnerSort(sortBtn,el);
+      return;
+    }
     const strip=ev.target.closest('.rc-sl-strip');
     if(!strip||ev.target.closest('.rc-sl-price'))return;
     ev.stopPropagation();

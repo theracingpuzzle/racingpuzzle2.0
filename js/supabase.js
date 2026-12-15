@@ -431,6 +431,11 @@ async function supaLoad(){
         result:b.result,returns:b.returns||0,
         finishPosition:b.finish_position||null,
         betBanked:!!b.bet_banked,
+        // Flat/Chase/Hurdle/NH Flat — server-classified from the linked
+        // shortlister race's name (see migration
+        // bets_add_race_type_from_shortlister), read-only like ev/
+        // shortlisterRaceId below, so omitted from _syncBets' upsert too.
+        raceType:b.race_type||'',
         createdAt:new Date(b.created_at).getTime()
       };});
       D.vBank=D.vBank||{};
@@ -450,6 +455,7 @@ async function supaLoad(){
         ev:b.ev!=null?Number(b.ev):null,
         shortlisterRaceId:b.shortlister_race_id||null,
         shortlisterCloth:b.shortlister_cloth!=null?Number(b.shortlister_cloth):null,
+        raceType:b.race_type||'',
         createdAt:new Date(b.created_at).getTime()
       };});
     }

@@ -2594,14 +2594,23 @@ function syncBetResults(results){
   const today=td();
 
   const normHorse=function(s){return(s||'').replace(/\s*\([^)]+\)\s*$/,'').toLowerCase().trim();};
+  const normCourse=function(s){return(s||'').toLowerCase().trim();};
 
   // Build result map: horseName → {pos, numRunners, sp}
   const resultMap={};
+  // Race-level lookup too — the Racing API simply omits a non-runner from
+  // the results list rather than flagging it, so a horse missing from
+  // resultMap could mean either "hasn't run yet" or "was withdrawn". Only
+  // a race that's actually settled (has results in here at all) can tell
+  // those apart — see the NR fallback in settleBet below.
+  const raceMap={};
   results.forEach(function(race){
     const numRunners=(race.runners||race.horses||[]).length;
+    const names=new Set();
     (race.runners||race.horses||[]).forEach(function(r){
       const hn=normHorse(r.horse||r.name||'');
       if(!hn)return;
+      names.add(hn);
       const posRaw=r.position||r.place||'';
       const pos=parseInt(posRaw);
       if(!posRaw||isNaN(pos))return;
@@ -2609,9 +2618,28 @@ function syncBetResults(results){
         resultMap[hn]={pos,numRunners,sp:r.sp||r.starting_price||''};
       }
     });
+    const course=normCourse(race.course||race.venue||'');
+    if(!course)return;
+    if(!raceMap[course])raceMap[course]=[];
+    raceMap[course].push({off:race.off||race.off_time||race.time||'',names});
   });
 
   if(!Object.keys(resultMap).length)return;
+
+  // Finds the one race at this bet's course whose off-time matches, so a
+  // horse missing from it can be told apart from a horse in a race at the
+  // same course that just hasn't gone off yet. Skips silently (stays
+  // pending) if the course has several races and none matches confidently
+  // — never guess which one a bet belongs to.
+  function _findSettledRace(track,time){
+    const races=raceMap[normCourse(track)];
+    if(!races||!races.length)return null;
+    if(races.length===1)return races[0];
+    if(!time)return null;
+    const tMins=timeToMins(time,track);
+    const match=races.find(function(r){return Math.abs(timeToMins(r.off,track)-tMins)<=2;});
+    return match||null;
+  }
 
   let changed=false;
 
@@ -2635,7 +2663,21 @@ function syncBetResults(results){
     if(b.date!==today)return false; // only today's bets
     const hn=normHorse(b.horse||'');
     const res=resultMap[hn];
-    if(!res)return false;
+    if(!res){
+      // Not in the results at all — either the race hasn't gone off yet,
+      // or (the Racing API omits non-runners entirely rather than
+      // flagging them) it was withdrawn. Only worth checking which for a
+      // bet that's still actually pending — an already-settled one has
+      // nothing left to backfill from a race it was never matched in.
+      if(b.result&&b.result!=='pending')return false;
+      const settled=_findSettledRace(b.track,b.time);
+      if(settled&&!settled.names.has(hn)){
+        b.result='nr';
+        b.returns=parseFloat(b.stake)||0;
+        return true;
+      }
+      return false;
+    }
 
     let changed=false;
 

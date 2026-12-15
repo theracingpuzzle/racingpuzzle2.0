@@ -615,6 +615,12 @@ function renderStats(){
   _fieldInsight('jockey',_topBottomByField('jockey'));
   _fieldInsight('trainer',_topBottomByField('trainer'));
   _fieldInsight('racecourse',_topBottomByField('track'));
+  // Flat/Chase/Hurdle/NH Flat — only populated on model bets so far (see
+  // migration bets_add_race_type_from_shortlister), classified from the
+  // linked shortlister race's name. Silently produces nothing once your
+  // own real bets dominate the set, same graceful empty as every other
+  // field here when there's not enough data yet.
+  _fieldInsight('discipline',_topBottomByField('raceType'));
   // ── Time of year — calendar month across all years, not month-by-month
   // P&L (that's the chart below). Early days with less history, so this
   // stays a pattern to watch rather than a working/not-working verdict. ──

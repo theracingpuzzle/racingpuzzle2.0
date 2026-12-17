@@ -127,20 +127,30 @@ body.ui-new {
   flex-direction: column;
   background: var(--nu-bg);
 }
+/* Dan's order (replaces the Stage 4 first-pass order): date/streak/headline,
+   tracked horses, league strip, bets needing settling, next race, today's
+   bets + upcoming, track pulse + feed, P&L + last 5, coming up. */
 .ui-new #c0 > .cin > .card-hdr           { order: 0; }
-.ui-new #c0 > .cin > #t-mode-toggle      { order: 1; }
-.ui-new #c0 > .cin > #t-today-alerts     { order: 2; }
-.ui-new #c0 > .cin > #t-next-race        { order: 3; }
-.ui-new #c0 > .cin > #t-league-reminder  { order: 4; }
-.ui-new #c0 > .cin > #tcin               { order: 5; }
-.ui-new #c0 > .cin > #t-today-headline   { order: 6; }
+.ui-new #c0 > .cin > #t-today-alerts     { order: 1; }
+.ui-new #c0 > .cin > #t-league-reminder  { order: 2; }
+.ui-new #c0 > .cin > #t-outstanding-wrap { order: 3; }
+.ui-new #c0 > .cin > #t-next-race        { order: 4; }
+.ui-new #c0 > .cin > #t-todays-bets-wrap { order: 5; }
+.ui-new #c0 > .cin > #t-upcoming-wrap    { order: 6; }
 .ui-new #c0 > .cin > #t-track-pulse      { order: 7; }
 .ui-new #c0 > .cin > #t-feed-panel       { order: 8; }
-.ui-new #c0 > .cin > #t-outstanding-wrap { order: 9; }
-.ui-new #c0 > .cin > #t-upcoming-wrap    { order: 10; }
-.ui-new #c0 > .cin > #t-todays-bets-wrap { order: 11; }
-.ui-new #c0 > .cin > #t-running-today    { order: 12; }
-.ui-new #c0 > .cin > #t-this-week        { order: 13; }
+.ui-new #c0 > .cin > #t-pnl-tiles        { order: 9; }
+.ui-new #c0 > .cin > #tbetlimit          { order: 10; }
+.ui-new #c0 > .cin > #t-this-week        { order: 11; }
+.ui-new #c0 > .cin > #t-running-today    { order: 12; } /* dead element, stays hidden */
+
+/* Removed on purpose by Dan: mood/check-in strip, the three stat tiles
+   (High Conviction/Interest/Pass) and the Watching/Reviewing toggle. The
+   underlying functions, saved data and sync are untouched — hidden here,
+   not deleted — and none of this touches ?ui=old. */
+.ui-new #tcin,
+.ui-new #t-today-headline,
+.ui-new #t-mode-toggle { display: none !important; }
 
 /* Date + headline — replaces "Race Day" / big red date with a quiet date
    line and the "X OF YOURS RUN TODAY" headline (Stage 4 hero). */
@@ -162,8 +172,26 @@ body.ui-new {
   margin-top: 2px;
 }
 .ui-new #tstreak-tile { color: var(--nu-quiet); }
+.ui-new .card-hdr-row { align-items: flex-start; }
+.ui-new #t-nu-share-btn {
+  display: none; /* shown via JS once there are tracked horses to share */
+  align-items: center;
+  gap: 6px;
+  background: var(--nu-raised);
+  color: var(--nu-accent);
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 36px;
+  margin-bottom: 6px;
+}
 
-/* ── Tracked-horses cards (hero + compact) ───────────────────────────────── */
+/* ── Tracked-horses tickets (open + closed) — full width, 16px side margins
+   via .cin's own padding; no "Running Today" wrapper box under ui-new. ── */
 .ui-new #t-today-alerts { margin-top: 14px !important; }
 .ui-new .nu-tcard {
   border-radius: 14px;
@@ -226,6 +254,26 @@ body.ui-new {
 .ui-new .nu-tcard-silk-ph {
   background: rgba(18,35,61,.08);
   border-radius: 6px;
+}
+.ui-new .nu-tcard-cb {
+  background: none; border: none; cursor: pointer; padding: 0;
+  flex-shrink: 0; line-height: 0; margin-top: 2px;
+}
+/* "Needs review" — a closed ticket's race has happened but it hasn't been
+   reviewed yet; call it out same as a losing-streak style alert, not just
+   quiet grey body text. */
+.ui-new .nu-tcard-sub-alert { color: #b45309; opacity: 1; }
+.ui-new .nu-tcard-compact .nu-tcard-sub-alert { color: #b45309; }
+.ui-new .nu-tcard-hero .nu-tcard-sub-alert { color: var(--nu-neg); }
+.ui-new .nu-tcard-share-btn {
+  background: rgba(18,35,61,.1);
+  border: none;
+  color: var(--nu-card-fg);
+  border-radius: 8px;
+  width: 32px; height: 32px;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
 }
 
 /* Ticket tear line with punched notches at each side */
@@ -347,6 +395,13 @@ body.ui-new {
   font-family: var(--font-display);
   font-size: 15px;
   color: var(--nu-accent);
+  flex-shrink: 0;
+}
+.ui-new .nu-league-ticket-pos {
+  font-family: var(--font-display);
+  font-size: 15px;
+  text-transform: uppercase;
+  color: #fff;
   flex-shrink: 0;
 }
 .ui-new .nu-league-ticket-body {

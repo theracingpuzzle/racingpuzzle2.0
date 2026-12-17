@@ -834,28 +834,22 @@ async function lgJoinSubmit(){
   _lgSetBtnLoading('lg-join-btn', true, 'Joining…');
   if(errEl)errEl.textContent='';
   try{
-    const leagues=await _lgFetch('leagues?invite_code=eq.'+encodeURIComponent(code));
-    if(!leagues.length){
-      _lgSetBtnLoading('lg-join-btn', false, 'Join League');
-      if(errEl)errEl.textContent='No league found with that code.';return;
-    }
-    const l=leagues[0];
-    const uid=_lgUid();
-    // Check not already a member
-    const existing=await _lgFetch('league_members?league_id=eq.'+encodeURIComponent(l.id)+'&user_id=eq.'+encodeURIComponent(uid));
-    if(existing.length){
-      _lgSetBtnLoading('lg-join-btn', false, 'Join League');
-      if(errEl)errEl.textContent='You\'re already in this league.';return;
-    }
-    await _lgFetch('league_members',{method:'POST',body:JSON.stringify({id:_lgGid(),league_id:l.id,user_id:uid,display_name:dname})});
+    // Looking up a league by invite code (and inserting the membership row) has to go
+    // through this RPC: a non-member can no longer SELECT a private league row directly
+    // (see league_rls_tighten_policies), so the lookup is done server-side instead.
+    const leagueId=await _lgFetch('rpc/lg_join_by_code',{method:'POST',body:JSON.stringify({p_code:code,p_display_name:dname})});
     await lgLoad();
-    const joined=_lgMyLeagues.find(function(x){return x.id===l.id;});
+    const joined=_lgMyLeagues.find(function(x){return x.id===leagueId;});
     if(joined){_lgCurrent=joined;_lgView='detail';}
     _lgCloseModal();
     lgRender();
   }catch(e){
     _lgSetBtnLoading('lg-join-btn', false, 'Join League');
-    if(errEl)errEl.textContent='Error joining league: '+(e.message||e);
+    let msg=e.message||String(e);
+    if(/no league found/i.test(msg))msg='No league found with that code.';
+    else if(/already_member/i.test(msg))msg='You\'re already in this league.';
+    else msg='Error joining league: '+msg;
+    if(errEl)errEl.textContent=msg;
   }
 }
 

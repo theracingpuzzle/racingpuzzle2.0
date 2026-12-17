@@ -1,0 +1,113 @@
+/* ═══════════════════════════════════════════════════════════
+   THE RACING PUZZLE — new.css
+   Stage 1: foundations — switch, colours, header, five-tab nav.
+   Every rule in this file is scoped under .ui-new (see redesign/PROMPT.md).
+   Light mode for the new design is deferred — ui-new is dark-only for now.
+═══════════════════════════════════════════════════════════ */
+
+.ui-new {
+  --nu-bg:      #12233d; /* background */
+  --nu-nav:     #0c1a2f; /* bottom menu */
+  --nu-raised:  #1e3a5f; /* raised controls */
+  --nu-accent:  #ffb938; /* main accent — one per screen area */
+  --nu-card:    #ffffff; /* cards, with --nu-bg text */
+  --nu-card-fg: #12233d;
+  --nu-quiet:   #b4c4db; /* quiet text on navy */
+  --nu-divider: #35507a; /* dividers on navy */
+  --nu-neg:     #7f9cc7; /* negative bars */
+}
+
+/* ── Base ───────────────────────────────────────────────────────────────── */
+body.ui-new {
+  background: var(--nu-bg);
+}
+.ui-new .hdr,
+.ui-new .bnav {
+  font-family: var(--font);
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.ui-new .hdr {
+  background: var(--nu-bg);
+  border-bottom: 1px solid var(--nu-divider);
+}
+.ui-new .hdr-bal-pill {
+  background: var(--nu-raised);
+  border-radius: 8px;
+}
+.ui-new .hdr-bal-lbl {
+  color: var(--nu-quiet);
+}
+.ui-new #hbank-wrap,
+.ui-new #hvbank-wrap {
+  color: #fff !important;
+}
+.ui-new #hdr-bal-toggle {
+  color: var(--nu-quiet);
+}
+.ui-new .hdr-profile-btn {
+  background: var(--nu-raised);
+  color: var(--nu-accent);
+}
+.ui-new .logo-text {
+  color: #fff;
+}
+.ui-new .logo-accent {
+  color: var(--nu-accent);
+}
+
+/* ── Bottom nav — five tabs: Today, Races, Leagues, Tracker, Stats ───────
+   Results has no button of its own in the new design — it's reached from
+   inside Races (see nav keys in ui-shell.js: navTo('results') still works,
+   updNav() keeps the Races button highlighted while on Results). The DOM
+   order of #bnav's children is unchanged (JS finds them by id) — only the
+   visual order and the Results button's visibility are touched here. */
+.ui-new .bnav {
+  background: var(--nu-nav);
+  border-top: none;
+}
+.ui-new #bn-today   { order: 1; }
+.ui-new #bn-races   { order: 2; }
+.ui-new #bn-leagues { order: 3; }
+.ui-new #bn-tracker { order: 4; }
+.ui-new #bn-stats   { order: 5; }
+.ui-new #bn-results { display: none; }
+
+.ui-new .bnav-item {
+  color: var(--nu-quiet);
+}
+.ui-new .bnav-item.on {
+  color: var(--nu-accent) !important;
+}
+.ui-new .bnav-item.on::before {
+  background: var(--nu-accent) !important;
+}
+.ui-new .bnav-lbl {
+  font-family: var(--font);
+  letter-spacing: .06em;
+}
+
+/* ── Desktop sidebar (≥768px) — same five tabs, same fold ────────────────── */
+@media (min-width: 768px) {
+  .ui-new .bnav {
+    border-right: 1px solid var(--nu-divider);
+  }
+  .ui-new .bnav-collapse-btn {
+    color: var(--nu-quiet);
+    border-bottom-color: var(--nu-divider);
+  }
+  .ui-new .bnav-collapse-btn:hover {
+    color: #fff;
+  }
+  .ui-new .bnav-item.on::before {
+    background: var(--nu-accent) !important;
+  }
+}
+
+/* ── Responsible gambling footer — desktop only today, new palette ───────── */
+@media (min-width: 768px) {
+  .ui-new #rg-strip {
+    background: var(--nu-nav);
+    border-top: 1px solid var(--nu-divider);
+  }
+}

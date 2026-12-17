@@ -3,26 +3,24 @@
 const NAV_SWIPE_IDS = ['today','races','results','tracker'];
 const NAV_CARD_MAP  = {today:0, races:1, results:2, tracker:3};
 
-(function(){
-  function setH(){
-    // On desktop (≥768px) nav is a fixed sidebar — shell fills full height minus
-    // header only. Below that breakpoint, app.css sizes the shell with flexbox
-    // instead (a JS window.innerHeight read can go stale right after an
-    // installed PWA launches, leaving a blank gap below the bottom nav).
-    const isDesktop = window.innerWidth >= 768;
-    if(isDesktop){
-      const tTop = document.createElement('div');
-      tTop.style.cssText = 'position:fixed;top:env(safe-area-inset-top,0px);height:0;pointer-events:none;visibility:hidden;';
-      document.body.appendChild(tTop);
-      const sat = tTop.getBoundingClientRect().top;
-      document.body.removeChild(tTop);
-      document.documentElement.style.setProperty('--shell-h', (window.innerHeight - 56 - sat - 34) + 'px');
-    }
+function setH(){
+  // On desktop (≥768px) nav is a fixed sidebar — shell fills full height minus
+  // header only. Below that breakpoint, app.css sizes the shell with flexbox
+  // instead (a JS window.innerHeight read can go stale right after an
+  // installed PWA launches, leaving a blank gap below the bottom nav).
+  const isDesktop = window.innerWidth >= 768;
+  if(isDesktop){
+    const tTop = document.createElement('div');
+    tTop.style.cssText = 'position:fixed;top:env(safe-area-inset-top,0px);height:0;pointer-events:none;visibility:hidden;';
+    document.body.appendChild(tTop);
+    const sat = tTop.getBoundingClientRect().top;
+    document.body.removeChild(tTop);
+    document.documentElement.style.setProperty('--shell-h', (window.innerHeight - 56 - sat - 34) + 'px');
   }
-  setH();
-  window.addEventListener('resize', setH);
-  window.addEventListener('orientationchange', function(){ setTimeout(setH, 300); });
-})();
+}
+setH();
+window.addEventListener('resize', setH);
+window.addEventListener('orientationchange', function(){ setTimeout(setH, 300); });
 
 // ─── NAV COLLAPSE (desktop) ───
 (function(){
@@ -56,9 +54,14 @@ function navTo(id){
 
 const _NAV_IDS=['today','races','results','tracker','stats','leagues'];
 function updNav(activeId){
+  // In the new 5-tab nav, Results has no bottom-nav button of its own —
+  // it's reached from inside Races — so Races stays highlighted for it.
+  const isNew=document.body.classList.contains('ui-new');
   _NAV_IDS.forEach(function(id){
     const el=document.getElementById('bn-'+id);
-    if(el)el.classList.toggle('on',id===activeId);
+    if(!el)return;
+    const on=id===activeId||(isNew&&id==='races'&&activeId==='results');
+    el.classList.toggle('on',on);
   });
 }
 

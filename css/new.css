@@ -111,3 +111,242 @@ body.ui-new {
     border-top: 1px solid var(--nu-divider);
   }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   Stage 4 — Today
+   The design (today.png) only draws the tracked-horses hero + one compact
+   row + the league ticket; everything else in this card keeps its existing
+   behaviour and just gets reordered (tracked horses first) and recoloured.
+   Reordering is done with flexbox `order` on .cin's direct children, so the
+   underlying markup order — and the old UI, which never gets this class —
+   is untouched.
+═══════════════════════════════════════════════════════════ */
+.ui-new #c0 { background: var(--nu-bg); }
+.ui-new #c0 > .cin {
+  display: flex;
+  flex-direction: column;
+  background: var(--nu-bg);
+}
+.ui-new #c0 > .cin > .card-hdr           { order: 0; }
+.ui-new #c0 > .cin > #t-mode-toggle      { order: 1; }
+.ui-new #c0 > .cin > #t-today-alerts     { order: 2; }
+.ui-new #c0 > .cin > #t-next-race        { order: 3; }
+.ui-new #c0 > .cin > #t-league-reminder  { order: 4; }
+.ui-new #c0 > .cin > #tcin               { order: 5; }
+.ui-new #c0 > .cin > #t-today-headline   { order: 6; }
+.ui-new #c0 > .cin > #t-track-pulse      { order: 7; }
+.ui-new #c0 > .cin > #t-feed-panel       { order: 8; }
+.ui-new #c0 > .cin > #t-outstanding-wrap { order: 9; }
+.ui-new #c0 > .cin > #t-upcoming-wrap    { order: 10; }
+.ui-new #c0 > .cin > #t-todays-bets-wrap { order: 11; }
+.ui-new #c0 > .cin > #t-running-today    { order: 12; }
+.ui-new #c0 > .cin > #t-this-week        { order: 13; }
+
+/* Date + headline — replaces "Race Day" / big red date with a quiet date
+   line and the "X OF YOURS RUN TODAY" headline (Stage 4 hero). */
+.ui-new #c0 .card-hdr .lbl { display: none; }
+.ui-new #tdlbl {
+  color: var(--nu-quiet) !important;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.ui-new #t-nu-headline {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1.05;
+  letter-spacing: .01em;
+  color: #fff;
+  margin-top: 2px;
+}
+.ui-new #tstreak-tile { color: var(--nu-quiet); }
+
+/* ── Tracked-horses cards (hero + compact) ───────────────────────────────── */
+.ui-new #t-today-alerts { margin-top: 14px !important; }
+.ui-new .nu-tcard {
+  border-radius: 14px;
+  margin-bottom: 10px;
+  padding: 14px;
+}
+.ui-new .nu-tcard-hero {
+  background: var(--nu-accent);
+  color: var(--nu-card-fg);
+  padding: 16px;
+}
+.ui-new .nu-tcard-compact {
+  background: var(--nu-card);
+  color: var(--nu-card-fg);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.ui-new .nu-tcard-hero-top,
+.ui-new .nu-tcard-hero-mid { display: flex; }
+.ui-new .nu-tcard-hero-top { align-items: flex-start; gap: 10px; }
+.ui-new .nu-tcard-hero-mid { flex: 1; flex-direction: column; min-width: 0; }
+.ui-new .nu-tcard-compact-time { flex-shrink: 0; width: 52px; }
+.ui-new .nu-tcard-compact-mid { flex: 1; min-width: 0; }
+.ui-new .nu-tcard-time {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1;
+}
+.ui-new .nu-tcard-course {
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: 2px;
+  opacity: .75;
+}
+.ui-new .nu-tcard-horse {
+  font-family: var(--font-display);
+  font-size: 17px;
+  letter-spacing: .01em;
+}
+.ui-new .nu-tcard-horse-hero { font-size: 24px; }
+.ui-new .nu-tcard-sub {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: .75;
+  margin-top: 1px;
+}
+.ui-new .nu-tcard-silk {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.ui-new .nu-tcard-silk-ph {
+  background: rgba(18,35,61,.08);
+  border-radius: 6px;
+}
+
+/* Ticket tear line with punched notches at each side */
+.ui-new .nu-ticket-divider {
+  position: relative;
+  border-top: 2px dashed rgba(18,35,61,.35);
+  margin: 14px -16px;
+}
+.ui-new .nu-ticket-divider::before,
+.ui-new .nu-ticket-divider::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--nu-bg);
+}
+.ui-new .nu-ticket-divider::before { left: -8px; }
+.ui-new .nu-ticket-divider::after  { right: -8px; }
+
+.ui-new .nu-tcard-hero-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ui-new .nu-tcard-edge {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+}
+.ui-new .nu-tcard-edge-cap {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: .75;
+  margin-top: 2px;
+}
+.ui-new .nu-tcard-rating-cols { display: flex; gap: 18px; }
+.ui-new .nu-tcard-rating-col { text-align: center; }
+.ui-new .nu-tcard-rating-num {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1;
+}
+.ui-new .nu-tcard-rating-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: .75;
+  margin-top: 2px;
+}
+.ui-new .nu-tcard-note-hdr {
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 3px;
+  opacity: .85;
+}
+.ui-new .nu-tcard-note {
+  font-size: 13px;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+.ui-new .nu-tcard-suits {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 10px;
+  opacity: .85;
+}
+.ui-new .nu-tcard-hero-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ui-new .nu-btn {
+  flex: 1;
+  padding: 11px 0;
+  border-radius: 9px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 44px;
+}
+.ui-new .nu-btn-dark {
+  background: var(--nu-bg);
+  color: #fff;
+  border: none;
+}
+.ui-new .nu-btn-outline {
+  background: transparent;
+  color: var(--nu-card-fg);
+  border: 1.5px solid var(--nu-card-fg);
+}
+.ui-new .nu-btn-outline-accent {
+  background: transparent;
+  color: var(--nu-accent);
+  border: 1.5px solid var(--nu-accent);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+/* ── League reminder ticket ───────────────────────────────────────────────── */
+.ui-new .nu-league-ticket {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--nu-raised);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.ui-new .nu-league-ticket-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--nu-accent);
+  flex-shrink: 0;
+}
+.ui-new .nu-league-ticket-body {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--nu-quiet);
+}

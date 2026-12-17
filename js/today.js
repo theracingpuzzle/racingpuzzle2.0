@@ -622,6 +622,146 @@ function _wlFindResult(horseName, course){
   return null;
 }
 
+// ─── NEW UI: Today's tracked-horses cards ────────────────────────────────────
+// Reuses the same `a` (alert) object checkWatchlistRunners already builds —
+// tier, edge, MR/OR, reason, silk, jockey — just different markup. The first
+// alert (soonest race) gets the hero ticket treatment; the rest are compact
+// rows. Uses the same .t-wl-race-btn / .t-wl-profile-btn classes + data-*
+// attributes as the old markup, so the existing delegated click handlers at
+// the bottom of checkWatchlistRunners() wire these up for free.
+const _NU_TIER_LABEL={ready:'Ready to back','on-radar':'On radar',interesting:'Interesting',watching:'Watching',cold:'Cold'};
+function _nuTodayAlertCard(a,isHero,ctx){
+  const tier=_computeAlertTier(a);
+  const tierLabel=_NU_TIER_LABEL[tier]||'Watching';
+  const hasMR=a.mr&&a.mr>0, hasOR=a.or&&a.or>0;
+  const edgeTxt=(hasMR&&hasOR)?(a.edge>0?', +'+a.edge:', level'):'';
+  const silk=a.silkUrl
+    ?'<img src="'+a.silkUrl+'" alt="" class="nu-tcard-silk" onerror="this.style.display=\'none\'">'
+    :'<div class="nu-tcard-silk nu-tcard-silk-ph"></div>';
+  const raceBtnAttrs=' data-course="'+(a.course||'').replace(/"/g,'&quot;')+'" data-time="'+(a.time||'')+'" data-horse="'+a.horse.replace(/"/g,'&quot;')+'"';
+
+  if(ctx.mode==='reviewing'){
+    return _nuReviewingCard(a,isHero,ctx,{hasMR,hasOR,silk});
+  }
+
+  if(!isHero){
+    return '<div class="nu-tcard nu-tcard-compact" data-wlid="'+ctx.wid+'"'+(ctx.profileClick?' onclick="'+ctx.profileClick+'"':'')+'>'
+      +'<div class="nu-tcard-compact-time">'
+        +'<div class="nu-tcard-time">'+(a.time||'—')+'</div>'
+        +'<div class="nu-tcard-course">'+(a.course||'')+'</div>'
+      +'</div>'
+      +'<div class="nu-tcard-compact-mid">'
+        +'<div class="nu-tcard-horse">'+a.horse+'</div>'
+        +'<div class="nu-tcard-sub">'+tierLabel+edgeTxt+'</div>'
+      +'</div>'
+      +silk
+    +'</div>';
+  }
+
+  const noteDate=a.wlEntry&&a.wlEntry.createdAt?new Date(a.wlEntry.createdAt).toLocaleDateString('en-GB',{day:'numeric',month:'long'}):'';
+  const noteTxt=a.wlEntry&&a.wlEntry.reasonNote?a.wlEntry.reasonNote:'';
+  const suitsBits=[];
+  if(ctx.goingOk)suitsBits.push('Going suits');
+  if(ctx.distOk)suitsBits.push('Trip suits');
+  if(ctx.classOk)suitsBits.push('Class suits');
+
+  return '<div class="nu-tcard nu-tcard-hero">'
+    +'<div class="nu-tcard-hero-top">'
+      +'<div class="nu-tcard-compact-time">'
+        +'<div class="nu-tcard-time">'+(a.time||'—')+'</div>'
+        +'<div class="nu-tcard-course">'+(a.course||'')+'</div>'
+      +'</div>'
+      +'<div class="nu-tcard-hero-mid">'
+        +'<div class="nu-tcard-horse nu-tcard-horse-hero">'+a.horse+'</div>'
+        +'<div class="nu-tcard-sub">'+tierLabel+'</div>'
+      +'</div>'
+      +silk
+    +'</div>'
+    +'<div class="nu-ticket-divider"></div>'
+    +(hasMR&&hasOR
+      ?'<div class="nu-tcard-hero-stats">'
+        +'<div class="nu-tcard-edge-block">'
+          +'<div class="nu-tcard-edge" style="color:'+(a.edge>0?'var(--nu-card-fg)':'var(--nu-neg)')+';">'+(a.edge>0?'+'+a.edge:a.edge<0?a.edge:'Level')+'</div>'
+          +'<div class="nu-tcard-edge-cap">'+(a.edge>0?'You rate this higher':a.edge<0?'You rate this lower':'You rate this the same')+'</div>'
+        +'</div>'
+        +'<div class="nu-tcard-rating-cols">'
+          +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+a.mr+'</div><div class="nu-tcard-rating-lbl">My rating</div></div>'
+          +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+a.or+'</div><div class="nu-tcard-rating-lbl">Official</div></div>'
+        +'</div>'
+      +'</div>'
+      :'')
+    +(noteTxt?'<div class="nu-tcard-note-hdr">What you wrote'+(noteDate?', '+noteDate:'')+'</div><div class="nu-tcard-note">'+noteTxt+'</div>':'')
+    +(suitsBits.length?'<div class="nu-tcard-suits">'+suitsBits.join('. ')+'.</div>':'')
+    +'<div class="nu-tcard-hero-actions">'
+      +'<button class="nu-btn nu-btn-dark t-wl-race-btn"'+raceBtnAttrs+'>See the race</button>'
+      +(ctx.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+ctx.wid+'">Full profile</button>':'')
+    +'</div>'
+  +'</div>';
+}
+// Reviewing-mode variant — finish position, MR vs OR, outcome commentary and
+// a review CTA, instead of the "going to race" framing _nuTodayAlertCard
+// uses in watching mode. Same .t-wl-review-btn + data-* attrs as the old
+// reviewing card, so the existing delegated click handler still wires it up.
+function _nuReviewingCard(a,isHero,ctx,shared){
+  const hasMR=shared.hasMR,hasOR=shared.hasOR,silk=shared.silk;
+  const ri=ctx.riOrBet;
+  const posNum=ri&&ri.position?parseInt(ri.position)||0:0;
+  const ranWell=(posNum>=1&&posNum<=3)||(ri&&(ri.result==='win'||ri.result==='place'));
+  let outcomeText='';
+  if(ri&&hasMR&&hasOR){
+    if(a.edge>0&&ranWell)outcomeText='Value confirmed — ran to the rating';
+    else if(a.edge>0&&!ranWell)outcomeText='Underperformed the rating gap';
+    else if(a.edge<=0&&ranWell)outcomeText='Ran above OR — reassess MR upward';
+    else outcomeText='Ran to OR expectation';
+  } else if(!ri){
+    outcomeText='Awaiting result';
+  }
+  const finishTxt=ri&&ri.position?ordinal(ri.position):(ri&&ri.result?(ri.result+'').toUpperCase():'—');
+  const reviewBtn=ctx.alreadyReviewed
+    ?'<button class="nu-btn nu-btn-outline t-wl-review-btn"'+ctx.reviewDataAttrs+(ctx.existingReview?' data-review-id="'+ctx.existingReview.id+'"':'')+'>Logged — tap to edit</button>'
+    :'<button class="nu-btn nu-btn-dark t-wl-review-btn"'+ctx.reviewDataAttrs+'>'+(ri?'Confirm review':'Review')+'</button>';
+
+  if(!isHero){
+    return '<div class="nu-tcard nu-tcard-compact" data-wlid="'+ctx.wid+'"'+(ctx.profileClick?' onclick="'+ctx.profileClick+'"':'')+'>'
+      +'<div class="nu-tcard-compact-time"><div class="nu-tcard-time">'+finishTxt+'</div><div class="nu-tcard-course">Finished</div></div>'
+      +'<div class="nu-tcard-compact-mid"><div class="nu-tcard-horse">'+a.horse+'</div><div class="nu-tcard-sub">'+(outcomeText||[a.time,a.course].filter(Boolean).join(' · '))+'</div></div>'
+      +silk
+    +'</div>';
+  }
+
+  return '<div class="nu-tcard nu-tcard-hero">'
+    +'<div class="nu-tcard-hero-top">'
+      +'<div class="nu-tcard-compact-time"><div class="nu-tcard-time">'+(a.time||'—')+'</div><div class="nu-tcard-course">'+(a.course||'')+'</div></div>'
+      +'<div class="nu-tcard-hero-mid"><div class="nu-tcard-horse nu-tcard-horse-hero">'+a.horse+'</div><div class="nu-tcard-sub">Finished '+finishTxt+'</div></div>'
+      +silk
+    +'</div>'
+    +'<div class="nu-ticket-divider"></div>'
+    +(hasMR&&hasOR
+      ?'<div class="nu-tcard-hero-stats">'
+        +'<div class="nu-tcard-edge-block">'
+          +'<div class="nu-tcard-edge" style="color:'+(a.edge>0?'var(--nu-card-fg)':'var(--nu-neg)')+';">'+(a.edge>0?'+'+a.edge:a.edge<0?a.edge:'Level')+'</div>'
+          +'<div class="nu-tcard-edge-cap">My rating vs official</div>'
+        +'</div>'
+        +'<div class="nu-tcard-rating-cols">'
+          +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+a.mr+'</div><div class="nu-tcard-rating-lbl">My rating</div></div>'
+          +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+a.or+'</div><div class="nu-tcard-rating-lbl">Official</div></div>'
+        +'</div>'
+      +'</div>'
+      :'')
+    +(outcomeText?'<div class="nu-tcard-note">'+outcomeText+'</div>':'')
+    +'<div class="nu-tcard-hero-actions">'+reviewBtn+'</div>'
+  +'</div>';
+}
+
+// Updates the "X OF YOURS RUN TODAY" headline. n=null hides it (no alerts).
+function _nuSetHeadline(n){
+  const el=document.getElementById('t-nu-headline');
+  if(!el)return;
+  if(!n){el.style.display='none';return;}
+  el.style.display='block';
+  el.textContent=(n===1?'ONE OF YOURS RUNS TODAY':n+' OF YOURS RUN TODAY');
+}
+
 async function checkWatchlistRunners(races){
   // Stashed so a review save elsewhere (js/watchlist.js) can reliably
   // re-render this list from the same data, without depending on whatever
@@ -631,6 +771,7 @@ async function checkWatchlistRunners(races){
   const watching=wl.filter(function(e){return e.horse;});
   const alertEl=document.getElementById('t-today-alerts');
   if(!watching.length){
+    _nuSetHeadline(null);
     if(alertEl){
       alertEl.style.display='block';
       alertEl.innerHTML='<div class="t-alert-pur" style="text-align:center;padding:20px 16px;">'
@@ -708,6 +849,7 @@ async function checkWatchlistRunners(races){
   if(!alerts.length){
     alertEl.style.display='none';
     window._wlAlerts=[];
+    _nuSetHeadline(null);
     ['t-mode-toggle','t-today-headline'].forEach(function(id){
       const el=document.getElementById(id);if(el)el.style.display='none';
     });
@@ -730,6 +872,7 @@ async function checkWatchlistRunners(races){
   }
 
   window._wlAlerts=alerts; // stored for PDF generation
+  _nuSetHeadline(alerts.length);
 
   // ── Persist pending review snapshots ─────────────────────────────────────
   // Save each alert to D.pendingReviews so the data survives beyond today.
@@ -827,7 +970,7 @@ async function checkWatchlistRunners(races){
       +'</div>'
     +'</div>'
     +'<div id="t-running-today-list" style="display:'+(_runTodayCollapsed?'none':'block')+';">'
-    +alerts.map(function(a){
+    +alerts.map(function(a,_nuIdx){
       const wid=(a.wlEntry&&a.wlEntry.id)?a.wlEntry.id:'';
       const alreadyReviewed=(D.reviews||[]).some(function(r){
         return r.profileId===wid&&r.date===todayStr;
@@ -1049,6 +1192,15 @@ async function checkWatchlistRunners(races){
       const _cbBtn=_todaySelectMode
         ?'<button id="'+_selId+'" onclick="event.stopPropagation();_todayToggleSelect(\''+_selId+'\')" style="background:none;border:none;cursor:pointer;padding:0;flex-shrink:0;line-height:0;margin-top:3px;">'+(_isSelected?_SVG_CHECK_SQUARE:_SVG_SQUARE)+'</button>'
         :'';
+
+      if(document.body.classList.contains('ui-new')){
+        return _nuTodayAlertCard(a,_nuIdx===0,{
+          wid,profileClick,
+          goingOk:goingIcon.trim()==='✓',distOk:distIcon.trim()==='✓',classOk:classIcon.trim()==='✓',
+          mode:_todayMode,riOrBet:_riOrBet,alreadyReviewed,existingReview:_existingReview,
+          reviewDataAttrs:_reviewDataAttrs,
+        });
+      }
 
       // ════════════════════════════════════════════════════════════════
       // WATCHING MODE — study & racecard focus, sorted by time
@@ -2039,6 +2191,19 @@ function renderLeagueReminder(){
   const names=missing.map(function(l){return l.name;});
   const multi=missing.length>1;
   el.style.display='block';
+  if(document.body.classList.contains('ui-new')){
+    // The design's league-reminder ticket also shows standing and a gap-to-leader
+    // figure (e.g. "2ND · £2.50 behind Tom") — that's computed from the league's
+    // scoring in leagues.js and isn't available here, so it's left out rather
+    // than invented. This matches the real data this function already has:
+    // which league(s) still need a pick today.
+    el.innerHTML='<div onclick="navTo(\'leagues\')" class="nu-league-ticket">'
+      +'<div class="nu-league-ticket-name">'+(multi?names.length+' leagues':names[0])+'</div>'
+      +'<div class="nu-league-ticket-body">No pick yet for today</div>'
+      +'<button class="nu-btn nu-btn-outline-accent">Pick now</button>'
+    +'</div>';
+    return;
+  }
   el.innerHTML='<div onclick="navTo(\'leagues\')" class="t-league-banner">'
     +'<div class="t-league-icon">'
       +'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'

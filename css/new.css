@@ -187,7 +187,12 @@ body.ui-new {
 .ui-new .nu-tcard-hero-mid { display: flex; }
 .ui-new .nu-tcard-hero-top { align-items: flex-start; gap: 10px; }
 .ui-new .nu-tcard-hero-mid { flex: 1; flex-direction: column; min-width: 0; }
-.ui-new .nu-tcard-compact-time { flex-shrink: 0; width: 52px; }
+/* Sized to its content (course names vary a lot — "Ascot" vs "Wolverhampton")
+   rather than a fixed width, which overlapped the horse name for longer
+   course names; capped and allowed to wrap so an extreme-length name can
+   never push into the next column. */
+.ui-new .nu-tcard-compact-time { flex-shrink: 0; min-width: 44px; max-width: 92px; }
+.ui-new .nu-tcard-course { word-break: break-word; }
 .ui-new .nu-tcard-compact-mid { flex: 1; min-width: 0; }
 .ui-new .nu-tcard-time {
   font-family: var(--font-display);

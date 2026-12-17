@@ -791,7 +791,7 @@ function rcSwRaceCardPreview(r, course, isNext, isPast){
         // sharing a flex row with the course name let it get squeezed out
         // or clipped on narrow (mobile) widths.
         +(_rcIsAbandoned(r)?'<div style="margin:3px 0;">'+_rcAbandonedBadge(r)+'</div>':'')
-        +'<div class="rc-mtg-meta">'+activeRunners+' runners'+(name?' · '+name:'')+'</div>'
+        +(name?'<div class="rc-mtg-meta">'+name+'</div>':'')
       +'</div>'
       +'<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">'
         /* Simulate ("play") button — disabled, see js/simulate.js
@@ -799,9 +799,12 @@ function rcSwRaceCardPreview(r, course, isNext, isPast){
           +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>'
         +'</button>'
         */
-        +'<button onclick="event.stopPropagation();rcSlStartFromFlat('+idx+')" title="Shortlist runners" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.15);color:#fff;cursor:pointer;flex-shrink:0;padding:0;">'
-          +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>'
-        +'</button>'
+        +'<div style="display:flex;flex-direction:column;align-items:center;gap:2px;">'
+          +'<button onclick="event.stopPropagation();rcSlStartFromFlat('+idx+')" title="Shortlist runners" style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.15);color:#fff;cursor:pointer;flex-shrink:0;padding:0;">'
+            +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>'
+          +'</button>'
+          +'<span style="font-size:9px;color:rgba(255,255,255,.75);white-space:nowrap;">'+activeRunners+' run.</span>'
+        +'</div>'
         +'<span id="rcfc-chev-'+idx+'" class="rc-meeting-chevron">›</span>'
       +'</div>'
     +'</div>'
@@ -2098,7 +2101,12 @@ function rcSwRaceCard(race, course){
   const time = race.off_time||race.off||race.time||'—';
   const name = race.race_name||race.name||'Race';
   const places = (race.runners||[]).slice(0,5);
-  const todayBets=[...D.bets,...((D.vBank&&D.vBank.bets)||[])];
+  // Named "todayBets" but never actually filtered by date — matched a bet
+  // on a horse from any past date, so a horse backed once kept showing the
+  // bet badge on every later unrelated run. Scope to this specific race's
+  // date (results aren't always for today — you can browse an older day).
+  const resultDate=race.date||td();
+  const todayBets=[...D.bets,...((D.vBank&&D.vBank.bets)||[])].filter(function(b){return b.date===resultDate;});
   const esc = function(s){return(s+'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');};
   return '<div class="rc-race-block">'
     + '<div class="rc-race-hdr" >'

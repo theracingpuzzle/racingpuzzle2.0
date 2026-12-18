@@ -136,17 +136,21 @@ body.ui-new {
 .ui-new #c0 > .cin > #t-outstanding-wrap { order: 3; }
 .ui-new #c0 > .cin > #t-todays-bets-wrap { order: 4; }
 .ui-new #c0 > .cin > #t-upcoming-wrap    { order: 5; }
-/* "Around the tracks" group (today-sharing.png) — Next Race, Track Pulse
-   and the Today Feed grouped together; not yet merged under one heading
-   (each keeps its existing render function/markup), just reordered to sit
-   together rather than scattered. */
-.ui-new #c0 > .cin > #t-next-race        { order: 6; }
-.ui-new #c0 > .cin > #t-track-pulse      { order: 7; }
-.ui-new #c0 > .cin > #t-feed-panel       { order: 8; }
-.ui-new #c0 > .cin > #t-pnl-tiles        { order: 9; }
-.ui-new #c0 > .cin > #tbetlimit          { order: 10; }
-.ui-new #c0 > .cin > #t-this-week        { order: 11; }
-.ui-new #c0 > .cin > #t-running-today    { order: 12; } /* dead element, stays hidden */
+/* "Around the Tracks" — Next Race, the latest own-bet result, Track Pulse
+   and the Today Feed, under one heading (today.png). */
+.ui-new #c0 > .cin > #t-nu-tracks-heading { order: 6; }
+.ui-new #c0 > .cin > #t-next-race         { order: 7; }
+.ui-new #c0 > .cin > #t-nu-latest-bet     { order: 8; }
+.ui-new #c0 > .cin > #t-track-pulse       { order: 9; }
+.ui-new #c0 > .cin > #t-feed-panel        { order: 10; }
+/* "How Today Is Going" — P&L tiles + Last 5 strip, under one heading. */
+.ui-new #c0 > .cin > #t-nu-going-heading  { order: 11; }
+.ui-new #c0 > .cin > #t-pnl-tiles         { order: 12; }
+.ui-new #c0 > .cin > #tbetlimit           { order: 13; }
+.ui-new #c0 > .cin > #t-this-week         { order: 14; }
+.ui-new #c0 > .cin > #t-running-today     { order: 15; } /* dead element, stays hidden */
+.ui-new #t-nu-tracks-heading,
+.ui-new #t-nu-going-heading { display: block !important; }
 
 /* Removed on purpose by Dan: mood/check-in strip, the three stat tiles
    (High Conviction/Interest/Pass) and the Watching/Reviewing toggle. The
@@ -494,4 +498,87 @@ body.ui-new {
 .ui-new #t-upcoming .mm,
 .ui-new #tbets .mm {
   color: var(--nu-quiet);
+}
+
+/* "Around the Tracks" rows — Next Race (renderNextRace) and the latest
+   own-bet result (_nuRenderLatestBet) share this plain-row look. */
+.ui-new .nu-track-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--nu-divider);
+  cursor: pointer;
+}
+.ui-new #t-nu-latest-bet .nu-track-row { border-bottom: none; }
+.ui-new .nu-track-row-info { min-width: 0; }
+.ui-new .nu-track-row-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+}
+.ui-new .nu-track-row-meta {
+  font-size: 12px;
+  color: var(--nu-quiet);
+  margin-top: 2px;
+}
+.ui-new .nu-track-row-cta {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--nu-accent);
+}
+
+/* P&L tiles — plain two-column numbers (no card, no "Bank:" line), big
+   number first then a quiet label, swapped via flex `order` rather than
+   touching the shared label→value→bank markup. */
+.ui-new .t-pnl-tile {
+  background: transparent;
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ui-new .t-pnl-label {
+  order: 2;
+  color: var(--nu-quiet) !important;
+  text-transform: none;
+  font-weight: 600;
+  letter-spacing: normal;
+  margin-top: 3px;
+  margin-bottom: 0;
+}
+.ui-new .t-pnl-value { order: 1; margin-bottom: 0; }
+.ui-new #tpnl { color: var(--nu-accent) !important; }
+.ui-new #t-virt-pnl { color: #fff !important; }
+.ui-new .t-pnl-bank { display: none; }
+
+/* "Last five" — W/L/P result chips instead of real/virtual dots, set by
+   a ui-new branch in renderBetLimit() (js/utils.js). */
+.ui-new .nu-last5-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px;
+}
+.ui-new .nu-last5-lbl {
+  font-family: var(--font);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--nu-quiet);
+  margin-right: 2px;
+}
+.ui-new .nu-last5-chip {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 800;
 }

@@ -510,6 +510,25 @@ function renderNextRace(){
   // Store for the click handler
   window._nextRaceCourse=course;
   window._nextRaceTime=raceTime;
+
+  if(document.body.classList.contains('ui-new')){
+    // "Around the Tracks" row 1 — same computed next-race data as above,
+    // just a plain row instead of the old bordered card (today.png).
+    const metaBits=[];
+    metaBits.push(countdownSub==='away'?'In '+countdown:countdown);
+    if(runners)metaBits.push(runners+' runners');
+    content.innerHTML='<div class="nu-track-row" onclick="goToNextRace()">'
+      +'<div class="nu-track-row-info">'
+        +'<div class="nu-track-row-title">Next off: '+(raceTime?raceTime+' ':'')+course+'</div>'
+        +'<div class="nu-track-row-meta">'+metaBits.join(', ')+'</div>'
+      +'</div>'
+      +'<div class="nu-track-row-cta">Open card</div>'
+    +'</div>';
+    if(window._nextRaceTimer)clearTimeout(window._nextRaceTimer);
+    window._nextRaceTimer=setTimeout(renderNextRace,60000);
+    return;
+  }
+
   content.innerHTML=
     '<div class="t-next-card" style="border-left:3px solid '+urgency+';cursor:pointer;" onclick="goToNextRace()">'
       +'<div style="flex:1;min-width:0;">'
@@ -532,6 +551,37 @@ function renderNextRace(){
   // Refresh every minute so the countdown ticks
   if(window._nextRaceTimer)clearTimeout(window._nextRaceTimer);
   window._nextRaceTimer=setTimeout(renderNextRace,60000);
+}
+
+// "Around the Tracks" row 2, ui-new only — the most recently settled bet
+// today (real or virtual), e.g. "Soft Focus won the 1:40 / Kempton, 11/4.
+// One of your bets" (today.png). Real, honest data: today's own settled
+// bets, nothing invented. Hidden entirely if nothing's settled yet today.
+function _nuRenderLatestBet(){
+  const el=document.getElementById('t-nu-latest-bet');
+  if(!el)return;
+  if(!document.body.classList.contains('ui-new')){el.style.display='none';return;}
+  const t=td();
+  const real=(D.bets||[]).filter(function(b){
+    return b.date===t&&b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr';
+  }).map(function(b){return Object.assign({},b,{_isVirt:false});});
+  const vb=typeof getVBank==='function'?getVBank():{bets:[]};
+  const virt=((vb&&vb.bets)||[]).filter(function(b){
+    return b.date===t&&b.result&&b.result!=='pending'&&b.result!=='nr';
+  }).map(function(b){return Object.assign({},b,{_isVirt:true});});
+  const all=real.concat(virt).sort(function(a,b){return(b.createdAt||0)-(a.createdAt||0);});
+  if(!all.length){el.style.display='none';return;}
+  const b=all[0];
+  const won=b.result==='win';
+  el.style.display='block';
+  const openFn=b._isVirt?'openVEM':'openEM';
+  el.innerHTML='<div class="nu-track-row" onclick="'+openFn+'(\''+b.id+'\')">'
+    +'<div class="nu-track-row-info">'
+      +'<div class="nu-track-row-title">'+b.horse+' '+(won?'won':'lost')+(b.time?' the '+b.time:'')+'</div>'
+      +'<div class="nu-track-row-meta">'+[b.track,(b.oddsDisplay||b.odds)].filter(Boolean).join(', ')+'. One of your bets</div>'
+    +'</div>'
+    +'<div class="nu-track-row-cta" onclick="event.stopPropagation();toggleTodayFeed();">All news</div>'
+  +'</div>';
 }
 
 // Navigate to Racecards and auto-expand a specific meeting + race row.
@@ -2210,6 +2260,7 @@ function renderToday(){
     // Cache not yet loaded — fetch now so alerts get race data (going, distance, class)
     loadTodayMeetings();
   }
+  _nuRenderLatestBet();
 
   // ── Streak ──
 

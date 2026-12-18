@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="css/racecards.css?v=1796593039">
 <link rel="stylesheet" href="css/today.css?v=1797104143">
 <link rel="stylesheet" href="css/watchlist.css?v=1783632393">
-<link rel="stylesheet" href="css/new.css?v=1797211500">
+<link rel="stylesheet" href="css/new.css?v=1797215000">
 </head>
 <body class="swipe-mode">
 
@@ -85,6 +85,9 @@
             </div>
           </div>
         </div>
+        <!-- "How Today Is Going" heading — ui-new only, wraps the P&L tiles
+             + Last 5 strip that follow (redesign-1/screenshots/today.png) -->
+        <div id="t-nu-going-heading" class="t-section-lbl" style="display:none;margin-top:16px;">How Today Is Going</div>
         <!-- P&L tiles + bet strip -->
         <div id="t-pnl-tiles" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
           <div class="t-pnl-tile" style="border-left-color:#3b82f6;">
@@ -125,10 +128,15 @@
         <!-- ── RUNNING TODAY (watchlist + edge combined) ── -->
         <div id="t-today-alerts" style="display:none;margin-top:10px;"></div>
 
+        <!-- "Around the Tracks" heading — ui-new only, wraps Next Race +
+             Track Pulse + Feed that follow (redesign-1/screenshots/today.png) -->
+        <div id="t-nu-tracks-heading" class="t-section-lbl" style="display:none;margin-top:16px;">Around the Tracks</div>
         <!-- ── NEXT RACE ── -->
         <div id="t-next-race" style="display:none;margin-top:12px;">
           <div id="t-next-race-content"></div>
         </div>
+        <!-- ── LATEST OWN-BET RESULT (ui-new "Around the Tracks" 2nd row) ── -->
+        <div id="t-nu-latest-bet" style="display:none;"></div>
 
         <!-- ── CHECK-IN — compact strip ── -->
         <div style="margin-top:12px;" id="tcin">
@@ -1322,14 +1330,14 @@
 <!-- ── JS modules — load order: config → state → utils → supabase → ui → features → init ── -->
 <script src="js/config.js?v=1796512242"></script>
 <script src="js/state.js?v=1796899319"></script>
-<script src="js/utils.js?v=1797078720"></script>
+<script src="js/utils.js?v=1797215000"></script>
 <script src="js/supabase.js?v=1797081780"></script>
 <script src="js/auth.js?v=1796758616"></script>
 <script src="js/racing-api.js?v=1783632393"></script>
 <script src="js/racecards.js?v=1797114473"></script>
 <script src="js/simulate.js?v=1783632393"></script>
 <script src="js/ui-shell.js?v=1797167700"></script>
-<script src="js/today.js?v=1797210000"></script>
+<script src="js/today.js?v=1797215000"></script>
 <script src="js/betting.js?v=1797067306"></script>
 <script src="js/rules.js?v=1783632393"></script>
 <script src="js/dashboard.js?v=1797068088"></script>

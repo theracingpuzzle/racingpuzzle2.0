@@ -939,6 +939,10 @@ function _nuRenderAlerts(alertEl,alerts,todayStr,races){
   if(upcomingCount>0)_nuSetHeadline(upcomingCount,'run');
   else if(reviewCount>0)_nuSetHeadline(reviewCount,'review');
   else _nuSetHeadline(null);
+  // "How Today Is Going" → "How Today Went" once nothing of mine is left to
+  // run (redesign/screenshots/today-review.png, today-waiting.png).
+  const goingHdr=document.getElementById('t-nu-going-heading');
+  if(goingHdr)goingHdr.textContent=upcomingCount>0?'How Today Is Going':'How Today Went';
 
   let openIdx=_nuManualOpenHorse?alerts.findIndex(function(a){return(a.horse+'|'+a.time)===_nuManualOpenHorse;}):-1;
   if(openIdx===-1){
@@ -1001,14 +1005,339 @@ function _nuSetHeadline(n,mode){
   // runs from the shared checkWatchlistRunners() regardless of UI).
   const isNew=document.body.classList.contains('ui-new');
   if(shareBtn){
-    shareBtn.style.display=(isNew&&n)?'inline-flex':'none';
+    shareBtn.style.display=(isNew&&n&&mode!=='quiet')?'inline-flex':'none';
     shareBtn.innerHTML=_NU_SHARE_SVG+(_todaySelectMode?'Cancel':'Share');
   }
   if(!el)return;
+  // Quiet-day headline — "NONE OF YOURS RUN TODAY" — shown regardless of n
+  // (there's nothing to count) and with no Share button (nothing to share).
+  if(mode==='quiet'){
+    if(!isNew){el.style.display='none';return;}
+    el.style.display='block';
+    el.textContent='NONE OF YOURS RUN TODAY';
+    return;
+  }
   if(!isNew||!n){el.style.display='none';return;}
   el.style.display='block';
   const countWord=n===1?'ONE':String(n);
   el.textContent=countWord+' OF YOURS '+(mode==='review'?'TO REVIEW':(n===1?'RUNS TODAY':'RUN TODAY'));
+}
+
+// ── Quiet day (design update 3) — shown instead of the tracked-horse
+// tickets when none of them run today. redesign/screenshots/today-quiet.png
+// (bets and a league pick) and today-quiet-empty.png (nothing on). ──
+
+// The first active league whose pick window applies today, or null. Used to
+// decide whether the league pick ticket (or the "Make league pick" button
+// on the empty card) shows at all.
+function _nuTodaysLeague(){
+  if(typeof _lgMyLeagues==='undefined'||!_lgMyLeagues||typeof _lgIsEnded!=='function')return null;
+  const todayDow=['sun','mon','tue','wed','thu','fri','sat'][new Date().getDay()];
+  const active=_lgMyLeagues.filter(function(l){return !_lgIsEnded(l);});
+  const todays=active.filter(function(l){
+    if(!l.pick_days)return true;
+    return l.pick_days.split(',').includes(todayDow);
+  });
+  return todays.length?todays[0]:null;
+}
+
+// Builds the league pick ticket — either the full "my pick, my position, how
+// many have picked, the leader's pick" ticket once a pick is made, or a
+// smaller "no pick yet" ticket with "Make your pick" as the main button.
+// Returns {hasPick, html, nextOff} so the caller can decide whether this
+// counts as "a league pick" for the nothing-on-yet condition.
+function _nuQuietLeagueTicketData(l){
+  const uid=typeof _lgUid==='function'?_lgUid():null;
+  const today=td();
+  const picks=(typeof _lgPicks!=='undefined'&&_lgPicks[l.id])||[];
+  const todayPick=picks.find(function(p){return p.user_id===uid&&p.pick_date===today;});
+  const members=(typeof _lgMembers!=='undefined'&&_lgMembers[l.id])||[];
+
+  if(!todayPick){
+    const nextOff=_nuNextRaceOffTime();
+    const html='<div class="nu-tcard nu-tcard-hero">'
+      +'<div class="nu-lgticket-hdr"><div class="nu-lgticket-label">Your '+esc(l.name)+' pick</div></div>'
+      +'<div class="nu-tcard-horse nu-tcard-horse-hero">No pick yet</div>'
+      +(nextOff?'<div class="nu-tcard-sub">Picks close at '+esc(nextOff)+'.</div>':'')
+      +'<div class="nu-tcard-hero-actions" style="margin-top:12px;">'
+        +'<button class="nu-btn nu-btn-dark" onclick="navTo(\'leagues\')">Make your pick</button>'
+      +'</div>'
+    +'</div>';
+    return{hasPick:false,html:html,nextOff:nextOff};
+  }
+
+  const standing=_lgComputeStanding(l);
+  const pickedToday=picks.filter(function(p){return p.pick_date===today;});
+  const pickedUserIds=[...new Set(pickedToday.map(function(p){return p.user_id;}))];
+  const leaderPick=(standing&&!standing.isLeader)?pickedToday.find(function(p){return p.user_id===standing.leaderUid;}):null;
+
+  const subParts=[];
+  if(todayPick.race_time)subParts.push(todayPick.race_time);
+  if(todayPick.course)subParts.push(todayPick.course);
+  let sub=subParts.join(' ');
+  const odds=todayPick.odds_display||todayPick.odds;
+  if(odds)sub+=(sub?' at ':'')+odds;
+  if(sub)sub+='.';
+
+  const pickedLine=members.length
+    ?pickedUserIds.length+' of '+members.length+' have picked.'+(leaderPick?' '+esc(standing.leaderName||'Leader')+' went for '+esc(leaderPick.horse)+'.':'')
+    :'';
+
+  const html='<div class="nu-tcard nu-tcard-hero">'
+    +'<div class="nu-lgticket-hdr">'
+      +'<div class="nu-lgticket-label">Your '+esc(l.name)+' pick</div>'
+      +(standing?'<div class="nu-lgticket-pos">'+ordinal(standing.pos)+' of '+standing.total+'</div>':'')
+    +'</div>'
+    +'<div class="nu-tcard-horse nu-tcard-horse-hero">'+esc(todayPick.horse)+'</div>'
+    +(sub?'<div class="nu-tcard-sub">'+esc(sub)+'</div>':'')
+    +(pickedLine?'<div class="nu-ticket-divider"></div><div class="nu-tcard-suits">'+pickedLine+'</div>':'')
+    +'<div class="nu-tcard-hero-actions" style="margin-top:12px;">'
+      +'<button class="nu-btn nu-btn-dark" onclick="navTo(\'leagues\')">See the table</button>'
+      +'<button class="nu-btn nu-btn-outline" onclick="navTo(\'leagues\')">Change pick</button>'
+    +'</div>'
+  +'</div>';
+  return{hasPick:true,html:html,nextOff:null};
+}
+
+// "Your bets today" tickets — real solid, virtual dashed, both labelled,
+// plus the amount still running and real/virtual totals for today.
+function _nuQuietBetsHtml(){
+  const today=td();
+  const real=(D.bets||[]).filter(function(b){return b.date===today;}).map(function(b){return Object.assign({},b,{_type:'real'});});
+  const virt=((getVBank().bets)||[]).filter(function(b){return b.date===today;}).map(function(b){return Object.assign({},b,{_type:'virt'});});
+  const all=real.concat(virt);
+  if(!all.length)return'';
+
+  all.sort(function(a,b){
+    const aPend=!a.result||a.result==='pending',bPend=!b.result||b.result==='pending';
+    if(aPend!==bPend)return aPend?-1:1;
+    return cmpTime(a.time||'',b.time||'');
+  });
+
+  const stillRunning=all.filter(function(b){return!b.result||b.result==='pending';})
+    .reduce(function(sum,b){return sum+(parseFloat(b.stake)||0);},0);
+
+  const rows=all.map(function(b){
+    const isV=b._type==='virt';
+    const isPend=!b.result||b.result==='pending';
+    const p2=isPend?null:(isV?((b.result==='void'||b.result==='nr')?0:(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0)):pnl(b));
+    const os=b.oddsDisplay||(b.odds||'—');
+    let desc=fp(b.stake)+' '+(b.betType||'win')+' at '+os;
+    if(!isPend){
+      const resWord=b.result==='win'?'Won.':b.result==='place'?'Placed.':b.result==='loss'?'Lost.':'';
+      desc=(resWord?resWord+' ':'')+desc;
+    } else if(b.source){
+      desc+=' · '+b.source;
+    }
+    const statusColor=p2===null?'':(p2>=0?'var(--nu-accent)':(isV?'var(--nu-quiet)':'var(--nu-card-fg)'));
+    const statusHtml=isPend
+      ?'<span style="opacity:.6;">To run</span>'
+      :'<span style="color:'+statusColor+';">'+fmt(p2)+'</span>';
+    return'<div class="nu-bet-ticket'+(isV?' nu-bet-ticket-virt':'')+'" onclick="'+(isV?'openVEM':'openEM')+'(\''+b.id+'\')">'
+      +'<div class="nu-tcard-compact-time"><div class="nu-tcard-time">'+(b.time||'—')+'</div><div class="nu-tcard-course">'+esc(b.track||'—')+'</div></div>'
+      +'<div class="nu-bet-ticket-info">'
+        +'<div class="nu-bet-ticket-name-row"><span class="nu-bet-ticket-name">'+esc(b.horse)+'</span><span class="nu-bet-ticket-pill">'+(isV?'Virtual':'Real')+'</span></div>'
+        +'<div class="nu-bet-ticket-desc">'+esc(desc)+'</div>'
+      +'</div>'
+      +'<div class="nu-bet-ticket-status">'+statusHtml+'</div>'
+    +'</div>';
+  }).join('');
+
+  const realPnl=(D.bets||[]).filter(function(b){return b.date===today;}).reduce(function(s,b){const p=pnl(b);return s+(p===null?0:p);},0);
+  const virtPnl=((getVBank().bets)||[]).filter(function(b){return b.date===today;}).reduce(function(s,b){
+    if(!b.result||b.result==='pending'||b.result==='void'||b.result==='nr')return s;
+    return s+((parseFloat(b.returns)||0)-(parseFloat(b.stake)||0));
+  },0);
+
+  return'<div class="t-section-lbl">Your bets today</div>'
+    +'<div class="nu-quiet-bets-hdr"><span></span><span class="nu-quiet-bets-running">'+(stillRunning?fp(stillRunning)+' still running':'')+'</span></div>'
+    +rows
+    +'<div class="nu-quiet-totals">'
+      +'<div><div class="nu-quiet-total-value">'+fmt(realPnl)+'</div><div class="nu-quiet-total-lbl">Real today</div></div>'
+      +'<div><div class="nu-quiet-total-value nu-quiet-total-neutral">'+fmt(virtPnl)+'</div><div class="nu-quiet-total-lbl">Virtual today</div></div>'
+    +'</div>';
+}
+
+// "Use the quiet day" — races left at my best track (only with enough
+// settled bets there), reviews due, and horses with no rating. Any line
+// with nothing behind it is left out rather than invented.
+function _nuQuietUseTheDayHtml(races){
+  const lines=[];
+
+  const settled={};
+  (D.bets||[]).concat(getVBank().bets||[]).forEach(function(b){
+    if(!b.result||b.result==='pending'||b.result==='void'||b.result==='nr')return;
+    const t=(b.track||'').trim();if(!t)return;
+    if(!settled[t])settled[t]={n:0,w:0};
+    settled[t].n++;
+    if(b.result==='win')settled[t].w++;
+  });
+  const qualifying=Object.keys(settled).filter(function(t){return settled[t].n>=5;});
+  if(qualifying.length){
+    qualifying.sort(function(a,b){return(settled[b].w/settled[b].n)-(settled[a].w/settled[a].n);});
+    const bestTrack=qualifying[0];
+    const pct=Math.round(settled[bestTrack].w/settled[bestTrack].n*100);
+    const now=new Date();
+    const nowMins=now.getHours()*60+now.getMinutes();
+    let racesLeft=0;
+    (races||[]).forEach(function(m){
+      const course=(m.course||m.venue||'').trim();
+      if(course.toLowerCase()!==bestTrack.toLowerCase())return;
+      const raceList=m.runners?[m]:(m.races||[]);
+      raceList.forEach(function(r){
+        const t=r.off||r.off_time||r.time||'';
+        const mins=t&&typeof timeToMins==='function'?timeToMins(t):null;
+        if(mins!=null&&mins>nowMins)racesLeft++;
+      });
+    });
+    if(racesLeft>0){
+      lines.push({title:bestTrack+', '+racesLeft+' race'+(racesLeft!==1?'s':'')+' left',meta:'You hit '+pct+'% here, your best track',cta:'Shortlist',onclick:'_nuOpenCourseInRaces(\''+jsq(bestTrack)+'\')'});
+    }
+  }
+
+  const pendingReviews=(D.pendingReviews||[]).filter(function(p){
+    return!(D.reviews||[]).some(function(r){return r.profileId===p.profileId&&r.date===p.date;});
+  }).sort(function(a,b){return(a.date||'').localeCompare(b.date||'');});
+  if(pendingReviews.length){
+    const p=pendingReviews[0];
+    const dayName=p.date?new Date(p.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'long'}):'';
+    lines.push({
+      title:'Review '+p.horse,
+      meta:'Ran at '+(p.course||'—')+(dayName?' on '+dayName:'')+'. Review due',
+      cta:'Review',
+      onclick:'openWLPostRaceReview(\''+jsq(p.profileId)+'\',\''+jsq(p.horse)+'\',\''+jsq(p.course||'')+'\',\''+jsq(p.time||'')+'\',\''+jsq(p.raceName||'')+'\')'
+    });
+  }
+
+  const notRated=getWL().filter(function(e){return e.horse&&!parseFloat(e.myRating);});
+  if(notRated.length){
+    const shown=notRated.slice(0,3).map(function(e){return e.horse;});
+    let nameStr;
+    if(notRated.length>3)nameStr=shown.join(', ')+' and '+(notRated.length-3)+' more';
+    else if(shown.length===1)nameStr=shown[0];
+    else{const last=shown[shown.length-1];nameStr=shown.slice(0,-1).join(', ')+' and '+last;}
+    lines.push({
+      title:notRated.length+' horse'+(notRated.length!==1?'s':'')+' not rated',
+      meta:nameStr,
+      cta:'Rate',
+      onclick:'openWLProfile(\''+jsq(notRated[0].id)+'\')'
+    });
+  }
+
+  if(!lines.length)return'';
+  return'<div class="t-section-lbl" style="margin-top:16px;">Use the quiet day</div>'
+    +lines.map(function(l){
+      return'<div class="nu-track-row" onclick="'+l.onclick+'">'
+        +'<div class="nu-track-row-info"><div class="nu-track-row-title">'+esc(l.title)+'</div><div class="nu-track-row-meta">'+esc(l.meta)+'</div></div>'
+        +'<div class="nu-track-row-cta">'+l.cta+'</div>'
+      +'</div>';
+    }).join('');
+}
+
+// "Your horses next" — the next declared run or race target for each
+// tracked horse, whichever is sooner. No declared time is available for a
+// future (non-today) race from the watchlist entry, so it's left out rather
+// than invented — only the date and track show.
+function _nuQuietHorsesNextHtml(){
+  const todayStr=td();
+  const rows=[];
+  getWL().filter(function(e){return e.horse;}).forEach(function(e){
+    const nextTarget=(e.targets||[]).filter(function(t){return t.date&&t.date>=todayStr;}).sort(function(a,b){return a.date.localeCompare(b.date);})[0]||null;
+    const hasRun=e.raceDate&&e.raceDate>todayStr;
+    if(hasRun&&(!nextTarget||e.raceDate<=nextTarget.date)){
+      const d=new Date(e.raceDate+'T00:00:00');
+      const diff=Math.round((d-new Date(todayStr+'T00:00:00'))/86400000);
+      const dayLbl=diff===1?'Tomorrow':d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+      const mr=parseFloat(e.myRating),or=parseFloat(e.currentRating);
+      let edgeNote='';
+      if(mr&&or){
+        const diffR=Math.round(mr-or);
+        if(diffR>0)edgeNote=' You rate them '+diffR+' higher.';
+      }
+      rows.push({title:e.horse,meta:dayLbl+(e.track?', '+e.track:'')+'.'+edgeNote,onclick:'openWLProfile(\''+jsq(e.id)+'\')'});
+    } else if(nextTarget){
+      const targetDateLbl=new Date(nextTarget.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+      rows.push({title:e.horse,meta:'Target: '+targetDateLbl+(nextTarget.track?', '+nextTarget.track:''),onclick:'openWLProfile(\''+jsq(e.id)+'\')'});
+    }
+  });
+  if(!rows.length)return'';
+  return'<div class="t-section-lbl" style="margin-top:16px;">Your horses next</div>'
+    +rows.map(function(r){
+      return'<div class="nu-track-row" onclick="'+r.onclick+'">'
+        +'<div class="nu-track-row-info"><div class="nu-track-row-title">'+esc(r.title)+'</div><div class="nu-track-row-meta">'+esc(r.meta)+'</div></div>'
+        +'<div class="nu-track-row-cta">Profile</div>'
+      +'</div>';
+    }).join('');
+}
+
+function _nuOpenCourseInRaces(course){
+  goTo(1,true);
+  if(typeof rcSwSetDay==='function')rcSwSetDay('today');
+  if(course&&typeof rcSwSelectCourse==='function')rcSwSelectCourse(course);
+}
+
+// Clears any inline display the quiet-day layout left on shared elements —
+// each one's own render function (renderOutstanding, renderTodayBets, etc.)
+// decides its real visibility from here on. #t-pnl-tiles is restored to its
+// own default ('grid', set inline in index.html) rather than '', since it
+// has no stylesheet rule of its own to fall back on.
+function _nuRestoreNormalDayLayout(){
+  ['t-league-reminder','t-outstanding-wrap','t-upcoming-wrap','t-todays-bets-wrap',
+    'tbetlimit','t-this-week'].forEach(function(id){
+    const elx=document.getElementById(id);if(elx)elx.style.display='';
+  });
+  const pnlTiles=document.getElementById('t-pnl-tiles');
+  if(pnlTiles)pnlTiles.style.display='grid';
+  // Its own default (index.html) is display:none — needs an explicit
+  // 'block' on a normal day, same as #t-pnl-tiles just above.
+  const goingHdr=document.getElementById('t-nu-going-heading');
+  if(goingHdr)goingHdr.style.display='block';
+}
+
+// Main quiet-day render — hides the normal-day sections and builds the
+// league pick / bets / nothing-on-yet / use-the-quiet-day / horses-next /
+// responsible-gambling stack into the single #t-nu-quiet container.
+function _nuRenderQuietDay(races){
+  document.body.classList.add('nu-quiet-day');
+  _nuSetHeadline(null,'quiet');
+
+  ['t-league-reminder','t-outstanding-wrap','t-upcoming-wrap','t-todays-bets-wrap',
+    't-pnl-tiles','tbetlimit','t-nu-going-heading','t-this-week','t-mode-toggle',
+    't-today-headline'].forEach(function(id){
+    const elx=document.getElementById(id);if(elx)elx.style.display='none';
+  });
+
+  const league=_nuTodaysLeague();
+  const leagueData=league?_nuQuietLeagueTicketData(league):null;
+  const betsHtml=_nuQuietBetsHtml();
+  const hasBets=!!betsHtml;
+  const hasLeaguePick=!!(leagueData&&leagueData.hasPick);
+
+  let topHtml;
+  if(!hasBets&&!hasLeaguePick){
+    const bodyParts=['No horses, bets or league picks today.'];
+    if(league)bodyParts.push(esc(league.name)+' still needs your pick'+(leagueData&&leagueData.nextOff?' by '+esc(leagueData.nextOff):'')+'.');
+    topHtml='<div class="nu-empty-card">'
+      +'<div class="nu-empty-card-title">Nothing on yet</div>'
+      +'<div class="nu-empty-card-body">'+bodyParts.join(' ')+'</div>'
+      +'<div class="nu-tcard-hero-actions">'
+        +(league?'<button class="nu-btn nu-btn-solid-accent" onclick="navTo(\'leagues\')">Make league pick</button>':'')
+        +'<button class="nu-btn nu-btn-outline-accent2" onclick="goTo(1,true)">Shortlist a race</button>'
+      +'</div>'
+    +'</div>';
+  } else {
+    topHtml=(leagueData?leagueData.html:'')+betsHtml;
+  }
+
+  const quietDayHtml=_nuQuietUseTheDayHtml(races);
+  const horsesNextHtml=_nuQuietHorsesNextHtml();
+  const rg='<div class="nu-rg-line"><span>18+. Gamble responsibly.</span><a href="https://www.begambleaware.org" target="_blank" rel="noopener noreferrer">Get help</a></div>';
+
+  const el=document.getElementById('t-nu-quiet');
+  if(el){
+    el.style.display='block';
+    el.innerHTML=topHtml+quietDayHtml+horsesNextHtml+rg;
+  }
 }
 
 async function checkWatchlistRunners(races){
@@ -1021,6 +1350,10 @@ async function checkWatchlistRunners(races){
   const alertEl=document.getElementById('t-today-alerts');
   if(!watching.length){
     _nuSetHeadline(null);
+    document.body.classList.remove('nu-quiet-day');
+    const quietEl0=document.getElementById('t-nu-quiet');
+    if(quietEl0)quietEl0.style.display='none';
+    _nuRestoreNormalDayLayout();
     if(alertEl){
       alertEl.style.display='block';
       alertEl.innerHTML='<div class="t-alert-pur" style="text-align:center;padding:20px 16px;">'
@@ -1098,12 +1431,20 @@ async function checkWatchlistRunners(races){
   if(!alerts.length){
     alertEl.style.display='none';
     window._wlAlerts=[];
+    if(document.body.classList.contains('ui-new')){
+      _nuRenderQuietDay(races);
+      return;
+    }
     _nuSetHeadline(null);
     ['t-mode-toggle','t-today-headline'].forEach(function(id){
       const el=document.getElementById(id);if(el)el.style.display='none';
     });
     return;
   }
+  document.body.classList.remove('nu-quiet-day');
+  const quietEl=document.getElementById('t-nu-quiet');
+  if(quietEl)quietEl.style.display='none';
+  _nuRestoreNormalDayLayout();
 
   // Edge horses first (highest edge), then by time
   if(_todayMode==='reviewing'){
@@ -2275,6 +2616,18 @@ function renderToday(){
 
   // ── This week ──
   renderThisWeek();
+
+  // checkWatchlistRunners() above may have switched on the quiet-day layout
+  // (nu-quiet-day body class) — but renderBetLimit/renderOutstanding/
+  // renderTodayBets/renderLeagueReminder/renderThisWeek all ran afterwards
+  // in this same call and don't know about it, so they can re-show the
+  // normal-day elements it just hid. Re-assert the hide last.
+  if(document.body.classList.contains('nu-quiet-day')){
+    ['t-league-reminder','t-outstanding-wrap','t-upcoming-wrap','t-todays-bets-wrap',
+      't-pnl-tiles','tbetlimit','t-nu-going-heading','t-this-week'].forEach(function(id){
+      const elx=document.getElementById(id);if(elx)elx.style.display='none';
+    });
+  }
 }
 
 function renderCheckIn(){
@@ -2500,7 +2853,7 @@ function _lgComputeStanding(l){
   const isWins=l.scoring==='wins';
   const leader=ranked[0],mine=ranked[myIdx];
   const gap=isWins?(leader.s.wins-mine.s.wins):Math.round((leader.s.score-mine.s.score)*100)/100;
-  return{pos:myIdx+1,total:ranked.length,leaderName:leader.name||'',gap:gap,isWins:isWins,isLeader:myIdx===0};
+  return{pos:myIdx+1,total:ranked.length,leaderName:leader.name||'',leaderUid:leader.uid,gap:gap,isWins:isWins,isLeader:myIdx===0};
 }
 
 function renderLeagueReminder(){
@@ -2917,9 +3270,137 @@ function _tpRelTime(ts){
   return Math.floor(m/60)+'h ago';
 }
 
+// ── News ticker (design update 3) — replaces the old single-line Track
+// Pulse bar below for ui-new. Built from the exact same _tpBuildItems/
+// _tpNewsItems data (no new items invented); renderTrackPulse() itself is
+// left fully intact and still runs for ?ui=old.
+
+// Pulls a course name out of a tagged ticker string where the item clearly
+// ties to one race (declared time + course embedded in the text), so a tap
+// can jump straight to that race's result. Returns null for anything
+// aggregate (a strike-rate summary, a multi-runner trainer line, etc.) —
+// those open the news panel instead.
+function _nuTickerCourseFor(raw){
+  var s=(raw||'').replace(/^\[[A-Z_]+\]\s*/,'');
+  var m;
+  if((m=s.match(/^First off: \d{1,2}:\d{2} (.+)$/)))return m[1];
+  if((m=s.match(/^Last race: \d{1,2}:\d{2} (.+)$/)))return m[1];
+  if((m=s.match(/^\d{1,2}:\d{2}(?: ([^:]+))?: /)))return(m[1]||'').trim()||null;
+  if((m=s.match(/— \d{1,2}:\d{2} ([^·(]+)/)))return m[1].trim();
+  if((m=s.match(/runs \d{1,2}:\d{2} at ([^—]+)/)))return m[1].trim();
+  if((m=s.match(/^(.+) meeting abandoned$/)))return m[1];
+  if((m=s.match(/^Non-runner: .+\(([^)]+)\)$/)))return m[1];
+  return null;
+}
+
+function _nuOpenRaceResult(course){
+  if(!course){_nuOpenFeedPanel();return;}
+  goTo(2,true);
+  rcSwResultsView='course';
+  rcSwResultsOpenCourse=course;
+  if(typeof rcSwLoadResults==='function')rcSwLoadResults();
+}
+
+function _nuOpenFeedPanel(){
+  window._tpFeedOpen=true;
+  renderFeedPanel();
+}
+
+function _nuTickerTogglePause(){
+  var wrap=document.getElementById('t-nu-ticker-viewport');
+  var btn=document.getElementById('t-nu-ticker-pause-btn');
+  if(!wrap||!btn)return;
+  window._nuTickerPaused=!window._nuTickerPaused;
+  wrap.classList.toggle('nu-ticker-paused',window._nuTickerPaused);
+  btn.setAttribute('aria-pressed',window._nuTickerPaused?'true':'false');
+  var pauseIcon=btn.querySelector('.nu-ticker-icon-pause'),playIcon=btn.querySelector('.nu-ticker-icon-play');
+  if(pauseIcon)pauseIcon.style.display=window._nuTickerPaused?'none':'';
+  if(playIcon)playIcon.style.display=window._nuTickerPaused?'':'none';
+}
+function _nuTickerHoldStart(){
+  var vp=document.getElementById('t-nu-ticker-viewport');
+  if(vp)vp.classList.add('nu-ticker-holding');
+}
+function _nuTickerHoldEnd(){
+  var vp=document.getElementById('t-nu-ticker-viewport');
+  if(vp)vp.classList.remove('nu-ticker-holding');
+}
+
+function _nuRenderTicker(){
+  var wrap=document.getElementById('t-nu-ticker');
+  var track=document.getElementById('t-nu-ticker-track');
+  if(!wrap||!track)return;
+  var races=(window._todayResultsCache||
+    (window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races)))||[];
+  if(!races.length){wrap.style.display='none';return;}
+
+  var items=_tpNewsItems(races).concat(_tpBuildItems(races));
+  if(!items.length){
+    var rcRaces=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
+    if(rcRaces.length){
+      items=['Awaiting results — '+rcRaces.length+' meeting'+(rcRaces.length!==1?'s':'')+' today','Results update every 10 minutes'];
+    }else{
+      wrap.style.display='none';return;
+    }
+  }
+
+  wrap.style.display='flex';
+  window._nuTickerItems=items;
+
+  function itemHtml(t,idx,hidden){
+    var cls='nu-ticker-item-btn';
+    var display=t;
+    if(t.startsWith('[WIN]')){cls+=' nu-ticker-item-highlight';display=t.slice(5).trimStart();}
+    else if(t.startsWith('[HOT_JK]')){cls+=' nu-ticker-item-highlight';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[HOT_TR]')){cls+=' nu-ticker-item-highlight';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[TR]')){display=t.slice(4).trimStart();}
+    else if(t.startsWith('[FAV_UP]')){cls+=' nu-ticker-item-highlight';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[FAV_DN]')){cls+=' nu-ticker-item-warn';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[ABANDON]')){cls+=' nu-ticker-item-warn';display=t.slice(9).trimStart();}
+    else if(t.startsWith('[NR]')){display=t.slice(4).trimStart();}
+    var attrs=hidden?' tabindex="-1" aria-hidden="true"':' data-nu-ticker-idx="'+idx+'"';
+    return'<button type="button" class="'+cls+'"'+attrs+'>'+esc(display)+'</button><span class="nu-ticker-sep" aria-hidden="true">•</span>';
+  }
+
+  var reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var first=items.map(function(t,i){return itemHtml(t,i,false);}).join('');
+  var second=reducedMotion?'':items.map(function(t,i){return itemHtml(t,i,true);}).join('');
+  track.innerHTML=first+second;
+
+  // Event delegation on the stable track element — survives re-renders
+  // (only its innerHTML changes, the node itself persists) and sidesteps
+  // any escaping concerns from embedding raw item text in attributes.
+  if(!track._nuClickBound){
+    track._nuClickBound=true;
+    track.addEventListener('click',function(ev){
+      var btn=ev.target.closest('[data-nu-ticker-idx]');
+      if(!btn)return;
+      var idx=parseInt(btn.getAttribute('data-nu-ticker-idx'),10);
+      var raw=(window._nuTickerItems||[])[idx];
+      if(raw==null)return;
+      var course=_nuTickerCourseFor(raw);
+      if(course)_nuOpenRaceResult(course);
+      else _nuOpenFeedPanel();
+    });
+  }
+  var vp=document.getElementById('t-nu-ticker-viewport');
+  if(vp&&!vp._nuHoldBound){
+    vp._nuHoldBound=true;
+    vp.addEventListener('pointerdown',_nuTickerHoldStart);
+    vp.addEventListener('pointerup',_nuTickerHoldEnd);
+    vp.addEventListener('pointerleave',_nuTickerHoldEnd);
+    vp.addEventListener('pointercancel',_nuTickerHoldEnd);
+  }
+}
+
 function renderTrackPulse(){
   var el=document.getElementById('t-track-pulse');
   if(!el)return;
+  if(document.body.classList.contains('ui-new')){
+    el.style.display='none';
+    _nuRenderTicker();
+    return;
+  }
   var races=(window._todayResultsCache||
     (window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races)))||[];
   if(!races.length){el.style.display='none';return;}
@@ -2993,8 +3474,10 @@ function renderFeedPanel(){
     return'<div class="feed-item '+cls+'"><span class="feed-dot"></span><span class="feed-text">'+display+'</span></div>';
   }
 
+  var isNew=document.body.classList.contains('ui-new');
   el.style.display='block';
   el.innerHTML='<div class="feed-panel">'
+    +(isNew?'<div class="nu-feed-hdr"><span>News</span><button type="button" class="nu-feed-close" onclick="toggleTodayFeed()" aria-label="Close">×</button></div>':'')
     +'<div class="feed-list">'+items.map(rowFor).join('')+'</div>'
     +'<div class="feed-footer">Updated '+_tpRelTime(window._tpLastRefreshAt)+' · refreshes every 10 min</div>'
   +'</div>';

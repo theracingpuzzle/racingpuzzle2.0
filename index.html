@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="css/racecards.css?v=1796593039">
 <link rel="stylesheet" href="css/today.css?v=1797104143">
 <link rel="stylesheet" href="css/watchlist.css?v=1783632393">
-<link rel="stylesheet" href="css/new.css?v=1797221000">
+<link rel="stylesheet" href="css/new.css?v=1797576400">
 </head>
 <body class="swipe-mode">
 
@@ -68,6 +68,20 @@
     <div class="card cT" id="c0">
       <div class="cin cin-touch">
 
+        <!-- ── NEWS TICKER (ui-new only) — replaces the old single-line Track
+             Pulse bar. Built from the same _tpBuildItems/_tpNewsItems data;
+             see _nuRenderTicker in js/today.js. ── -->
+        <div id="t-nu-ticker" class="nu-ticker" style="display:none;" role="region" aria-label="Racing news">
+          <span class="nu-ticker-live" aria-hidden="true"><span class="nu-ticker-dot"></span>Live</span>
+          <div class="nu-ticker-viewport" id="t-nu-ticker-viewport">
+            <div class="nu-ticker-track" id="t-nu-ticker-track"></div>
+          </div>
+          <button type="button" class="nu-ticker-pause" id="t-nu-ticker-pause-btn" onclick="_nuTickerTogglePause()" aria-label="Pause news ticker" aria-pressed="false">
+            <svg class="nu-ticker-icon-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            <svg class="nu-ticker-icon-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><polygon points="5,3 19,12 5,21"/></svg>
+          </button>
+        </div>
+
         <!-- ── TOP LINE: Date + P&L ──
              #t-pnl-tiles and #tbetlimit used to live inside .card-hdr (visually
              right under the date). Moved out to be direct .cin siblings so the
@@ -87,6 +101,11 @@
             </div>
           </div>
         </div>
+        <!-- ── QUIET DAY (ui-new only) — shown instead of the tracked-horse
+             tickets, league reminder, bets lists and P&L tiles below when
+             none of my tracked horses run today. See _nuRenderQuietDay in
+             js/today.js. ── -->
+        <div id="t-nu-quiet" style="display:none;margin-top:14px;"></div>
         <!-- "How Today Is Going" heading — ui-new only, wraps the P&L tiles
              + Last 5 strip that follow (redesign-1/screenshots/today.png) -->
         <div id="t-nu-going-heading" class="t-section-lbl" style="display:none;margin-top:16px;">How Today Is Going</div>
@@ -1339,7 +1358,7 @@
 <script src="js/racecards.js?v=1797114473"></script>
 <script src="js/simulate.js?v=1783632393"></script>
 <script src="js/ui-shell.js?v=1797167700"></script>
-<script src="js/today.js?v=1797221000"></script>
+<script src="js/today.js?v=1797576400"></script>
 <script src="js/betting.js?v=1797067306"></script>
 <script src="js/rules.js?v=1783632393"></script>
 <script src="js/dashboard.js?v=1797068088"></script>

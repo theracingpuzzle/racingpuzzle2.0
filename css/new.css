@@ -120,30 +120,42 @@ body.ui-new {
   flex-direction: column;
   background: var(--nu-bg);
 }
-/* Dan's order (replaces the Stage 4 first-pass order): date/streak/headline,
-   tracked horses, league strip, bets needing settling, next race, today's
-   bets + upcoming, track pulse + feed, P&L + last 5, coming up. */
+/* Dan's order (replaces the Stage 4 first-pass order): ticker, date/streak/
+   headline, quiet-day (when shown, replaces everything below it), tracked
+   horses, league strip, bets needing settling, today's bets + upcoming,
+   P&L + last 5, coming up. Design update 3: the old Track Pulse bar and the
+   "Around the Tracks" section (Next Race + latest own-bet result) are
+   replaced by the news ticker — see the force-hide rules further down. */
+.ui-new #c0 > .cin > #t-nu-ticker         { order: -2; }
+.ui-new #c0 > .cin > #t-feed-panel        { order: -1; }
 .ui-new #c0 > .cin > .card-hdr           { order: 0; }
-.ui-new #c0 > .cin > #t-today-alerts     { order: 1; }
-.ui-new #c0 > .cin > #t-league-reminder  { order: 2; }
-.ui-new #c0 > .cin > #t-outstanding-wrap { order: 3; }
-.ui-new #c0 > .cin > #t-todays-bets-wrap { order: 4; }
-.ui-new #c0 > .cin > #t-upcoming-wrap    { order: 5; }
-/* "Around the Tracks" — Next Race, the latest own-bet result, Track Pulse
-   and the Today Feed, under one heading (today.png). */
-.ui-new #c0 > .cin > #t-nu-tracks-heading { order: 6; }
-.ui-new #c0 > .cin > #t-next-race         { order: 7; }
-.ui-new #c0 > .cin > #t-nu-latest-bet     { order: 8; }
-.ui-new #c0 > .cin > #t-track-pulse       { order: 9; }
-.ui-new #c0 > .cin > #t-feed-panel        { order: 10; }
+.ui-new #c0 > .cin > #t-nu-quiet         { order: 1; }
+.ui-new #c0 > .cin > #t-today-alerts     { order: 2; }
+.ui-new #c0 > .cin > #t-league-reminder  { order: 3; }
+.ui-new #c0 > .cin > #t-outstanding-wrap { order: 4; }
+.ui-new #c0 > .cin > #t-todays-bets-wrap { order: 5; }
+.ui-new #c0 > .cin > #t-upcoming-wrap    { order: 6; }
+.ui-new #c0 > .cin > #t-nu-tracks-heading { order: 7; }
+.ui-new #c0 > .cin > #t-next-race         { order: 8; }
+.ui-new #c0 > .cin > #t-nu-latest-bet     { order: 9; }
+.ui-new #c0 > .cin > #t-track-pulse       { order: 10; }
 /* "How Today Is Going" — P&L tiles + Last 5 strip, under one heading. */
 .ui-new #c0 > .cin > #t-nu-going-heading  { order: 11; }
 .ui-new #c0 > .cin > #t-pnl-tiles         { order: 12; }
 .ui-new #c0 > .cin > #tbetlimit           { order: 13; }
 .ui-new #c0 > .cin > #t-this-week         { order: 14; }
 .ui-new #c0 > .cin > #t-running-today     { order: 15; } /* dead element, stays hidden */
+/* #t-nu-going-heading's own default (display:none, in index.html) is
+   overridden from JS — _nuRestoreNormalDayLayout() in js/today.js sets it
+   to 'block' on a normal day, same as #t-pnl-tiles — rather than forced on
+   here with !important, which used to fight the quiet-day layout's hide. */
+/* Design update 3: replaced by the news ticker above. The underlying
+   functions (renderTrackPulse, renderNextRace, _nuRenderLatestBet) are left
+   untouched and still run — just not shown under ui-new. */
 .ui-new #t-nu-tracks-heading,
-.ui-new #t-nu-going-heading { display: block !important; }
+.ui-new #t-next-race,
+.ui-new #t-nu-latest-bet,
+.ui-new #t-track-pulse { display: none !important; }
 
 /* Removed on purpose by Dan: mood/check-in strip, the three stat tiles
    (High Conviction/Interest/Pass) and the Watching/Reviewing toggle. The
@@ -648,4 +660,277 @@ body.ui-new {
   color: var(--nu-quiet) !important;
   font-size: 12px;
   font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   DESIGN UPDATE 3 — news ticker, quiet-day layout
+   (redesign/UPDATE-3.md, redesign/screenshots/today*.png)
+═══════════════════════════════════════════════════════════ */
+
+/* ── News ticker ───────────────────────────────────────────────────────────
+   Full-width strip just under the header. Items scroll right-to-left on a
+   fixed ~45s loop regardless of item count; the track is doubled for a
+   seamless loop, with the second copy hidden from assistive tech. */
+.ui-new .nu-ticker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -16px 10px;
+  padding: 7px 10px;
+  background: var(--nu-raised);
+  overflow: hidden;
+}
+.ui-new .nu-ticker-live {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--nu-accent);
+}
+.ui-new .nu-ticker-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--nu-accent);
+}
+.ui-new .nu-ticker-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.ui-new .nu-ticker-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  animation: nu-ticker-scroll 45s linear infinite;
+}
+.ui-new .nu-ticker-holding .nu-ticker-track,
+.ui-new .nu-ticker-paused .nu-ticker-track {
+  animation-play-state: paused;
+}
+@keyframes nu-ticker-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.ui-new .nu-ticker-item-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ui-new .nu-ticker-item-btn.nu-ticker-item-highlight { color: var(--nu-accent); }
+.ui-new .nu-ticker-item-btn.nu-ticker-item-warn { color: var(--nu-neg); }
+.ui-new .nu-ticker-sep {
+  flex-shrink: 0;
+  margin: 0 12px;
+  color: var(--nu-quiet);
+}
+.ui-new .nu-ticker-pause {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  padding: 4px;
+  color: var(--nu-quiet);
+  cursor: pointer;
+  line-height: 0;
+}
+/* Reduced motion: no auto-scroll, swipe by hand instead. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-new .nu-ticker-track { animation: none !important; width: auto; }
+  .ui-new .nu-ticker-viewport { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+
+/* ── Feed panel (the ticker's "expanded news" view) — dark-palette override,
+   plus a close row shown only for ui-new (renderFeedPanel in js/today.js). */
+.ui-new #t-feed-panel .feed-panel {
+  background: var(--nu-raised);
+  border: 1px solid var(--nu-divider);
+  margin-bottom: 10px;
+}
+.ui-new #t-feed-panel .feed-item {
+  color: #fff;
+  border-bottom-color: var(--nu-divider);
+}
+.ui-new #t-feed-panel .feed-footer {
+  color: var(--nu-quiet);
+  border-top-color: var(--nu-divider);
+}
+.ui-new .nu-feed-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--nu-divider);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--nu-quiet);
+}
+.ui-new .nu-feed-close {
+  background: none;
+  border: none;
+  color: var(--nu-quiet);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+/* ── Quiet-day layout ──────────────────────────────────────────────────────── */
+.ui-new .nu-btn-solid-accent {
+  background: var(--nu-accent);
+  color: var(--nu-card-fg);
+  border: none;
+}
+.ui-new .nu-btn.nu-btn-outline-accent2 {
+  background: transparent;
+  color: var(--nu-accent);
+  border: 1.5px solid var(--nu-accent);
+}
+
+/* League pick ticket (full card) — reuses the same orange .nu-tcard-hero
+   look as the open tracked-horse ticket, just with its own content. */
+.ui-new .nu-lgticket-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.ui-new .nu-lgticket-label {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: .8;
+}
+.ui-new .nu-lgticket-pos {
+  font-family: var(--font-display);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* "Nothing on yet" — dashed accent card replacing the league + bets
+   sections when neither applies. */
+.ui-new .nu-empty-card {
+  border: 2px dashed var(--nu-accent);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 10px;
+}
+.ui-new .nu-empty-card-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: #fff;
+  margin-bottom: 4px;
+}
+.ui-new .nu-empty-card-body {
+  font-size: 13px;
+  color: var(--nu-quiet);
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+/* "Your bets today" tickets — real bets solid white, virtual bets a dashed
+   outline, both labelled. */
+.ui-new .nu-quiet-bets-hdr {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.ui-new .nu-quiet-bets-hdr .nu-quiet-bets-running {
+  font-size: 12px;
+  color: var(--nu-quiet);
+}
+.ui-new .nu-bet-ticket {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--nu-card);
+  color: var(--nu-card-fg);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+.ui-new .nu-bet-ticket-virt {
+  background: transparent;
+  border: 1.5px dashed var(--nu-divider);
+  color: #fff;
+}
+.ui-new .nu-bet-ticket-info { flex: 1; min-width: 0; }
+.ui-new .nu-bet-ticket-name-row { display: flex; align-items: center; gap: 6px; }
+.ui-new .nu-bet-ticket-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+}
+.ui-new .nu-bet-ticket-pill {
+  flex-shrink: 0;
+  font-family: var(--font);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--nu-card-fg);
+  color: #fff;
+}
+.ui-new .nu-bet-ticket-virt .nu-bet-ticket-pill { background: var(--nu-raised); }
+.ui-new .nu-bet-ticket-desc {
+  font-size: 12px;
+  margin-top: 2px;
+  opacity: .75;
+}
+.ui-new .nu-bet-ticket-status {
+  flex-shrink: 0;
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+}
+.ui-new .nu-quiet-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+.ui-new .nu-quiet-total-value {
+  font-family: var(--font-display);
+  font-size: 26px;
+  color: var(--nu-accent);
+}
+.ui-new .nu-quiet-total-value.nu-quiet-total-neutral { color: #fff; }
+.ui-new .nu-quiet-total-lbl {
+  font-size: 11px;
+  color: var(--nu-quiet);
+  margin-top: 2px;
+}
+
+/* Responsible gambling line */
+.ui-new .nu-rg-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--nu-divider);
+  font-size: 11px;
+  color: var(--nu-quiet);
+}
+.ui-new .nu-rg-line a {
+  color: var(--nu-quiet);
+  text-decoration: underline;
 }

@@ -134,9 +134,13 @@ body.ui-new {
 .ui-new #c0 > .cin > #t-today-alerts     { order: 1; }
 .ui-new #c0 > .cin > #t-league-reminder  { order: 2; }
 .ui-new #c0 > .cin > #t-outstanding-wrap { order: 3; }
-.ui-new #c0 > .cin > #t-next-race        { order: 4; }
-.ui-new #c0 > .cin > #t-todays-bets-wrap { order: 5; }
-.ui-new #c0 > .cin > #t-upcoming-wrap    { order: 6; }
+.ui-new #c0 > .cin > #t-todays-bets-wrap { order: 4; }
+.ui-new #c0 > .cin > #t-upcoming-wrap    { order: 5; }
+/* "Around the tracks" group (today-sharing.png) — Next Race, Track Pulse
+   and the Today Feed grouped together; not yet merged under one heading
+   (each keeps its existing render function/markup), just reordered to sit
+   together rather than scattered. */
+.ui-new #c0 > .cin > #t-next-race        { order: 6; }
 .ui-new #c0 > .cin > #t-track-pulse      { order: 7; }
 .ui-new #c0 > .cin > #t-feed-panel       { order: 8; }
 .ui-new #c0 > .cin > #t-pnl-tiles        { order: 9; }
@@ -171,15 +175,17 @@ body.ui-new {
   color: #fff;
   margin-top: 2px;
 }
-.ui-new #tstreak-tile { color: var(--nu-quiet); }
-.ui-new .card-hdr-row { align-items: flex-start; }
+/* The day streak folds into the date line itself (see js/today.js's
+   ui-new branch for #tdlbl) — the separate number tile is redundant. */
+.ui-new #tstreak-tile { display: none; }
+.ui-new .card-hdr-row { align-items: flex-end; }
 .ui-new #t-nu-share-btn {
   display: none; /* shown via JS once there are tracked horses to share */
   align-items: center;
   gap: 6px;
-  background: var(--nu-raised);
-  color: var(--nu-accent);
-  border: none;
+  background: transparent;
+  color: #fff;
+  border: 1.5px solid var(--nu-accent);
   border-radius: 8px;
   padding: 8px 12px;
   font-family: var(--font);
@@ -187,8 +193,8 @@ body.ui-new {
   font-weight: 700;
   cursor: pointer;
   min-height: 36px;
-  margin-bottom: 6px;
 }
+.ui-new #t-nu-share-btn svg { color: var(--nu-accent); }
 
 /* ── Tracked-horses tickets (open + closed) — full width, 16px side margins
    via .cin's own padding; no "Running Today" wrapper box under ui-new. ── */
@@ -265,17 +271,6 @@ body.ui-new {
 .ui-new .nu-tcard-sub-alert { color: #b45309; opacity: 1; }
 .ui-new .nu-tcard-compact .nu-tcard-sub-alert { color: #b45309; }
 .ui-new .nu-tcard-hero .nu-tcard-sub-alert { color: var(--nu-neg); }
-.ui-new .nu-tcard-share-btn {
-  background: rgba(18,35,61,.1);
-  border: none;
-  color: var(--nu-card-fg);
-  border-radius: 8px;
-  width: 32px; height: 32px;
-  flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
-}
-
 /* Ticket tear line with punched notches at each side */
 .ui-new .nu-ticket-divider {
   position: relative;
@@ -343,13 +338,19 @@ body.ui-new {
   margin-bottom: 10px;
   opacity: .85;
 }
+/* 2x2 grid — matches redesign-1/screenshots/today.png and today-review.png.
+   An odd button count (the "reviewed" state has 3) spans its last button
+   across both columns instead of leaving a gap. */
 .ui-new .nu-tcard-hero-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-top: 4px;
 }
+.ui-new .nu-tcard-hero-actions .nu-btn:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .ui-new .nu-btn {
-  flex: 1;
   padding: 11px 0;
   border-radius: 9px;
   font-family: var(--font);
@@ -357,6 +358,7 @@ body.ui-new {
   font-weight: 700;
   cursor: pointer;
   min-height: 44px;
+  width: 100%;
 }
 .ui-new .nu-btn-dark {
   background: var(--nu-bg);
@@ -409,4 +411,36 @@ body.ui-new {
   min-width: 0;
   font-size: 12px;
   color: var(--nu-quiet);
+}
+
+/* Share-mode action bar — restyled as a full-width accent CTA ("Share N
+   horses"), matching redesign-1/screenshots/today-sharing.png. Still a
+   fixed bottom bar (shared markup with ?ui=old) rather than sitting inline
+   right after the ticket list, which would need moving a shared element —
+   a reasonable trade-off rather than touching old UI's structure. */
+.ui-new #t-select-bar {
+  background: var(--nu-bg);
+  border-top: none;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0));
+}
+.ui-new #t-select-bar > span { display: none; } /* the old "N selected" label only — not the button's own #t-select-bar-label span */
+.ui-new #t-select-bar button {
+  flex: 1;
+  background: var(--nu-accent) !important;
+  color: var(--nu-card-fg) !important;
+  border-radius: 10px;
+  padding: 13px 0 !important;
+  font-family: var(--font);
+  font-size: 14px;
+}
+
+/* Section headings ("To Settle", "Your Bets", "Coming Up") — bolder display
+   style instead of the small tracked-caps label the old UI uses. */
+.ui-new .t-section-lbl {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: .02em;
+  color: #fff;
+  opacity: 1;
 }

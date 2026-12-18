@@ -65,10 +65,11 @@ function _todayUpdateSelectBar(){
   const bar=document.getElementById('t-select-bar');
   if(!bar)return;
   const n=_todaySelected.size;
+  const isNew=document.body.classList.contains('ui-new');
   if(_todaySelectMode&&n>0){
     bar.style.display='flex';
-    const shareBtn=bar.querySelector('button');
-    if(shareBtn)shareBtn.textContent='Share '+n+' selected';
+    const label=document.getElementById('t-select-bar-label');
+    if(label)label.textContent=isNew?('Share '+n+' horse'+(n===1?'':'s')):('Share '+n+' selected');
   } else {
     bar.style.display='none';
   }
@@ -721,11 +722,21 @@ function _nuConditionSuits(a){
 
 const _NU_SHARE_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
 
+const _NU_REASON_PHRASE={
+  'eye-catcher':'Eye-catcher','future-target':'Future target','trainer-intel':'Trainer intel',
+  'form-study':'Form study','tip-source':'Tip source',
+};
+
 function _nuTodayAlertCard(a,isOpen,idx,info){
   const silk=a.silkUrl
     ?'<img src="'+a.silkUrl+'" alt="" class="nu-tcard-silk" onerror="this.style.display=\'none\'">'
     :'<div class="nu-tcard-silk nu-tcard-silk-ph"></div>';
   const hasMR=a.mr&&a.mr>0, hasOR=a.or&&a.or>0;
+  // The shared `a.edge` is floored at 0 whenever MR<=OR (other code — tier
+  // computation, the stats pills — relies on that floor, so it's left
+  // alone). Display wants the honest signed gap, so it's computed fresh
+  // here rather than touching the shared field.
+  const trueGap=(hasMR&&hasOR)?Math.round(a.mr-a.or):null;
 
   const selId='tsel_'+(a.horse+a.time).replace(/[^a-zA-Z0-9]/g,'_');
   const isSelected=_todaySelected.has(selId);
@@ -740,11 +751,16 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
 
   if(!isOpen){
     let subTxt;
+    // Only an actual result that hasn't been written up yet is genuinely
+    // "Needs review" — a race that simply hasn't finished yet can't need
+    // one. (Both used to say "Needs review", which is wrong: a ticket
+    // whose race hasn't returned a result isn't reviewable yet.)
     if(info.state==='reviewed')subTxt='Reviewed';
-    else if(info.state==='result-in'||info.state==='off-pending')subTxt='Needs review';
+    else if(info.state==='result-in')subTxt='Needs review';
+    else if(info.state==='off-pending')subTxt='Waiting for result';
     else{
       const tier=_computeAlertTier(a);
-      const edgeTxt=(hasMR&&hasOR)?(a.edge>0?', +'+a.edge:', level'):'';
+      const edgeTxt=trueGap===null?'':(trueGap>0?', +'+trueGap:trueGap<0?', '+trueGap:', level');
       subTxt=(_NU_TIER_LABEL[tier]||'Watching')+edgeTxt;
     }
     const openKey=_nuEscAttr(a.horse+'|'+a.time);
@@ -752,7 +768,7 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
       +cbBtn+timeCol
       +'<div class="nu-tcard-compact-mid">'
         +'<div class="nu-tcard-horse">'+a.horse+'</div>'
-        +'<div class="nu-tcard-sub'+(subTxt==='Needs review'?' nu-tcard-sub-alert':'')+'">'+subTxt+'</div>'
+        +'<div class="nu-tcard-sub'+(info.state==='result-in'?' nu-tcard-sub-alert':'')+'">'+subTxt+'</div>'
       +'</div>'
       +silk
     +'</div>';
@@ -778,6 +794,7 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
       +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+a.or+'</div><div class="nu-tcard-rating-lbl">Official</div></div>'
     +'</div>'
     :'';
+  const shareBtn='<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();_nuShareOpenTicket('+idx+')">Share</button>';
 
   let subTxt,body,buttons;
 
@@ -789,24 +806,29 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
     if(suits.goingOk)suitsBits.push('Going suits');
     if(suits.distOk)suitsBits.push('Trip suits');
     if(suits.classOk)suitsBits.push('Class suits');
+    const reasonPhrase=_NU_REASON_PHRASE[a.wlEntry&&a.wlEntry.reason]||'';
+    if(reasonPhrase)suitsBits.push(reasonPhrase);
+    if(a.jockey)suitsBits.push(fmtJockey(a.jockey)+' rides');
     const noteDate=a.wlEntry&&a.wlEntry.createdAt?new Date(a.wlEntry.createdAt).toLocaleDateString('en-GB',{day:'numeric',month:'long'}):'';
     const noteTxt=a.wlEntry&&a.wlEntry.reasonNote?a.wlEntry.reasonNote:'';
     body=(hasMR&&hasOR
         ?'<div class="nu-tcard-hero-stats">'
           +'<div class="nu-tcard-edge-block">'
-            +'<div class="nu-tcard-edge" style="color:'+(a.edge>0?'var(--nu-card-fg)':'var(--nu-neg)')+';">'+(a.edge>0?'+'+a.edge:a.edge<0?a.edge:'Level')+'</div>'
-            +'<div class="nu-tcard-edge-cap">'+(a.edge>0?'You rate this higher':a.edge<0?'You rate this lower':'You rate this the same')+'</div>'
+            +'<div class="nu-tcard-edge" style="color:'+(trueGap>0?'var(--nu-card-fg)':'var(--nu-neg)')+';">'+(trueGap>0?'+'+trueGap:trueGap<0?trueGap:'Level')+'</div>'
+            +'<div class="nu-tcard-edge-cap">'+(trueGap>0?'You rate this higher':trueGap<0?'You rate this lower':'You rate this the same')+'</div>'
           +'</div>'+ratingCols
         +'</div>'
         :'')
       +(noteTxt?'<div class="nu-tcard-note-hdr">What you wrote'+(noteDate?', '+noteDate:'')+'</div><div class="nu-tcard-note">'+noteTxt+'</div>':'')
       +(suitsBits.length?'<div class="nu-tcard-suits">'+suitsBits.join('. ')+'.</div>':'');
-    buttons='<button class="nu-btn nu-btn-dark t-wl-race-btn" data-course="'+co+'" data-time="'+ti+'" data-horse="'+hn+'">See the race</button>'
-      +'<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();openBetFlow(null,\''+hn+'\',\''+co+'\',\''+ti+'\',\''+jk+'\',\''+tr+'\',\''+rn+'\')">Place Bet</button>'
-      +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'');
+    buttons='<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();openBetFlow(null,\''+hn+'\',\''+co+'\',\''+ti+'\',\''+jk+'\',\''+tr+'\',\''+rn+'\')">Place bet</button>'
+      +'<button class="nu-btn nu-btn-outline t-wl-race-btn" data-course="'+co+'" data-time="'+ti+'" data-horse="'+hn+'">See the race</button>'
+      +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'')
+      +shareBtn;
   } else if(info.state==='off-pending'){
     subTxt='Waiting for result';
-    body='';
+    body='<div class="nu-tcard-note-hdr">Waiting for the result</div><div class="nu-tcard-note">You can write your review once it\'s in.</div>';
+    // No Share here — there's nothing of substance to share before a result exists.
     buttons='<button class="nu-btn nu-btn-dark t-wl-race-btn" data-course="'+co+'" data-time="'+ti+'" data-horse="'+hn+'">See the race</button>'
       +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'');
   } else if(info.state==='result-in'){
@@ -816,9 +838,9 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
     const ranWell=(posNum>=1&&posNum<=3)||(ri&&(ri.result==='win'||ri.result==='place'));
     let outcomeText='';
     if(hasMR&&hasOR){
-      if(a.edge>0&&ranWell)outcomeText='Value confirmed — ran to the rating';
-      else if(a.edge>0&&!ranWell)outcomeText='Underperformed the rating gap';
-      else if(a.edge<=0&&ranWell)outcomeText='Ran above OR — reassess MR upward';
+      if(trueGap>0&&ranWell)outcomeText='Value confirmed — ran to the rating';
+      else if(trueGap>0&&!ranWell)outcomeText='Underperformed the rating gap';
+      else if(trueGap<=0&&ranWell)outcomeText='Ran above OR — reassess MR upward';
       else outcomeText='Ran to OR expectation';
     }
     const finishTxt=ri&&ri.position?ordinal(ri.position):(ri&&ri.result?(ri.result+'').toUpperCase():'—');
@@ -827,15 +849,18 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
         +ratingCols
       +'</div>'
       +(outcomeText?'<div class="nu-tcard-note">'+outcomeText+'</div>':'');
-    buttons='<button class="nu-btn nu-btn-dark t-wl-review-btn"'+reviewDataAttrs+'>Review</button>'
-      +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'');
+    buttons='<button class="nu-btn nu-btn-dark t-wl-review-btn"'+reviewDataAttrs+'>Write review</button>'
+      +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'')
+      +'<button class="nu-btn nu-btn-outline t-wl-race-btn" data-course="'+co+'" data-time="'+ti+'" data-horse="'+hn+'">See the race</button>'
+      +shareBtn;
   } else { // reviewed
     subTxt='Reviewed';
     body=info.existingReview&&info.existingReview.verdict
       ?'<div class="nu-tcard-note">Verdict: '+(info.existingReview.verdict+'').replace(/^./,function(c){return c.toUpperCase();})+'</div>'
       :'';
     buttons='<button class="nu-btn nu-btn-outline t-wl-review-btn"'+reviewDataAttrs+(info.existingReview?' data-review-id="'+info.existingReview.id+'"':'')+'>Edit review</button>'
-      +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'');
+      +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'')
+      +shareBtn;
   }
 
   return '<div class="nu-tcard nu-tcard-hero">'
@@ -845,7 +870,6 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
         +'<div class="nu-tcard-horse nu-tcard-horse-hero">'+a.horse+'</div>'
         +'<div class="nu-tcard-sub">'+subTxt+'</div>'
       +'</div>'
-      +'<button class="nu-tcard-share-btn" onclick="event.stopPropagation();_nuShareOpenTicket('+idx+')" title="Share">'+_NU_SHARE_SVG+'</button>'
       +silk
     +'</div>'
     +'<div class="nu-ticket-divider"></div>'
@@ -860,11 +884,20 @@ function _nuRenderAlerts(alertEl,alerts,todayStr,races){
   alerts.sort(function(a,b){return(a.time||'').localeCompare(b.time||'');});
   const infos=alerts.map(function(a){return _nuTicketInfo(a,todayStr);});
 
+  const upcomingCount=infos.filter(function(i){return i.state==='upcoming';}).length;
+  const reviewCount=infos.filter(function(i){return i.state==='result-in';}).length;
+  if(upcomingCount>0)_nuSetHeadline(upcomingCount,'run');
+  else if(reviewCount>0)_nuSetHeadline(reviewCount,'review');
+  else _nuSetHeadline(null);
+
   let openIdx=_nuManualOpenHorse?alerts.findIndex(function(a){return(a.horse+'|'+a.time)===_nuManualOpenHorse;}):-1;
   if(openIdx===-1){
     openIdx=infos.findIndex(function(info){return info.state==='upcoming';});
     if(openIdx===-1)openIdx=infos.findIndex(function(info){return info.state!=='reviewed';});
   }
+  // While ticking horses to share, every ticket collapses to the simple
+  // closed row (with a checkbox) — there's no single "open" one to study.
+  if(_todaySelectMode)openIdx=-1;
 
   alertEl.style.display='block';
   alertEl.innerHTML=alerts.map(function(a,idx){
@@ -903,8 +936,13 @@ function _nuToggleShareMode(){
   if(btn)btn.innerHTML=_NU_SHARE_SVG+(_todaySelectMode?'Cancel':'Share');
 }
 
-// Updates the "X OF YOURS RUN TODAY" headline. n=null hides it (no alerts).
-function _nuSetHeadline(n){
+// Updates the headline. n=null/0 hides it. mode 'run' (default) → "X OF
+// YOURS RUN TODAY" (counts tickets still to run); mode 'review' → "X OF
+// YOURS TO REVIEW" (counts tickets with a result in but not yet reviewed) —
+// shown instead, once nothing is left upcoming. Set from _nuRenderAlerts,
+// which has each ticket's state to hand; see redesign-1/screenshots/
+// today-waiting.png for the "TO REVIEW" wording.
+function _nuSetHeadline(n,mode){
   const el=document.getElementById('t-nu-headline');
   const shareBtn=document.getElementById('t-nu-share-btn');
   // These two elements only ever belong to the new UI — bail out before
@@ -919,7 +957,8 @@ function _nuSetHeadline(n){
   if(!el)return;
   if(!isNew||!n){el.style.display='none';return;}
   el.style.display='block';
-  el.textContent=(n===1?'ONE OF YOURS RUNS TODAY':n+' OF YOURS RUN TODAY');
+  const countWord=n===1?'ONE':String(n);
+  el.textContent=countWord+' OF YOURS '+(mode==='review'?'TO REVIEW':(n===1?'RUNS TODAY':'RUN TODAY'));
 }
 
 async function checkWatchlistRunners(races){
@@ -1032,7 +1071,9 @@ async function checkWatchlistRunners(races){
   }
 
   window._wlAlerts=alerts; // stored for PDF generation
-  _nuSetHeadline(alerts.length);
+  // ui-new's headline count/wording is set from each ticket's own state in
+  // _nuRenderAlerts below (needs per-ticket state, not just a plain count);
+  // old UI doesn't use this element at all, so nothing to do for it here.
 
   // ── Persist pending review snapshots ─────────────────────────────────────
   // Save each alert to D.pendingReviews so the data survives beyond today.
@@ -2098,7 +2139,25 @@ function rfrTL(){const c=[...new Set([...getTracks(),...TKS])];document.querySel
 function renderToday(){
   const t=td();
   const dl=document.getElementById('tdlbl');
-  if(dl) dl.textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
+  if(dl){
+    if(document.body.classList.contains('ui-new')){
+      // Streak folds into the date line itself under ui-new (the separate
+      // #tstreak-tile box is hidden by CSS) — window._streak is set by
+      // updHdr() in ui-shell.js, which always runs before this on boot.
+      const dateStr=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+      dl.textContent=dateStr+', '+(window._streak||0)+' day streak';
+    } else {
+      dl.textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
+    }
+  }
+
+  // Section heading renames, ui-new only — same sections, new wording per
+  // redesign-1/screenshots/today-sharing.png ("TO SETTLE", "YOUR BETS").
+  if(document.body.classList.contains('ui-new')){
+    const _nuLbl=function(sel,txt){const el=document.querySelector(sel);if(el)el.textContent=txt;};
+    _nuLbl('#t-outstanding-wrap .t-section-lbl','To Settle');
+    _nuLbl('#t-todays-bets-wrap .t-section-lbl','Your Bets');
+  }
 
   // ── Auto-switch mode by time of day (16:00 → reviewing, midnight → watching) ──
   _applyAutoMode();
@@ -2345,6 +2404,32 @@ function renderTodayBets(tb, vtb){
 // (_lgCalcScore, from leagues.js) the Leaderboard tab itself ranks by.
 // Returns null when it can't honestly be worked out (solo league, or
 // members/picks not loaded yet) rather than guessing.
+// The off time of the soonest race still to run today, across all of
+// today's racing — not just tracked horses. A lightweight parallel to
+// renderNextRace()'s own flatten+sort (which doesn't expose its result),
+// used only for the league ticket's "Pick by HH:MM" deadline text.
+function _nuNextRaceOffTime(){
+  const raw=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
+  const todayStr=td();
+  const now=new Date();
+  let best=null,bestDiff=Infinity;
+  raw.forEach(function(race){
+    const t=race.off||race.off_time||race.time||'';
+    if(!t)return;
+    const parts=t.split(':');
+    if(parts.length<2)return;
+    let h=parseInt(parts[0],10),m=parseInt(parts[1],10);
+    const course=race.course||race.venue||'';
+    const earlyVenue=typeof _EARLY_MORNING_COURSES!=='undefined'&&_EARLY_MORNING_COURSES.some(function(c){return course.toLowerCase().includes(c);});
+    if(!earlyVenue&&(h<9||(h===9&&m<30)))h+=12;
+    const dt=new Date(todayStr+'T'+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':00');
+    if(isNaN(dt.getTime()))return;
+    const diff=(dt-now)/60000;
+    if(diff>-5&&diff<bestDiff){bestDiff=diff;best=t;}
+  });
+  return best;
+}
+
 function _lgComputeStanding(l){
   if(typeof _lgCalcScore!=='function'||typeof _lgMembers==='undefined'||typeof _lgPicks==='undefined')return null;
   const members=_lgMembers[l.id];
@@ -2401,13 +2486,14 @@ function renderLeagueReminder(){
             :(standing.isWins
               ?standing.gap+' win'+(standing.gap===1?'':'s')+' behind'+(standing.leaderName?' '+standing.leaderName:'')
               :fp(standing.gap)+' behind'+(standing.leaderName?' '+standing.leaderName:'')))
-          +' · No pick yet for today'
         +'</div>'
       :'<div class="nu-league-ticket-body">No pick yet for today</div>';
+    const nextOff=_nuNextRaceOffTime();
+    const pickBtnTxt=nextOff?'Pick by '+nextOff:'Pick now';
     el.innerHTML='<div onclick="navTo(\'leagues\')" class="nu-league-ticket">'
       +'<div class="nu-league-ticket-name">'+(multi?names.length+' leagues':names[0])+'</div>'
       +standingHtml
-      +'<button class="nu-btn nu-btn-outline-accent">Pick now</button>'
+      +'<button class="nu-btn nu-btn-outline-accent">'+pickBtnTxt+'</button>'
     +'</div>';
     return;
   }

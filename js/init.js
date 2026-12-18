@@ -106,9 +106,17 @@ async function bootApp() {
   }, 800);
 
   // Load league memberships in the background so the trophy button
-  // shows on racecards without needing to visit the Leagues card first
+  // shows on racecards without needing to visit the Leagues card first.
+  // Today's league reminder (and ui=new's quiet-day league pick ticket)
+  // reads this same data — without the refresh below it only ever showed
+  // up once the Leagues card had been opened at least once, since nothing
+  // else re-rendered Today after this background load finished.
   setTimeout(function() {
-    if (typeof lgLoad === 'function' && !_lgLoaded) lgLoad();
+    if (typeof lgLoad === 'function' && !_lgLoaded) {
+      lgLoad().then(function() {
+        if (typeof renderToday === 'function') renderToday();
+      });
+    }
   }, 1500);
 
   // Show onboarding for new users — after data loaded so we can detect empty state

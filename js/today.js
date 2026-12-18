@@ -3367,6 +3367,15 @@ function _nuRenderTicker(){
   var second=reducedMotion?'':items.map(function(t,i){return itemHtml(t,i,true);}).join('');
   track.innerHTML=first+second;
 
+  // Speed, not a fixed duration — a busy day's ticker has much more text,
+  // so a fixed ~45s loop raced past far faster than a quiet day's. 55px/s
+  // reads comfortably; the single-set width is half the (doubled) track.
+  if(!reducedMotion){
+    var singleSetWidth=track.scrollWidth/2;
+    var duration=Math.max(20,singleSetWidth/55);
+    track.style.animationDuration=duration+'s';
+  }
+
   // Event delegation on the stable track element — survives re-renders
   // (only its innerHTML changes, the node itself persists) and sidesteps
   // any escaping concerns from embedding raw item text in attributes.

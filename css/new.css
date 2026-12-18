@@ -675,8 +675,11 @@ body.ui-new {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 -16px 10px;
-  padding: 7px 10px;
+  /* Negative top margin cancels .cin's own 18px/17px padding (same trick
+     .card-hdr uses) so the ticker sits flush under the app header instead
+     of leaving a gap above it. */
+  margin: -18px -17px 10px;
+  padding: 10px 17px;
   background: var(--nu-raised);
   overflow: hidden;
 }
@@ -707,7 +710,12 @@ body.ui-new {
   display: flex;
   align-items: center;
   width: max-content;
-  animation: nu-ticker-scroll 45s linear infinite;
+  /* Duration is set inline per render (_nuRenderTicker, js/today.js) so the
+     scroll speed stays constant and readable regardless of how much there
+     is to say — a fixed duration made a busy day's ticker race past. */
+  animation-name: nu-ticker-scroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
 }
 .ui-new .nu-ticker-holding .nu-ticker-track,
 .ui-new .nu-ticker-paused .nu-ticker-track {
@@ -723,7 +731,7 @@ body.ui-new {
   border: none;
   padding: 0;
   font-family: var(--font);
-  font-size: 12.5px;
+  font-size: 15px;
   font-weight: 600;
   color: #fff;
   cursor: pointer;

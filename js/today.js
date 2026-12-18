@@ -2432,6 +2432,7 @@ function renderTodayBets(tb, vtb){
     return;
   }
   const bg={win:'bw1',place:'bp1',loss:'bl1',pending:'bpend',void:'bnr',nr:'bnr'};
+  const isNew=document.body.classList.contains('ui-new');
   le.innerHTML=allBets.map(function(b){
     const isV=b._type==='virt';
     const p2=isV?((b.result&&b.result!=='pending'&&b.result!=='nr')?(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0):null):pnl(b);
@@ -2439,13 +2440,14 @@ function renderTodayBets(tb, vtb){
     const el=document.createElement('div');
     const isPend=!b.result||b.result==='pending';
     const pendBadge=isPend?(isV?'bpend':'bpend-neu'):(bg[b.result]||'bpend');
+    const badgeLabel=(isNew&&isPend)?'To run':(b.result||'pending');
     el.className='mb '+(b.result||'pending');
     el.style.borderLeftColor=isV?'var(--ora)':'var(--blu)';
     el.style.cursor='pointer';
     el.setAttribute('onclick',isV?'openVEM("'+b.id+'")':'openEM("'+b.id+'")');
     el.innerHTML='<div class="mbl"><div class="mh">'+b.horse+(isV?' <span class="t-virt-lbl">VIRT</span>':'')+'</div>'
       +'<div class="mm">'+(b.track||'—')+(b.time?' · '+b.time:'')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+_betPts(b)+'</div></div>'
-      +'<div class="mbr"><span class="bdg '+pendBadge+'">'+(b.result||'pending')+(b.finishPosition&&b.result!=='win'?' · '+b.finishPosition+(b.finishPosition===1?'st':b.finishPosition===2?'nd':b.finishPosition===3?'rd':'th'):'')+'</span>'
+      +'<div class="mbr"><span class="bdg '+pendBadge+'">'+badgeLabel+(b.finishPosition&&b.result!=='win'?' · '+b.finishPosition+(b.finishPosition===1?'st':b.finishPosition===2?'nd':b.finishPosition===3?'rd':'th'):'')+'</span>'
       +'<div class="mp '+(p2===null?'':p2>=0?'pos':'neg')+'" style="margin-top:2px;">'+(p2===null?'—':fmt(p2))+'</div></div>';
     return el.outerHTML;
   }).join('');

@@ -2478,21 +2478,24 @@ function renderLeagueReminder(){
     // computed (2+ members, picks loaded); left out otherwise rather than
     // invented. Only for the first missing league, to keep one ticket simple.
     const standing=_lgComputeStanding(missing[0]);
-    const standingHtml=standing
-      ?'<span class="nu-league-ticket-pos">'+ordinal(standing.pos)+'</span>'
-        +'<div class="nu-league-ticket-body">'
-          +(standing.isLeader
-            ?'Leading'
-            :(standing.isWins
-              ?standing.gap+' win'+(standing.gap===1?'':'s')+' behind'+(standing.leaderName?' '+standing.leaderName:'')
-              :fp(standing.gap)+' behind'+(standing.leaderName?' '+standing.leaderName:'')))
-        +'</div>'
-      :'<div class="nu-league-ticket-body">No pick yet for today</div>';
+    // Name + position + gap all stack into one text column so the button
+    // never has to compete with three separate inline items for space at
+    // narrow widths (that used to wrap awkwardly).
+    const detailHtml=standing
+      ?'<span class="nu-league-ticket-pos">'+ordinal(standing.pos)+'</span> '
+        +(standing.isLeader
+          ?'Leading'
+          :(standing.isWins
+            ?standing.gap+' win'+(standing.gap===1?'':'s')+' behind'+(standing.leaderName?' '+standing.leaderName:'')
+            :fp(standing.gap)+' behind'+(standing.leaderName?' '+standing.leaderName:'')))
+      :'No pick yet for today';
     const nextOff=_nuNextRaceOffTime();
     const pickBtnTxt=nextOff?'Pick by '+nextOff:'Pick now';
     el.innerHTML='<div onclick="navTo(\'leagues\')" class="nu-league-ticket">'
-      +'<div class="nu-league-ticket-name">'+(multi?names.length+' leagues':names[0])+'</div>'
-      +standingHtml
+      +'<div class="nu-league-ticket-info">'
+        +'<div class="nu-league-ticket-name">'+(multi?names.length+' leagues':names[0])+'</div>'
+        +'<div class="nu-league-ticket-body">'+detailHtml+'</div>'
+      +'</div>'
       +'<button class="nu-btn nu-btn-outline-accent">'+pickBtnTxt+'</button>'
     +'</div>';
     return;

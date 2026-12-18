@@ -393,24 +393,40 @@ body.ui-new {
   padding: 10px 12px;
   cursor: pointer;
 }
+/* Name + position + gap stack as one text column, so the button on the
+   right never has to compete with three separate inline items for space
+   (that used to wrap awkwardly at narrow widths). */
+.ui-new .nu-league-ticket-info {
+  flex: 1;
+  min-width: 0;
+}
 .ui-new .nu-league-ticket-name {
   font-family: var(--font-display);
   font-size: 15px;
   color: var(--nu-accent);
-  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ui-new .nu-league-ticket-pos {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 13px;
   text-transform: uppercase;
   color: #fff;
-  flex-shrink: 0;
 }
 .ui-new .nu-league-ticket-body {
-  flex: 1;
-  min-width: 0;
   font-size: 12px;
   color: var(--nu-quiet);
+  margin-top: 1px;
+}
+.ui-new .nu-league-ticket .nu-btn-outline-accent {
+  flex-shrink: 0;
+  white-space: nowrap;
+  /* This button also carries the shared .nu-btn class (for its font/weight/
+     radius), which sets width:100% for the 2x2 ticket button grid — wrong
+     here, where the button sits in a flex row beside text. Without this
+     override it claims the row's full width and squashes the text to 0. */
+  width: auto;
 }
 
 /* Share-mode action bar — restyled as a full-width accent CTA ("Share N
@@ -443,4 +459,39 @@ body.ui-new {
   letter-spacing: .02em;
   color: #fff;
   opacity: 1;
+}
+
+/* Bet rows under Today (Outstanding/Upcoming/Today's Bets) — plain rows on
+   the navy background with a thin divider, not the old white card (.mb is
+   shared with other screens not yet redesigned, e.g. Stats' bet log, so
+   this is scoped to Today's three list containers only, not .mb globally). */
+.ui-new #t-outstanding .mb,
+.ui-new #t-upcoming .mb,
+.ui-new #tbets .mb {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--nu-divider);
+  padding: 11px 2px;
+  margin-bottom: 0;
+}
+.ui-new #t-outstanding .mb:last-child,
+.ui-new #t-upcoming .mb:last-child,
+.ui-new #tbets .mb:last-child {
+  border-bottom: none;
+}
+.ui-new #t-outstanding .mb:hover,
+.ui-new #t-upcoming .mb:hover,
+.ui-new #tbets .mb:hover {
+  background: rgba(255,255,255,.03);
+}
+.ui-new #t-outstanding .mh,
+.ui-new #t-upcoming .mh,
+.ui-new #tbets .mh {
+  color: #fff;
+}
+.ui-new #t-outstanding .mm,
+.ui-new #t-upcoming .mm,
+.ui-new #tbets .mm {
+  color: var(--nu-quiet);
 }

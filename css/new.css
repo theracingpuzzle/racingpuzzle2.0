@@ -458,7 +458,7 @@ body.ui-new {
    style instead of the small tracked-caps label the old UI uses. */
 .ui-new .t-section-lbl {
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 400;
   letter-spacing: .02em;
   color: #fff;
@@ -581,4 +581,41 @@ body.ui-new {
   font-family: var(--font);
   font-size: 11px;
   font-weight: 800;
+}
+
+/* Header balances — stacked two lines ("£562.00 real" / "£534.00 virtual")
+   instead of two side-by-side pills (redesign-1/screenshots/today.png).
+   The hide-balances toggle stays reachable, moved to sit left of the
+   stack instead of trailing it. */
+.ui-new #hdr-bal-wrap { align-items: center; }
+.ui-new #hdr-bal-toggle { order: 1; }
+.ui-new .hdr-bal-lines {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  order: 2;
+}
+.ui-new .hdr-bal-sep { display: none; }
+.ui-new .hdr-bal-pill {
+  flex-direction: row-reverse; /* value then label, reading "£562.00 real" */
+  gap: 4px;
+  padding: 0;
+}
+.ui-new .hdr-bal-lbl {
+  display: inline;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: lowercase;
+  color: var(--nu-quiet);
+}
+.ui-new #hbank-wrap {
+  color: #fff !important;
+  font-size: 14px;
+  font-weight: 700;
+}
+.ui-new #hvbank-wrap {
+  color: var(--nu-quiet) !important;
+  font-size: 12px;
+  font-weight: 600;
 }

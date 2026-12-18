@@ -16,12 +16,12 @@
 <title>The Racing Puzzle</title>
 <!-- Supabase JS client — used for auth only (session persistence + auto token refresh) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<link rel="stylesheet" href="css/app.css?v=1797080223">
+<link rel="stylesheet" href="css/app.css?v=1797220000">
 
 <link rel="stylesheet" href="css/racecards.css?v=1796593039">
 <link rel="stylesheet" href="css/today.css?v=1797104143">
 <link rel="stylesheet" href="css/watchlist.css?v=1783632393">
-<link rel="stylesheet" href="css/new.css?v=1797215000">
+<link rel="stylesheet" href="css/new.css?v=1797220000">
 </head>
 <body class="swipe-mode">
 
@@ -34,14 +34,16 @@
       <span class="logo-text">RACING <span class="logo-accent">PUZZLE</span></span>
     </div>
     <div class="hdr-bal" id="hdr-bal-wrap">
-      <div class="hdr-bal-pill">
-        <span class="hdr-bal-lbl">Real</span>
-        <span id="hbank-wrap" class="hdr-bal-val" style="color:#60a5fa;">£<span id="hbank">0.00</span><span id="hbank-arrow" class="hdr-bal-arrow"></span></span>
-      </div>
-      <div class="hdr-bal-sep">·</div>
-      <div class="hdr-bal-pill">
-        <span class="hdr-bal-lbl">Virtual</span>
-        <span id="hvbank-wrap" class="hdr-bal-val" style="color:#fb923c;">£<span id="hvbank">0.00</span><span id="hvbank-arrow" class="hdr-bal-arrow"></span></span>
+      <div class="hdr-bal-lines">
+        <div class="hdr-bal-pill">
+          <span class="hdr-bal-lbl">Real</span>
+          <span id="hbank-wrap" class="hdr-bal-val" style="color:#60a5fa;">£<span id="hbank">0.00</span><span id="hbank-arrow" class="hdr-bal-arrow"></span></span>
+        </div>
+        <div class="hdr-bal-sep">·</div>
+        <div class="hdr-bal-pill">
+          <span class="hdr-bal-lbl">Virtual</span>
+          <span id="hvbank-wrap" class="hdr-bal-val" style="color:#fb923c;">£<span id="hvbank">0.00</span><span id="hvbank-arrow" class="hdr-bal-arrow"></span></span>
+        </div>
       </div>
       <button id="hdr-bal-toggle" onclick="toggleBalanceVisibility()" title="Show/hide balances" style="background:none;border:none;cursor:pointer;padding:2px 3px;margin-left:1px;color:rgba(255,255,255,.35);display:flex;align-items:center;line-height:1;">
         <svg id="hdr-bal-eye" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6z"/><circle cx="10" cy="10" r="2.5"/></svg>

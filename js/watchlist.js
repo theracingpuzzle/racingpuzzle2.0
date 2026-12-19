@@ -4123,11 +4123,27 @@ function _nuWlGroupedSections(entries,renderGroupBody){
   return h;
 }
 
+// Real silk body colour (parsed from the stored silk URL, same mechanism
+// racecards.js already uses for runner silk plates) — null if there's no
+// saved silk, never an invented colour.
+function _nuWlSilkColor(e){
+  if(!e.silkUrl||typeof _rcParseSilkUrl!=='function')return null;
+  const parsed=_rcParseSilkUrl(e.silkUrl);
+  return parsed?parsed.silk_1:null;
+}
+// Accent colour for a tracker row/card: the horse's real silk colour when
+// saved, otherwise the bet-readiness colour (still real, not invented).
+function _nuWlAccentColor(e){
+  return _nuWlSilkColor(e)||_brStage(e).col;
+}
+
 function _nuWlAlbumCardHTML(e,runningNames){
   const or=parseFloat(e.currentRating)||null;
   const mr=parseFloat(e.myRating)||null;
   const gap=(or&&mr)?(mr-or):null;
   const br=_brStage(e);
+  const accent=_nuWlAccentColor(e);
+  const accentFg=typeof _rcReadableTextOn==='function'?_rcReadableTextOn(accent):'#ffffff';
   const when=_nuWlWhenText(e,runningNames);
   return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-album-card">'
     +'<span class="nu-wl-album-ticket">'
@@ -4135,7 +4151,7 @@ function _nuWlAlbumCardHTML(e,runningNames){
         +'<span><span class="nu-wl-album-mr">'+(mr||'—')+'</span><span class="nu-wl-album-mr-lbl">My rating</span></span>'
         +'<span style="text-align:right;"><span class="nu-wl-album-gap">'+(gap!==null?(gap>0?'+':'')+gap:'—')+'</span><span class="nu-wl-album-mr-lbl">Gap</span></span>'
       +'</span>'
-      +'<span class="nu-wl-album-foot" style="background:'+br.col+';">'
+      +'<span class="nu-wl-album-foot" style="background:'+accent+';color:'+accentFg+';">'
         +'<span class="nu-wl-album-name">'+esc(e.horse||'')+'</span>'
         +(when?'<span class="nu-wl-album-when">'+esc(when)+'</span>':'')
       +'</span>'
@@ -4149,11 +4165,12 @@ function _nuWlListRowHTML(e,runningNames){
   const mr=parseFloat(e.myRating)||null;
   const gap=(or&&mr)?(mr-or):null;
   const br=_brStage(e);
+  const accent=_nuWlAccentColor(e);
   const when=_nuWlWhenText(e,runningNames);
   const why=(_WL_GROUP_META[e.reason||'eye-catcher']||{}).label||'';
   const subParts=[br.label,why,when].filter(Boolean);
   return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-list-row">'
-    +'<span class="nu-wl-list-bar" style="background:'+br.col+';"></span>'
+    +'<span class="nu-wl-list-bar" style="background:'+accent+';"></span>'
     +'<span class="nu-wl-list-main">'
       +'<span class="nu-wl-list-name">'+esc(e.horse||'')+'</span>'
       +'<span class="nu-wl-list-sub">'+esc(subParts.join('. '))+'</span>'

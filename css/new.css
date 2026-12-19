@@ -2294,3 +2294,238 @@ body.ui-new {
 .ui-new .nu-bl-row-sub { display: block; font-size: 13px; color: var(--nu-quiet); line-height: 1.4; }
 .ui-new .nu-bl-row-pl { font-family: var(--font-display); font-size: 25px; flex-shrink: 0; }
 .ui-new .nu-bl-empty { padding: 16px 0; border-top: 1px solid var(--nu-divider); font-size: 16px; color: var(--nu-quiet); }
+
+/* ═══════════════════════════════════════════════════════════
+   SIGN-IN / SIGN-UP — redesign/designs/Welcome.html, SignIn.html,
+   SignUp.html, NewPassword.html. Rendered by auth-nu.js into
+   #auth-nu-root (inside the existing #auth-overlay) and
+   #auth-reset-nu-root (inside #auth-reset-overlay).
+═══════════════════════════════════════════════════════════ */
+.ui-new #auth-overlay,
+.ui-new #auth-reset-overlay {
+  background: var(--nu-bg) !important;
+}
+.ui-new .nu-auth-screen {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 14px 20px 28px;
+  display: flex;
+  flex-direction: column;
+}
+.ui-new .nu-auth-wrap {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ui-new .nu-auth-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+}
+.ui-new .nu-auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: #fff;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  min-height: 44px;
+}
+.ui-new .nu-auth-back.accent { color: var(--nu-accent); }
+.ui-new .nu-auth-steplbl { font-size: 13px; color: var(--nu-quiet); }
+.ui-new .nu-auth-logo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  letter-spacing: .04em;
+  color: #fff;
+  flex-shrink: 0;
+}
+.ui-new .nu-auth-logo img { width: 24px; height: 24px; border-radius: 6px; }
+.ui-new .nu-auth-dots { display: flex; gap: 6px; }
+.ui-new .nu-auth-dot { flex: 1; height: 6px; border-radius: 3px; background: var(--nu-divider); }
+.ui-new .nu-auth-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 44px;
+  line-height: .95;
+  color: #fff;
+}
+.ui-new .nu-auth-sub { font-size: 15px; line-height: 1.45; color: var(--nu-quiet); }
+.ui-new .nu-auth-field { display: flex; flex-direction: column; gap: 6px; }
+.ui-new .nu-auth-label-row { display: flex; justify-content: space-between; align-items: baseline; }
+.ui-new .nu-auth-label { font-size: 13px; font-weight: 700; color: #fff; }
+.ui-new .nu-auth-input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 2px solid var(--nu-divider);
+  border-radius: 10px;
+  background: var(--nu-bg);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 16px;
+  outline: none;
+}
+.ui-new .nu-auth-input:focus { border-color: var(--nu-accent); }
+.ui-new .nu-auth-input.money { padding-left: 28px; }
+.ui-new .nu-auth-field-money { position: relative; }
+.ui-new .nu-auth-field-money::before {
+  content: '£';
+  position: absolute;
+  left: 14px;
+  top: 13px;
+  font-size: 16px;
+  color: var(--nu-quiet);
+  pointer-events: none;
+}
+.ui-new .nu-auth-showbtn {
+  background: none;
+  border: none;
+  color: var(--nu-accent);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  min-height: 44px;
+}
+.ui-new .nu-auth-rule { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nu-quiet); }
+.ui-new .nu-auth-rule.ok { color: var(--nu-accent); }
+.ui-new .nu-auth-rule-mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  border: 2px solid currentColor;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.ui-new .nu-auth-hint { font-size: 12px; color: var(--nu-quiet); line-height: 1.4; }
+.ui-new .nu-auth-err {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #3a1f2b;
+  border: 2px solid #f08a9b;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #fff;
+}
+.ui-new .nu-auth-err-mark { font-family: var(--font-display); font-size: 18px; line-height: 1; color: #f08a9b; flex-shrink: 0; }
+.ui-new .nu-auth-link {
+  color: var(--nu-accent);
+  text-decoration: none;
+  font-weight: 700;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.ui-new .nu-auth-foot { text-align: center; font-size: 14px; color: #fff; }
+.ui-new .nu-auth-legal {
+  margin-top: auto;
+  padding-top: 20px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--nu-quiet);
+  line-height: 1.5;
+}
+.ui-new .nu-auth-legal a { color: #fff; }
+.ui-new .nu-auth-ticket {
+  position: relative;
+  background: var(--nu-card);
+  color: var(--nu-card-fg);
+  border-radius: 12px;
+  padding: 20px 18px;
+}
+.ui-new .nu-auth-ticket-accent {
+  position: relative;
+  background: var(--nu-accent);
+  color: var(--nu-card-fg);
+  border-radius: 12px;
+  padding: 20px 18px;
+}
+.ui-new .nu-auth-ticket-title {
+  font-family: var(--font-display);
+  font-size: 38px;
+  line-height: .95;
+}
+.ui-new .nu-auth-ticket-divider { border-top: 2px dashed rgba(18,35,61,.35); margin: 14px 0 12px; }
+.ui-new .nu-auth-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 2px dashed var(--nu-accent);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.ui-new .nu-auth-banner svg { flex-shrink: 0; color: var(--nu-accent); }
+.ui-new .nu-auth-chip {
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 20px;
+  border: 2px solid var(--nu-divider);
+  background: transparent;
+  color: #fff;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ui-new .nu-auth-chip.on {
+  border-color: var(--nu-accent);
+  background: var(--nu-accent);
+  color: var(--nu-card-fg);
+}
+.ui-new .nu-btn-outline-light {
+  background: transparent;
+  color: #fff;
+  border: 2px solid var(--nu-divider);
+}
+.ui-new .nu-btn-outline-white {
+  background: transparent;
+  color: #fff;
+  border: 2px solid #fff;
+}
+
+/* Welcome screen hero + feature list */
+.ui-new .nu-welcome-hero { font-size: 15px; line-height: 1.45; color: var(--nu-quiet); margin-top: 10px; }
+.ui-new .nu-welcome-item {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 11px 0;
+}
+.ui-new .nu-welcome-item + .nu-welcome-item { border-top: 2px dashed rgba(18,35,61,.3); }
+.ui-new .nu-welcome-item-num { font-family: var(--font-display); font-size: 26px; line-height: 1; width: 22px; flex-shrink: 0; }
+.ui-new .nu-welcome-item-title { display: block; font-size: 15px; font-weight: 700; }
+.ui-new .nu-welcome-item-desc { display: block; font-size: 13px; line-height: 1.35; opacity: .85; margin-top: 1px; }

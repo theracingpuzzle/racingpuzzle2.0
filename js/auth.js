@@ -118,6 +118,7 @@ function authHideLogin() {
 }
 
 function authGoHome() {
+  if (document.body.classList.contains('ui-new') && typeof _nuAuthGoHome === 'function') { _nuAuthGoHome(); return; }
   const home   = document.getElementById('auth-home');
   const form   = document.getElementById('auth-form-screen');
   if (home) home.style.display = 'flex';
@@ -127,6 +128,7 @@ function authGoHome() {
 }
 
 function authGoForm(mode) {
+  if (document.body.classList.contains('ui-new') && typeof _nuAuthGoForm === 'function') { _nuAuthGoForm(mode); return; }
   const home = document.getElementById('auth-home');
   const form = document.getElementById('auth-form-screen');
   if (home) home.style.display = 'none';
@@ -259,8 +261,21 @@ function authSetMode(mode) {
   if (tosHint) tosHint.style.display = isSignup ? 'block' : 'none';
 }
 
-// ── Send password-reset email ─────────────────────────────────────────────────
-async function authSendReset() {
+// ── Send password-reset email (DOM-agnostic core, shared by both UIs) ────────
+async function authResetPasswordFor(email) {
+  const { error } = await _rpAuthClient.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + window.location.pathname
+  });
+  if (error) throw new Error(error.message);
+}
+
+// ── Resend the signup confirmation email ──────────────────────────────────────
+async function authResendConfirmation(email) {
+  const { error } = await _rpAuthClient.auth.resend({ type: 'signup', email: email });
+  if (error) throw new Error(error.message);
+}
+
+function authSendReset() {
   const emailEl = document.getElementById('auth-email');
   const errEl   = document.getElementById('auth-error');
   const btn     = document.getElementById('auth-submit-btn');
@@ -273,17 +288,13 @@ async function authSendReset() {
   if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
   if (errEl) errEl.textContent = '';
 
-  try {
-    const { error } = await _rpAuthClient.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin + window.location.pathname
-    });
-    if (error) throw new Error(error.message);
+  authResetPasswordFor(email).then(function() {
     if (errEl) { errEl.style.color = '#34d399'; errEl.textContent = 'Reset email sent! Check your inbox.'; }
     if (btn)   { btn.disabled = false; btn.textContent = 'Resend Email'; }
-  } catch(e) {
+  }).catch(function(e) {
     if (errEl) { errEl.style.color = '#ef4444'; errEl.textContent = e.message; }
     if (btn)   { btn.disabled = false; btn.textContent = 'Send Reset Email'; }
-  }
+  });
 }
 
 // ── Show the set-new-password overlay (after reset-link redirect) ─────────────
@@ -295,14 +306,22 @@ function authShowResetForm() {
   if (authOv)  authOv.style.display  = 'none';
   if (splash)  splash.style.display  = 'none';
   if (resetOv) resetOv.style.display = 'flex';
+  if (document.body.classList.contains('ui-new') && typeof _nuAuthShowReset === 'function') {
+    _nuAuthShowReset();
+  }
   // Clean the recovery hash from the URL bar without reloading
   if (window.history && window.history.replaceState) {
     window.history.replaceState(null, '', window.location.pathname);
   }
 }
 
-// ── Save the new password ─────────────────────────────────────────────────────
-async function authSetNewPassword() {
+// ── Save the new password (DOM-agnostic core, shared by both UIs) ────────────
+async function authUpdatePassword(pw) {
+  const { error } = await _rpAuthClient.auth.updateUser({ password: pw });
+  if (error) throw new Error(error.message);
+}
+
+function authSetNewPassword() {
   const pwEl   = document.getElementById('reset-password');
   const errEl  = document.getElementById('reset-error');
   const btn    = document.querySelector('#auth-reset-overlay button');
@@ -315,15 +334,13 @@ async function authSetNewPassword() {
   if (btn) { btn.disabled = true; btn.textContent = 'Updating…'; }
   if (errEl) errEl.textContent = '';
 
-  try {
-    const { error } = await _rpAuthClient.auth.updateUser({ password: pw });
-    if (error) throw new Error(error.message);
+  authUpdatePassword(pw).then(function() {
     // Success — password updated, session is active, boot the app
     const resetOv = document.getElementById('auth-reset-overlay');
     if (resetOv) resetOv.style.display = 'none';
-    await bootApp();
-  } catch(e) {
+    return bootApp();
+  }).catch(function(e) {
     if (errEl) { errEl.style.color = '#ef4444'; errEl.textContent = e.message; }
     if (btn)   { btn.disabled = false; btn.textContent = 'Update Password'; }
-  }
+  });
 }

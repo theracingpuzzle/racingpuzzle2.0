@@ -6,6 +6,10 @@ let _obStep = 0;
 // ── Entry point ───────────────────────────────────────────────────
 // Called from init.js after bootApp(). Shows only for new users.
 function obMaybeShow() {
+  // ui-new's sign-up wizard (auth-nu.js) handles its own display-name/bank/
+  // sources steps inline and sets D.onboardingComplete itself — don't also
+  // pop this overlay open underneath it mid-flow.
+  if (window._nuSignupWizardActive) return;
   // Already completed or has existing data — skip
   if (D.onboardingComplete) return;
   if ((D.bets && D.bets.length > 0) || (D.watchlist && D.watchlist.length > 0)) {

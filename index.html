@@ -416,6 +416,8 @@
 
         <!-- ══ STATS PANE ══ -->
         <div id="cp-stats" style="display:block;">
+          <div id="st-nu-root"></div>
+          <div id="st-old-root">
           <div style="display:flex;flex-wrap:nowrap;gap:8px;margin-bottom:10px;align-items:center;">
             <div class="rc-view-tog" style="margin-bottom:0;flex-shrink:0;">
               <button id="st-tog-both" onclick="setStatsScope('both')" class="rc-view-btn on">Both</button>
@@ -488,10 +490,13 @@
             <div class="bttl">Profiler Performance</div>
             <div id="st-profiler-perf"></div>
           </div>
+          </div>
         </div>
 
         <!-- ══ BET LOG PANE ══ -->
         <div id="cp-betlog" style="display:none;">
+          <div id="bl-nu-root"></div>
+          <div id="bl-old-root">
           <div class="hist-tog" style="margin-bottom:14px;">
             <button id="hist-tog-real" class="hist-tog-btn on" onclick="setHistMode('real')">Real</button>
             <button id="hist-tog-virt" class="hist-tog-btn off" onclick="setHistMode('virt')">Virtual</button>
@@ -527,6 +532,7 @@
               </div>
               <div id="hist-virt-list"></div>
             </div>
+          </div>
           </div>
         </div>
 
@@ -1363,6 +1369,7 @@
 <script src="js/betting.js?v=1797067306"></script>
 <script src="js/rules.js?v=1783632393"></script>
 <script src="js/dashboard.js?v=1797068088"></script>
+<script src="js/stats-nu.js?v=1"></script>
 <script src="js/virtual.js?v=1783632393"></script>
 <script src="js/watchlist.js?v=1797674876"></script>
 <script src="js/coach.js?v=1783632393"></script>

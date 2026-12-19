@@ -267,6 +267,7 @@ function renderHist(){
         +'<div class="mp '+(p2===null?'':p2>=0?'pos':'neg')+'" style="margin-top:3px;">'+(p2===null?'—':fmt(p2))+'</div>'
       +'</div></div>';
   }).join('')+(total>_histVisible?'<button class="btn bout bsm" onclick="_histVisible+=20;renderHist()" style="width:100%;margin-top:10px;">Show more ('+(total-_histVisible)+' older)</button>':'');
+  if(document.body.classList.contains('ui-new')&&typeof _nuRenderBetLog==='function')_nuRenderBetLog();
 }
 function clrHF(){const hfr=document.getElementById('hfr');const hfs=document.getElementById('hfs');if(hfr)hfr.value='';if(hfs)hfs.value='';_histVisible=20;renderHist();}
 
@@ -360,160 +361,13 @@ function setStatsScope(scope){
 
 const _STATS_ELS=['st-summary','st-coach','st-src-table','st-conf-table','st-type-table','st-monthly','st-trk','st-ck-impact','st-ck-signals','st-ck-table','st-ck-tip','st-jockey','st-trainer','dc-compare','st-profiler-perf'];
 
-function renderStats(){
-  const ck=_statsCacheKey();
-  if(_statsCache&&_statsCache.key===ck){
-    _STATS_ELS.forEach(id=>{const el=document.getElementById(id);if(el&&_statsCache.els[id]!==undefined)el.innerHTML=_statsCache.els[id];});
-    return;
-  }
-  const scope=window._statsScope||'both';
-  const _monthFilter=window._statsMonth||'all';
-  const _matchMonth=function(b){if(_monthFilter==='all')return true;const d=b.date||b.bet_date||'';return d.slice(0,7)===_monthFilter;};
-  const vbBets=getVBank().bets.filter(function(b){return b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr'&&_matchMonth(b);});
-  const realBets=D.bets.filter(function(b){return b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr'&&_matchMonth(b);});
-  // 'set' = bets used for all breakdowns (source, confidence, track etc.)
-  const set=scope==='real'?realBets:scope==='virt'?vbBets:[...realBets,...vbBets.map(function(b){return Object.assign({},b,{_virt:true});})];
-  const ownStudyOnly=window._ownStudyOnly||false;
-  const OWN_SOURCES=['Own Form Study'];
-  // Headline metrics use the scope-matched bets, filtered by own study if active
-  const _allStatBets=scope==='virt'?vbBets:scope==='real'?realBets:[...realBets,...vbBets];
-  const statBets=ownStudyOnly?_allStatBets.filter(b=>OWN_SOURCES.includes(b.source||'')):_allStatBets;
-  _buildMonthBar();
-  const disciplineSet=ownStudyOnly?set.filter(b=>OWN_SOURCES.includes(b.source||'')):set;
-  const wins=statBets.filter(b=>_statWon(b));
-  const places=statBets.filter(b=>_statPlaced(b));
-  const staked=statBets.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
-  const rets=statBets.reduce((a,b)=>a+(parseFloat(b.returns)||0),0);
-  const p=rets-staked,roi=staked>0?(p/staked*100):0;
-  const sr=statBets.length>0?((wins.length+places.length)/statBets.length*100):0;
-  const avg=disciplineSet.length>0?disciplineSet.reduce((a,b)=>a+(parseFloat(b.odds)||0),0)/disciplineSet.length:0;
-
-  // If the selected scope has no bets, show empty state
-  if(!set.length){
-    const statsEmpty='<div style="text-align:center;padding:32px 16px;">'
-      +'<div style="font-size:36px;margin-bottom:12px;">📊</div>'
-      +'<div style="font-family:var(--font);font-size:18px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--txt);margin-bottom:8px;">No settled bets yet</div>'
-      +'<div style="font-size:15px;color:var(--mut);line-height:1.65;margin-bottom:18px;">Log your first bet on the Today card and mark it as a win, place or loss to see your stats here.</div>'
-      +'<button onclick="navTo(\'today\')" style="padding:10px 22px;border-radius:10px;border:none;background:var(--navy);color:#fff;font-family:var(--font);font-size:14px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;">Go to Today →</button>'
-      +'</div>';
-    const sumEl=document.getElementById('st-summary');if(sumEl)sumEl.innerHTML='';
-    ['st-coach','st-src-table','st-conf-table','st-type-table','st-monthly','st-trk','st-ck-impact','st-ck-signals','st-ck-table','st-ck-tip','st-jockey','st-trainer'].forEach(id=>{
-      const el=document.getElementById(id);
-      if(el)el.innerHTML=id==='st-coach'?statsEmpty:'<div style="color:var(--mut);font-style:italic;font-size:15px;padding:8px 0;">Nothing to show yet.</div>';
-    });
-    const dc=document.getElementById('d-compare');
-    const dcblk=document.getElementById('d-compare-blk');
-    if(dc)dc.innerHTML='<div style="color:var(--mut);font-style:italic;font-size:15px;">Log real and virtual bets to see the comparison.</div>';
-    if(dcblk)dcblk.style.display='none';
-    return;
-  }
-
-  // ── Summary block ──
-  const summaryEl=document.getElementById('st-summary');
-  if(summaryEl){
-    const _vb=getVBank();
-    const _isPending=function(b){return(!b.result||b.result==='pending')&&_matchMonth(b);};
-    const pendingCount=scope==='virt'
-      ?_vb.bets.filter(_isPending).length
-      :scope==='real'
-        ?D.bets.filter(_isPending).length
-        :[...D.bets,..._vb.bets].filter(_isPending).length;
-    const pendingStake=(scope==='virt'
-      ?_vb.bets.filter(_isPending)
-      :scope==='real'
-        ?D.bets.filter(_isPending)
-        :[...D.bets,..._vb.bets].filter(_isPending)
-    ).reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
-    // Bank: for 'both' show combined start/current across real+virtual
-    const bankStart=scope==='virt'?(_vb.start||0):scope==='real'?(D.bank.start||0):((D.bank.start||0)+(_vb.start||0));
-    const bankCurrent=scope==='virt'?(_vb.current||0):scope==='real'?(D.bank.current||0):((D.bank.current||0)+(_vb.current||0));
-    const bankChange=bankCurrent-bankStart;
-    const pCol=p>=0?'#34d399':'#f87171';
-    const roiCol=roi>=0?'#34d399':'#f87171';
-    const bankCol=bankChange>=0?'#34d399':'#f87171';
-
-    const metric=function(label,value,sub,col){
-      return'<div style="flex:1;min-width:0;padding:14px 8px;text-align:center;border-right:1px solid var(--bdr);last-child:border-right:none;">'
-        +'<div style="font-family:var(--font);font-size:26px;font-weight:700;letter-spacing:-.5px;color:'+(col||'var(--txt)')+';">'+value+'</div>'
-        +'<div style="font-size:11px;font-family:var(--font);font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin-top:2px;">'+label+'</div>'
-        +(sub?'<div style="font-size:11px;color:var(--mut);margin-top:1px;">'+sub+'</div>':'')
-      +'</div>';
-    };
-
-    // ── Best performer helper — respects own study filter ──
-    function bestOf(key){
-      const map={};
-      disciplineSet.forEach(function(b){
-        const k=(b[key]||'').trim();if(!k||k==='Unknown')return;
-        if(!map[k])map[k]={p:0,n:0,staked:0,w:0};
-        map[k].p+=(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0);
-        map[k].n++;
-        map[k].staked+=(parseFloat(b.stake)||0);
-        if(_statInFrame(b))map[k].w++;
-      });
-      const rows=Object.entries(map)
-        .filter(function(_ref){return _ref[1].n>=2;})
-        .map(function(_ref){var k=_ref[0],v=_ref[1];return{k,roi:v.staked>0?v.p/v.staked*100:0,p:v.p,n:v.n,sr:v.w/v.n*100};})
-        .sort(function(a,b){return b.roi-a.roi;});
-      return rows[0]||null;
-    }
-
-    const bestJockey=bestOf('jockey');
-    const bestTrainer=bestOf('trainer');
-    const bestSource=bestOf('source');
-    const bestTrack=(function(){
-      const map={};
-      disciplineSet.forEach(function(b){const k=(b.track||'').trim();if(!k)return;if(!map[k])map[k]={p:0,n:0};map[k].p+=(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0);map[k].n++;});
-      const rows=Object.entries(map).filter(function(_ref){return _ref[1].n>=2;}).map(function(_ref){var k=_ref[0],v=_ref[1];return{k,p:v.p,n:v.n};}).sort(function(a,b){return b.p-a.p;});
-      return rows[0]||null;
-    })();
-
-    const perfCard=function(label,item,valueKey){
-      if(!item)return'<div style="flex:1 1 45%;min-width:0;padding:11px 10px;border-right:1px solid var(--bdr);border-bottom:1px solid var(--bdr);opacity:.35;text-align:center;box-sizing:border-box;"><div style="font-size:12px;font-weight:700;color:var(--mut);font-family:var(--font);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px;">'+label+'</div><div style="font-size:13px;color:var(--mut);">No data</div></div>';
-      const val=valueKey==='p'?fmt(item.p):(item.roi>=0?'+':'')+Math.round(item.roi)+'%';
-      const col=((valueKey==='p'?item.p:item.roi)>=0)?'#10b981':'#f87171';
-      return'<div style="flex:1 1 45%;min-width:0;padding:11px 10px;border-right:1px solid var(--bdr);border-bottom:1px solid var(--bdr);overflow:hidden;box-sizing:border-box;">'
-        +'<div style="font-size:11px;font-weight:700;color:var(--mut);font-family:var(--font);letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px;">'+label+'</div>'
-        +'<div style="font-size:14px;font-weight:700;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px;" title="'+item.k+'">'+item.k+'</div>'
-        +'<div style="font-size:13px;font-weight:800;color:'+col+';">'+val+'</div>'
-        +'<div style="font-size:11px;color:var(--mut);">'+item.n+' bets · '+item.sr.toFixed(0)+'% SR</div>'
-      +'</div>';
-    };
-
-    summaryEl.innerHTML='<div style="border:1px solid var(--bdr);border-radius:12px;overflow:hidden;margin-bottom:14px;">'
-      // Row 1 — headline numbers
-      +'<div style="display:flex;border-bottom:1px solid var(--bdr);">'
-        +metric('P&L',fmt(p),'from £'+Math.round(staked)+' staked',pCol)
-        +metric('ROI',(roi>=0?'+':'')+Math.round(roi)+'%',statBets.length+' settled bets',roiCol)
-        +metric('Strike Rate',Math.round(sr)+'%',wins.length+' wins',sr>=25?'#10b981':sr>=15?'#f59e0b':'var(--txt)')
-      +'</div>'
-      // Row 2 — bank / odds / pending
-      +'<div style="display:flex;border-bottom:1px solid var(--bdr);">'
-        +metric('Bank',fmt(bankChange),'vs '+fmt(bankStart)+' start',bankCol)
-        +metric('Avg Odds',avg>0?_rcFrac(avg):'—','fractional',null)
-        +metric('Pending',pendingCount,pendingStake>0?fmt(pendingStake)+' staked':'awaiting results',pendingCount>0?'#f59e0b':null)
-      +'</div>'
-      // Row 3 — best performers header
-      +'<div style="padding:8px 12px 6px;border-bottom:1px solid var(--bdr);">'
-        +'<div style="font-size:11px;font-weight:700;color:var(--mut);font-family:var(--font);letter-spacing:.08em;text-transform:uppercase;">Best Performers (min. 2 bets, by ROI)</div>'
-      +'</div>'
-      // Row 4 — best jockey / trainer / source / track (wraps to 2×2 on mobile)
-      +'<div style="display:flex;flex-wrap:wrap;">'
-        +perfCard('Jockey',bestJockey,'roi')
-        +perfCard('Trainer',bestTrainer,'roi')
-        +(!ownStudyOnly?perfCard('Source',bestSource,'roi'):'')
-        +(bestTrack?'<div style="flex:1 1 45%;min-width:0;padding:11px 10px;overflow:hidden;border-bottom:1px solid var(--bdr);box-sizing:border-box;">'
-          +'<div style="font-size:11px;font-weight:700;color:var(--mut);font-family:var(--font);letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px;">Racecourse</div>'
-          +'<div style="font-size:14px;font-weight:700;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px;" title="'+bestTrack.k+'">'+bestTrack.k+'</div>'
-          +'<div style="font-size:13px;font-weight:800;color:'+(bestTrack.p>=0?'#10b981':'#f87171')+';">'+fmt(bestTrack.p)+'</div>'
-          +'<div style="font-size:11px;color:var(--mut);">'+bestTrack.n+' bets</div>'
-        +'</div>':'<div style="flex:1 1 45%;min-width:0;padding:11px 10px;opacity:.35;text-align:center;border-bottom:1px solid var(--bdr);box-sizing:border-box;"><div style="font-size:11px;font-weight:700;color:var(--mut);font-family:var(--font);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px;">Racecourse</div><div style="font-size:13px;color:var(--mut);">No data</div></div>')
-      +'</div>'
-    +'</div>';
-  }
-
-  // ── Coach's Take — reads the same numbers as the tables below, but tells
-  // the story: what's working, what's not, and what's worth watching. ──
+// Coach's Take — reads the same numbers as the tables elsewhere on Stats,
+// but tells the story: what's working, what's not, and what's worth
+// watching. Shared by the classic #st-coach render inside renderStats()
+// and the ui-new Overview section (_nuStCoachHTML in stats-nu.js), so both
+// surfaces always say the same thing. srcArr is passed in rather than
+// recomputed here because callers also need it for the By Source table.
+function _computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBets,avg,srcArr){
   const alerts=[],working=[],notworking=[],explore=[];
   // Virtual vs Real comparison — only in 'both' mode and NOT own study
   if(scope==='both'&&!ownStudyOnly){
@@ -536,11 +390,9 @@ function renderStats(){
     }
   }
   // Best/worst source — only when NOT in own study mode (all bets are own study then)
-  const srcMap={};disciplineSet.forEach(b=>{const k=b.source||'Unknown';if(!srcMap[k])srcMap[k]={p:0,n:0,staked:0,wins:0};srcMap[k].p+=(pnl(b)||0);srcMap[k].n++;srcMap[k].staked+=(parseFloat(b.stake)||0);if(_statInFrame(b))srcMap[k].wins++;});
-  const srcArr=Object.entries(srcMap).map(([k,v])=>({k,roi:v.staked>0?v.p/v.staked*100:0,p:v.p,n:v.n,sr:v.n>0?(v.wins/v.n*100):0}));
   if(!ownStudyOnly&&srcArr.length>1){
-    srcArr.sort((a,b)=>b.roi-a.roi);
-    const best=srcArr[0],worst=srcArr[srcArr.length-1];
+    const sorted=srcArr.slice().sort((a,b)=>b.roi-a.roi);
+    const best=sorted[0],worst=sorted[sorted.length-1];
     if(best.roi>0&&best.n>=2)working.push('<strong>'+best.k+'</strong> is carrying you — '+Math.round(best.roi)+'% ROI from '+best.n+' bets. Whatever process sits behind that source, it\'s working.');
     if(worst.roi<-10&&worst.n>=2)notworking.push('<strong>'+worst.k+'</strong> is dragging you down — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets. Worth asking whether it\'s adding anything you couldn\'t work out yourself.');
   }
@@ -649,6 +501,173 @@ function renderStats(){
   if(consLosses>=3)alerts.push('Heads up — you\'re <strong style="color:var(--red);">'+consLosses+' losses in a row</strong> right now. This is exactly when chasing feels most tempting. Worth sitting the next one out, or dropping stakes until it breaks.');
   const today=disciplineSet.filter(b=>b.date===td()).length;
   if(today>=4)alerts.push(today+' bets settled already today. Volume tends to be the enemy, not the edge — make sure each one still earns its place before adding more.');
+  return{alerts,working,notworking,explore};
+}
+
+function renderStats(){
+  const ck=_statsCacheKey();
+  if(_statsCache&&_statsCache.key===ck){
+    _STATS_ELS.forEach(id=>{const el=document.getElementById(id);if(el&&_statsCache.els[id]!==undefined)el.innerHTML=_statsCache.els[id];});
+    if(document.body.classList.contains('ui-new')&&typeof _nuRenderStats==='function')_nuRenderStats();
+    return;
+  }
+  const scope=window._statsScope||'both';
+  const _monthFilter=window._statsMonth||'all';
+  const _matchMonth=function(b){if(_monthFilter==='all')return true;const d=b.date||b.bet_date||'';return d.slice(0,7)===_monthFilter;};
+  const vbBets=getVBank().bets.filter(function(b){return b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr'&&_matchMonth(b);});
+  const realBets=D.bets.filter(function(b){return b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr'&&_matchMonth(b);});
+  // 'set' = bets used for all breakdowns (source, confidence, track etc.)
+  const set=scope==='real'?realBets:scope==='virt'?vbBets:[...realBets,...vbBets.map(function(b){return Object.assign({},b,{_virt:true});})];
+  const ownStudyOnly=window._ownStudyOnly||false;
+  const OWN_SOURCES=['Own Form Study'];
+  // Headline metrics use the scope-matched bets, filtered by own study if active
+  const _allStatBets=scope==='virt'?vbBets:scope==='real'?realBets:[...realBets,...vbBets];
+  const statBets=ownStudyOnly?_allStatBets.filter(b=>OWN_SOURCES.includes(b.source||'')):_allStatBets;
+  _buildMonthBar();
+  const disciplineSet=ownStudyOnly?set.filter(b=>OWN_SOURCES.includes(b.source||'')):set;
+  const wins=statBets.filter(b=>_statWon(b));
+  const places=statBets.filter(b=>_statPlaced(b));
+  const staked=statBets.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
+  const rets=statBets.reduce((a,b)=>a+(parseFloat(b.returns)||0),0);
+  const p=rets-staked,roi=staked>0?(p/staked*100):0;
+  const sr=statBets.length>0?((wins.length+places.length)/statBets.length*100):0;
+  const avg=disciplineSet.length>0?disciplineSet.reduce((a,b)=>a+(parseFloat(b.odds)||0),0)/disciplineSet.length:0;
+
+  // If the selected scope has no bets, show empty state
+  if(!set.length){
+    const statsEmpty='<div style="text-align:center;padding:32px 16px;">'
+      +'<div style="font-size:36px;margin-bottom:12px;">📊</div>'
+      +'<div style="font-family:var(--font);font-size:18px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--txt);margin-bottom:8px;">No settled bets yet</div>'
+      +'<div style="font-size:15px;color:var(--mut);line-height:1.65;margin-bottom:18px;">Log your first bet on the Today card and mark it as a win, place or loss to see your stats here.</div>'
+      +'<button onclick="navTo(\'today\')" style="padding:10px 22px;border-radius:10px;border:none;background:var(--navy);color:#fff;font-family:var(--font);font-size:14px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;">Go to Today →</button>'
+      +'</div>';
+    const sumEl=document.getElementById('st-summary');if(sumEl)sumEl.innerHTML='';
+    ['st-coach','st-src-table','st-conf-table','st-type-table','st-monthly','st-trk','st-ck-impact','st-ck-signals','st-ck-table','st-ck-tip','st-jockey','st-trainer'].forEach(id=>{
+      const el=document.getElementById(id);
+      if(el)el.innerHTML=id==='st-coach'?statsEmpty:'<div style="color:var(--mut);font-style:italic;font-size:15px;padding:8px 0;">Nothing to show yet.</div>';
+    });
+    const dc=document.getElementById('d-compare');
+    const dcblk=document.getElementById('d-compare-blk');
+    if(dc)dc.innerHTML='<div style="color:var(--mut);font-style:italic;font-size:15px;">Log real and virtual bets to see the comparison.</div>';
+    if(dcblk)dcblk.style.display='none';
+    if(document.body.classList.contains('ui-new')&&typeof _nuRenderStats==='function')_nuRenderStats();
+    return;
+  }
+
+  // ── Summary block ──
+  const summaryEl=document.getElementById('st-summary');
+  if(summaryEl){
+    const _vb=getVBank();
+    const _isPending=function(b){return(!b.result||b.result==='pending')&&_matchMonth(b);};
+    const pendingCount=scope==='virt'
+      ?_vb.bets.filter(_isPending).length
+      :scope==='real'
+        ?D.bets.filter(_isPending).length
+        :[...D.bets,..._vb.bets].filter(_isPending).length;
+    const pendingStake=(scope==='virt'
+      ?_vb.bets.filter(_isPending)
+      :scope==='real'
+        ?D.bets.filter(_isPending)
+        :[...D.bets,..._vb.bets].filter(_isPending)
+    ).reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
+    // Bank: for 'both' show combined start/current across real+virtual
+    const bankStart=scope==='virt'?(_vb.start||0):scope==='real'?(D.bank.start||0):((D.bank.start||0)+(_vb.start||0));
+    const bankCurrent=scope==='virt'?(_vb.current||0):scope==='real'?(D.bank.current||0):((D.bank.current||0)+(_vb.current||0));
+    const bankChange=bankCurrent-bankStart;
+    const pCol=p>=0?'#34d399':'#f87171';
+    const roiCol=roi>=0?'#34d399':'#f87171';
+    const bankCol=bankChange>=0?'#34d399':'#f87171';
+
+    const metric=function(label,value,sub,col){
+      return'<div style="flex:1;min-width:0;padding:14px 8px;text-align:center;border-right:1px solid var(--bdr);last-child:border-right:none;">'
+        +'<div style="font-family:var(--font);font-size:26px;font-weight:700;letter-spacing:-.5px;color:'+(col||'var(--txt)')+';">'+value+'</div>'
+        +'<div style="font-size:11px;font-family:var(--font);font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);margin-top:2px;">'+label+'</div>'
+        +(sub?'<div style="font-size:11px;color:var(--mut);margin-top:1px;">'+sub+'</div>':'')
+      +'</div>';
+    };
+
+    // ── Best performer helper — respects own study filter ──
+    function bestOf(key){
+      const map={};
+      disciplineSet.forEach(function(b){
+        const k=(b[key]||'').trim();if(!k||k==='Unknown')return;
+        if(!map[k])map[k]={p:0,n:0,staked:0,w:0};
+        map[k].p+=(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0);
+        map[k].n++;
+        map[k].staked+=(parseFloat(b.stake)||0);
+        if(_statInFrame(b))map[k].w++;
+      });
+      const rows=Object.entries(map)
+        .filter(function(_ref){return _ref[1].n>=2;})
+        .map(function(_ref){var k=_ref[0],v=_ref[1];return{k,roi:v.staked>0?v.p/v.staked*100:0,p:v.p,n:v.n,sr:v.w/v.n*100};})
+        .sort(function(a,b){return b.roi-a.roi;});
+      return rows[0]||null;
+    }
+
+    const bestJockey=bestOf('jockey');
+    const bestTrainer=bestOf('trainer');
+    const bestSource=bestOf('source');
+    const bestTrack=(function(){
+      const map={};
+      disciplineSet.forEach(function(b){const k=(b.track||'').trim();if(!k)return;if(!map[k])map[k]={p:0,n:0};map[k].p+=(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0);map[k].n++;});
+      const rows=Object.entries(map).filter(function(_ref){return _ref[1].n>=2;}).map(function(_ref){var k=_ref[0],v=_ref[1];return{k,p:v.p,n:v.n};}).sort(function(a,b){return b.p-a.p;});
+      return rows[0]||null;
+    })();
+
+    const perfCard=function(label,item,valueKey){
+      if(!item)return'<div style="flex:1 1 45%;min-width:0;padding:11px 10px;border-right:1px solid var(--bdr);border-bottom:1px solid var(--bdr);opacity:.35;text-align:center;box-sizing:border-box;"><div style="font-size:12px;font-weight:700;color:var(--mut);font-family:var(--font);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px;">'+label+'</div><div style="font-size:13px;color:var(--mut);">No data</div></div>';
+      const val=valueKey==='p'?fmt(item.p):(item.roi>=0?'+':'')+Math.round(item.roi)+'%';
+      const col=((valueKey==='p'?item.p:item.roi)>=0)?'#10b981':'#f87171';
+      return'<div style="flex:1 1 45%;min-width:0;padding:11px 10px;border-right:1px solid var(--bdr);border-bottom:1px solid var(--bdr);overflow:hidden;box-sizing:border-box;">'
+        +'<div style="font-size:11px;font-weight:700;color:var(--mut);font-family:var(--font);letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px;">'+label+'</div>'
+        +'<div style="font-size:14px;font-weight:700;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px;" title="'+item.k+'">'+item.k+'</div>'
+        +'<div style="font-size:13px;font-weight:800;color:'+col+';">'+val+'</div>'
+        +'<div style="font-size:11px;color:var(--mut);">'+item.n+' bets · '+item.sr.toFixed(0)+'% SR</div>'
+      +'</div>';
+    };
+
+    summaryEl.innerHTML='<div style="border:1px solid var(--bdr);border-radius:12px;overflow:hidden;margin-bottom:14px;">'
+      // Row 1 — headline numbers
+      +'<div style="display:flex;border-bottom:1px solid var(--bdr);">'
+        +metric('P&L',fmt(p),'from £'+Math.round(staked)+' staked',pCol)
+        +metric('ROI',(roi>=0?'+':'')+Math.round(roi)+'%',statBets.length+' settled bets',roiCol)
+        +metric('Strike Rate',Math.round(sr)+'%',wins.length+' wins',sr>=25?'#10b981':sr>=15?'#f59e0b':'var(--txt)')
+      +'</div>'
+      // Row 2 — bank / odds / pending
+      +'<div style="display:flex;border-bottom:1px solid var(--bdr);">'
+        +metric('Bank',fmt(bankChange),'vs '+fmt(bankStart)+' start',bankCol)
+        +metric('Avg Odds',avg>0?_rcFrac(avg):'—','fractional',null)
+        +metric('Pending',pendingCount,pendingStake>0?fmt(pendingStake)+' staked':'awaiting results',pendingCount>0?'#f59e0b':null)
+      +'</div>'
+      // Row 3 — best performers header
+      +'<div style="padding:8px 12px 6px;border-bottom:1px solid var(--bdr);">'
+        +'<div style="font-size:11px;font-weight:700;color:var(--mut);font-family:var(--font);letter-spacing:.08em;text-transform:uppercase;">Best Performers (min. 2 bets, by ROI)</div>'
+      +'</div>'
+      // Row 4 — best jockey / trainer / source / track (wraps to 2×2 on mobile)
+      +'<div style="display:flex;flex-wrap:wrap;">'
+        +perfCard('Jockey',bestJockey,'roi')
+        +perfCard('Trainer',bestTrainer,'roi')
+        +(!ownStudyOnly?perfCard('Source',bestSource,'roi'):'')
+        +(bestTrack?'<div style="flex:1 1 45%;min-width:0;padding:11px 10px;overflow:hidden;border-bottom:1px solid var(--bdr);box-sizing:border-box;">'
+          +'<div style="font-size:11px;font-weight:700;color:var(--mut);font-family:var(--font);letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px;">Racecourse</div>'
+          +'<div style="font-size:14px;font-weight:700;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px;" title="'+bestTrack.k+'">'+bestTrack.k+'</div>'
+          +'<div style="font-size:13px;font-weight:800;color:'+(bestTrack.p>=0?'#10b981':'#f87171')+';">'+fmt(bestTrack.p)+'</div>'
+          +'<div style="font-size:11px;color:var(--mut);">'+bestTrack.n+' bets</div>'
+        +'</div>':'<div style="flex:1 1 45%;min-width:0;padding:11px 10px;opacity:.35;text-align:center;border-bottom:1px solid var(--bdr);box-sizing:border-box;"><div style="font-size:11px;font-weight:700;color:var(--mut);font-family:var(--font);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px;">Racecourse</div><div style="font-size:13px;color:var(--mut);">No data</div></div>')
+      +'</div>'
+    +'</div>';
+  }
+
+  // ── Coach's Take — reads the same numbers as the tables below, but tells
+  // the story: what's working, what's not, and what's worth watching.
+  // Computed by _computeCoachInsights() below so the ui-new Overview
+  // section (_nuStCoachHTML) can reuse the exact same analysis. srcArr is
+  // computed here (not inside it) because the By Source leaderboard further
+  // down needs the same data. ──
+  const srcMap={};disciplineSet.forEach(b=>{const k=b.source||'Unknown';if(!srcMap[k])srcMap[k]={p:0,n:0,staked:0,wins:0};srcMap[k].p+=(pnl(b)||0);srcMap[k].n++;srcMap[k].staked+=(parseFloat(b.stake)||0);if(_statInFrame(b))srcMap[k].wins++;});
+  const srcArr=Object.entries(srcMap).map(([k,v])=>({k,roi:v.staked>0?v.p/v.staked*100:0,p:v.p,n:v.n,sr:v.n>0?(v.wins/v.n*100):0}));
+  const _coach=_computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBets,avg,srcArr);
+  const alerts=_coach.alerts,working=_coach.working,notworking=_coach.notworking,explore=_coach.explore;
 
   const coachEl=document.getElementById('st-coach');
   if(coachEl){
@@ -676,7 +695,6 @@ function renderStats(){
         +section('Angles to explore',_ex,explore,'Nothing unusual to flag yet.');
     }
   }
-
   // ── Source leaderboard ──
   const srcEl=document.getElementById('st-src-table');
   if(srcEl){
@@ -981,6 +999,8 @@ function renderStats(){
   const cacheEls={};
   _STATS_ELS.forEach(id=>{const el=document.getElementById(id);if(el)cacheEls[id]=el.innerHTML;});
   _statsCache={key:_statsCacheKey(),els:cacheEls};
+
+  if(document.body.classList.contains('ui-new')&&typeof _nuRenderStats==='function')_nuRenderStats();
 }
 
 // ─── PROFILER PERFORMANCE ───────────────────────────────────────────────────

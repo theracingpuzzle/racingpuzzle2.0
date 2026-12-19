@@ -67,10 +67,10 @@ function updNav(activeId){
     const on=id===activeId||(isNew&&id==='races'&&activeId==='results');
     el.classList.toggle('on',on);
   });
-  // Races/Results/Leagues/Tracker go full-screen under ui-new, same as the
-  // designs (no shared header) — the shell height calc needs to know, since
-  // it normally reserves space for the header on desktop.
-  document.body.classList.toggle('nu-fullscreen', isNew&&(activeId==='races'||activeId==='results'||activeId==='leagues'||activeId==='tracker'));
+  // Races/Results/Leagues/Tracker/Stats go full-screen under ui-new, same as
+  // the designs (no shared header) — the shell height calc needs to know,
+  // since it normally reserves space for the header on desktop.
+  document.body.classList.toggle('nu-fullscreen', isNew&&(activeId==='races'||activeId==='results'||activeId==='leagues'||activeId==='tracker'||activeId==='stats'));
   setH();
 }
 

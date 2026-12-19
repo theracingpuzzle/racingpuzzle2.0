@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v694-signin-signup';
+const CACHE_VERSION = 'rp-v695-sw-force-reload';
 
 const APP_SHELL = [
   './',
@@ -57,10 +57,15 @@ const NETWORK_ONLY_HOSTS = [
 ];
 
 // ── Install: cache the app shell ──────────────────────────────────────────────
+// cache:'reload' forces each of these through to the network instead of the
+// browser's own HTTP cache — without it, a fresh CACHE_VERSION can still end
+// up storing yesterday's bytes if the browser's HTTP cache still considers
+// them fresh, which is why a deploy can look live on the server (curl) but
+// not reach a browser that already has the app open.
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_VERSION)
-      .then(cache => cache.addAll(APP_SHELL))
+      .then(cache => cache.addAll(APP_SHELL.map(url => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())  // activate immediately, don't wait for old tabs to close
   );
 });

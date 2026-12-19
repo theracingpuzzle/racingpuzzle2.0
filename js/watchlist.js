@@ -66,7 +66,10 @@ function setWLView(v){
   if(v==='cal')renderWLCal();else renderWLList();
 }
 
-function renderWatchlist(){setWLView(wlView);}
+function renderWatchlist(){
+  if(document.body.classList.contains('ui-new')){_nuRenderWatchlist();return;}
+  setWLView(wlView);
+}
 
 function wlCalPrev(){wlCalDate=new Date(wlCalDate.getFullYear(),wlCalDate.getMonth()-1,1);renderWLCal();}
 function wlCalNext(){wlCalDate=new Date(wlCalDate.getFullYear(),wlCalDate.getMonth()+1,1);renderWLCal();}
@@ -3143,6 +3146,7 @@ function _wlpApplySilkTheme(silkUrl, modal){
 }
 
 function openWLProfile(id){
+  if(document.body.classList.contains('ui-new')){_nuWlOpenProfile(id);return;}
   const wl=getWL();
   const e=wl.find(function(x){return x.id===id;});
   if(!e)return;
@@ -3911,6 +3915,504 @@ function _wlpBuildHTML(e){
   +'</div>';
 
   h+='</div>'; // page
+  return h;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── UI-NEW: TRACKER + HORSE PROFILE ───
+// New Album/List/Calendar views and a flip-card horse profile, built behind
+// `ui-new` per redesign's Tracker section. Reuses all existing data/filter/
+// grouping logic (getWL, _applyWLFilter, _wlGroupKey, BR_STAGES, etc.) — only
+// the markup and entry points in this section are new. The Review and Add
+// Horse overlays (openWLPostRaceReview/openWLForm) are intentionally left in
+// their current styling — restyling those is a separate stage.
+// ═══════════════════════════════════════════════════════════════════════
+
+let _nuWlView='album';      // 'album' | 'list' | 'cal'
+let _nuWlScreen='list';     // 'list' | 'profile'
+let _nuWlProfileId=null;
+let _nuWlProfileBack=false; // flip-card side
+let _nuWlCalSelected=null;  // selected calendar date (yyyy-mm-dd)
+let _nuWlSearchTerm='';
+
+function _nuRenderWatchlist(){
+  const root=document.getElementById('wl-nu-root');
+  if(!root)return;
+  if(_nuWlScreen==='profile'&&_nuWlProfileId){
+    const e=getWL().find(function(x){return x.id===_nuWlProfileId;});
+    if(e){root.innerHTML=_nuWlProfileHTML(e);if(e.silkUrl)_nuWlApplySilkTheme(e.silkUrl,root);return;}
+    _nuWlScreen='list';
+  }
+  root.innerHTML=_nuWlListScreenHTML();
+}
+
+// ── Entry points ────────────────────────────────────────────────────────
+function _nuWlOpenProfile(id){
+  _nuWlProfileId=id;
+  _nuWlProfileBack=false;
+  _nuWlScreen='profile';
+  _nuRenderWatchlist();
+}
+function _nuWlCloseProfile(){
+  const src=window._wlProfileSource;
+  _nuWlScreen='list';
+  _nuWlProfileId=null;
+  if(src&&src!=='tracker'){navTo(src==='results'?'results':src==='racecard'?'races':src);return;}
+  _nuRenderWatchlist();
+}
+function _nuWlFlip(){_nuWlProfileBack=!_nuWlProfileBack;_nuRenderWatchlist();}
+function _nuWlSetReadiness(id,stage){wlSetReadiness(id,stage);_nuRenderWatchlist();}
+function _nuWlSetView(v){_nuWlView=v;_nuRenderWatchlist();}
+function _nuWlSetFilter(id){_wlFilter=id;_nuRenderWatchlist();}
+function _nuWlSearch(v){_nuWlSearchTerm=v;_nuRenderWatchlist();}
+function _nuWlCycleGroup(){
+  const order=['reason','race-type','surface','age'];
+  _wlGroupBy=order[(order.indexOf(_wlGroupBy)+1)%order.length];
+  Object.keys(_wlGroupOpen).forEach(function(k){delete _wlGroupOpen[k];});
+  _nuRenderWatchlist();
+}
+function _nuWlToggleGroup(key){_wlGroupOpen[key]=!_wlGroupOpen[key];_nuRenderWatchlist();}
+
+// ── Shared entry list: search + existing filter/cold-exclude logic ──────
+function _nuWlEntries(){
+  const wl=getWL();
+  let entries=[...wl].sort(function(a,b){return(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0);});
+  if(_nuWlSearchTerm){
+    const q=_nuWlSearchTerm.toLowerCase();
+    entries=entries.filter(function(e){return(e.horse||'').toLowerCase().includes(q)||(e.trainer||'').toLowerCase().includes(q)||(e.reasonNote||'').toLowerCase().includes(q);});
+  }
+  return _applyWLFilter(entries); // excludes 'cold' + applies _wlFilter
+}
+
+function _nuWlRunningTodayMap(){
+  const races=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
+  const names=new Set();
+  races.forEach(function(race){
+    (race.runners||[]).forEach(function(r){
+      if(r.non_runner||r.isNonRunner)return;
+      if(String(r.status||'').toLowerCase()==='nr')return;
+      if(!r.horse)return;
+      names.add((r.horse||'').toLowerCase().trim());
+    });
+  });
+  return names;
+}
+
+// "When" text for an album/list card — only ever derived from real stored
+// data (today's live racecard match, a dated target, or the last review),
+// never invented.
+function _nuWlWhenText(e,runningNames){
+  const today=td();
+  if(runningNames.has((e.horse||'').toLowerCase().trim()))return'Runs today';
+  const nextTarget=(e.targets||[]).filter(function(t){return t.date&&t.date>=today;}).sort(function(a,b){return a.date.localeCompare(b.date);})[0];
+  if(nextTarget){
+    const tmrw=new Date(today+'T00:00:00');tmrw.setDate(tmrw.getDate()+1);
+    const tmrwS=tmrw.toISOString().slice(0,10);
+    return nextTarget.date===tmrwS?'Tomorrow':_wlpFmt(nextTarget.date);
+  }
+  const overdueTarget=(e.targets||[]).some(function(t){return t.date&&t.date<today&&!_targetReviewed(e.id,t.date,t.race);});
+  if(overdueTarget)return'Review due';
+  const reviews=(D.reviews||[]).filter(function(r){return r.profileId===e.id;}).sort(function(a,b){return(b.date||'').localeCompare(a.date||'');});
+  if(reviews.length)return'Last ran '+_wlpFmt(reviews[0].date);
+  return'';
+}
+
+function _nuWlDueReviews(){
+  const wl=getWL();
+  const today=td();
+  const items=[];
+  (D.pendingReviews||[]).forEach(function(p){
+    const e=wl.find(function(x){return x.id===p.profileId;});
+    if(!e)return;
+    if((D.reviews||[]).some(function(r){return r.profileId===p.profileId&&r.date===p.date;}))return;
+    if(!items.some(function(i){return i.id===e.id;}))items.push({id:e.id,horse:e.horse});
+  });
+  wl.forEach(function(e){
+    (e.targets||[]).forEach(function(t){
+      if(t.date&&t.date<today&&!_targetReviewed(e.id,t.date,t.race)){
+        if(!items.some(function(i){return i.id===e.id;}))items.push({id:e.id,horse:e.horse});
+      }
+    });
+  });
+  return items;
+}
+
+// ── Header: title, add button, stats line, review ticket, search, view seg ──
+function _nuWlHeaderHTML(){
+  const wl=getWL();
+  const total=wl.length;
+  const readyCount=wl.filter(function(e){return e.betReadiness==='ready';}).length;
+  const targetCount=wl.filter(function(e){return(e.targets||[]).length;}).length;
+  const profilesWithMR=wl.filter(function(e){return parseFloat(e.myRating)>0;}).length;
+  const profileHorseNames=new Set(wl.map(function(e){return(e.horse||'').toLowerCase().trim();}));
+  const quickOnly=Object.keys(D.ratings||{}).filter(function(k){return!profileHorseNames.has(k);}).length;
+  const ratedCount=profilesWithMR+quickOnly;
+  const due=_nuWlDueReviews();
+
+  let h='<div class="nu-wl-top">'
+    +'<h1 class="nu-list-title" style="font-size:50px;">Tracker</h1>'
+    +'<button class="nu-wl-add-btn" onclick="openWLForm(null)">Add a horse</button>'
+  +'</div>';
+
+  h+='<div class="nu-wl-stats">'+total+' horse'+(total===1?'':'s')+', '+readyCount+' ready, '+targetCount+' with a target, '
+    +'<span class="nu-wl-rated-link" onclick="wlShowRatedList()">'+ratedCount+' rated</span>'
+  +'</div>';
+
+  if(due.length){
+    const names=due.slice(0,2).map(function(d){return esc(d.horse||'');}).join(' and ')+(due.length>2?' and '+(due.length-2)+' more':'');
+    h+='<button class="nu-wl-review-ticket" onclick="_nuWlOpenProfile(\''+due[0].id+'\')">'
+      +'<span><span class="nu-wl-review-ticket-n">'+due.length+' '+(due.length===1?'horse':'horses')+' to review</span>'
+      +'<span class="nu-wl-review-ticket-sub">'+names+'</span></span>'
+      +'<span class="nu-wl-review-ticket-action">Review</span>'
+    +'</button>';
+  }
+
+  h+='<div><label for="nu-wl-search" style="font-size:14px;color:var(--nu-quiet);">Find a horse</label>'
+    +'<input id="nu-wl-search" type="search" value="'+esc(_nuWlSearchTerm)+'" oninput="_nuWlSearch(this.value)" class="nu-wl-search"></div>';
+
+  h+='<div class="nu-seg">'
+    +['album','list','cal'].map(function(v){
+      const label=v==='album'?'Album':v==='list'?'List':'Calendar';
+      return'<button class="nu-seg-btn'+(_nuWlView===v?' on':'')+'" aria-pressed="'+(_nuWlView===v)+'" onclick="_nuWlSetView(\''+v+'\')">'+label+'</button>';
+    }).join('')
+  +'</div>';
+
+  return h;
+}
+
+const _NU_WL_FILTER_OPTS=[
+  {id:null,              label:'All'},
+  {id:'running-today',   label:'Running Today'},
+  {id:'edge',            label:'Edge'},
+  {id:'ready',           label:'Ready to Back'},
+  {id:'needs-attention', label:'To Review'},
+];
+const _NU_WL_GB_LABELS={reason:'Type', 'race-type':'Race Type', surface:'Surface', age:'Age'};
+
+function _nuWlFilterGroupBarHTML(){
+  let h='<div class="nu-fpill-row">';
+  h+=_NU_WL_FILTER_OPTS.map(function(f){
+    const on=_wlFilter===f.id;
+    return'<button class="nu-fpill'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_nuWlSetFilter('+(f.id?"'"+f.id+"'":'null')+')">'+f.label+'</button>';
+  }).join('')+'</div>';
+
+  const order=['reason','race-type','surface','age'];
+  const next=order[(order.indexOf(_wlGroupBy)+1)%order.length];
+  h+='<div class="nu-wl-grpbar">'
+    +'<h2 class="nu-list-title" style="font-size:28px;">By '+_NU_WL_GB_LABELS[_wlGroupBy]+'</h2>'
+    +'<button class="nu-wl-groupby-btn" onclick="_nuWlCycleGroup()">Group by '+_NU_WL_GB_LABELS[next]+'</button>'
+  +'</div>';
+  return h;
+}
+
+function _nuWlGroupedSections(entries,renderGroupBody){
+  const groups={};
+  entries.forEach(function(e){const k=_wlGroupKey(e);if(!groups[k])groups[k]=[];groups[k].push(e);});
+  const order=(_WL_GROUPBY_ORDER[_wlGroupBy]||Object.keys(groups)).slice();
+  Object.keys(groups).forEach(function(k){if(!order.includes(k))order.push(k);});
+  let h='';
+  order.forEach(function(k){
+    if(!groups[k]||!groups[k].length)return;
+    const meta=_WL_GROUP_META[k]||{label:k,col:'#94a3b8'};
+    const isOpen=_wlGroupOpen[k]!==false; // default open in the new UI
+    h+='<div class="nu-wl-grp-hdr" style="background:'+meta.col+';" onclick="_nuWlToggleGroup(\''+k+'\')">'
+      +'<span>'+(meta.labelPlural||meta.label)+'</span><span>'+groups[k].length+' '+(isOpen?'▴':'▾')+'</span>'
+    +'</div>';
+    if(isOpen)h+=renderGroupBody(groups[k]);
+  });
+  return h;
+}
+
+function _nuWlAlbumCardHTML(e,runningNames){
+  const or=parseFloat(e.currentRating)||null;
+  const mr=parseFloat(e.myRating)||null;
+  const gap=(or&&mr)?(mr-or):null;
+  const br=_brStage(e);
+  const when=_nuWlWhenText(e,runningNames);
+  return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-album-card">'
+    +'<span class="nu-wl-album-ticket">'
+      +'<span class="nu-wl-album-top">'
+        +'<span><span class="nu-wl-album-mr">'+(mr||'—')+'</span><span class="nu-wl-album-mr-lbl">My rating</span></span>'
+        +'<span style="text-align:right;"><span class="nu-wl-album-gap">'+(gap!==null?(gap>0?'+':'')+gap:'—')+'</span><span class="nu-wl-album-mr-lbl">Gap</span></span>'
+      +'</span>'
+      +'<span class="nu-wl-album-foot" style="background:'+br.col+';">'
+        +'<span class="nu-wl-album-name">'+esc(e.horse||'')+'</span>'
+        +(when?'<span class="nu-wl-album-when">'+esc(when)+'</span>':'')
+      +'</span>'
+    +'</span>'
+    +'<span class="nu-wl-album-stage">'+br.label+'</span>'
+  +'</a>';
+}
+
+function _nuWlListRowHTML(e,runningNames){
+  const or=parseFloat(e.currentRating)||null;
+  const mr=parseFloat(e.myRating)||null;
+  const gap=(or&&mr)?(mr-or):null;
+  const br=_brStage(e);
+  const when=_nuWlWhenText(e,runningNames);
+  const why=(_WL_GROUP_META[e.reason||'eye-catcher']||{}).label||'';
+  const subParts=[br.label,why,when].filter(Boolean);
+  return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-list-row">'
+    +'<span class="nu-wl-list-bar" style="background:'+br.col+';"></span>'
+    +'<span class="nu-wl-list-main">'
+      +'<span class="nu-wl-list-name">'+esc(e.horse||'')+'</span>'
+      +'<span class="nu-wl-list-sub">'+esc(subParts.join('. '))+'</span>'
+    +'</span>'
+    +'<span class="nu-wl-list-right">'
+      +'<span class="nu-wl-list-gap">'+(gap!==null?(gap>0?'+':'')+gap:(or||mr||'—'))+'</span>'
+      +(or&&mr?'<span class="nu-wl-list-sub2">'+mr+' v '+or+'</span>':'')
+    +'</span>'
+  +'</a>';
+}
+
+function _nuWlCalendarHTML(){
+  const y=wlCalDate.getFullYear(),m=wlCalDate.getMonth();
+  const wl=getWL();
+  const dateMap={};
+  function ensure(d){if(!dateMap[d])dateMap[d]={targets:[],reviews:[],entries:[]};}
+  wl.forEach(function(e){
+    if(e.raceDate){ensure(e.raceDate);dateMap[e.raceDate].entries.push(e);}
+    (e.targets||[]).forEach(function(t){if(t.date){ensure(t.date);dateMap[t.date].targets.push({e:e,t:t});}});
+  });
+  (D.reviews||[]).forEach(function(r){
+    if(!r.date)return;
+    ensure(r.date);
+    const e=wl.find(function(x){return x.id===r.profileId;});
+    dateMap[r.date].reviews.push({e:e,r:r});
+  });
+
+  const rawFirst=new Date(y,m,1).getDay();
+  const firstDay=(rawFirst+6)%7;
+  const daysInMonth=new Date(y,m+1,0).getDate();
+  const today=td();
+  const selected=_nuWlCalSelected||(dateMap[today]?today:null);
+
+  let h='<div class="nu-wl-cal-hdr">'
+    +'<button aria-label="Last month" onclick="_nuWlCalMove(-1)" class="nu-wl-cal-nav">‹</button>'
+    +'<span class="nu-list-title" style="font-size:30px;">'+new Date(y,m,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'})+'</span>'
+    +'<button aria-label="Next month" onclick="_nuWlCalMove(1)" class="nu-wl-cal-nav">›</button>'
+  +'</div>';
+  h+='<div class="nu-wl-cal-grid">';
+  ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(function(d){h+='<span class="nu-wl-cal-dow">'+d+'</span>';});
+  for(let i=0;i<firstDay;i++)h+='<span></span>';
+  for(let d=1;d<=daysInMonth;d++){
+    const dateStr=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const has=!!dateMap[dateStr];
+    const isSel=dateStr===selected;
+    h+='<button aria-label="'+d+' '+new Date(y,m,1).toLocaleDateString('en-GB',{month:'long'})+'" onclick="_nuWlCalSelect(\''+dateStr+'\')" class="nu-wl-cal-cell'+(has?' has-event':'')+(isSel?' sel':'')+'">'+d+'</button>';
+  }
+  h+='</div>';
+
+  h+='<div class="nu-wl-cal-day">';
+  if(selected){
+    const day=dateMap[selected]||{targets:[],reviews:[],entries:[]};
+    h+='<div class="nu-wl-cal-day-title">'+new Date(selected+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long'})+'</div>';
+    const lines=[];
+    day.targets.forEach(function(x){if(x.e)lines.push(esc(x.e.horse||'')+' has a target at '+esc(x.t.track||x.t.race||'')+'.');});
+    day.reviews.forEach(function(x){if(x.e)lines.push(esc(x.e.horse||'')+' — '+(x.r.result||'ran')+(x.r.course?' at '+esc(x.r.course):'')+'.');});
+    h+='<div class="nu-wl-cal-day-text">'+(lines.length?lines.join(' '):'Nothing planned.')+'</div>';
+  }
+  h+='</div>';
+  return h;
+}
+function _nuWlCalMove(dir){wlCalDate=new Date(wlCalDate.getFullYear(),wlCalDate.getMonth()+dir,1);_nuWlCalSelected=null;_nuRenderWatchlist();}
+function _nuWlCalSelect(d){_nuWlCalSelected=d;_nuRenderWatchlist();}
+
+function _nuWlListScreenHTML(){
+  let h='<div class="nu-wl-wrap">'+_nuWlHeaderHTML();
+
+  if(_nuWlView==='cal'){
+    h+=_nuWlCalendarHTML();
+    h+='</div>';
+    return h;
+  }
+
+  const entries=_nuWlEntries();
+  h+=_nuWlFilterGroupBarHTML();
+
+  if(!entries.length){
+    h+='<div class="nu-empty-card"><div class="nu-empty-card-body">No horses match. Try another filter.</div></div>';
+    h+='</div>';
+    return h;
+  }
+
+  const runningNames=_nuWlRunningTodayMap();
+  if(_nuWlView==='album'){
+    h+=_nuWlGroupedSections(entries,function(group){
+      return'<div class="nu-wl-album-grid">'+group.map(function(e){return _nuWlAlbumCardHTML(e,runningNames);}).join('')+'</div>';
+    });
+  } else {
+    h+=_nuWlGroupedSections(entries,function(group){
+      return'<div class="nu-wl-list-grid">'+group.map(function(e){return _nuWlListRowHTML(e,runningNames);}).join('')+'</div>';
+    });
+  }
+  h+='</div>';
+  return h;
+}
+
+// ── Horse profile — flip card, readiness row, rating chart, race notes ──
+const _NU_WL_STAGE_ORDER=['cold','watching','interesting','on-radar','ready'];
+
+function _nuWlApplySilkTheme(silkUrl,root){
+  try{
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=function(){
+      try{
+        const SIZE=40;
+        const c=document.createElement('canvas');c.width=c.height=SIZE;
+        const ctx=c.getContext('2d');ctx.drawImage(img,0,0,SIZE,SIZE);
+        const px=ctx.getImageData(0,0,SIZE,SIZE).data;
+        const buckets={};
+        for(let i=0;i<px.length;i+=16){
+          const a=px[i+3];if(a<80)continue;
+          const r=px[i],g=px[i+1],b=px[i+2];
+          const bright=(r+g+b)/3;if(bright>230||bright<20)continue;
+          const rq=Math.round(r/32)*32,gq=Math.round(g/32)*32,bq=Math.round(b/32)*32;
+          const k=rq+','+gq+','+bq;buckets[k]=(buckets[k]||0)+1;
+        }
+        const sorted=Object.entries(buckets).sort(function(a,b){return b[1]-a[1];});
+        if(!sorted.length)return;
+        const c1=sorted[0][0].split(',').map(Number);
+        let c2=c1;
+        for(let i=1;i<sorted.length;i++){
+          const cand=sorted[i][0].split(',').map(Number);
+          const dist=Math.abs(cand[0]-c1[0])+Math.abs(cand[1]-c1[1])+Math.abs(cand[2]-c1[2]);
+          if(dist>=80){c2=cand;break;}
+        }
+        const front=root.querySelector('.nu-wlp-front');
+        if(front)front.style.background='linear-gradient(135deg, rgb('+c1.join(',')+') 0%, rgb('+c2.join(',')+') 60%, #12233d 100%)';
+      }catch(e){}
+    };
+    img.src=silkUrl;
+  }catch(e){}
+}
+
+function _nuWlRatingsChartHTML(e){
+  const orH=(e.orHistory||[]).filter(function(p){return parseFloat(p.or);}).map(function(p){return{val:parseFloat(p.or),date:p.date||''};});
+  const mrH=(e.mrHistory||[]).filter(function(p){return parseFloat(p.mr);}).map(function(p){return{val:parseFloat(p.mr),date:p.date||''};});
+  if(!orH.length&&!mrH.length)return'';
+  const allDates=[...new Set([...orH.map(function(p){return p.date;}),...mrH.map(function(p){return p.date;})].filter(Boolean))].sort();
+  const pts=allDates.length;
+  const W=358,H=140,PL=30,PR=14,PT=10,PB=24;
+  const cW=W-PL-PR,cH=H-PT-PB;
+  const allVals=[...orH.map(function(p){return p.val;}),...mrH.map(function(p){return p.val;})];
+  const minV=Math.max(0,Math.min.apply(null,allVals)-8);
+  const maxV=Math.max.apply(null,allVals)+8;
+  const range=maxV-minV||1;
+  function xOf(i){return PL+(pts<2?cW/2:i/(pts-1)*cW);}
+  function yOf(v){return PT+cH-(v-minV)/range*cH;}
+  function interp(series){let last=null;return allDates.map(function(d){const p=series.find(function(s){return s.date===d;});if(p)last=p.val;return last;});}
+  function poly(series,col){
+    const vals=interp(series);
+    if(!vals.some(function(v){return v!==null;}))return'';
+    let first=true,d='';
+    vals.forEach(function(v,i){if(v===null)return;const x=xOf(i),y=yOf(v);d+=(first?'M':'L')+x.toFixed(1)+' '+y.toFixed(1)+' ';first=false;});
+    let startI=-1,endI=-1;
+    vals.forEach(function(v,i){if(v!==null){if(startI<0)startI=i;endI=i;}});
+    const areaD=d+'L'+xOf(endI).toFixed(1)+' '+(PT+cH)+' L'+xOf(startI).toFixed(1)+' '+(PT+cH)+' Z';
+    return'<path d="'+areaD+'" fill="'+col+'" fill-opacity="0.18" stroke="none"/>'
+      +'<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+      +vals.map(function(v,i){return v!==null?'<circle cx="'+xOf(i).toFixed(1)+'" cy="'+yOf(v).toFixed(1)+'" r="6" fill="'+col+'"/>':'';}).join('');
+  }
+  function fmtD(d){if(!d||d.length<7)return d||'';const p=d.split('-');return parseInt(p[2])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(p[1])-1];}
+  const labelIdxs=pts<=1?[0]:pts===2?[0,1]:[0,Math.floor((pts-1)/2),pts-1];
+  const xLabels=labelIdxs.map(function(i){return'<text x="'+xOf(i).toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle" font-size="13" fill="#b4c4db">'+fmtD(allDates[i])+'</text>';}).join('');
+  const svg='<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block;">'
+    +poly(mrH,'#b4c4db')+poly(orH,'#ffb938')
+    +xLabels+'</svg>';
+  return'<div class="nu-wlp-sec">'
+    +'<h2 class="nu-list-title" style="font-size:30px;">You saw it first</h2>'
+    +'<div style="font-size:14px;color:#b4c4db;margin-top:2px;">Your rating against the handicapper\'s</div>'
+    +svg
+  +'</div>';
+}
+
+function _nuWlProfileHTML(e){
+  const or=parseFloat(e.currentRating)||null;
+  const mr=parseFloat(e.myRating)||null;
+  const horseReviews=(D.reviews||[]).filter(function(r){return r.profileId===e.id;}).slice().sort(function(a,b){return(b.date||'').localeCompare(a.date||'');});
+  const lastReview=horseReviews[0]||null;
+  const back=_nuWlProfileBack;
+  const srcLabel={tracker:'Tracker',today:'Today',races:'Races',racecard:'Races',results:'Races'}[window._wlProfileSource]||'Tracker';
+
+  let h='<div class="nu-wlp">';
+  h+='<div class="nu-wlp-topbar">'
+    +'<button class="nu-wlp-back" onclick="_nuWlCloseProfile()">‹ '+srcLabel+'</button>'
+    +'<button class="nu-wlp-edit" onclick="openWLForm(\''+e.id+'\')">Edit</button>'
+  +'</div>';
+
+  h+='<button class="nu-wlp-card" onclick="_nuWlFlip()" aria-label="'+esc(e.horse)+' card, '+(back?'back':'front')+'. Turn over.">';
+  if(!back){
+    h+='<div class="nu-wlp-front'+(e.silkUrl?'':' nu-wlp-front-plain')+'">'
+      +'<div class="nu-wlp-front-top">'
+        +'<div><div class="nu-wlp-front-mr">'+(mr||'—')+'</div><div class="nu-wlp-front-lbl">My rating</div></div>'
+        +'<div style="text-align:right;"><div class="nu-wlp-front-or">'+(or||'—')+'</div><div class="nu-wlp-front-lbl">Official</div></div>'
+      +'</div>'
+      +(e.silkUrl?'<div class="nu-wlp-front-art"><img src="'+esc(e.silkUrl)+'" alt="" onerror="this.style.display=\'none\'"></div>':'<div class="nu-wlp-front-art"></div>')
+      +'<div class="nu-wlp-front-foot">'
+        +'<div class="nu-wlp-front-name">'+esc(e.horse||'')+'</div>'
+        +'<div class="nu-wlp-front-sub">'
+          +'<span>'+[e.age?e.age+'yo':'',esc(e.trainer||'')].filter(Boolean).join(' ')+'</span>'
+          +(lastReview&&lastReview.position?'<span>'+esc(lastReview.position)+'</span>':'')
+        +'</div>'
+      +'</div>'
+    +'</div>';
+  } else {
+    const intel=(e.intelEntries||[]).slice().sort(function(a,b){return(b.date||'').localeCompare(a.date||'');})[0];
+    const nextTarget=(e.targets||[])[0];
+    const rows=[
+      ['Best trip',e.distancePref],
+      ['Going',(e.goingPrefs||[])[0]],
+      ['Track',e.trackPref],
+      ['Style',e.runStyle],
+      ['Trainer intel',intel&&intel.text],
+      ['Target',nextTarget&&[nextTarget.race,nextTarget.track].filter(Boolean).join(', ')],
+      ['First spotted',e.raceDate?_wlpFmt(e.raceDate):null],
+    ].filter(function(r){return r[1];});
+    h+='<div class="nu-wlp-back-face">'
+      +'<div class="nu-wlp-back-name">'+esc(e.horse||'')+'</div>'
+      +(e.reasonNote?'<div class="nu-wlp-back-why">Why I\'m watching: '+esc(e.reasonNote)+'</div>':'')
+      +rows.map(function(r){return'<div class="nu-wlp-back-row"><span>'+r[0]+'</span><span>'+esc(r[1])+'</span></div>';}).join('')
+    +'</div>';
+  }
+  h+='</button>';
+  h+='<div class="nu-wlp-hint">Tap the card to see '+(back?'the front':'what you know')+'</div>';
+
+  h+='<div class="nu-wlp-readiness">'
+    +'<h2 class="nu-list-title" style="font-size:30px;">How ready is '+esc(e.horse||'it')+'?</h2>'
+    +'<div class="nu-wlp-stages">'
+    +_NU_WL_STAGE_ORDER.map(function(id){
+      const s=BR_STAGES.find(function(x){return x.id===id;});
+      const on=(e.betReadiness||'watching')===id;
+      return'<button class="nu-wlp-stage-btn'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_nuWlSetReadiness(\''+e.id+'\',\''+id+'\')">'+s.label+'</button>';
+    }).join('')
+    +'</div>'
+  +'</div>';
+
+  h+=_nuWlRatingsChartHTML(e);
+
+  h+='<div class="nu-wlp-notes">'
+    +'<div class="nu-wlp-notes-hdr">'
+      +'<h2 class="nu-list-title" style="font-size:30px;">Your race notes</h2>'
+      +'<button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a note</button>'
+    +'</div>';
+  if(horseReviews.length){
+    h+=horseReviews.map(function(r){
+      return'<div class="nu-wlp-note-row">'
+        +'<div class="nu-wlp-note-pos"><div class="nu-wlp-note-pos-n">'+esc(r.position||'—')+'</div><div class="nu-wlp-note-date">'+_wlpFmt(r.date)+'</div></div>'
+        +'<div class="nu-wlp-note-body">'
+          +(r.notes?'<div class="nu-wlp-note-text">'+esc(r.notes)+'</div>':'')
+          +'<div class="nu-wlp-note-meta">'+[r.course,r.distance,r.going].filter(Boolean).map(function(s){return esc(s);}).join(', ')+'</div>'
+        +'</div>'
+      +'</div>';
+    }).join('');
+  } else {
+    h+='<div class="nu-wlp-note-empty">No race notes yet.</div>';
+  }
+  h+='</div>';
+
+  h+='</div>'; // nu-wlp
   return h;
 }
 

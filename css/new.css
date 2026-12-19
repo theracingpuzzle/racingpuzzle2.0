@@ -49,6 +49,14 @@ body.ui-new {
   color: var(--nu-accent);
 }
 
+/* ── Appearance (light/dark) switch — ui-new is dark-only for now, and its
+   palette (--nu-* vars) is hardcoded, so the switch has nothing to do and is
+   hidden rather than shown doing nothing (js/init.js forces body.dark on
+   instead, so shared overlays that still use --sur/--txt/--bdr stay dark). */
+.ui-new #profile-dark-toggle {
+  display: none !important;
+}
+
 /* ── Bottom nav — five tabs: Today, Races, Leagues, Tracker, Stats ───────
    Results has no button of its own in the new design — it's reached from
    inside Races (see nav keys in ui-shell.js: navTo('results') still works,
@@ -168,6 +176,15 @@ body.ui-new {
 /* Date + headline — replaces "Race Day" / big red date with a quiet date
    line and the "X OF YOURS RUN TODAY" headline (Stage 4 hero). */
 .ui-new #c0 .card-hdr .lbl { display: none; }
+/* Old UI's dark-mode card-hdr gets its own dark scrim box (css/today.css) —
+   wrong here, the new design has no box behind the date/headline at all. */
+.ui-new #c0 .card-hdr {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+}
 .ui-new #tdlbl {
   color: var(--nu-quiet) !important;
   font-family: var(--font);
@@ -239,26 +256,27 @@ body.ui-new {
 .ui-new .nu-tcard-compact-mid { flex: 1; min-width: 0; }
 .ui-new .nu-tcard-time {
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 30px;
   line-height: 1;
 }
 .ui-new .nu-tcard-course {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   margin-top: 2px;
   opacity: .75;
 }
 .ui-new .nu-tcard-horse {
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: 28px;
   letter-spacing: .01em;
+  line-height: 1;
 }
-.ui-new .nu-tcard-horse-hero { font-size: 24px; }
+.ui-new .nu-tcard-horse-hero { font-size: 28px; }
 .ui-new .nu-tcard-sub {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   opacity: .75;
-  margin-top: 1px;
+  margin-top: 3px;
 }
 .ui-new .nu-tcard-silk {
   width: 44px;
@@ -308,42 +326,42 @@ body.ui-new {
 }
 .ui-new .nu-tcard-edge {
   font-family: var(--font-display);
-  font-size: 40px;
-  line-height: 1;
+  font-size: 68px;
+  line-height: .9;
 }
 .ui-new .nu-tcard-edge-cap {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
   opacity: .75;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 .ui-new .nu-tcard-rating-cols { display: flex; gap: 18px; }
 .ui-new .nu-tcard-rating-col { text-align: center; }
 .ui-new .nu-tcard-rating-num {
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 32px;
   line-height: 1;
 }
 .ui-new .nu-tcard-rating-lbl {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   opacity: .75;
   margin-top: 2px;
 }
 .ui-new .nu-tcard-note-hdr {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   margin-bottom: 3px;
   opacity: .85;
 }
 .ui-new .nu-tcard-note {
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 17px;
+  line-height: 1.35;
   margin-bottom: 8px;
 }
 .ui-new .nu-tcard-suits {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   margin-bottom: 10px;
   opacity: .85;
 }
@@ -463,7 +481,7 @@ body.ui-new {
    style instead of the small tracked-caps label the old UI uses. */
 .ui-new .t-section-lbl {
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: 30px;
   font-weight: 400;
   letter-spacing: .02em;
   color: #fff;
@@ -473,12 +491,16 @@ body.ui-new {
 /* Bet rows under Today (Outstanding/Upcoming/Today's Bets) — plain rows on
    the navy background with a thin divider, not the old white card (.mb is
    shared with other screens not yet redesigned, e.g. Stats' bet log, so
-   this is scoped to Today's three list containers only, not .mb globally). */
+   this is scoped to Today's three list containers only, not .mb globally).
+   !important on background/border: body.dark .mb (app.css) sets its own
+   background with !important, and ui-new always runs with body.dark also
+   set (js/init.js forces it on) — a plain declaration here can't win an
+   !important one regardless of selector specificity. */
 .ui-new #t-outstanding .mb,
 .ui-new #t-upcoming .mb,
 .ui-new #tbets .mb {
-  background: transparent;
-  border: none;
+  background: transparent !important;
+  border: none !important;
   border-radius: 0;
   border-bottom: 1px solid var(--nu-divider);
   padding: 11px 2px;
@@ -576,8 +598,13 @@ body.ui-new {
    number first then a quiet label, swapped via flex `order` rather than
    touching the shared label→value→bank markup. */
 .ui-new .t-pnl-tile {
-  background: transparent;
-  border: none;
+  /* !important: body.dark .cT .t-pnl-tile (today.css) is three classes deep
+     too and ui-new always runs with body.dark also set (js/init.js forces
+     it on), so that rule's rgba(255,255,255,.07) tile background — a
+     lighter-blue tint on the navy page background — otherwise wins this
+     specificity tie by also matching an element (body). */
+  background: transparent !important;
+  border: none !important;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -674,38 +701,51 @@ body.ui-new {
 .ui-new .nu-ticker {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0;
   /* Negative top margin cancels .cin's own 18px/17px padding (same trick
      .card-hdr uses) so the ticker sits flush under the app header instead
      of leaving a gap above it. */
   margin: -18px -17px 10px;
-  padding: 10px 17px;
+  padding: 0;
   background: var(--nu-raised);
   overflow: hidden;
+  /* Without this, .cin's own flex-column layout can shrink this specific
+     child to 0 height once the page's total content (now taller — bigger
+     fonts, more tickets) exceeds the visible area: overflow:hidden sets an
+     item's *automatic* min-height to 0 (spec'd flexbox behaviour), so a
+     tight column flex container shrinks THIS item first while siblings
+     without overflow:hidden hold their content size. .cin already scrolls
+     for genuine overflow — this item should never be the one squeezed. */
+  flex-shrink: 0;
 }
 .ui-new .nu-ticker-live {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 5px;
+  align-self: stretch;
+  padding: 0 12px;
+  background: var(--nu-accent);
   font-family: var(--font);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;
-  color: var(--nu-accent);
+  color: var(--nu-card-fg);
 }
 .ui-new .nu-ticker-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--nu-accent);
+  background: var(--nu-card-fg);
 }
 .ui-new .nu-ticker-viewport {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  padding: 10px 12px;
 }
+.ui-new .nu-ticker-pause { margin-right: 12px; }
 .ui-new .nu-ticker-track {
   display: flex;
   align-items: center;
@@ -838,14 +878,15 @@ body.ui-new {
 }
 .ui-new .nu-empty-card-title {
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 40px;
+  line-height: .95;
   color: #fff;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 .ui-new .nu-empty-card-body {
-  font-size: 13px;
+  font-size: 16px;
   color: var(--nu-quiet);
-  line-height: 1.5;
+  line-height: 1.4;
   margin-bottom: 14px;
 }
 
@@ -867,44 +908,57 @@ body.ui-new {
   gap: 10px;
   background: var(--nu-card);
   color: var(--nu-card-fg);
-  border-radius: 12px;
+  border: 2px solid #fff;
+  border-radius: 10px;
   padding: 12px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 .ui-new .nu-bet-ticket-virt {
   background: transparent;
-  border: 1.5px dashed var(--nu-divider);
+  border: 2px dashed var(--nu-neg);
   color: #fff;
 }
+/* Dashed divider between the time column and the horse/info column,
+   redesign/designs/TodayQuiet.html — colour flips with the ticket variant
+   since real tickets are dark-on-white and virtual ones are white-on-navy. */
+.ui-new .nu-bet-ticket-sep {
+  align-self: stretch;
+  width: 0;
+  border-left: 2px dashed rgba(18,35,61,.35);
+  margin: 2px 0;
+}
+.ui-new .nu-bet-ticket-virt .nu-bet-ticket-sep { border-left-color: var(--nu-divider); }
 .ui-new .nu-bet-ticket-info { flex: 1; min-width: 0; }
-.ui-new .nu-bet-ticket-name-row { display: flex; align-items: center; gap: 6px; }
+.ui-new .nu-bet-ticket-name-row { display: flex; align-items: center; gap: 8px; }
 .ui-new .nu-bet-ticket-name {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 25px;
+  line-height: 1;
 }
 .ui-new .nu-bet-ticket-pill {
   flex-shrink: 0;
   font-family: var(--font);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: .06em;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
   text-transform: uppercase;
-  padding: 2px 6px;
-  border-radius: 5px;
+  padding: 2px 7px;
+  border-radius: 4px;
   background: var(--nu-card-fg);
   color: #fff;
 }
 .ui-new .nu-bet-ticket-virt .nu-bet-ticket-pill { background: var(--nu-raised); }
 .ui-new .nu-bet-ticket-desc {
-  font-size: 12px;
-  margin-top: 2px;
-  opacity: .75;
+  font-size: 14px;
+  margin-top: 3px;
+  opacity: .85;
 }
 .ui-new .nu-bet-ticket-status {
   flex-shrink: 0;
-  font-family: var(--font);
-  font-weight: 700;
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1;
   text-align: right;
   white-space: nowrap;
 }
@@ -916,12 +970,13 @@ body.ui-new {
 }
 .ui-new .nu-quiet-total-value {
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: 38px;
+  line-height: 1;
   color: var(--nu-accent);
 }
 .ui-new .nu-quiet-total-value.nu-quiet-total-neutral { color: #fff; }
 .ui-new .nu-quiet-total-lbl {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--nu-quiet);
   margin-top: 2px;
 }
@@ -942,3 +997,682 @@ body.ui-new {
   color: var(--nu-quiet);
   text-decoration: underline;
 }
+
+/* ═══════════════════════════════════════════════════════════
+   STAGE: Races, Racecard, Results, Tomorrow, Shortlist
+   (redesign/UPDATE-2.md, redesign/designs/{Races,Racecard,Shortlist}.html,
+   redesign/screenshots/{races-*,racecard,shortlist-*}.png)
+═══════════════════════════════════════════════════════════ */
+
+/* Races/Results card header — "Today's Racing" label hidden, title set to
+   "Races" for both cards via JS (rcSwRenderUI/rcSwRenderResultsUI), Refresh
+   restyled as a plain accent text link. */
+.ui-new #c1 .lbl, .ui-new #c2 .lbl { display: none; }
+.ui-new #c1 .card-title, .ui-new #c2 .card-title {
+  color: #fff !important;
+  font-size: 44px;
+}
+.ui-new #c1 .btn-refresh, .ui-new #c2 .btn-refresh {
+  background: transparent;
+  border: none;
+  color: var(--nu-accent);
+  font-family: var(--font);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+/* Old "Tomorrow →" header button — replaced by the Results/Today/Tomorrow
+   segmented toggle rendered inside the card itself. */
+.ui-new #rc-day-btn { display: none !important; }
+
+/* Full-screen Races/Results/Leagues — the designs have no shared header at
+   all, just their own heading at the very top. Hiding .hdr here
+   (ui-shell.js toggles this class from updNav) needs the card itself
+   to pick up the safe-area top inset the header used to provide. */
+.ui-new.nu-fullscreen .hdr { display: none; }
+.ui-new.nu-fullscreen #c1 > .cin,
+.ui-new.nu-fullscreen #c2 > .cin,
+.ui-new.nu-fullscreen #c3 > .cin,
+.ui-new.nu-fullscreen #c5 > .cin {
+  padding-top: max(18px, calc(env(safe-area-inset-top, 0px) + 10px));
+}
+/* Desktop sidebar layout (css/app.css, ≥768px) hardcodes .sw-shell's own
+   margin-top/height to reserve the header's 56px — more specific than
+   those rules (3 classes vs 1) so it wins regardless of their !important. */
+@media (min-width: 768px) {
+  body.ui-new.nu-fullscreen .sw-shell {
+    margin-top: 0;
+    height: calc(100vh - 34px) !important;
+  }
+}
+
+/* Races/Results cards' own background — the plain white .card default
+   would otherwise show through behind the new (mostly white-text-on-navy)
+   markup, same fix #c0 already needed for Today. */
+.ui-new #c1, .ui-new #c2, .ui-new #c3 { background: var(--nu-bg); }
+
+/* Tracker card — hide the legacy header/search/view-toggle and the old
+   calendar/list containers; the ui-new tracker owns #wl-nu-root entirely. */
+.ui-new #wl-old-header,
+.ui-new #wl-cal-view,
+.ui-new #wl-list-view {
+  display: none !important;
+}
+.ui-new #wl-nu-root { display: block; }
+
+/* ── Segmented toggle — shared by the day switch (Results/Today/Tomorrow),
+   the Time/Course view switch, and the Card order/Best value sort. ───────── */
+.ui-new .nu-seg {
+  display: flex;
+  background: var(--nu-raised);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 0;
+}
+.ui-new .nu-seg-btn {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ui-new .nu-seg-btn.on {
+  background: var(--nu-accent);
+  color: var(--nu-card-fg);
+}
+.ui-new .nu-seg-sm .nu-seg-btn { min-height: 38px; font-size: 13px; }
+
+/* ── Filter pills (All/Tracked/Bets/League) — themed replacement for the
+   old _rcFilterPillsHtml, same filter keys/logic. ─────────────────────────── */
+.ui-new .nu-fpill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 2px;
+}
+.ui-new .nu-fpill {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 20px;
+  border: 2px solid var(--nu-divider);
+  background: transparent;
+  color: #fff;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ui-new .nu-fpill.on {
+  border-color: var(--nu-accent);
+  background: var(--nu-accent);
+  color: var(--nu-card-fg);
+}
+
+/* "Later today" / "Early look" heading + the small Time/Course toggle that
+   sits beside it, between the hero and the race list. */
+.ui-new .nu-list-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 18px 0 8px;
+  gap: 10px;
+}
+.ui-new .nu-list-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1;
+  color: #fff;
+}
+.ui-new .nu-list-hdr-seg { width: 172px; flex-shrink: 0; }
+.ui-new .nu-list-hdr-seg .nu-seg-btn { min-height: 38px; font-size: 13px; }
+
+/* ── Races — next-race hero ticket (reuses .nu-ticket-divider for the
+   dashed tear line) ───────────────────────────────────────────────────────── */
+.ui-new .nu-rc-hero {
+  position: relative;
+  background: var(--nu-accent);
+  color: var(--nu-card-fg);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+.ui-new .nu-rc-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+}
+.ui-new .nu-rc-hero-time {
+  font-family: var(--font-display);
+  font-size: 58px;
+  line-height: .8;
+}
+.ui-new .nu-rc-hero-course-wrap { text-align: right; }
+.ui-new .nu-rc-hero-sub { font-size: 15px; font-weight: 600; }
+.ui-new .nu-rc-hero-course {
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1;
+}
+.ui-new .nu-rc-hero-info { font-size: 15px; font-weight: 500; margin-top: 10px; }
+.ui-new .nu-rc-hero-yours { font-size: 15px; font-weight: 600; }
+.ui-new .nu-rc-hero-actions { display: flex; gap: 10px; margin-top: 12px; }
+.ui-new .nu-rc-hero-btn {
+  flex: 1;
+  min-height: 48px;
+  border-radius: 8px;
+  font-family: var(--font);
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+}
+.ui-new .nu-rc-hero-btn-dark {
+  border: 2px solid var(--nu-bg);
+  background: var(--nu-bg);
+  color: #fff;
+}
+.ui-new .nu-rc-hero-btn-outline {
+  border: 2px solid var(--nu-bg);
+  background: transparent;
+  color: var(--nu-bg);
+}
+
+/* ── Races list — row + meeting header ────────────────────────────────────── */
+.ui-new .nu-race-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--nu-divider);
+  cursor: pointer;
+}
+.ui-new .nu-race-row:first-child { border-top: none; }
+.ui-new .nu-race-time {
+  width: 58px;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1;
+  color: #fff;
+}
+.ui-new .nu-race-time-past { color: var(--nu-quiet); }
+.ui-new .nu-race-main { flex: 1; min-width: 0; color: #fff; }
+.ui-new .nu-race-main-top { display: flex; justify-content: space-between; gap: 8px; }
+.ui-new .nu-race-course { font-size: 17px; font-weight: 600; }
+.ui-new .nu-race-sr { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-race-name { font-size: 14px; color: var(--nu-quiet); line-height: 1.35; }
+.ui-new .nu-race-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ui-new .nu-race-tag {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+.ui-new .nu-race-short-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--nu-raised);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ui-new .nu-meeting-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 0 8px;
+  cursor: pointer;
+}
+.ui-new .nu-meeting-course {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1;
+  color: var(--nu-accent);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ui-new .nu-meeting-sub { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-empty-txt { padding: 20px 0; border-top: 1px solid var(--nu-divider); font-size: 16px; color: #fff; }
+
+/* Going/Trip/Class/Prize info bar (Racecard) */
+.ui-new .nu-info-bar {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 0 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--nu-divider);
+  border-bottom: 1px solid var(--nu-divider);
+}
+.ui-new .nu-info-lbl { font-size: 13px; color: var(--nu-quiet); }
+.ui-new .nu-info-val { font-size: 16px; font-weight: 600; color: #fff; }
+
+/* Non-runner row (Racecard) */
+.ui-new .nu-nr-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--nu-divider);
+  border-radius: 10px;
+  color: var(--nu-quiet);
+  margin-top: 8px;
+}
+.ui-new .nu-nr-no { width: 42px; font-family: var(--font-display); font-size: 24px; }
+.ui-new .nu-nr-name { font-size: 16px; text-decoration: line-through; }
+.ui-new .nu-nr-lbl { margin-left: auto; font-size: 14px; }
+
+/* ── Racecard runner row + expanded panel — closed is a white "paper" card,
+   open turns the accent colour (same pattern as Today's .nu-tcard-compact/
+   .nu-tcard-hero, reused for the stats row + divider + action grid). ─────── */
+.ui-new .nu-runner-card {
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 8px;
+  background: var(--nu-card);
+  color: var(--nu-card-fg);
+}
+.ui-new .nu-runner-card.nu-runner-open { background: var(--nu-accent); }
+.ui-new .nu-runner-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ui-new .nu-runner-plate {
+  width: 42px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1.5px solid var(--nu-card-fg);
+  box-sizing: border-box;
+  font-family: var(--font-display);
+  font-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ui-new .nu-runner-body { flex: 1; min-width: 0; }
+.ui-new .nu-runner-name-row { display: flex; align-items: center; gap: 7px; }
+.ui-new .nu-runner-name {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ui-new .nu-runner-hg {
+  font-size: 12px;
+  font-weight: 700;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.ui-new .nu-runner-sub { font-size: 13px; line-height: 1.35; }
+.ui-new .nu-runner-value {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--nu-bg);
+  color: var(--nu-accent);
+  border-radius: 5px;
+  padding: 2px 8px;
+}
+.ui-new .nu-runner-stats { display: flex; gap: 10px; text-align: center; flex-shrink: 0; }
+.ui-new .nu-runner-stat-num { display: block; font-family: var(--font-display); font-size: 24px; line-height: 1; }
+.ui-new .nu-runner-stat-lbl { font-size: 12px; }
+.ui-new .nu-runner-panel {
+  border-top: 2px dashed rgba(18,35,61,.35);
+  margin: 0 14px;
+  padding: 14px 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ui-new .nu-runner-chart-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ui-new .nu-runner-live-lbl { display: block; font-size: 13px; }
+.ui-new .nu-runner-live-input {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  margin-top: 2px;
+  padding: 0 8px;
+  border: 2px solid var(--nu-card-fg);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--nu-card-fg);
+  font-size: 16px;
+}
+.ui-new .nu-runner-meta { font-size: 14px; line-height: 1.5; }
+
+/* ── Results — white tickets with numbered position rows ──────────────────── */
+.ui-new .nu-res-card {
+  background: var(--nu-card);
+  color: var(--nu-card-fg);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.ui-new .nu-res-hdr { display: flex; gap: 14px; align-items: center; padding: 14px; }
+.ui-new .nu-res-time { font-family: var(--font-display); font-size: 38px; line-height: 1; }
+.ui-new .nu-res-course { font-size: 16px; font-weight: 600; }
+.ui-new .nu-res-info { font-size: 13px; color: #42536d; }
+.ui-new .nu-res-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid #d5dde8; }
+.ui-new .nu-res-pos { width: 34px; font-family: var(--font-display); font-size: 26px; line-height: 1; }
+.ui-new .nu-res-name { font-size: 16px; font-weight: 600; }
+.ui-new .nu-res-sub { font-size: 13px; color: #42536d; }
+.ui-new .nu-res-bet { font-size: 13px; font-weight: 600; color: #0b6b3f; margin-top: 2px; }
+.ui-new .nu-res-sp { font-family: var(--font-display); font-size: 24px; line-height: 1; flex-shrink: 0; }
+.ui-new .nu-res-act {
+  min-width: 62px;
+  min-height: 44px;
+  border: 2px solid var(--nu-card-fg);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--nu-card-fg);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ui-new .nu-res-act.on { background: var(--nu-accent); }
+
+/* ── Shortlist ─────────────────────────────────────────────────────────────── */
+.ui-new .nu-sl-hdr-row { display: flex; align-items: center; justify-content: space-between; }
+.ui-new .nu-sl-back,
+.ui-new .nu-sl-undo {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.ui-new .nu-sl-back { display: flex; align-items: center; gap: 6px; color: #fff; }
+.ui-new .nu-sl-undo { color: var(--nu-accent); }
+.ui-new .nu-sl-title-row { display: flex; justify-content: space-between; align-items: flex-end; }
+.ui-new .nu-sl-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 44px;
+  line-height: .95;
+  color: #fff;
+}
+.ui-new .nu-sl-progress { font-size: 15px; color: var(--nu-quiet); }
+.ui-new .nu-sl-dots { display: flex; gap: 4px; margin-top: 10px; }
+.ui-new .nu-sl-dot { flex: 1; height: 8px; border-radius: 4px; }
+.ui-new .nu-sl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.ui-new .nu-sl-pass-btn {
+  min-height: 64px;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ui-new .nu-sl-keep-btn {
+  min-height: 64px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--nu-accent);
+  color: var(--nu-card-fg);
+  font-size: 19px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ui-new .nu-sl-keep-btn.nu-sl-added { background: var(--nu-raised); color: #fff; }
+.ui-new .nu-sl-swipe-hint { text-align: center; font-size: 14px; color: var(--nu-quiet); margin-top: 12px; }
+.ui-new .nu-sl-summary-card {
+  background: var(--nu-card);
+  color: var(--nu-card-fg);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+.ui-new .nu-sl-summary-hdr { display: flex; justify-content: space-between; align-items: center; }
+.ui-new .nu-sl-summary-name,
+.ui-new .nu-sl-summary-odds { font-family: var(--font-display); font-size: 32px; line-height: 1; }
+.ui-new .nu-sl-summary-spot { font-size: 15px; margin: 4px 0 12px; }
+.ui-new .nu-sl-summary-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ui-new .nu-sl-summary-actions button.nu-added { color: var(--grn, #22c55e); }
+
+/* ═══════════════════════════════════════════════════════════
+   STAGE: Leagues and inside a league
+   (redesign/UPDATE-2.md, redesign/designs/{Leagues,League}.html,
+   redesign/screenshots/leagues.png, league-table.png, league-today.png,
+   league-history.png, league-feed.png)
+═══════════════════════════════════════════════════════════ */
+.ui-new #c5 { background: var(--nu-bg); }
+/* The old card header ("Competition" / "Leagues") is dropped entirely —
+   the list screen renders its own title + Join/Start one row instead, so
+   title and buttons can sit on one line like redesign/designs/Leagues.html. */
+.ui-new #c5 .card-hdr { display: none; }
+
+/* ── List screen: page header, hero ticket, rows ─────────────────────────── */
+.ui-new .nu-lg-page-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.ui-new .nu-lg-page-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 44px;
+  line-height: .95;
+  color: #fff;
+  text-transform: uppercase;
+}
+.ui-new .nu-lg-hdr-btns { display: flex; gap: 8px; flex-shrink: 0; }
+.ui-new .nu-lg-hdr-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--nu-divider);
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  font-family: var(--font);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ui-new .nu-lg-hdr-btn.accent { border-color: var(--nu-accent); color: var(--nu-accent); }
+
+.ui-new .nu-lg-hero-pos { font-family: var(--font-display); font-size: 72px; line-height: .8; text-transform: uppercase; }
+.ui-new .nu-lg-hero-stats { text-align: right; flex-shrink: 0; }
+.ui-new .nu-lg-hero-pnl { font-family: var(--font-display); font-size: 34px; line-height: 1; }
+.ui-new .nu-lg-hero-gap { font-size: 13px; font-weight: 600; }
+.ui-new .nu-lg-hero-name { font-family: var(--font-display); font-size: 30px; line-height: 1; margin-top: 12px; text-transform: uppercase; }
+.ui-new .nu-lg-hero-sub { font-size: 14px; font-weight: 500; margin-top: 2px; }
+.ui-new .nu-lg-hero-msg { font-size: 15px; font-weight: 600; margin: 12px 0 10px; }
+.ui-new .nu-lg-hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ui-new .nu-lg-hero-actions .nu-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ui-new .nu-lg-hero-pick { display: flex; align-items: center; min-height: 44px; font-size: 14px; }
+
+.ui-new .nu-lg-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--nu-divider);
+  cursor: pointer;
+}
+.ui-new .nu-lg-row:first-child { border-top: none; }
+.ui-new .nu-lg-row.dimmed { opacity: .6; }
+.ui-new .nu-lg-row-pos {
+  width: 46px;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1;
+  color: var(--nu-accent);
+  text-transform: uppercase;
+}
+.ui-new .nu-lg-row-info { flex: 1; min-width: 0; }
+.ui-new .nu-lg-row-name { display: block; font-size: 17px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-new .nu-lg-row-sub { display: block; font-size: 14px; color: var(--nu-quiet); margin-top: 2px; }
+.ui-new .nu-lg-row-score { font-family: var(--font-display); font-size: 28px; color: #fff; flex-shrink: 0; text-align: right; white-space: nowrap; }
+.ui-new .nu-lg-row.me {
+  background: var(--nu-accent);
+  border-radius: 8px;
+  border-top-color: transparent;
+  padding: 10px 12px;
+}
+.ui-new .nu-lg-row.me .nu-lg-row-pos,
+.ui-new .nu-lg-row.me .nu-lg-row-name,
+.ui-new .nu-lg-row.me .nu-lg-row-score { color: var(--nu-card-fg); }
+.ui-new .nu-lg-row.me .nu-lg-row-sub { color: var(--nu-card-fg); opacity: .75; }
+
+/* Pick rows (Today/History tabs) — stack the odds-edit/remove/reaction
+   controls below the main line instead of forcing them into one flex row. */
+.ui-new .nu-lg-row-pick { cursor: default; flex-direction: column; align-items: stretch; gap: 0; }
+.ui-new .nu-lg-row-pick.me .nu-lg-row-name,
+.ui-new .nu-lg-row-pick.me .nu-lg-row-score { color: var(--nu-card-fg); }
+.ui-new .nu-lg-row-pick.me .nu-lg-row-sub { color: var(--nu-card-fg); opacity: .8; }
+.ui-new .nu-lg-edit-odds-btn {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--nu-divider);
+  background: transparent;
+  color: var(--nu-quiet);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ui-new .nu-lg-row-pick.me .nu-lg-edit-odds-btn { border-color: rgba(18,35,61,.3); color: var(--nu-card-fg); }
+.ui-new .nu-lg-row-remove { flex-shrink: 0; background: none; border: none; color: var(--nu-quiet); font-size: 14px; cursor: pointer; padding: 0 2px; }
+.ui-new .nu-lg-row-pick.me .nu-lg-row-remove { color: var(--nu-card-fg); }
+
+.ui-new .nu-lg-avail-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--nu-divider); min-height: 60px; box-sizing: border-box; }
+.ui-new .nu-lg-avail-row:first-child { border-top: none; }
+.ui-new .nu-lg-avail-join { min-height: 44px; border: 0; padding: 0 4px; background: transparent; color: var(--nu-accent); font-family: var(--font); font-weight: 600; font-size: 15px; cursor: pointer; flex-shrink: 0; }
+
+.ui-new .nu-lg-code-box { border: 2px dashed var(--nu-divider); border-radius: 10px; padding: 16px; }
+.ui-new .nu-lg-code-title { font-family: var(--font-display); font-size: 28px; line-height: 1; color: #fff; }
+.ui-new .nu-lg-code-lbl { font-size: 14px; margin-top: 8px; display: block; color: var(--nu-quiet); }
+.ui-new .nu-lg-code-row { display: flex; gap: 8px; margin-top: 4px; }
+.ui-new .nu-lg-code-input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 2px solid var(--nu-divider);
+  border-radius: 8px;
+  background: var(--nu-bg);
+  color: #fff;
+  font-size: 20px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  font-family: var(--font);
+}
+.ui-new .nu-lg-code-join { min-height: 48px; padding: 0 18px; border: 0; border-radius: 8px; background: #fff; color: var(--nu-card-fg); font-size: 16px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+
+.ui-new .nu-lg-finished-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-top: 1px solid var(--nu-divider);
+  padding: 0;
+  background: transparent;
+  color: #fff;
+  font-family: var(--font);
+  font-size: 15px;
+  cursor: pointer;
+  margin-top: 8px;
+}
+.ui-new .nu-lg-finished-count { font-weight: 700; color: var(--nu-accent); }
+
+/* ── League detail screen ─────────────────────────────────────────────────── */
+.ui-new .nu-lg-detail-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.ui-new .nu-lg-back,
+.ui-new .nu-lg-leave {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: var(--nu-accent);
+  font-family: var(--font);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 0;
+}
+.ui-new .nu-lg-detail-title { font-family: var(--font-display); font-size: 48px; line-height: .95; color: #fff; margin: 4px 0 2px; text-transform: uppercase; }
+.ui-new .nu-lg-detail-sub { font-size: 15px; color: var(--nu-quiet); line-height: 1.4; margin-bottom: 14px; }
+.ui-new .nu-lg-would { font-size: 14px; color: var(--nu-quiet); padding-top: 10px; }
+
+.ui-new .nu-lg-feed-item { padding: 13px 0; border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-lg-feed-item:first-child { border-top: none; }
+.ui-new .nu-lg-feed-text { font-size: 16px; line-height: 1.4; color: #fff; }
+.ui-new .nu-lg-feed-row { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
+.ui-new .nu-lg-feed-when { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-lg-feed-react { min-height: 44px; border: 0; background: transparent; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; padding: 0; }
+
+.ui-new .nu-lg-invite { background: #fff; color: var(--nu-card-fg); border-radius: 10px; padding: 16px; margin-top: 18px; }
+.ui-new .nu-lg-invite-title { font-family: var(--font-display); font-size: 28px; line-height: 1; }
+.ui-new .nu-lg-invite-row { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 12px; }
+.ui-new .nu-lg-invite-code { font-family: var(--font-display); font-size: 38px; line-height: 1; letter-spacing: .12em; }
+.ui-new .nu-lg-invite-copy { min-height: 44px; border: 0; background: transparent; color: var(--nu-card-fg); font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0; font-family: var(--font); }
+.ui-new .nu-lg-invite-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* "Leave or end" action sheet — role-aware single entry point replacing the
+   old footer's three mutually-exclusive buttons. */
+.ui-new .nu-lg-sheet-ov { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; }
+.ui-new .nu-lg-sheet { width: 100%; background: var(--nu-raised); border-radius: 16px 16px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.ui-new .nu-lg-sheet-opt {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-top: 1px solid var(--nu-divider);
+  background: transparent;
+  color: #fff;
+  font-family: var(--font);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.ui-new .nu-lg-sheet-opt:first-child { border-top: none; }
+.ui-new .nu-lg-sheet-opt.danger { color: #f87171; }

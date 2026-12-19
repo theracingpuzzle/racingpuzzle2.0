@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="css/racecards.css?v=1796593039">
 <link rel="stylesheet" href="css/today.css?v=1797104143">
 <link rel="stylesheet" href="css/watchlist.css?v=1783632393">
-<link rel="stylesheet" href="css/new.css?v=1797578300">
+<link rel="stylesheet" href="css/new.css?v=1797669634">
 </head>
 <body class="swipe-mode">
 
@@ -319,7 +319,8 @@
     <!-- WATCHLIST -->
     <div class="card cW" id="c3" >
       <div class="cin cin-touch">
-        <div style="margin:-18px -17px 0;padding:14px 17px 12px;background:transparent;border-bottom:1px solid var(--clr-watch-a2);">
+        <div id="wl-nu-root"></div>
+        <div id="wl-old-header" style="margin:-18px -17px 0;padding:14px 17px 12px;background:transparent;border-bottom:1px solid var(--clr-watch-a2);">
           <div class="lbl">Tracker</div>
           <div class="card-title" style="color:var(--clr-watch);">Puzzle Profiler</div>
           <div style="display:flex;gap:6px;align-items:center;">
@@ -1142,7 +1143,7 @@
       <!-- Account panel -->
       <div id="prof-panel-account" style="padding:16px 20px;">
         <!-- Appearance -->
-        <button onclick="toggleDarkMode()" style="width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--bdr);background:transparent;color:var(--txt);text-align:left;cursor:pointer;margin-bottom:10px;font-family:inherit;">
+        <button id="profile-dark-toggle" onclick="toggleDarkMode()" style="width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--bdr);background:transparent;color:var(--txt);text-align:left;cursor:pointer;margin-bottom:10px;font-family:inherit;">
           <span id="profile-dark-icon" style="flex-shrink:0;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;background:rgba(99,102,241,.1);color:#6366f1;"></span>
           <div style="flex:1;">
             <div style="font-family:var(--font);font-size:14px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;">Appearance</div>
@@ -1355,17 +1356,17 @@
 <script src="js/supabase.js?v=1797081780"></script>
 <script src="js/auth.js?v=1796758616"></script>
 <script src="js/racing-api.js?v=1783632393"></script>
-<script src="js/racecards.js?v=1797114473"></script>
+<script src="js/racecards.js?v=1797634172"></script>
 <script src="js/simulate.js?v=1783632393"></script>
-<script src="js/ui-shell.js?v=1797167700"></script>
-<script src="js/today.js?v=1797578300"></script>
+<script src="js/ui-shell.js?v=1797669634"></script>
+<script src="js/today.js?v=1797634599"></script>
 <script src="js/betting.js?v=1797067306"></script>
 <script src="js/rules.js?v=1783632393"></script>
 <script src="js/dashboard.js?v=1797068088"></script>
 <script src="js/virtual.js?v=1783632393"></script>
 <script src="js/watchlist.js?v=1796891617"></script>
 <script src="js/coach.js?v=1783632393"></script>
-<script src="js/leagues.js?v=1797081267"></script>
+<script src="js/leagues.js?v=1797637451"></script>
 <script src="js/onboarding.js"></script>
 <script src="js/legal.js"></script>
 <script>window._VAPID_PUBLIC_KEY = 'BC7c5IlhQYZj68dgxNJVVYYlllx9gs8-ZuvsehMqSeyN7oi-76c1K_YRFPLBA9G29Askp91wK-LvZgWHqE_RLyU';</script>
@@ -1373,7 +1374,7 @@
 <script src="js/help.js"></script>
 <script src="js/install-guide.js"></script>
 <script src="js/model.js?v=1797078720"></script>
-<script src="js/init.js?v=1797578300"></script>
+<script src="js/init.js?v=1797668787"></script>
 
 
 <input type="hidden" id="ai-limit-inp" value="10">

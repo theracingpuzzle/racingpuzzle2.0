@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start a league</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ffb938}a:hover{color:#ffd489}
+button,input{font:inherit}
+button:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #ffffff;outline-offset:2px}
+@keyframes unfold{from{transform:translateY(-10px);opacity:.3}}
+.unfold{animation:unfold .28s cubic-bezier(.2,.9,.3,1)}
+@media (prefers-reduced-motion: reduce){.unfold{animation:none}button:active{transform:none}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1000px; box-sizing: border-box; background: #12233d; color: #ffffff; font-family: Outfit, sans-serif; display: flex; flex-direction: column">
+<div style="padding: 12px 16px 0"><div style="display: flex; justify-content: space-between; align-items: center"><a href="Leagues.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 600; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>Leagues</a></div><sc-if value="{{ making }}" hint-placeholder-val="{{ true }}"><h1 style="margin: 0; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 50px; line-height: 0.95">Start a league</h1></sc-if><sc-if value="{{ made }}" hint-placeholder-val="{{ false }}"><h1 style="margin: 0; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 50px; line-height: 0.95">Saturday Club<br>is on</h1></sc-if></div>
+<div style="padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 20px"><sc-if value="{{ making }}" hint-placeholder-val="{{ true }}"><div class="unfold" style="display: flex; flex-direction: column; gap: 20px"><div><label for="nl1" style="font-size: 15px; font-weight: 600">League name</label><input id="nl1" type="text" inputmode="text" value="Saturday Club" placeholder="" style="display: block; width: 100%; height: 50px; box-sizing: border-box; margin-top: 6px; padding: 0 14px; border: 2px solid #4d6a96; border-radius: 10px; background: #0c1a2f; color: #ffffff; font-size: 17px"></div><div><div style="font-size: 15px; font-weight: 600; margin-bottom: 8px">How do you win?</div><div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{ scores }}" as="s" hint-placeholder-count="2"><button onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="min-height: 70px; padding: 10px 14px; border: 2px solid {{ s.bd }}; border-radius: 10px; background: {{ s.bg }}; color: {{ s.fg }}; text-align: left; cursor: pointer"><span style="display: block; font-size: 17px; font-weight: 700">{{ s.label }}</span><span style="display: block; font-size: 14px; line-height: 1.35">{{ s.sub }}</span></button></sc-for></div></div><div><div style="font-size: 15px; font-weight: 600; margin-bottom: 8px">Pick days</div><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ freqs }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="min-height: 44px; padding: 0 14px; border: 2px solid {{ c.bd }}; border-radius: 22px; background: {{ c.bg }}; color: {{ c.fg }}; font-size: 15px; font-weight: 600; cursor: pointer">{{ c.label }}</button></sc-for></div><div style="margin-top: 10px"><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ days }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="min-height: 44px; padding: 0 14px; border: 2px solid {{ c.bd }}; border-radius: 22px; background: {{ c.bg }}; color: {{ c.fg }}; font-size: 15px; font-weight: 600; cursor: pointer">{{ c.label }}</button></sc-for></div></div></div><div><label for="nl2" style="font-size: 15px; font-weight: 600">Ends on</label><input id="nl2" type="text" inputmode="text" value="30 December" placeholder="" style="display: block; width: 100%; height: 50px; box-sizing: border-box; margin-top: 6px; padding: 0 14px; border: 2px solid #4d6a96; border-radius: 10px; background: #0c1a2f; color: #ffffff; font-size: 17px"></div><div><label for="nl3" style="font-size: 15px; font-weight: 600">Your name in this league</label><input id="nl3" type="text" inputmode="text" value="Dan" placeholder="" style="display: block; width: 100%; height: 50px; box-sizing: border-box; margin-top: 6px; padding: 0 14px; border: 2px solid #4d6a96; border-radius: 10px; background: #0c1a2f; color: #ffffff; font-size: 17px"></div><button onClick="{{ create }}" style="width: 100%; min-height: 56px; border: 0; border-radius: 10px; background: #ffb938; color: #12233d; font-weight: 700; font-size: 18px; cursor: pointer">Start the league</button></div></sc-if>
+<sc-if value="{{ made }}" hint-placeholder-val="{{ false }}"><div class="unfold" style="display: flex; flex-direction: column; gap: 18px"><div style="background: #ffb938; color: #12233d; border-radius: 12px; padding: 18px 16px"><div style="font-size: 15px; font-weight: 600">Send this code to friends</div><div style="font-family: 'Bebas Neue', sans-serif; font-size: 64px; line-height: 0.9; letter-spacing: 0.12em; margin-top: 10px">KX7P2M</div><div style="border-top: 2px dashed rgba(18,35,61,.4); margin: 14px 0 12px"></div><div style="font-size: 15px; font-weight: 500">£1 level stakes. Picks on Saturdays. Ends 30 December.</div></div><button onClick="{{ noop }}" style="width: 100%; min-height: 56px; border: 0; border-radius: 10px; background: #ffb938; color: #12233d; font-weight: 700; font-size: 18px; cursor: pointer">Invite on WhatsApp</button><button onClick="{{ noop }}" style="width: 100%; min-height: 56px; border: 2px solid #4d6a96; border-radius: 10px; background: transparent; color: #ffffff; font-weight: 700; font-size: 18px; cursor: pointer">Copy invite link</button><a href="League.dc.html" style="min-height: 48px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600">Go to the league</a></div></sc-if></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { score: '£1 level stakes', freq: 'Saturdays', day: ['Sat'], done: false }; }
+  pick(key, list, multi) { const cur = this.state[key]; return list.map(label => { const on = multi ? cur.includes(label) : cur === label; return { label, on, bg: on ? '#ffb938' : 'transparent', bd: on ? '#ffb938' : '#4d6a96', fg: on ? '#12233d' : '#ffffff', pick: () => this.setState({ [key]: multi ? (on ? cur.filter(x => x !== label) : [...cur, label]) : label }) }; }); }
+  tog(k) { return () => this.setState({ [k]: !this.state[k] }); }
+  renderVals() {
+    const subs = { '£1 level stakes': 'A pretend £1 on every pick. Bigger prices win you more', 'Most winners': 'One point for each winner, whatever the price' };
+    const scores = this.pick('score', Object.keys(subs)).map(s => ({ ...s, sub: subs[s.label], bg: s.on ? '#ffb938' : 'transparent' }));
+    const map = { 'Every day': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], Weekends: ['Sat', 'Sun'], Saturdays: ['Sat'] };
+    const freqs = this.pick('freq', ['Every day', 'Weekends', 'Saturdays', 'Choose days']).map(f => ({ ...f, pick: () => this.setState({ freq: f.label, day: map[f.label] || this.state.day }) }));
+    const days = this.pick('day', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], true).map(d => ({ ...d, pick: () => { d.pick(); this.setState({ freq: 'Choose days' }); } }));
+    return { scores, freqs, days, making: !this.state.done, made: this.state.done, noop: () => {}, create: () => this.setState({ done: true }) };
+  }
+}
+</script>
+</body>
+</html>

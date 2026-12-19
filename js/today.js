@@ -1135,6 +1135,7 @@ function _nuQuietBetsHtml(){
       :'<span style="color:'+statusColor+';">'+fmt(p2)+'</span>';
     return'<div class="nu-bet-ticket'+(isV?' nu-bet-ticket-virt':'')+'" onclick="'+(isV?'openVEM':'openEM')+'(\''+b.id+'\')">'
       +'<div class="nu-tcard-compact-time"><div class="nu-tcard-time">'+(b.time||'—')+'</div><div class="nu-tcard-course">'+esc(b.track||'—')+'</div></div>'
+      +'<div class="nu-bet-ticket-sep"></div>'
       +'<div class="nu-bet-ticket-info">'
         +'<div class="nu-bet-ticket-name-row"><span class="nu-bet-ticket-name">'+esc(b.horse)+'</span><span class="nu-bet-ticket-pill">'+(isV?'Virtual':'Real')+'</span></div>'
         +'<div class="nu-bet-ticket-desc">'+esc(desc)+'</div>'
@@ -2497,7 +2498,7 @@ function renderThisWeek(){
     f.dates.forEach(function(d){
       if(d>todayStr&&new Date(d+'T00:00:00')<=nextWeek){
         if(!items.find(i=>i.label===f.name&&i.date===d))
-          items.push({type:'fixture',date:d,label:f.emoji+' '+f.name,sub:f.course,col:f.colour});
+          items.push({type:'fixture',date:d,label:f.name,sub:f.course,col:f.colour});
       }
     });
   });

@@ -35,6 +35,10 @@ function _applyDark(dark) {
 }
 
 function toggleDarkMode() {
+  // The new design (ui-new) is dark-only for now — its own switch is hidden
+  // (css/new.css), but guard the function too in case it's ever called some
+  // other way, rather than letting it desync body.dark from the new palette.
+  if (document.body.classList.contains('ui-new')) return;
   const isDark = document.body.classList.contains('dark');
   localStorage.setItem(_DARK_KEY, !isDark ? '1' : '0');
   _applyDark(!isDark);
@@ -42,8 +46,12 @@ function toggleDarkMode() {
   if(typeof renderSwCard==='function')renderSwCard();
 }
 
-// Apply on page load before first paint
-_applyDark(localStorage.getItem(_DARK_KEY) === '1');
+// Apply on page load before first paint. ui-new's palette is hardcoded dark
+// (css/new.css --nu-* vars don't read body.dark at all) — but a few shared
+// overlays (join/create league, quick-rate, log-bet) still use the old
+// --sur/--txt/--bdr vars, which do. Forcing body.dark here keeps those
+// consistent with the new design instead of rendering light-on-dark.
+_applyDark(document.body.classList.contains('ui-new') || localStorage.getItem(_DARK_KEY) === '1');
 
 // ── Main boot ─────────────────────────────────────────────────────────────────
 // Called after auth confirms a valid session (or on login success)

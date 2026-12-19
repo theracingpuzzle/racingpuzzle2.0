@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Horse profile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ffb938}a:hover{color:#ffd489}
+button,input{font:inherit}
+button:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible{outline:3px solid #ffffff;outline-offset:2px}
+@keyframes turn{from{transform:perspective(900px) rotateY(70deg);opacity:.4}}
+.turn{animation:turn .35s cubic-bezier(.2,.9,.3,1)}
+@media (prefers-reduced-motion: reduce){.turn{animation:none}button:active{transform:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 1330px; box-sizing: border-box; background: #12233d; color: #ffffff; font-family: Outfit, sans-serif; padding: 12px 16px 24px; display: flex; flex-direction: column">
+  <div style="display: flex; justify-content: space-between; align-items: center"><a href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 600; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>Today</a><button style="min-height: 44px; border: 0; background: transparent; color: #ffb938; font-weight: 600; font-size: 15px; cursor: pointer">Edit</button></div>
+  <button onClick="{{ flip }}" aria-label="{{ flipLabel }}" style="align-self: center; margin-top: 6px; width: 318px; height: 440px; box-sizing: border-box; padding: 10px; border: 0; border-radius: 16px; background: #ffffff; color: #12233d; text-align: left; cursor: pointer; display: block">
+    <sc-if value="{{ front }}" hint-placeholder-val="{{ true }}">
+      <div class="turn" style="height: 420px; border-radius: 9px; overflow: hidden; background: #ffb938; display: flex; flex-direction: column">
+        <div style="display: flex; justify-content: space-between; padding: 14px 16px 0"><div><div style="font-family: 'Bebas Neue', sans-serif; font-size: 74px; line-height: 0.82">92</div><div style="font-size: 14px; font-weight: 600; margin-top: 6px">My rating</div></div><div style="text-align: right"><div style="font-family: 'Bebas Neue', sans-serif; font-size: 38px; line-height: 0.9">85</div><div style="font-size: 14px; font-weight: 600">Official</div></div></div>
+        <div style="flex: 1; display: flex; align-items: center; justify-content: center; margin-top: -26px"><svg aria-hidden="true" viewBox="0 0 64 60" width="212" height="199" style="flex-shrink: 0"><g stroke="#12233d" stroke-width="1.3" stroke-linejoin="round"><path d="M18 14L4 34L13 41L20 32Z" fill="#ffffff"></path><path d="M46 14L60 34L51 41L44 32Z" fill="#ffffff"></path><path d="M18 14Q32 21 46 14L48 58H16Z" fill="#1f5fbf"></path></g><path d="M17 25H47V33H17z M16.6 41H47.4V49H16.6z" fill="#ffffff"></path><path d="M22 11a10 9 0 0 1 20 0h5v2H22z" fill="#1f5fbf" stroke="#12233d" stroke-width="1.3"></path></svg></div>
+        <div style="background: #1f5fbf; color: #ffffff; padding: 13px 16px 14px"><div style="font-family: 'Bebas Neue', sans-serif; font-size: 46px; line-height: 0.95">Harbour Lights</div><div style="font-size: 14px; font-weight: 500; display: flex; justify-content: space-between; margin-top: 3px"><span>3yo gelding, J. Merrow</span><span>14 of 32</span></div></div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ back }}" hint-placeholder-val="{{ false }}">
+      <div class="turn" style="height: 420px; box-sizing: border-box; padding: 12px 10px; display: flex; flex-direction: column">
+        <div style="font-family: 'Bebas Neue', sans-serif; font-size: 34px; line-height: 1">Harbour Lights</div>
+        <div style="font-size: 16px; line-height: 1.35; margin: 6px 0 12px">Why I’m watching: big, unfurnished type who keeps finishing with running left.</div>
+        <div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #cbd5e2"><span style="font-size: 14px">Best trip</span><span style="font-size: 14px; font-weight: 600; text-align: right">7f to 1m</span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #cbd5e2"><span style="font-size: 14px">Going</span><span style="font-size: 14px; font-weight: 600; text-align: right">Standard, good</span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #cbd5e2"><span style="font-size: 14px">Track</span><span style="font-size: 14px; font-weight: 600; text-align: right">Galloping, not tight turns</span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #cbd5e2"><span style="font-size: 14px">Style</span><span style="font-size: 14px; font-weight: 600; text-align: right">Held up, needs pace</span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #cbd5e2"><span style="font-size: 14px">Trainer intel</span><span style="font-size: 14px; font-weight: 600; text-align: right">Improves third run back</span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #cbd5e2"><span style="font-size: 14px">Target</span><span style="font-size: 14px; font-weight: 600; text-align: right">Class 3 mile handicap</span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #cbd5e2"><span style="font-size: 14px">First spotted</span><span style="font-size: 14px; font-weight: 600; text-align: right">Redcar, 12 October</span></div>
+      </div>
+    </sc-if>
+  </button>
+  <div style="text-align: center; font-size: 14px; color: #b4c4db; margin-top: 10px">{{ hint }}</div>
+  <div style="margin-top: 20px">
+    <h2 style="margin: 0 0 10px; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 30px; line-height: 1">How ready is he?</h2>
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px">
+      <sc-for list="{{ stages }}" as="s" hint-placeholder-count="5"><button onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="min-height: 52px; padding: 4px 2px; border: 0; border-radius: 8px; background: {{ s.bg }}; color: {{ s.fg }}; font-size: 12.5px; line-height: 1.15; font-weight: 600; cursor: pointer">{{ s.label }}</button></sc-for>
+    </div>
+  </div>
+  <div style="margin-top: 26px">
+    <h2 style="margin: 0; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 30px; line-height: 1">You saw it first</h2>
+    <div style="font-size: 14px; color: #b4c4db; margin-top: 2px">Your rating against the handicapper’s</div>
+    <svg role="img" aria-label="My rating rose from 84 to 88 to 92. The official rating rose from 80 to 83 to 85." width="358" height="176" viewBox="0 0 358 176" style="display: block; margin-top: 8px; font-family: Outfit, sans-serif"><path d="M36 97L166 63L296 29L296 88L166 105L36 131Z" fill="#ffb938" opacity=".18"></path><path d="M36 131L166 105L296 88" fill="none" stroke="#b4c4db" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path><path d="M36 97L166 63L296 29" fill="none" stroke="#ffb938" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><g fill="#ffb938"><circle cx="36" cy="97" r="6"></circle><circle cx="166" cy="63" r="6"></circle><circle cx="296" cy="29" r="6"></circle></g><g fill="#b4c4db"><circle cx="36" cy="131" r="5"></circle><circle cx="166" cy="105" r="5"></circle><circle cx="296" cy="88" r="5"></circle></g><g font-size="15" font-weight="600" text-anchor="middle"><g fill="#ffb938"><text x="36" y="84">84</text><text x="166" y="50">88</text><text x="296" y="16">92</text></g><g fill="#b4c4db"><text x="36" y="152">80</text><text x="166" y="126">83</text><text x="296" y="109">85</text></g></g><g font-size="14" font-weight="600"><text x="312" y="34" fill="#ffb938">Mine</text><text x="312" y="93" fill="#b4c4db">Official</text></g><g font-size="13" fill="#b4c4db" text-anchor="middle"><text x="36" y="173">12 Oct</text><text x="166" y="173">2 Nov</text><text x="296" y="173">21 Nov</text></g></svg>
+  </div>
+  <div style="margin-top: 24px">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px"><h2 style="margin: 0; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 30px; line-height: 1">Your race notes</h2><button style="min-height: 44px; border: 0; padding: 0; background: transparent; color: #ffb938; font-weight: 600; font-size: 15px; cursor: pointer">Add a note</button></div>
+    <div style="display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid #35507a"><div style="width: 62px; flex-shrink: 0"><div style="font-family: 'Bebas Neue', sans-serif; font-size: 30px; line-height: 1; color: #ffb938">3rd</div><div style="font-size: 13px; color: #b4c4db">21 Nov</div></div><div style="flex: 1"><div style="font-size: 15px; line-height: 1.4">Stayed on strongly over 7f. Wants a mile and a faster pace.</div><div style="font-size: 13px; color: #b4c4db; margin-top: 4px">Newcastle, 7f, standard</div></div></div><div style="display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid #35507a"><div style="width: 62px; flex-shrink: 0"><div style="font-family: 'Bebas Neue', sans-serif; font-size: 30px; line-height: 1; color: #ffb938">5th</div><div style="font-size: 13px; color: #b4c4db">2 Nov</div></div><div style="flex: 1"><div style="font-size: 15px; line-height: 1.4">No pace to chase. Best work in the last furlong.</div><div style="font-size: 13px; color: #b4c4db; margin-top: 4px">Wolves, 7f, standard</div></div></div><div style="display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid #35507a"><div style="width: 62px; flex-shrink: 0"><div style="font-family: 'Bebas Neue', sans-serif; font-size: 30px; line-height: 1; color: #ffb938">4th</div><div style="font-size: 13px; color: #b4c4db">12 Oct</div></div><div style="flex: 1"><div style="font-size: 15px; line-height: 1.4">Green early, caught the eye late.</div><div style="font-size: 13px; color: #b4c4db; margin-top: 4px">Redcar, 7f, good</div></div></div>
+  </div>
+<nav aria-label="Main" style="margin: auto -16px -24px; background: #0c1a2f; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px 4px 18px"><a href="Main.dc.html" style="min-height: 52px; border: 0; background: transparent; color: #b4c4db; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"></path></svg>Today</a><a href="Races.dc.html" style="min-height: 52px; border: 0; background: transparent; color: #b4c4db; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4M6 4l12 4-12 5"></path></svg>Races</a><a href="Leagues.dc.html" style="min-height: 52px; border: 0; background: transparent; color: #b4c4db; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v5M8 20h8"></path></svg>Leagues</a><a href="Tracker.dc.html" style="min-height: 52px; border: 0; background: transparent; color: #ffb938; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4"></path></svg>Tracker</a><a href="Stats.dc.html" style="min-height: 52px; border: 0; background: transparent; color: #b4c4db; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-7M12 20V5M19 20v-10"></path></svg>Stats</a></nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1330}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { back: false, stage: 4 }; }
+  renderVals() {
+    const back = this.state.back;
+    const stages = ['Cold', 'Watching', 'Interesting', 'On radar', 'Ready'].map((label, i) => {
+      const on = this.state.stage === i;
+      return { label, on, bg: on ? '#ffb938' : '#1e3a5f', fg: on ? '#12233d' : '#ffffff', pick: () => this.setState({ stage: i }) };
+    });
+    return { back, front: !back, stages, flip: () => this.setState({ back: !back }), flipLabel: back ? 'Harbour Lights card, back. Turn over' : 'Harbour Lights card, front. Turn over', hint: back ? 'Tap the card to see the front' : 'Tap the card to see what you know' };
+  }
+}
+</script>
+</body>
+</html>

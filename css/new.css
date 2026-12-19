@@ -1670,6 +1670,30 @@ body.ui-new {
 .ui-new .nu-lg-invite-copy { min-height: 44px; border: 0; background: transparent; color: var(--nu-card-fg); font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0; font-family: var(--font); }
 .ui-new .nu-lg-invite-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
+/* Create League — "How do you win?" scoring choice (redesign/designs/NewLeague.html) */
+.ui-new .nu-lg-score-opt {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 70px;
+  padding: 10px 14px;
+  border: 2px solid var(--nu-divider);
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font);
+}
+.ui-new .nu-lg-score-opt.on {
+  border-color: var(--nu-accent);
+  background: var(--nu-accent);
+  color: var(--nu-card-fg);
+}
+.ui-new .nu-lg-score-opt-label { display: block; font-size: 17px; font-weight: 700; }
+.ui-new .nu-lg-score-opt-sub { display: block; font-size: 14px; line-height: 1.35; margin-top: 2px; }
+.ui-new .nu-lg-score-opt.on .nu-lg-score-opt-sub { opacity: .85; }
+
 /* "Leave or end" action sheet — role-aware single entry point replacing the
    old footer's three mutually-exclusive buttons. */
 .ui-new .nu-lg-sheet-ov { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; }

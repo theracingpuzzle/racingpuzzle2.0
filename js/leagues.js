@@ -58,6 +58,14 @@ let _lgShowArchived   = false; // toggle for archived (ended) leagues section
 let _lgReactions      = {};   // { pickId: { emoji: [{user_id,display_name}] } }
 let _lgActivity       = [];   // activity feed for current league
 let _lgActivityLeague = null;
+
+// ui-new Create League screen (redesign/designs/NewLeague.html) — a full
+// page within #lg-inner, not the old bottom-sheet modal. _lgCreateDraft
+// holds the free-text fields so they survive a re-render when a day/scoring
+// pill elsewhere on the form is clicked (each click re-renders the whole
+// screen; the pills themselves never lose focus the way a text input would).
+let _lgCreateScreen = 'form';              // 'form' | 'done'
+let _lgCreateDraft  = {name:'',dname:'',end:''};
 let _lgDetailTab      = 'today'; // 'today' | 'board' | 'history' | 'feed'
 
 // ─── Supabase helpers ────────────────────────────────────────────────────────
@@ -1147,6 +1155,15 @@ function _lgCloseModal(){
 }
 
 function lgShowCreate(){
+  if(document.body.classList.contains('ui-new')){
+    _lgCreateDraft={name:'',dname:'',end:''};
+    _lgScoring='stakes';
+    _lgPickDays=new Set(_LG_ALL_DAYS);
+    _lgCreateScreen='form';
+    _lgView='create';
+    lgRender();
+    return;
+  }
   const dayBtnStyle='flex:1;padding:8px 2px;border-radius:8px;border:1px solid var(--bdr);background:var(--bg);color:var(--mut);font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;transition:all .15s;';
   _lgOpenModal('Create League',
     '<div class="fg"><label>League Name</label><input id="lg-new-name" type="text" placeholder="e.g. Friday Night Punters" autocomplete="off" style="width:100%;box-sizing:border-box;"></div>'
@@ -1191,7 +1208,9 @@ function lgShowCreate(){
   // Default to all days selected
   lgPresetDays('all');
 }
-function lgRenderCreate(el){}
+function lgRenderCreate(el){
+  if(document.body.classList.contains('ui-new')){_nuLgRenderCreate(el);return;}
+}
 
 const _LG_ALL_DAYS=['mon','tue','wed','thu','fri','sat','sun'];
 let _lgPickDays=new Set(_LG_ALL_DAYS);
@@ -1208,6 +1227,9 @@ function lgPresetDays(preset){
   _lgRefreshDayBtns();
 }
 function _lgRefreshDayBtns(){
+  // ui-new has no per-button inline styling to patch — the whole Create
+  // screen just re-renders from state, same as every other ui-new control.
+  if(document.body.classList.contains('ui-new')){lgRender();return;}
   _LG_ALL_DAYS.forEach(function(d){
     const btn=document.getElementById('lgd-'+d);
     if(!btn)return;
@@ -1221,12 +1243,110 @@ function _lgRefreshDayBtns(){
 let _lgScoring='stakes';
 function lgPickScoring(s){
   _lgScoring=s;
+  if(document.body.classList.contains('ui-new')){lgRender();return;}
   const sb=document.getElementById('lg-sc-stakes');
   const wb=document.getElementById('lg-sc-wins');
   const desc=document.getElementById('lg-sc-desc');
   if(sb){sb.className='rc-view-btn '+(s==='stakes'?'on':'off');}
   if(wb){wb.className='rc-view-btn '+(s==='wins'?'on':'off');}
   if(desc)desc.textContent=s==='stakes'?'Win at 5/1 = +5pts, loss = −1pt. Rewards value hunting.':'Simply counts your winning picks.';
+}
+
+// ─── ui-new Create League screen (redesign/designs/NewLeague.html) ─────────
+function _nuLgFreqKey(){
+  const days=Array.from(_lgPickDays).sort().join(',');
+  if(days===_LG_ALL_DAYS.slice().sort().join(','))return'all';
+  if(days===['sat','sun'].sort().join(','))return'weekend';
+  if(days==='sat')return'sat';
+  return'custom';
+}
+function _nuLgScoreOptHTML(key,label,sub){
+  const on=_lgScoring===key;
+  return'<button type="button" class="nu-lg-score-opt'+(on?' on':'')+'" onclick="lgPickScoring(\''+key+'\')">'
+    +'<span class="nu-lg-score-opt-label">'+label+'</span>'
+    +'<span class="nu-lg-score-opt-sub">'+sub+'</span>'
+  +'</button>';
+}
+function _nuLgDayChipsHTML(){
+  const freq=_nuLgFreqKey();
+  const freqDefs=[{k:'all',label:'Every day'},{k:'weekend',label:'Weekends'},{k:'sat',label:'Saturdays'},{k:'custom',label:'Choose days'}];
+  let h='<div style="display:flex;flex-wrap:wrap;gap:8px;">'
+    +freqDefs.map(function(f){
+      const on=freq===f.k;
+      // "Choose days" is a read-out of custom state, not a preset — it has
+      // nothing of its own to apply, so it carries no click handler.
+      const click=f.k==='custom'?'':' onclick="lgPresetDays(\''+f.k+'\')"';
+      return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'"'+click+'>'+f.label+'</button>';
+    }).join('')
+  +'</div>';
+  h+='<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">'
+    +_LG_ALL_DAYS.map(function(d){
+      const on=_lgPickDays.has(d);
+      const label=d.charAt(0).toUpperCase()+d.slice(1);
+      return'<button type="button" id="lgd-'+d+'" class="nu-auth-chip'+(on?' on':'')+'" onclick="lgToggleDay(\''+d+'\')">'+label+'</button>';
+    }).join('')
+  +'</div>';
+  return h;
+}
+function _lgShowCreateErr(msg){
+  const el=document.getElementById('lg-create-err');
+  if(!el)return;
+  if(!msg){el.style.display='none';el.innerHTML='';return;}
+  if(document.body.classList.contains('ui-new')){
+    el.style.display='flex';
+    el.innerHTML='<span class="nu-auth-err-mark">!</span><span>'+_lgEsc(msg)+'</span>';
+  }else{
+    el.textContent=msg;
+  }
+}
+function _nuLgCreateFormHTML(){
+  const ownerEmail='theracingpuzzle@gmail.com';
+  const showCommunity=(window._rpUserEmail||'')===ownerEmail;
+  return'<div class="nu-lg-detail-top">'
+      +'<button class="nu-lg-back" onclick="lgBack()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Leagues</button>'
+    +'</div>'
+    +'<h1 class="nu-list-title" style="font-size:50px;margin:4px 0 18px;">Start a league</h1>'
+    +'<div style="display:flex;flex-direction:column;gap:20px;">'
+      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-new-name">League name</label>'
+        +'<input id="lg-new-name" class="nu-auth-input" type="text" placeholder="e.g. Friday Night Punters" autocomplete="off" value="'+_lgEsc(_lgCreateDraft.name)+'" oninput="_lgCreateDraft.name=this.value"></div>'
+      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">How do you win?</div>'
+        +'<div style="display:flex;flex-direction:column;gap:8px;">'
+          +_nuLgScoreOptHTML('stakes','£1 level stakes','A pretend £1 on every pick. Bigger prices win you more.')
+          +_nuLgScoreOptHTML('wins','Most winners','One point for each winner, whatever the price.')
+        +'</div>'
+      +'</div>'
+      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Pick days</div>'+_nuLgDayChipsHTML()+'</div>'
+      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-new-end">Ends on <span style="font-weight:400;color:var(--nu-quiet);">(optional)</span></label>'
+        +'<input id="lg-new-end" class="nu-auth-input" type="date" value="'+_lgEsc(_lgCreateDraft.end)+'" oninput="_lgCreateDraft.end=this.value"></div>'
+      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-new-dname">Your name in this league</label>'
+        +'<input id="lg-new-dname" class="nu-auth-input" type="text" placeholder="e.g. Dan" autocomplete="off" value="'+_lgEsc(_lgCreateDraft.dname)+'" oninput="_lgCreateDraft.dname=this.value"></div>'
+      +(showCommunity?'<label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:#fff;font-size:14px;"><input type="checkbox" id="lg-new-community" style="width:16px;height:16px;accent-color:var(--nu-accent);"><span>Community League <span style="color:var(--nu-quiet);font-weight:400;font-size:12px;">— all users auto-join</span></span></label>':'')
+      +'<button id="lg-create-btn" class="nu-btn nu-btn-solid-accent" onclick="lgCreateSubmit()">Start the league</button>'
+      +'<div id="lg-create-err" class="nu-auth-err" style="display:none;"></div>'
+    +'</div>';
+}
+function _nuLgCreateDoneHTML(){
+  const l=_lgCurrent||{};
+  const name=_lgEsc(l.name||'');
+  return'<h1 class="nu-list-title" style="font-size:50px;margin:4px 0 18px;">'+name+'<br>is on</h1>'
+    +'<div style="display:flex;flex-direction:column;gap:18px;">'
+      +'<div class="nu-auth-ticket-accent">'
+        +'<div style="font-size:15px;font-weight:600;">Send this code to friends</div>'
+        +'<div class="nu-auth-ticket-title" style="font-size:64px;letter-spacing:.12em;margin-top:10px;">'+(l.invite_code||'')+'</div>'
+        +'<div class="nu-auth-ticket-divider"></div>'
+        +'<div style="font-size:15px;font-weight:500;">'+_nuLgDetailSubtitle(l,_lgMembers[l.id])+'</div>'
+      +'</div>'
+      +'<button class="nu-btn nu-btn-solid-accent" onclick="lgShareWhatsApp(\''+name.replace(/'/g,"\\'")+'\',\''+(l.invite_code||'')+'\')">Invite on WhatsApp</button>'
+      +'<button class="nu-btn nu-btn-outline-light" onclick="lgCopyInviteLink(\''+(l.invite_code||'')+'\')">Copy invite link</button>'
+      +'<button onclick="_nuLgCreateGoToLeague()" style="width:100%;min-height:44px;background:none;border:none;color:var(--nu-accent);font-family:var(--font);font-weight:600;font-size:15px;cursor:pointer;">Go to the league</button>'
+    +'</div>';
+}
+function _nuLgCreateGoToLeague(){
+  _lgView=_lgCurrent?'detail':'list';
+  lgRender();
+}
+function _nuLgRenderCreate(el){
+  el.innerHTML=_lgCreateScreen==='done'?_nuLgCreateDoneHTML():_nuLgCreateFormHTML();
 }
 
 function _lgSetBtnLoading(btnId, loading, label){
@@ -1246,14 +1366,15 @@ function _lgSetBtnLoading(btnId, loading, label){
 }
 
 async function lgCreateSubmit(){
+  const isUiNew=document.body.classList.contains('ui-new');
   const name=(document.getElementById('lg-new-name')||{value:''}).value.trim();
   const dname=(document.getElementById('lg-new-dname')||{value:''}).value.trim();
   const endDate=(document.getElementById('lg-new-end')||{value:''}).value.trim()||null;
-  const errEl=document.getElementById('lg-create-err');
-  if(!name){if(errEl)errEl.textContent='Please enter a league name.';return;}
-  if(!dname){if(errEl)errEl.textContent='Please enter your display name.';return;}
-  _lgSetBtnLoading('lg-create-btn', true, 'Creating…');
-  if(errEl)errEl.textContent='';
+  const createLabel=isUiNew?'Start the league':'Create League';
+  if(!name){_lgShowCreateErr('Please enter a league name.');return;}
+  if(!dname){_lgShowCreateErr('Please enter your display name.');return;}
+  _lgSetBtnLoading('lg-create-btn', true, isUiNew?'Starting…':'Creating…');
+  _lgShowCreateErr('');
   const uid=_lgUid();
   const leagueId=_lgGid();
   const code=_lgCode();
@@ -1265,12 +1386,18 @@ async function lgCreateSubmit(){
     await _lgFetch('league_members',{method:'POST',body:JSON.stringify({id:_lgGid(),league_id:leagueId,user_id:uid,display_name:dname})});
     await lgLoad();
     const l=_lgMyLeagues.find(function(x){return x.id===leagueId;});
-    if(l){_lgCurrent=l;_lgView='detail';}
-    _lgCloseModal();
-    lgRender();
+    if(l)_lgCurrent=l;
+    if(isUiNew){
+      _lgCreateScreen='done';
+      lgRender();
+    }else{
+      if(l)_lgView='detail';
+      _lgCloseModal();
+      lgRender();
+    }
   }catch(e){
-    _lgSetBtnLoading('lg-create-btn', false, 'Create League');
-    if(errEl)errEl.textContent='Error creating league: '+(e.message||e);
+    _lgSetBtnLoading('lg-create-btn', false, createLabel);
+    _lgShowCreateErr('Error creating league: '+(e.message||e));
   }
 }
 
@@ -1801,6 +1928,12 @@ function lgShareWhatsApp(leagueName, code){
   const appUrl='https://theracingpuzzle.github.io/?join='+code;
   const msg='Join my Racing Puzzle league *'+leagueName+'*! 🏇\n\nTap the link to join instantly:\n'+appUrl;
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+
+function lgCopyInviteLink(code){
+  const appUrl='https://theracingpuzzle.github.io/?join='+code;
+  if(navigator.clipboard){navigator.clipboard.writeText(appUrl).then(function(){_lgToast('Invite link copied');});}
+  else{_lgToast(appUrl);}
 }
 
 // Handle ?join=CODE deep link — auto-open the join screen with code pre-filled

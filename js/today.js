@@ -2809,8 +2809,10 @@ function renderTodayBets(tb, vtb){
 
 // Position + gap-to-leader for a league, using the exact same scoring
 // (_lgCalcScore, from leagues.js) the Leaderboard tab itself ranks by.
-// Returns null when it can't honestly be worked out (solo league, or
-// members/picks not loaded yet) rather than guessing.
+// A solo league (exactly one member) is a real, known standing — you're
+// 1st of 1 — so it's reported as such rather than withheld. Returns null
+// only when it genuinely can't be worked out yet (members/picks not
+// loaded) rather than guessing.
 // The off time of the soonest race still to run today, across all of
 // today's racing — not just tracked horses. A lightweight parallel to
 // renderNextRace()'s own flatten+sort (which doesn't expose its result),
@@ -2842,7 +2844,7 @@ function _lgComputeStanding(l){
   const members=_lgMembers[l.id];
   const picks=_lgPicks[l.id];
   const uid=typeof _lgUid==='function'?_lgUid():null;
-  if(!members||members.length<2||!picks||!uid)return null;
+  if(!members||!members.length||!picks||!uid)return null;
   const ranked=members.map(function(m){
     const mp=picks.filter(function(p){return p.user_id===m.user_id;});
     return{uid:m.user_id,name:m.display_name,s:_lgCalcScore(mp,l.scoring)};

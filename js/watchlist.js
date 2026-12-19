@@ -3964,7 +3964,17 @@ function _nuWlFlip(){_nuWlProfileBack=!_nuWlProfileBack;_nuRenderWatchlist();}
 function _nuWlSetReadiness(id,stage){wlSetReadiness(id,stage);_nuRenderWatchlist();}
 function _nuWlSetView(v){_nuWlView=v;_nuRenderWatchlist();}
 function _nuWlSetFilter(id){_wlFilter=id;_nuRenderWatchlist();}
-function _nuWlSearch(v){_nuWlSearchTerm=v;_nuRenderWatchlist();}
+function _nuWlSearch(v){
+  _nuWlSearchTerm=v;
+  const old=document.getElementById('nu-wl-search');
+  const sel=old?[old.selectionStart,old.selectionEnd]:null;
+  _nuRenderWatchlist();
+  const inp=document.getElementById('nu-wl-search');
+  if(inp){
+    inp.focus();
+    if(sel)try{inp.setSelectionRange(sel[0],sel[1]);}catch(e){}
+  }
+}
 function _nuWlCycleGroup(){
   const order=['reason','race-type','surface','age'];
   _wlGroupBy=order[(order.indexOf(_wlGroupBy)+1)%order.length];

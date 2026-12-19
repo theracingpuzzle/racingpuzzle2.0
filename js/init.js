@@ -3,6 +3,18 @@
 load(); // load localStorage immediately (offline fallback)
 bldDots();
 
+// ── New UI switch ────────────────────────────────────────────────────────────
+// ?ui=new / ?ui=old sets the choice (persisted in localStorage so it sticks
+// without the param on every link); anything else — including no param at
+// all, and the existing ?join=CODE invite link — is left untouched and never
+// read or stripped here.
+const _UI_KEY = 'rp-ui';
+(function () {
+  const uiParam = new URLSearchParams(window.location.search).get('ui');
+  if (uiParam === 'new' || uiParam === 'old') localStorage.setItem(_UI_KEY, uiParam);
+  document.body.classList.toggle('ui-new', localStorage.getItem(_UI_KEY) === 'new');
+})();
+
 // ── Dark mode ────────────────────────────────────────────────────────────────
 const _DARK_KEY = 'rp-dark-mode';
 const _MOON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
@@ -23,6 +35,10 @@ function _applyDark(dark) {
 }
 
 function toggleDarkMode() {
+  // The new design (ui-new) is dark-only for now — its own switch is hidden
+  // (css/new.css), but guard the function too in case it's ever called some
+  // other way, rather than letting it desync body.dark from the new palette.
+  if (document.body.classList.contains('ui-new')) return;
   const isDark = document.body.classList.contains('dark');
   localStorage.setItem(_DARK_KEY, !isDark ? '1' : '0');
   _applyDark(!isDark);
@@ -30,8 +46,12 @@ function toggleDarkMode() {
   if(typeof renderSwCard==='function')renderSwCard();
 }
 
-// Apply on page load before first paint
-_applyDark(localStorage.getItem(_DARK_KEY) === '1');
+// Apply on page load before first paint. ui-new's palette is hardcoded dark
+// (css/new.css --nu-* vars don't read body.dark at all) — but a few shared
+// overlays (join/create league, quick-rate, log-bet) still use the old
+// --sur/--txt/--bdr vars, which do. Forcing body.dark here keeps those
+// consistent with the new design instead of rendering light-on-dark.
+_applyDark(document.body.classList.contains('ui-new') || localStorage.getItem(_DARK_KEY) === '1');
 
 // ── Main boot ─────────────────────────────────────────────────────────────────
 // Called after auth confirms a valid session (or on login success)
@@ -94,9 +114,17 @@ async function bootApp() {
   }, 800);
 
   // Load league memberships in the background so the trophy button
-  // shows on racecards without needing to visit the Leagues card first
+  // shows on racecards without needing to visit the Leagues card first.
+  // Today's league reminder (and ui=new's quiet-day league pick ticket)
+  // reads this same data — without the refresh below it only ever showed
+  // up once the Leagues card had been opened at least once, since nothing
+  // else re-rendered Today after this background load finished.
   setTimeout(function() {
-    if (typeof lgLoad === 'function' && !_lgLoaded) lgLoad();
+    if (typeof lgLoad === 'function' && !_lgLoaded) {
+      lgLoad().then(function() {
+        if (typeof renderToday === 'function') renderToday();
+      });
+    }
   }, 1500);
 
   // Show onboarding for new users — after data loaded so we can detect empty state

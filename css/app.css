@@ -112,6 +112,10 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .hdr-icons { display: flex; align-items: center; gap: 6px; flex-shrink: 0; order: 3; }
 /* Balances — stay in the top row at every width */
 .hdr-bal   { display: flex; align-items: center; gap: 2px; order: 2; flex: 1; justify-content: flex-end; margin: 0 4px; }
+/* Wraps the two balance pills + separator (the new-UI redesign restyles
+   this wrapper into a stacked two-line block; this base rule just keeps
+   the default look identical to before the wrapper was added). */
+.hdr-bal-lines { display: flex; align-items: center; gap: 2px; }
 .hdr-bal-pill { display: flex; align-items: center; gap: 3px; padding: 2px 0; }
 .hdr-bal-lbl  { display: none; }
 .hdr-bal-val  { font-size: 13px; font-weight: 700; white-space: nowrap; }

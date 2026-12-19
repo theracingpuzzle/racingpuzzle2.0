@@ -65,10 +65,11 @@ function _todayUpdateSelectBar(){
   const bar=document.getElementById('t-select-bar');
   if(!bar)return;
   const n=_todaySelected.size;
+  const isNew=document.body.classList.contains('ui-new');
   if(_todaySelectMode&&n>0){
     bar.style.display='flex';
-    const shareBtn=bar.querySelector('button');
-    if(shareBtn)shareBtn.textContent='Share '+n+' selected';
+    const label=document.getElementById('t-select-bar-label');
+    if(label)label.textContent=isNew?('Share '+n+' horse'+(n===1?'':'s')):('Share '+n+' selected');
   } else {
     bar.style.display='none';
   }
@@ -85,6 +86,18 @@ function _todayRestoreCheckboxes(){
 
 function _todayShareSelected(){
   const alerts=window._wlAlerts||[];
+  if(document.body.classList.contains('ui-new')){
+    const picked=[];
+    _todaySelected.forEach(function(selId){
+      const a=alerts.find(function(al){
+        return('tsel_'+(al.horse+(al.time||'')).replace(/[^a-zA-Z0-9]/g,'_'))===selId;
+      });
+      if(a)picked.push(a);
+    });
+    _shareAlertsCore(picked,'My Tracker Picks');
+    setTodaySelectMode(false);
+    return;
+  }
   const lines=[];
   _todaySelected.forEach(function(selId){
     const a=alerts.find(function(al){
@@ -497,6 +510,25 @@ function renderNextRace(){
   // Store for the click handler
   window._nextRaceCourse=course;
   window._nextRaceTime=raceTime;
+
+  if(document.body.classList.contains('ui-new')){
+    // "Around the Tracks" row 1 — same computed next-race data as above,
+    // just a plain row instead of the old bordered card (today.png).
+    const metaBits=[];
+    metaBits.push(countdownSub==='away'?'In '+countdown:countdown);
+    if(runners)metaBits.push(runners+' runners');
+    content.innerHTML='<div class="nu-track-row" onclick="goToNextRace()">'
+      +'<div class="nu-track-row-info">'
+        +'<div class="nu-track-row-title">Next off: '+(raceTime?raceTime+' ':'')+course+'</div>'
+        +'<div class="nu-track-row-meta">'+metaBits.join(', ')+'</div>'
+      +'</div>'
+      +'<div class="nu-track-row-cta">Open card</div>'
+    +'</div>';
+    if(window._nextRaceTimer)clearTimeout(window._nextRaceTimer);
+    window._nextRaceTimer=setTimeout(renderNextRace,60000);
+    return;
+  }
+
   content.innerHTML=
     '<div class="t-next-card" style="border-left:3px solid '+urgency+';cursor:pointer;" onclick="goToNextRace()">'
       +'<div style="flex:1;min-width:0;">'
@@ -519,6 +551,37 @@ function renderNextRace(){
   // Refresh every minute so the countdown ticks
   if(window._nextRaceTimer)clearTimeout(window._nextRaceTimer);
   window._nextRaceTimer=setTimeout(renderNextRace,60000);
+}
+
+// "Around the Tracks" row 2, ui-new only — the most recently settled bet
+// today (real or virtual), e.g. "Soft Focus won the 1:40 / Kempton, 11/4.
+// One of your bets" (today.png). Real, honest data: today's own settled
+// bets, nothing invented. Hidden entirely if nothing's settled yet today.
+function _nuRenderLatestBet(){
+  const el=document.getElementById('t-nu-latest-bet');
+  if(!el)return;
+  if(!document.body.classList.contains('ui-new')){el.style.display='none';return;}
+  const t=td();
+  const real=(D.bets||[]).filter(function(b){
+    return b.date===t&&b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr';
+  }).map(function(b){return Object.assign({},b,{_isVirt:false});});
+  const vb=typeof getVBank==='function'?getVBank():{bets:[]};
+  const virt=((vb&&vb.bets)||[]).filter(function(b){
+    return b.date===t&&b.result&&b.result!=='pending'&&b.result!=='nr';
+  }).map(function(b){return Object.assign({},b,{_isVirt:true});});
+  const all=real.concat(virt).sort(function(a,b){return(b.createdAt||0)-(a.createdAt||0);});
+  if(!all.length){el.style.display='none';return;}
+  const b=all[0];
+  const won=b.result==='win';
+  el.style.display='block';
+  const openFn=b._isVirt?'openVEM':'openEM';
+  el.innerHTML='<div class="nu-track-row" onclick="'+openFn+'(\''+b.id+'\')">'
+    +'<div class="nu-track-row-info">'
+      +'<div class="nu-track-row-title">'+b.horse+' '+(won?'won':'lost')+(b.time?' the '+b.time:'')+'</div>'
+      +'<div class="nu-track-row-meta">'+[b.track,(b.oddsDisplay||b.odds)].filter(Boolean).join(', ')+'. One of your bets</div>'
+    +'</div>'
+    +'<div class="nu-track-row-cta" onclick="event.stopPropagation();toggleTodayFeed();">All news</div>'
+  +'</div>';
 }
 
 // Navigate to Racecards and auto-expand a specific meeting + race row.
@@ -622,6 +685,662 @@ function _wlFindResult(horseName, course){
   return null;
 }
 
+// ─── NEW UI: Today's tracked-horses tickets ──────────────────────────────────
+// Each ticket works out its own state from its own race — not a global
+// watching/reviewing mode (that toggle doesn't exist under ui-new; _todayMode
+// keeps running in the background for ui=old, untouched, but ui-new ignores
+// it). Exactly one ticket is "open" at a time (the rest render as compact
+// rows): the next horse still to run, or if they've all run, the first one
+// that still needs a review. Uses the same .t-wl-race-btn / .t-wl-profile-btn
+// / .t-wl-review-btn classes + data-* attributes as the old markup, so
+// _wlBindAlertButtons() wires these up without any changes.
+const _NU_TIER_LABEL={ready:'Ready to back','on-radar':'On radar',interesting:'Interesting',watching:'Watching',cold:'Cold'};
+
+// Tapping a ticket opens it and closes the others — overrides the automatic
+// choice (next to run, else first needing review) until the tracked list
+// itself changes shape (a horse added/removed today), at which point the
+// manual choice no longer lines up with anything and auto-pick resumes.
+let _nuManualOpenHorse=null;
+function _nuOpenTicket(horseKey){
+  _nuManualOpenHorse=horseKey;
+  const races=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
+  checkWatchlistRunners(races);
+}
+
+function _nuEscAttr(s){return(s+'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');}
+
+function _nuRaceMinsPast(time,course){
+  try{
+    const parts=(time||'').match(/(\d+):(\d+)/);
+    if(!parts)return false;
+    let rh=parseInt(parts[1]),rm=parseInt(parts[2]);
+    const earlyVenue=typeof _EARLY_MORNING_COURSES!=='undefined'&&_EARLY_MORNING_COURSES.some(function(c){return(course||'').toLowerCase().includes(c);});
+    if(!earlyVenue&&(rh<9||(rh===9&&rm<30)))rh+=12;
+    const now=new Date();const raceDate=new Date();
+    raceDate.setHours(rh,rm,0,0);
+    return now>raceDate;
+  }catch(e){return false;}
+}
+
+// Which of the 4 states a ticket is in, from its own race/review data alone.
+function _nuTicketInfo(a,todayStr){
+  const wid=(a.wlEntry&&a.wlEntry.id)||'';
+  const alreadyReviewed=(D.reviews||[]).some(function(r){return r.profileId===wid&&r.date===todayStr;});
+  const existingReview=(D.reviews||[]).find(function(r){return r.profileId===wid&&r.date===todayStr;});
+  const loggedBet=(D.bets||[]).find(function(b){
+    return(b.horse||'').toLowerCase().trim()===(a.horse||'').toLowerCase().trim()
+      && b.date===todayStr && b.result && b.result!=='pending';
+  });
+  const riOrBet=a.resultInfo||(loggedBet?{result:loggedBet.result,position:loggedBet.result==='win'?'1':''}:null);
+  let state='upcoming';
+  if(alreadyReviewed)state='reviewed';
+  else if(riOrBet)state='result-in';
+  else if(_nuRaceMinsPast(a.time,a.course))state='off-pending';
+  return {wid:wid,alreadyReviewed:alreadyReviewed,existingReview:existingReview,riOrBet:riOrBet,state:state};
+}
+
+// Lightweight re-derivation of the going/distance/class "suits" signal — the
+// old per-card scope computed this inline; duplicated here since the new UI
+// builds its own markup pass entirely (see _nuRenderAlerts).
+function _nuConditionSuits(a){
+  const w=a.wlEntry||{};
+  const goingPrefs=Array.isArray(w.goingPrefs)?w.goingPrefs:[];
+  const distanceWins=Array.isArray(w.distanceWins)?w.distanceWins:[];
+  const distancePref=(w.distancePref||'').trim();
+  const classPref=(w.classPref||'').trim();
+  const raceGoing=(a.raceGoing||'').trim();
+  const raceDist=(a.raceDist||'').trim();
+  function normGoing(g){return(g||'').toLowerCase().replace(/\s+/g,' ').trim();}
+  function distMatch(x,y){return(x||'').toLowerCase().replace(/\s/g,'')===(y||'').toLowerCase().replace(/\s/g,'');}
+  const goingOk=!!(raceGoing&&goingPrefs.length&&goingPrefs.some(function(g){return normGoing(g)===normGoing(raceGoing);}));
+  const distOk=!!(raceDist&&((distancePref&&distMatch(distancePref,raceDist))||distanceWins.some(function(d){return distMatch(d,raceDist);})));
+  const rn=(a.raceName||'');
+  let raceType='';
+  if(/\bGroup\s*1\b|\bGr(ade)?\s*1\b|\bG1\b/i.test(rn))raceType='G1';
+  else if(/\bGroup\s*2\b|\bGr(ade)?\s*2\b|\bG2\b/i.test(rn))raceType='G2';
+  else if(/\bGroup\s*3\b|\bGr(ade)?\s*3\b|\bG3\b/i.test(rn))raceType='G3';
+  else if(/\bListed\b/i.test(rn))raceType='Listed';
+  else if(/\bHandicap\b|\bHcap\b|H'cap/i.test(rn))raceType='Handicap';
+  else if(/\bNovice\b/i.test(rn))raceType='Novice';
+  else if(/\bMaiden\b/i.test(rn))raceType='Maiden';
+  else if(/\bChase\b/i.test(rn))raceType='Chase';
+  else if(/\bHurdle\b/i.test(rn))raceType='Hurdle';
+  const normClass=function(s){return s.toLowerCase().replace(/\s+/g,'');};
+  const classOk=!!(classPref&&raceType&&(normClass(classPref)===normClass(raceType)||((classPref==='Group'||classPref==='Class 1')&&/group|grade|listed|g[123]|class\s*[12]/i.test(raceType))));
+  return {goingOk:goingOk,distOk:distOk,classOk:classOk};
+}
+
+const _NU_SHARE_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
+
+const _NU_REASON_PHRASE={
+  'eye-catcher':'Eye-catcher','future-target':'Future target','trainer-intel':'Trainer intel',
+  'form-study':'Form study','tip-source':'Tip source',
+};
+
+function _nuTodayAlertCard(a,isOpen,idx,info){
+  const silk=a.silkUrl
+    ?'<img src="'+a.silkUrl+'" alt="" class="nu-tcard-silk" onerror="this.style.display=\'none\'">'
+    :'<div class="nu-tcard-silk nu-tcard-silk-ph"></div>';
+  const hasMR=a.mr&&a.mr>0, hasOR=a.or&&a.or>0;
+  // The shared `a.edge` is floored at 0 whenever MR<=OR (other code — tier
+  // computation, the stats pills — relies on that floor, so it's left
+  // alone). Display wants the honest signed gap, so it's computed fresh
+  // here rather than touching the shared field.
+  const trueGap=(hasMR&&hasOR)?Math.round(a.mr-a.or):null;
+
+  const selId='tsel_'+(a.horse+a.time).replace(/[^a-zA-Z0-9]/g,'_');
+  const isSelected=_todaySelected.has(selId);
+  const cbBtn=_todaySelectMode
+    ?'<button id="'+selId+'" onclick="event.stopPropagation();_todayToggleSelect(\''+selId+'\')" class="nu-tcard-cb">'+(isSelected?_SVG_CHECK_SQUARE:_SVG_SQUARE)+'</button>'
+    :'';
+
+  const timeCol='<div class="nu-tcard-compact-time">'
+      +'<div class="nu-tcard-time">'+(a.time||'—')+'</div>'
+      +'<div class="nu-tcard-course">'+(a.course||'')+'</div>'
+    +'</div>';
+
+  if(!isOpen){
+    let subTxt;
+    // Only an actual result that hasn't been written up yet is genuinely
+    // "Needs review" — a race that simply hasn't finished yet can't need
+    // one. (Both used to say "Needs review", which is wrong: a ticket
+    // whose race hasn't returned a result isn't reviewable yet.)
+    if(info.state==='reviewed')subTxt='Reviewed';
+    else if(info.state==='result-in')subTxt='Needs review';
+    else if(info.state==='off-pending')subTxt='Waiting for result';
+    else{
+      const tier=_computeAlertTier(a);
+      const edgeTxt=trueGap===null?'':(trueGap>0?', +'+trueGap:trueGap<0?', '+trueGap:', level');
+      subTxt=(_NU_TIER_LABEL[tier]||'Watching')+edgeTxt;
+    }
+    const openKey=_nuEscAttr(a.horse+'|'+a.time);
+    return '<div class="nu-tcard nu-tcard-compact" data-wlid="'+info.wid+'" onclick="_nuOpenTicket(\''+openKey+'\')">'
+      +cbBtn+timeCol
+      +'<div class="nu-tcard-compact-mid">'
+        +'<div class="nu-tcard-horse">'+a.horse+'</div>'
+        +'<div class="nu-tcard-sub'+(info.state==='result-in'?' nu-tcard-sub-alert':'')+'">'+subTxt+'</div>'
+      +'</div>'
+      +silk
+    +'</div>';
+  }
+
+  // ── OPEN ticket — content + actions depend on state ──
+  const reviewDataAttrs=''
+    +' data-wlid="'+info.wid+'"'
+    +' data-horse="'+a.horse.replace(/"/g,'&quot;')+'"'
+    +' data-course="'+(a.course||'').replace(/"/g,'&quot;')+'"'
+    +' data-time="'+(a.time||'')+'"'
+    +' data-race="'+(a.raceName||'').replace(/"/g,'&quot;')+'"'
+    +' data-dist="'+(a.raceDist||'')+'"'
+    +' data-going="'+(a.raceGoing||'')+'"'
+    +' data-class="'+(a.raceClass||'')+'"'
+    +(info.riOrBet?' data-result="'+info.riOrBet.result+'" data-pos="'+(info.riOrBet.position||'')+'"':'')
+    +(info.riOrBet&&info.riOrBet.beatenDistance?' data-beaten="'+(info.riOrBet.beatenDistance||'')+'"':'')
+    +(info.riOrBet&&info.riOrBet.sp?' data-sp="'+(info.riOrBet.sp||'')+'"':'');
+  const hn=_nuEscAttr(a.horse),co=_nuEscAttr(a.course||''),ti=a.time||'',jk=_nuEscAttr(a.jockey||''),tr=_nuEscAttr(a.trainer||''),rn=_nuEscAttr(a.raceName||'');
+  const ratingCols=(hasMR&&hasOR)
+    ?'<div class="nu-tcard-rating-cols">'
+      +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+a.mr+'</div><div class="nu-tcard-rating-lbl">My rating</div></div>'
+      +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+a.or+'</div><div class="nu-tcard-rating-lbl">Official</div></div>'
+    +'</div>'
+    :'';
+  const shareBtn='<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();_nuShareOpenTicket('+idx+')">Share</button>';
+
+  let subTxt,body,buttons;
+
+  if(info.state==='upcoming'){
+    const tier=_computeAlertTier(a);
+    subTxt=_NU_TIER_LABEL[tier]||'Watching';
+    const suits=_nuConditionSuits(a);
+    const suitsBits=[];
+    if(suits.goingOk)suitsBits.push('Going suits');
+    if(suits.distOk)suitsBits.push('Trip suits');
+    if(suits.classOk)suitsBits.push('Class suits');
+    const reasonPhrase=_NU_REASON_PHRASE[a.wlEntry&&a.wlEntry.reason]||'';
+    if(reasonPhrase)suitsBits.push(reasonPhrase);
+    if(a.jockey)suitsBits.push(fmtJockey(a.jockey)+' rides');
+    const noteDate=a.wlEntry&&a.wlEntry.createdAt?new Date(a.wlEntry.createdAt).toLocaleDateString('en-GB',{day:'numeric',month:'long'}):'';
+    const noteTxt=a.wlEntry&&a.wlEntry.reasonNote?a.wlEntry.reasonNote:'';
+    body=(hasMR&&hasOR
+        ?'<div class="nu-tcard-hero-stats">'
+          +'<div class="nu-tcard-edge-block">'
+            +'<div class="nu-tcard-edge" style="color:'+(trueGap>0?'var(--nu-card-fg)':'var(--nu-neg)')+';">'+(trueGap>0?'+'+trueGap:trueGap<0?trueGap:'Level')+'</div>'
+            +'<div class="nu-tcard-edge-cap">'+(trueGap>0?'You rate this higher':trueGap<0?'You rate this lower':'You rate this the same')+'</div>'
+          +'</div>'+ratingCols
+        +'</div>'
+        :'')
+      +(noteTxt?'<div class="nu-tcard-note-hdr">What you wrote'+(noteDate?', '+noteDate:'')+'</div><div class="nu-tcard-note">'+noteTxt+'</div>':'')
+      +(suitsBits.length?'<div class="nu-tcard-suits">'+suitsBits.join('. ')+'.</div>':'');
+    buttons='<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();openBetFlow(null,\''+hn+'\',\''+co+'\',\''+ti+'\',\''+jk+'\',\''+tr+'\',\''+rn+'\')">Place bet</button>'
+      +'<button class="nu-btn nu-btn-outline t-wl-race-btn" data-course="'+co+'" data-time="'+ti+'" data-horse="'+hn+'">See the race</button>'
+      +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'')
+      +shareBtn;
+  } else if(info.state==='off-pending'){
+    subTxt='Waiting for result';
+    body='<div class="nu-tcard-note-hdr">Waiting for the result</div><div class="nu-tcard-note">You can write your review once it\'s in.</div>';
+    // No Share here — there's nothing of substance to share before a result exists.
+    buttons='<button class="nu-btn nu-btn-dark t-wl-race-btn" data-course="'+co+'" data-time="'+ti+'" data-horse="'+hn+'">See the race</button>'
+      +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'');
+  } else if(info.state==='result-in'){
+    subTxt='Finished';
+    const ri=info.riOrBet;
+    const posNum=ri&&ri.position?parseInt(ri.position)||0:0;
+    const ranWell=(posNum>=1&&posNum<=3)||(ri&&(ri.result==='win'||ri.result==='place'));
+    let outcomeText='';
+    if(hasMR&&hasOR){
+      if(trueGap>0&&ranWell)outcomeText='Value confirmed — ran to the rating';
+      else if(trueGap>0&&!ranWell)outcomeText='Underperformed the rating gap';
+      else if(trueGap<=0&&ranWell)outcomeText='Ran above OR — reassess MR upward';
+      else outcomeText='Ran to OR expectation';
+    }
+    const finishTxt=ri&&ri.position?ordinal(ri.position):(ri&&ri.result?(ri.result+'').toUpperCase():'—');
+    body='<div class="nu-tcard-hero-stats">'
+        +'<div class="nu-tcard-edge-block"><div class="nu-tcard-edge">'+finishTxt+'</div><div class="nu-tcard-edge-cap">Finished</div></div>'
+        +ratingCols
+      +'</div>'
+      +(outcomeText?'<div class="nu-tcard-note">'+outcomeText+'</div>':'');
+    buttons='<button class="nu-btn nu-btn-dark t-wl-review-btn"'+reviewDataAttrs+'>Write review</button>'
+      +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'')
+      +'<button class="nu-btn nu-btn-outline t-wl-race-btn" data-course="'+co+'" data-time="'+ti+'" data-horse="'+hn+'">See the race</button>'
+      +shareBtn;
+  } else { // reviewed
+    subTxt='Reviewed';
+    body=info.existingReview&&info.existingReview.verdict
+      ?'<div class="nu-tcard-note">Verdict: '+(info.existingReview.verdict+'').replace(/^./,function(c){return c.toUpperCase();})+'</div>'
+      :'';
+    buttons='<button class="nu-btn nu-btn-outline t-wl-review-btn"'+reviewDataAttrs+(info.existingReview?' data-review-id="'+info.existingReview.id+'"':'')+'>Edit review</button>'
+      +(info.wid?'<button class="nu-btn nu-btn-outline t-wl-profile-btn" data-wlid="'+info.wid+'">Full profile</button>':'')
+      +shareBtn;
+  }
+
+  return '<div class="nu-tcard nu-tcard-hero">'
+    +'<div class="nu-tcard-hero-top">'
+      +cbBtn+timeCol
+      +'<div class="nu-tcard-hero-mid">'
+        +'<div class="nu-tcard-horse nu-tcard-horse-hero">'+a.horse+'</div>'
+        +'<div class="nu-tcard-sub">'+subTxt+'</div>'
+      +'</div>'
+      +silk
+    +'</div>'
+    +'<div class="nu-ticket-divider"></div>'
+    +body
+    +'<div class="nu-tcard-hero-actions">'+buttons+'</div>'
+  +'</div>';
+}
+
+// Sorts strictly by race time, computes each ticket's state, picks the one
+// open ticket (next still to run, else first needing review), and renders.
+function _nuRenderAlerts(alertEl,alerts,todayStr,races){
+  alerts.sort(function(a,b){return(a.time||'').localeCompare(b.time||'');});
+  const infos=alerts.map(function(a){return _nuTicketInfo(a,todayStr);});
+
+  const upcomingCount=infos.filter(function(i){return i.state==='upcoming';}).length;
+  const reviewCount=infos.filter(function(i){return i.state==='result-in';}).length;
+  if(upcomingCount>0)_nuSetHeadline(upcomingCount,'run');
+  else if(reviewCount>0)_nuSetHeadline(reviewCount,'review');
+  else _nuSetHeadline(null);
+  // "How Today Is Going" → "How Today Went" once nothing of mine is left to
+  // run (redesign/screenshots/today-review.png, today-waiting.png).
+  const goingHdr=document.getElementById('t-nu-going-heading');
+  if(goingHdr)goingHdr.textContent=upcomingCount>0?'How Today Is Going':'How Today Went';
+
+  let openIdx=_nuManualOpenHorse?alerts.findIndex(function(a){return(a.horse+'|'+a.time)===_nuManualOpenHorse;}):-1;
+  if(openIdx===-1){
+    openIdx=infos.findIndex(function(info){return info.state==='upcoming';});
+    if(openIdx===-1)openIdx=infos.findIndex(function(info){return info.state!=='reviewed';});
+  }
+  // While ticking horses to share, every ticket collapses to the simple
+  // closed row (with a checkbox) — there's no single "open" one to study.
+  if(_todaySelectMode)openIdx=-1;
+
+  alertEl.style.display='block';
+  alertEl.innerHTML=alerts.map(function(a,idx){
+    return _nuTodayAlertCard(a,idx===openIdx,idx,infos[idx]);
+  }).join('');
+
+  if(typeof notifScheduleToday==='function')notifScheduleToday(races,alerts);
+  setTimeout(function(){_wlBindAlertButtons(alertEl);},0);
+}
+
+// Shares a single tracked horse from its open ticket's Share button.
+function _nuShareOpenTicket(idx){
+  const a=(window._wlAlerts||[])[idx];
+  if(a)_shareAlertsCore([a],'My Pick');
+}
+
+// Enters the headline "Share" flow: every ticket gets a checkbox, all ticked
+// by default (this replaces the old Select affordance for ui-new).
+function _nuEnterShareMode(){
+  _todaySelectMode=true;
+  _todaySelected.clear();
+  (window._wlAlerts||[]).forEach(function(a){
+    _todaySelected.add('tsel_'+(a.horse+(a.time||'')).replace(/[^a-zA-Z0-9]/g,'_'));
+  });
+  _todayUpdateSelectBar();
+  const races=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
+  checkWatchlistRunners(races);
+}
+function _nuToggleShareMode(){
+  if(_todaySelectMode){
+    setTodaySelectMode(false);
+  } else {
+    _nuEnterShareMode();
+  }
+  const btn=document.getElementById('t-nu-share-btn');
+  if(btn)btn.innerHTML=_NU_SHARE_SVG+(_todaySelectMode?'Cancel':'Share');
+}
+
+// Updates the headline. n=null/0 hides it. mode 'run' (default) → "X OF
+// YOURS RUN TODAY" (counts tickets still to run); mode 'review' → "X OF
+// YOURS TO REVIEW" (counts tickets with a result in but not yet reviewed) —
+// shown instead, once nothing is left upcoming. Set from _nuRenderAlerts,
+// which has each ticket's state to hand; see redesign-1/screenshots/
+// today-waiting.png for the "TO REVIEW" wording.
+function _nuSetHeadline(n,mode){
+  const el=document.getElementById('t-nu-headline');
+  const shareBtn=document.getElementById('t-nu-share-btn');
+  // These two elements only ever belong to the new UI — bail out before
+  // showing either one if ui-new isn't active (e.g. ?ui=old with the same
+  // tracked-horses data would otherwise reveal them, since this function
+  // runs from the shared checkWatchlistRunners() regardless of UI).
+  const isNew=document.body.classList.contains('ui-new');
+  if(shareBtn){
+    shareBtn.style.display=(isNew&&n&&mode!=='quiet')?'inline-flex':'none';
+    shareBtn.innerHTML=_NU_SHARE_SVG+(_todaySelectMode?'Cancel':'Share');
+  }
+  if(!el)return;
+  // Quiet-day headline — "NONE OF YOURS RUN TODAY" — shown regardless of n
+  // (there's nothing to count) and with no Share button (nothing to share).
+  if(mode==='quiet'){
+    if(!isNew){el.style.display='none';return;}
+    el.style.display='block';
+    el.textContent='NONE OF YOURS RUN TODAY';
+    return;
+  }
+  if(!isNew||!n){el.style.display='none';return;}
+  el.style.display='block';
+  const countWord=n===1?'ONE':String(n);
+  el.textContent=countWord+' OF YOURS '+(mode==='review'?'TO REVIEW':(n===1?'RUNS TODAY':'RUN TODAY'));
+}
+
+// ── Quiet day (design update 3) — shown instead of the tracked-horse
+// tickets when none of them run today. redesign/screenshots/today-quiet.png
+// (bets and a league pick) and today-quiet-empty.png (nothing on). ──
+
+// The first active league whose pick window applies today, or null. Used to
+// decide whether the league pick ticket (or the "Make league pick" button
+// on the empty card) shows at all.
+function _nuTodaysLeague(){
+  if(typeof _lgMyLeagues==='undefined'||!_lgMyLeagues||typeof _lgIsEnded!=='function')return null;
+  const todayDow=['sun','mon','tue','wed','thu','fri','sat'][new Date().getDay()];
+  const active=_lgMyLeagues.filter(function(l){return !_lgIsEnded(l);});
+  const todays=active.filter(function(l){
+    if(!l.pick_days)return true;
+    return l.pick_days.split(',').includes(todayDow);
+  });
+  return todays.length?todays[0]:null;
+}
+
+// Builds the league pick ticket — either the full "my pick, my position, how
+// many have picked, the leader's pick" ticket once a pick is made, or a
+// smaller "no pick yet" ticket with "Make your pick" as the main button.
+// Returns {hasPick, html, nextOff} so the caller can decide whether this
+// counts as "a league pick" for the nothing-on-yet condition.
+function _nuQuietLeagueTicketData(l){
+  const uid=typeof _lgUid==='function'?_lgUid():null;
+  const today=td();
+  const picks=(typeof _lgPicks!=='undefined'&&_lgPicks[l.id])||[];
+  const todayPick=picks.find(function(p){return p.user_id===uid&&p.pick_date===today;});
+  const members=(typeof _lgMembers!=='undefined'&&_lgMembers[l.id])||[];
+
+  if(!todayPick){
+    const nextOff=_nuNextRaceOffTime();
+    const html='<div class="nu-tcard nu-tcard-hero">'
+      +'<div class="nu-lgticket-hdr"><div class="nu-lgticket-label">Your '+esc(l.name)+' pick</div></div>'
+      +'<div class="nu-tcard-horse nu-tcard-horse-hero">No pick yet</div>'
+      +(nextOff?'<div class="nu-tcard-sub">Picks close at '+esc(nextOff)+'.</div>':'')
+      +'<div class="nu-tcard-hero-actions" style="margin-top:12px;">'
+        +'<button class="nu-btn nu-btn-dark" onclick="navTo(\'leagues\')">Make your pick</button>'
+      +'</div>'
+    +'</div>';
+    return{hasPick:false,html:html,nextOff:nextOff};
+  }
+
+  const standing=_lgComputeStanding(l);
+  const pickedToday=picks.filter(function(p){return p.pick_date===today;});
+  const pickedUserIds=[...new Set(pickedToday.map(function(p){return p.user_id;}))];
+  const leaderPick=(standing&&!standing.isLeader)?pickedToday.find(function(p){return p.user_id===standing.leaderUid;}):null;
+
+  const subParts=[];
+  if(todayPick.race_time)subParts.push(todayPick.race_time);
+  if(todayPick.course)subParts.push(todayPick.course);
+  let sub=subParts.join(' ');
+  const odds=todayPick.odds_display||todayPick.odds;
+  if(odds)sub+=(sub?' at ':'')+odds;
+  if(sub)sub+='.';
+
+  const pickedLine=members.length
+    ?pickedUserIds.length+' of '+members.length+' have picked.'+(leaderPick?' '+esc(standing.leaderName||'Leader')+' went for '+esc(leaderPick.horse)+'.':'')
+    :'';
+
+  const html='<div class="nu-tcard nu-tcard-hero">'
+    +'<div class="nu-lgticket-hdr">'
+      +'<div class="nu-lgticket-label">Your '+esc(l.name)+' pick</div>'
+      +(standing?'<div class="nu-lgticket-pos">'+ordinal(standing.pos)+' of '+standing.total+'</div>':'')
+    +'</div>'
+    +'<div class="nu-tcard-horse nu-tcard-horse-hero">'+esc(todayPick.horse)+'</div>'
+    +(sub?'<div class="nu-tcard-sub">'+esc(sub)+'</div>':'')
+    +(pickedLine?'<div class="nu-ticket-divider"></div><div class="nu-tcard-suits">'+pickedLine+'</div>':'')
+    +'<div class="nu-tcard-hero-actions" style="margin-top:12px;">'
+      +'<button class="nu-btn nu-btn-dark" onclick="navTo(\'leagues\')">See the table</button>'
+      +'<button class="nu-btn nu-btn-outline" onclick="navTo(\'leagues\')">Change pick</button>'
+    +'</div>'
+  +'</div>';
+  return{hasPick:true,html:html,nextOff:null};
+}
+
+// "Your bets today" tickets — real solid, virtual dashed, both labelled,
+// plus the amount still running and real/virtual totals for today.
+function _nuQuietBetsHtml(){
+  const today=td();
+  const real=(D.bets||[]).filter(function(b){return b.date===today;}).map(function(b){return Object.assign({},b,{_type:'real'});});
+  const virt=((getVBank().bets)||[]).filter(function(b){return b.date===today;}).map(function(b){return Object.assign({},b,{_type:'virt'});});
+  const all=real.concat(virt);
+  if(!all.length)return'';
+
+  all.sort(function(a,b){
+    const aPend=!a.result||a.result==='pending',bPend=!b.result||b.result==='pending';
+    if(aPend!==bPend)return aPend?-1:1;
+    return cmpTime(a.time||'',b.time||'');
+  });
+
+  const stillRunning=all.filter(function(b){return!b.result||b.result==='pending';})
+    .reduce(function(sum,b){return sum+(parseFloat(b.stake)||0);},0);
+
+  const rows=all.map(function(b){
+    const isV=b._type==='virt';
+    const isPend=!b.result||b.result==='pending';
+    const p2=isPend?null:(isV?((b.result==='void'||b.result==='nr')?0:(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0)):pnl(b));
+    const os=b.oddsDisplay||(b.odds||'—');
+    let desc=fp(b.stake)+' '+(b.betType||'win')+' at '+os;
+    if(!isPend){
+      const resWord=b.result==='win'?'Won.':b.result==='place'?'Placed.':b.result==='loss'?'Lost.':'';
+      desc=(resWord?resWord+' ':'')+desc;
+    } else if(b.source){
+      desc+=' · '+b.source;
+    }
+    const statusColor=p2===null?'':(p2>=0?'var(--nu-accent)':(isV?'var(--nu-quiet)':'var(--nu-card-fg)'));
+    const statusHtml=isPend
+      ?'<span style="opacity:.6;">To run</span>'
+      :'<span style="color:'+statusColor+';">'+fmt(p2)+'</span>';
+    return'<div class="nu-bet-ticket'+(isV?' nu-bet-ticket-virt':'')+'" onclick="'+(isV?'openVEM':'openEM')+'(\''+b.id+'\')">'
+      +'<div class="nu-tcard-compact-time"><div class="nu-tcard-time">'+(b.time||'—')+'</div><div class="nu-tcard-course">'+esc(b.track||'—')+'</div></div>'
+      +'<div class="nu-bet-ticket-sep"></div>'
+      +'<div class="nu-bet-ticket-info">'
+        +'<div class="nu-bet-ticket-name-row"><span class="nu-bet-ticket-name">'+esc(b.horse)+'</span><span class="nu-bet-ticket-pill">'+(isV?'Virtual':'Real')+'</span></div>'
+        +'<div class="nu-bet-ticket-desc">'+esc(desc)+'</div>'
+      +'</div>'
+      +'<div class="nu-bet-ticket-status">'+statusHtml+'</div>'
+    +'</div>';
+  }).join('');
+
+  const realPnl=(D.bets||[]).filter(function(b){return b.date===today;}).reduce(function(s,b){const p=pnl(b);return s+(p===null?0:p);},0);
+  const virtPnl=((getVBank().bets)||[]).filter(function(b){return b.date===today;}).reduce(function(s,b){
+    if(!b.result||b.result==='pending'||b.result==='void'||b.result==='nr')return s;
+    return s+((parseFloat(b.returns)||0)-(parseFloat(b.stake)||0));
+  },0);
+
+  return'<div class="t-section-lbl">Your bets today</div>'
+    +'<div class="nu-quiet-bets-hdr"><span></span><span class="nu-quiet-bets-running">'+(stillRunning?fp(stillRunning)+' still running':'')+'</span></div>'
+    +rows
+    +'<div class="nu-quiet-totals">'
+      +'<div><div class="nu-quiet-total-value">'+fmt(realPnl)+'</div><div class="nu-quiet-total-lbl">Real today</div></div>'
+      +'<div><div class="nu-quiet-total-value nu-quiet-total-neutral">'+fmt(virtPnl)+'</div><div class="nu-quiet-total-lbl">Virtual today</div></div>'
+    +'</div>';
+}
+
+// "Use the quiet day" — races left at my best track (only with enough
+// settled bets there), reviews due, and horses with no rating. Any line
+// with nothing behind it is left out rather than invented.
+function _nuQuietUseTheDayHtml(races){
+  const lines=[];
+
+  const settled={};
+  (D.bets||[]).concat(getVBank().bets||[]).forEach(function(b){
+    if(!b.result||b.result==='pending'||b.result==='void'||b.result==='nr')return;
+    const t=(b.track||'').trim();if(!t)return;
+    if(!settled[t])settled[t]={n:0,w:0};
+    settled[t].n++;
+    if(b.result==='win')settled[t].w++;
+  });
+  const qualifying=Object.keys(settled).filter(function(t){return settled[t].n>=5;});
+  if(qualifying.length){
+    qualifying.sort(function(a,b){return(settled[b].w/settled[b].n)-(settled[a].w/settled[a].n);});
+    const bestTrack=qualifying[0];
+    const pct=Math.round(settled[bestTrack].w/settled[bestTrack].n*100);
+    const now=new Date();
+    const nowMins=now.getHours()*60+now.getMinutes();
+    let racesLeft=0;
+    (races||[]).forEach(function(m){
+      const course=(m.course||m.venue||'').trim();
+      if(course.toLowerCase()!==bestTrack.toLowerCase())return;
+      const raceList=m.runners?[m]:(m.races||[]);
+      raceList.forEach(function(r){
+        const t=r.off||r.off_time||r.time||'';
+        const mins=t&&typeof timeToMins==='function'?timeToMins(t):null;
+        if(mins!=null&&mins>nowMins)racesLeft++;
+      });
+    });
+    if(racesLeft>0){
+      lines.push({title:bestTrack+', '+racesLeft+' race'+(racesLeft!==1?'s':'')+' left',meta:'You hit '+pct+'% here, your best track',cta:'Shortlist',onclick:'_nuOpenCourseInRaces(\''+jsq(bestTrack)+'\')'});
+    }
+  }
+
+  const pendingReviews=(D.pendingReviews||[]).filter(function(p){
+    return!(D.reviews||[]).some(function(r){return r.profileId===p.profileId&&r.date===p.date;});
+  }).sort(function(a,b){return(a.date||'').localeCompare(b.date||'');});
+  if(pendingReviews.length){
+    const p=pendingReviews[0];
+    const dayName=p.date?new Date(p.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'long'}):'';
+    lines.push({
+      title:'Review '+p.horse,
+      meta:'Ran at '+(p.course||'—')+(dayName?' on '+dayName:'')+'. Review due',
+      cta:'Review',
+      onclick:'openWLPostRaceReview(\''+jsq(p.profileId)+'\',\''+jsq(p.horse)+'\',\''+jsq(p.course||'')+'\',\''+jsq(p.time||'')+'\',\''+jsq(p.raceName||'')+'\')'
+    });
+  }
+
+  const notRated=getWL().filter(function(e){return e.horse&&!parseFloat(e.myRating);});
+  if(notRated.length){
+    const shown=notRated.slice(0,3).map(function(e){return e.horse;});
+    let nameStr;
+    if(notRated.length>3)nameStr=shown.join(', ')+' and '+(notRated.length-3)+' more';
+    else if(shown.length===1)nameStr=shown[0];
+    else{const last=shown[shown.length-1];nameStr=shown.slice(0,-1).join(', ')+' and '+last;}
+    lines.push({
+      title:notRated.length+' horse'+(notRated.length!==1?'s':'')+' not rated',
+      meta:nameStr,
+      cta:'Rate',
+      onclick:'openWLProfile(\''+jsq(notRated[0].id)+'\')'
+    });
+  }
+
+  if(!lines.length)return'';
+  return'<div class="t-section-lbl" style="margin-top:16px;">Use the quiet day</div>'
+    +lines.map(function(l){
+      return'<div class="nu-track-row" onclick="'+l.onclick+'">'
+        +'<div class="nu-track-row-info"><div class="nu-track-row-title">'+esc(l.title)+'</div><div class="nu-track-row-meta">'+esc(l.meta)+'</div></div>'
+        +'<div class="nu-track-row-cta">'+l.cta+'</div>'
+      +'</div>';
+    }).join('');
+}
+
+// "Your horses next" — the next declared run or race target for each
+// tracked horse, whichever is sooner. No declared time is available for a
+// future (non-today) race from the watchlist entry, so it's left out rather
+// than invented — only the date and track show.
+function _nuQuietHorsesNextHtml(){
+  const todayStr=td();
+  const rows=[];
+  getWL().filter(function(e){return e.horse;}).forEach(function(e){
+    const nextTarget=(e.targets||[]).filter(function(t){return t.date&&t.date>=todayStr;}).sort(function(a,b){return a.date.localeCompare(b.date);})[0]||null;
+    const hasRun=e.raceDate&&e.raceDate>todayStr;
+    if(hasRun&&(!nextTarget||e.raceDate<=nextTarget.date)){
+      const d=new Date(e.raceDate+'T00:00:00');
+      const diff=Math.round((d-new Date(todayStr+'T00:00:00'))/86400000);
+      const dayLbl=diff===1?'Tomorrow':d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+      const mr=parseFloat(e.myRating),or=parseFloat(e.currentRating);
+      let edgeNote='';
+      if(mr&&or){
+        const diffR=Math.round(mr-or);
+        if(diffR>0)edgeNote=' You rate them '+diffR+' higher.';
+      }
+      rows.push({title:e.horse,meta:dayLbl+(e.track?', '+e.track:'')+'.'+edgeNote,onclick:'openWLProfile(\''+jsq(e.id)+'\')'});
+    } else if(nextTarget){
+      const targetDateLbl=new Date(nextTarget.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+      rows.push({title:e.horse,meta:'Target: '+targetDateLbl+(nextTarget.track?', '+nextTarget.track:''),onclick:'openWLProfile(\''+jsq(e.id)+'\')'});
+    }
+  });
+  if(!rows.length)return'';
+  return'<div class="t-section-lbl" style="margin-top:16px;">Your horses next</div>'
+    +rows.map(function(r){
+      return'<div class="nu-track-row" onclick="'+r.onclick+'">'
+        +'<div class="nu-track-row-info"><div class="nu-track-row-title">'+esc(r.title)+'</div><div class="nu-track-row-meta">'+esc(r.meta)+'</div></div>'
+        +'<div class="nu-track-row-cta">Profile</div>'
+      +'</div>';
+    }).join('');
+}
+
+function _nuOpenCourseInRaces(course){
+  goTo(1,true);
+  if(typeof rcSwSetDay==='function')rcSwSetDay('today');
+  if(course&&typeof rcSwSelectCourse==='function')rcSwSelectCourse(course);
+}
+
+// Clears any inline display the quiet-day layout left on shared elements —
+// each one's own render function (renderOutstanding, renderTodayBets, etc.)
+// decides its real visibility from here on. #t-pnl-tiles is restored to its
+// own default ('grid', set inline in index.html) rather than '', since it
+// has no stylesheet rule of its own to fall back on.
+function _nuRestoreNormalDayLayout(){
+  ['t-league-reminder','t-outstanding-wrap','t-upcoming-wrap','t-todays-bets-wrap',
+    'tbetlimit','t-this-week'].forEach(function(id){
+    const elx=document.getElementById(id);if(elx)elx.style.display='';
+  });
+  const pnlTiles=document.getElementById('t-pnl-tiles');
+  if(pnlTiles)pnlTiles.style.display='grid';
+  // Its own default (index.html) is display:none — needs an explicit
+  // 'block' on a normal day, same as #t-pnl-tiles just above.
+  const goingHdr=document.getElementById('t-nu-going-heading');
+  if(goingHdr)goingHdr.style.display='block';
+}
+
+// Main quiet-day render — hides the normal-day sections and builds the
+// league pick / bets / nothing-on-yet / use-the-quiet-day / horses-next /
+// responsible-gambling stack into the single #t-nu-quiet container.
+function _nuRenderQuietDay(races){
+  document.body.classList.add('nu-quiet-day');
+  _nuSetHeadline(null,'quiet');
+
+  ['t-league-reminder','t-outstanding-wrap','t-upcoming-wrap','t-todays-bets-wrap',
+    't-pnl-tiles','tbetlimit','t-nu-going-heading','t-this-week','t-mode-toggle',
+    't-today-headline'].forEach(function(id){
+    const elx=document.getElementById(id);if(elx)elx.style.display='none';
+  });
+
+  const league=_nuTodaysLeague();
+  const leagueData=league?_nuQuietLeagueTicketData(league):null;
+  const betsHtml=_nuQuietBetsHtml();
+  const hasBets=!!betsHtml;
+  const hasLeaguePick=!!(leagueData&&leagueData.hasPick);
+
+  let topHtml;
+  if(!hasBets&&!hasLeaguePick){
+    const bodyParts=['No horses, bets or league picks today.'];
+    if(league)bodyParts.push(esc(league.name)+' still needs your pick'+(leagueData&&leagueData.nextOff?' by '+esc(leagueData.nextOff):'')+'.');
+    topHtml='<div class="nu-empty-card">'
+      +'<div class="nu-empty-card-title">Nothing on yet</div>'
+      +'<div class="nu-empty-card-body">'+bodyParts.join(' ')+'</div>'
+      +'<div class="nu-tcard-hero-actions">'
+        +(league?'<button class="nu-btn nu-btn-solid-accent" onclick="navTo(\'leagues\')">Make league pick</button>':'')
+        +'<button class="nu-btn nu-btn-outline-accent2" onclick="goTo(1,true)">Shortlist a race</button>'
+      +'</div>'
+    +'</div>';
+  } else {
+    topHtml=(leagueData?leagueData.html:'')+betsHtml;
+  }
+
+  const quietDayHtml=_nuQuietUseTheDayHtml(races);
+  const horsesNextHtml=_nuQuietHorsesNextHtml();
+  const rg='<div class="nu-rg-line"><span>18+. Gamble responsibly.</span><a href="https://www.begambleaware.org" target="_blank" rel="noopener noreferrer">Get help</a></div>';
+
+  const el=document.getElementById('t-nu-quiet');
+  if(el){
+    el.style.display='block';
+    el.innerHTML=topHtml+quietDayHtml+horsesNextHtml+rg;
+  }
+}
+
 async function checkWatchlistRunners(races){
   // Stashed so a review save elsewhere (js/watchlist.js) can reliably
   // re-render this list from the same data, without depending on whatever
@@ -631,6 +1350,11 @@ async function checkWatchlistRunners(races){
   const watching=wl.filter(function(e){return e.horse;});
   const alertEl=document.getElementById('t-today-alerts');
   if(!watching.length){
+    _nuSetHeadline(null);
+    document.body.classList.remove('nu-quiet-day');
+    const quietEl0=document.getElementById('t-nu-quiet');
+    if(quietEl0)quietEl0.style.display='none';
+    _nuRestoreNormalDayLayout();
     if(alertEl){
       alertEl.style.display='block';
       alertEl.innerHTML='<div class="t-alert-pur" style="text-align:center;padding:20px 16px;">'
@@ -708,11 +1432,20 @@ async function checkWatchlistRunners(races){
   if(!alerts.length){
     alertEl.style.display='none';
     window._wlAlerts=[];
+    if(document.body.classList.contains('ui-new')){
+      _nuRenderQuietDay(races);
+      return;
+    }
+    _nuSetHeadline(null);
     ['t-mode-toggle','t-today-headline'].forEach(function(id){
       const el=document.getElementById(id);if(el)el.style.display='none';
     });
     return;
   }
+  document.body.classList.remove('nu-quiet-day');
+  const quietEl=document.getElementById('t-nu-quiet');
+  if(quietEl)quietEl.style.display='none';
+  _nuRestoreNormalDayLayout();
 
   // Edge horses first (highest edge), then by time
   if(_todayMode==='reviewing'){
@@ -730,6 +1463,9 @@ async function checkWatchlistRunners(races){
   }
 
   window._wlAlerts=alerts; // stored for PDF generation
+  // ui-new's headline count/wording is set from each ticket's own state in
+  // _nuRenderAlerts below (needs per-ticket state, not just a plain count);
+  // old UI doesn't use this element at all, so nothing to do for it here.
 
   // ── Persist pending review snapshots ─────────────────────────────────────
   // Save each alert to D.pendingReviews so the data survives beyond today.
@@ -814,6 +1550,11 @@ async function checkWatchlistRunners(races){
 
   const todayStr=td();
 
+  if(document.body.classList.contains('ui-new')){
+    _nuRenderAlerts(alertEl,alerts,todayStr,races);
+    return;
+  }
+
   const _runTodayCollapsed=localStorage.getItem('rp-running-today-collapsed')==='1';
   alertEl.innerHTML='<div class="t-alert-pur">'
     +'<div class="t-wl-hdr" onclick="_toggleRunningToday()" style="cursor:pointer;user-select:none;">'
@@ -827,7 +1568,7 @@ async function checkWatchlistRunners(races){
       +'</div>'
     +'</div>'
     +'<div id="t-running-today-list" style="display:'+(_runTodayCollapsed?'none':'block')+';">'
-    +alerts.map(function(a){
+    +alerts.map(function(a,_nuIdx){
       const wid=(a.wlEntry&&a.wlEntry.id)?a.wlEntry.id:'';
       const alreadyReviewed=(D.reviews||[]).some(function(r){
         return r.profileId===wid&&r.date===todayStr;
@@ -1342,69 +2083,85 @@ async function checkWatchlistRunners(races){
   // Schedule push notifications for declared Profiler horses
   if(typeof notifScheduleToday==='function') notifScheduleToday(races, alerts);
 
-  setTimeout(function(){
-    alertEl.querySelectorAll('.t-wl-review-btn').forEach(function(btn){
-      btn.addEventListener('click',function(ev){
-        ev.stopPropagation();
-        // Already-reviewed state carries the existing review's id — editing
-        // it must update that record, never create another one alongside it.
-        const _reviewId=btn.getAttribute('data-review-id');
-        if(_reviewId&&typeof openWLEditReview==='function'){
-          openWLEditReview(_reviewId);
-          return;
-        }
-        openWLPostRaceReview(
-          btn.getAttribute('data-wlid'),
-          btn.getAttribute('data-horse'),
-          btn.getAttribute('data-course'),
-          btn.getAttribute('data-time'),
-          btn.getAttribute('data-race'),
-          btn.getAttribute('data-dist')||'',
-          btn.getAttribute('data-going')||'',
-          btn.getAttribute('data-class')||'',
-          btn.getAttribute('data-result')||'',
-          btn.getAttribute('data-pos')||'',
-          btn.getAttribute('data-beaten')||'',
-          btn.getAttribute('data-sp')||''
-        );
-      });
+  setTimeout(function(){ _wlBindAlertButtons(alertEl); },0);
+}
+
+// Delegated click handlers for the review/profile/race buttons inside
+// #t-today-alerts — shared by both the old UI's and the new UI's markup,
+// since both use the same .t-wl-* classes and data-* attributes.
+function _wlBindAlertButtons(alertEl){
+  alertEl.querySelectorAll('.t-wl-review-btn').forEach(function(btn){
+    btn.addEventListener('click',function(ev){
+      ev.stopPropagation();
+      // Already-reviewed state carries the existing review's id — editing
+      // it must update that record, never create another one alongside it.
+      const _reviewId=btn.getAttribute('data-review-id');
+      if(_reviewId&&typeof openWLEditReview==='function'){
+        openWLEditReview(_reviewId);
+        return;
+      }
+      openWLPostRaceReview(
+        btn.getAttribute('data-wlid'),
+        btn.getAttribute('data-horse'),
+        btn.getAttribute('data-course'),
+        btn.getAttribute('data-time'),
+        btn.getAttribute('data-race'),
+        btn.getAttribute('data-dist')||'',
+        btn.getAttribute('data-going')||'',
+        btn.getAttribute('data-class')||'',
+        btn.getAttribute('data-result')||'',
+        btn.getAttribute('data-pos')||'',
+        btn.getAttribute('data-beaten')||'',
+        btn.getAttribute('data-sp')||''
+      );
     });
-    alertEl.querySelectorAll('.t-wl-profile-btn').forEach(function(btn){
-      btn.addEventListener('click',function(ev){
-        ev.stopPropagation();
-        var id=btn.getAttribute('data-wlid');if(id){window._wlProfileSource='today';openWLProfile(id);}
-      });
+  });
+  alertEl.querySelectorAll('.t-wl-profile-btn').forEach(function(btn){
+    btn.addEventListener('click',function(ev){
+      ev.stopPropagation();
+      var id=btn.getAttribute('data-wlid');if(id){window._wlProfileSource='today';openWLProfile(id);}
     });
-    alertEl.querySelectorAll('.t-wl-race-btn').forEach(function(btn){
-      btn.addEventListener('click',function(ev){
-        ev.stopPropagation();
-        _todayOpenRacecard(btn.getAttribute('data-course'),btn.getAttribute('data-time')||'',btn.getAttribute('data-horse')||'');
-      });
+  });
+  alertEl.querySelectorAll('.t-wl-race-btn').forEach(function(btn){
+    btn.addEventListener('click',function(ev){
+      ev.stopPropagation();
+      _todayOpenRacecard(btn.getAttribute('data-course'),btn.getAttribute('data-time')||'',btn.getAttribute('data-horse')||'');
     });
-    _todayRestoreCheckboxes();
-  },0);
+  });
+  _todayRestoreCheckboxes();
 }
 
 // ── WATCHLIST SHARE ──
-function shareWatchlistAlerts(){
-  const alerts=window._wlAlerts||[];
-  if(!alerts.length){alert('No watchlist horses running today.');return;}
+// Builds the same share text shareWatchlistAlerts() always has, for an
+// arbitrary subset of alerts (used by the new UI's per-ticket and
+// tick-to-share flows, as well as the full-list share below).
+function _shareAlertsCore(list,titlePrefix){
+  if(!list||!list.length)return;
   const today=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
-  const lines=alerts.map(function(a){
+  const lines=list.map(function(a){
     const meta=[a.time,a.course,a.raceName].filter(Boolean).join(' · ');
     const edge=a.edge>0?' [MR '+a.mr+' OR '+a.or+' +'+a.edge+']':'';
     return a.horse.toUpperCase()+edge+'\n   '+meta+(a.jockey?'\n   J: '+a.jockey:'');
   });
-  const text='Racing Puzzle — Tracker Alerts\n'+today+'\n\n'+lines.join('\n\n');
+  const prefix=titlePrefix||'My Tracker Alerts';
+  const text='Racing Puzzle — '+(titlePrefix?titlePrefix:'Tracker Alerts')+'\n'+today+'\n\n'+lines.join('\n\n');
   if(navigator.share){
-    navigator.share({title:'My Tracker Alerts — '+today,text:text}).catch(function(){});
-  } else {
+    navigator.share({title:prefix+' — '+today,text:text}).catch(function(){});
+  } else if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(function(){
-      flash('Copied to clipboard');
+      if(typeof flash==='function')flash('Copied to clipboard');
+      else if(typeof _todayShowToast==='function')_todayShowToast('Copied to clipboard');
     }).catch(function(){
       alert(text);
     });
+  } else {
+    alert(text);
   }
+}
+function shareWatchlistAlerts(){
+  const alerts=window._wlAlerts||[];
+  if(!alerts.length){alert('No watchlist horses running today.');return;}
+  _shareAlertsCore(alerts);
 }
 
 // ── WATCHLIST PDF EXPORT ──
@@ -1741,7 +2498,7 @@ function renderThisWeek(){
     f.dates.forEach(function(d){
       if(d>todayStr&&new Date(d+'T00:00:00')<=nextWeek){
         if(!items.find(i=>i.label===f.name&&i.date===d))
-          items.push({type:'fixture',date:d,label:f.emoji+' '+f.name,sub:f.course,col:f.colour});
+          items.push({type:'fixture',date:d,label:f.name,sub:f.course,col:f.colour});
       }
     });
   });
@@ -1774,7 +2531,25 @@ function rfrTL(){const c=[...new Set([...getTracks(),...TKS])];document.querySel
 function renderToday(){
   const t=td();
   const dl=document.getElementById('tdlbl');
-  if(dl) dl.textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
+  if(dl){
+    if(document.body.classList.contains('ui-new')){
+      // Streak folds into the date line itself under ui-new (the separate
+      // #tstreak-tile box is hidden by CSS) — window._streak is set by
+      // updHdr() in ui-shell.js, which always runs before this on boot.
+      const dateStr=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+      dl.textContent=dateStr+', '+(window._streak||0)+' day streak';
+    } else {
+      dl.textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
+    }
+  }
+
+  // Section heading renames, ui-new only — same sections, new wording per
+  // redesign-1/screenshots/today-sharing.png ("TO SETTLE", "YOUR BETS").
+  if(document.body.classList.contains('ui-new')){
+    const _nuLbl=function(sel,txt){const el=document.querySelector(sel);if(el)el.textContent=txt;};
+    _nuLbl('#t-outstanding-wrap .t-section-lbl','To Settle');
+    _nuLbl('#t-todays-bets-wrap .t-section-lbl','Your Bets');
+  }
 
   // ── Auto-switch mode by time of day (16:00 → reviewing, midnight → watching) ──
   _applyAutoMode();
@@ -1827,6 +2602,7 @@ function renderToday(){
     // Cache not yet loaded — fetch now so alerts get race data (going, distance, class)
     loadTodayMeetings();
   }
+  _nuRenderLatestBet();
 
   // ── Streak ──
 
@@ -1841,6 +2617,18 @@ function renderToday(){
 
   // ── This week ──
   renderThisWeek();
+
+  // checkWatchlistRunners() above may have switched on the quiet-day layout
+  // (nu-quiet-day body class) — but renderBetLimit/renderOutstanding/
+  // renderTodayBets/renderLeagueReminder/renderThisWeek all ran afterwards
+  // in this same call and don't know about it, so they can re-show the
+  // normal-day elements it just hid. Re-assert the hide last.
+  if(document.body.classList.contains('nu-quiet-day')){
+    ['t-league-reminder','t-outstanding-wrap','t-upcoming-wrap','t-todays-bets-wrap',
+      't-pnl-tiles','tbetlimit','t-nu-going-heading','t-this-week'].forEach(function(id){
+      const elx=document.getElementById(id);if(elx)elx.style.display='none';
+    });
+  }
 }
 
 function renderCheckIn(){
@@ -1998,6 +2786,7 @@ function renderTodayBets(tb, vtb){
     return;
   }
   const bg={win:'bw1',place:'bp1',loss:'bl1',pending:'bpend',void:'bnr',nr:'bnr'};
+  const isNew=document.body.classList.contains('ui-new');
   le.innerHTML=allBets.map(function(b){
     const isV=b._type==='virt';
     const p2=isV?((b.result&&b.result!=='pending'&&b.result!=='nr')?(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0):null):pnl(b);
@@ -2005,16 +2794,67 @@ function renderTodayBets(tb, vtb){
     const el=document.createElement('div');
     const isPend=!b.result||b.result==='pending';
     const pendBadge=isPend?(isV?'bpend':'bpend-neu'):(bg[b.result]||'bpend');
+    const badgeLabel=(isNew&&isPend)?'To run':(b.result||'pending');
     el.className='mb '+(b.result||'pending');
     el.style.borderLeftColor=isV?'var(--ora)':'var(--blu)';
     el.style.cursor='pointer';
     el.setAttribute('onclick',isV?'openVEM("'+b.id+'")':'openEM("'+b.id+'")');
     el.innerHTML='<div class="mbl"><div class="mh">'+b.horse+(isV?' <span class="t-virt-lbl">VIRT</span>':'')+'</div>'
       +'<div class="mm">'+(b.track||'—')+(b.time?' · '+b.time:'')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+_betPts(b)+'</div></div>'
-      +'<div class="mbr"><span class="bdg '+pendBadge+'">'+(b.result||'pending')+(b.finishPosition&&b.result!=='win'?' · '+b.finishPosition+(b.finishPosition===1?'st':b.finishPosition===2?'nd':b.finishPosition===3?'rd':'th'):'')+'</span>'
+      +'<div class="mbr"><span class="bdg '+pendBadge+'">'+badgeLabel+(b.finishPosition&&b.result!=='win'?' · '+b.finishPosition+(b.finishPosition===1?'st':b.finishPosition===2?'nd':b.finishPosition===3?'rd':'th'):'')+'</span>'
       +'<div class="mp '+(p2===null?'':p2>=0?'pos':'neg')+'" style="margin-top:2px;">'+(p2===null?'—':fmt(p2))+'</div></div>';
     return el.outerHTML;
   }).join('');
+}
+
+// Position + gap-to-leader for a league, using the exact same scoring
+// (_lgCalcScore, from leagues.js) the Leaderboard tab itself ranks by.
+// Returns null when it can't honestly be worked out (solo league, or
+// members/picks not loaded yet) rather than guessing.
+// The off time of the soonest race still to run today, across all of
+// today's racing — not just tracked horses. A lightweight parallel to
+// renderNextRace()'s own flatten+sort (which doesn't expose its result),
+// used only for the league ticket's "Pick by HH:MM" deadline text.
+function _nuNextRaceOffTime(){
+  const raw=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
+  const todayStr=td();
+  const now=new Date();
+  let best=null,bestDiff=Infinity;
+  raw.forEach(function(race){
+    const t=race.off||race.off_time||race.time||'';
+    if(!t)return;
+    const parts=t.split(':');
+    if(parts.length<2)return;
+    let h=parseInt(parts[0],10),m=parseInt(parts[1],10);
+    const course=race.course||race.venue||'';
+    const earlyVenue=typeof _EARLY_MORNING_COURSES!=='undefined'&&_EARLY_MORNING_COURSES.some(function(c){return course.toLowerCase().includes(c);});
+    if(!earlyVenue&&(h<9||(h===9&&m<30)))h+=12;
+    const dt=new Date(todayStr+'T'+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':00');
+    if(isNaN(dt.getTime()))return;
+    const diff=(dt-now)/60000;
+    if(diff>-5&&diff<bestDiff){bestDiff=diff;best=t;}
+  });
+  return best;
+}
+
+function _lgComputeStanding(l){
+  if(typeof _lgCalcScore!=='function'||typeof _lgMembers==='undefined'||typeof _lgPicks==='undefined')return null;
+  const members=_lgMembers[l.id];
+  const picks=_lgPicks[l.id];
+  const uid=typeof _lgUid==='function'?_lgUid():null;
+  if(!members||members.length<2||!picks||!uid)return null;
+  const ranked=members.map(function(m){
+    const mp=picks.filter(function(p){return p.user_id===m.user_id;});
+    return{uid:m.user_id,name:m.display_name,s:_lgCalcScore(mp,l.scoring)};
+  }).sort(function(a,b){
+    return l.scoring==='wins'?(b.s.wins-a.s.wins):(b.s.score-a.s.score);
+  });
+  const myIdx=ranked.findIndex(function(r){return r.uid===uid;});
+  if(myIdx===-1)return null;
+  const isWins=l.scoring==='wins';
+  const leader=ranked[0],mine=ranked[myIdx];
+  const gap=isWins?(leader.s.wins-mine.s.wins):Math.round((leader.s.score-mine.s.score)*100)/100;
+  return{pos:myIdx+1,total:ranked.length,leaderName:leader.name||'',leaderUid:leader.uid,gap:gap,isWins:isWins,isLeader:myIdx===0};
 }
 
 function renderLeagueReminder(){
@@ -2039,6 +2879,34 @@ function renderLeagueReminder(){
   const names=missing.map(function(l){return l.name;});
   const multi=missing.length>1;
   el.style.display='block';
+  if(document.body.classList.contains('ui-new')){
+    // Standing + gap-to-leader, worked out from the same scoring leagues.js
+    // uses for its own leaderboard — only shown when it can actually be
+    // computed (2+ members, picks loaded); left out otherwise rather than
+    // invented. Only for the first missing league, to keep one ticket simple.
+    const standing=_lgComputeStanding(missing[0]);
+    // Name + position + gap all stack into one text column so the button
+    // never has to compete with three separate inline items for space at
+    // narrow widths (that used to wrap awkwardly).
+    const detailHtml=standing
+      ?'<span class="nu-league-ticket-pos">'+ordinal(standing.pos)+'</span> '
+        +(standing.isLeader
+          ?'Leading'
+          :(standing.isWins
+            ?standing.gap+' win'+(standing.gap===1?'':'s')+' behind'+(standing.leaderName?' '+standing.leaderName:'')
+            :fp(standing.gap)+' behind'+(standing.leaderName?' '+standing.leaderName:'')))
+      :'No pick yet for today';
+    const nextOff=_nuNextRaceOffTime();
+    const pickBtnTxt=nextOff?'Pick by '+nextOff:'Pick now';
+    el.innerHTML='<div onclick="navTo(\'leagues\')" class="nu-league-ticket">'
+      +'<div class="nu-league-ticket-info">'
+        +'<div class="nu-league-ticket-name">'+(multi?names.length+' leagues':names[0])+'</div>'
+        +'<div class="nu-league-ticket-body">'+detailHtml+'</div>'
+      +'</div>'
+      +'<button class="nu-btn nu-btn-outline-accent">'+pickBtnTxt+'</button>'
+    +'</div>';
+    return;
+  }
   el.innerHTML='<div onclick="navTo(\'leagues\')" class="t-league-banner">'
     +'<div class="t-league-icon">'
       +'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
@@ -2403,9 +3271,146 @@ function _tpRelTime(ts){
   return Math.floor(m/60)+'h ago';
 }
 
+// ── News ticker (design update 3) — replaces the old single-line Track
+// Pulse bar below for ui-new. Built from the exact same _tpBuildItems/
+// _tpNewsItems data (no new items invented); renderTrackPulse() itself is
+// left fully intact and still runs for ?ui=old.
+
+// Pulls a course name out of a tagged ticker string where the item clearly
+// ties to one race (declared time + course embedded in the text), so a tap
+// can jump straight to that race's result. Returns null for anything
+// aggregate (a strike-rate summary, a multi-runner trainer line, etc.) —
+// those open the news panel instead.
+function _nuTickerCourseFor(raw){
+  var s=(raw||'').replace(/^\[[A-Z_]+\]\s*/,'');
+  var m;
+  if((m=s.match(/^First off: \d{1,2}:\d{2} (.+)$/)))return m[1];
+  if((m=s.match(/^Last race: \d{1,2}:\d{2} (.+)$/)))return m[1];
+  if((m=s.match(/^\d{1,2}:\d{2}(?: ([^:]+))?: /)))return(m[1]||'').trim()||null;
+  if((m=s.match(/— \d{1,2}:\d{2} ([^·(]+)/)))return m[1].trim();
+  if((m=s.match(/runs \d{1,2}:\d{2} at ([^—]+)/)))return m[1].trim();
+  if((m=s.match(/^(.+) meeting abandoned$/)))return m[1];
+  if((m=s.match(/^Non-runner: .+\(([^)]+)\)$/)))return m[1];
+  return null;
+}
+
+function _nuOpenRaceResult(course){
+  if(!course){_nuOpenFeedPanel();return;}
+  goTo(2,true);
+  rcSwResultsView='course';
+  rcSwResultsOpenCourse=course;
+  if(typeof rcSwLoadResults==='function')rcSwLoadResults();
+}
+
+function _nuOpenFeedPanel(){
+  window._tpFeedOpen=true;
+  renderFeedPanel();
+}
+
+function _nuTickerTogglePause(){
+  var wrap=document.getElementById('t-nu-ticker-viewport');
+  var btn=document.getElementById('t-nu-ticker-pause-btn');
+  if(!wrap||!btn)return;
+  window._nuTickerPaused=!window._nuTickerPaused;
+  wrap.classList.toggle('nu-ticker-paused',window._nuTickerPaused);
+  btn.setAttribute('aria-pressed',window._nuTickerPaused?'true':'false');
+  var pauseIcon=btn.querySelector('.nu-ticker-icon-pause'),playIcon=btn.querySelector('.nu-ticker-icon-play');
+  if(pauseIcon)pauseIcon.style.display=window._nuTickerPaused?'none':'';
+  if(playIcon)playIcon.style.display=window._nuTickerPaused?'':'none';
+}
+function _nuTickerHoldStart(){
+  var vp=document.getElementById('t-nu-ticker-viewport');
+  if(vp)vp.classList.add('nu-ticker-holding');
+}
+function _nuTickerHoldEnd(){
+  var vp=document.getElementById('t-nu-ticker-viewport');
+  if(vp)vp.classList.remove('nu-ticker-holding');
+}
+
+function _nuRenderTicker(){
+  var wrap=document.getElementById('t-nu-ticker');
+  var track=document.getElementById('t-nu-ticker-track');
+  if(!wrap||!track)return;
+  var races=(window._todayResultsCache||
+    (window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races)))||[];
+  if(!races.length){wrap.style.display='none';return;}
+
+  var items=_tpNewsItems(races).concat(_tpBuildItems(races));
+  if(!items.length){
+    var rcRaces=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
+    if(rcRaces.length){
+      items=['Awaiting results — '+rcRaces.length+' meeting'+(rcRaces.length!==1?'s':'')+' today','Results update every 10 minutes'];
+    }else{
+      wrap.style.display='none';return;
+    }
+  }
+
+  wrap.style.display='flex';
+  window._nuTickerItems=items;
+
+  function itemHtml(t,idx,hidden){
+    var cls='nu-ticker-item-btn';
+    var display=t;
+    if(t.startsWith('[WIN]')){cls+=' nu-ticker-item-highlight';display=t.slice(5).trimStart();}
+    else if(t.startsWith('[HOT_JK]')){cls+=' nu-ticker-item-highlight';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[HOT_TR]')){cls+=' nu-ticker-item-highlight';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[TR]')){display=t.slice(4).trimStart();}
+    else if(t.startsWith('[FAV_UP]')){cls+=' nu-ticker-item-highlight';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[FAV_DN]')){cls+=' nu-ticker-item-warn';display=t.slice(8).trimStart();}
+    else if(t.startsWith('[ABANDON]')){cls+=' nu-ticker-item-warn';display=t.slice(9).trimStart();}
+    else if(t.startsWith('[NR]')){display=t.slice(4).trimStart();}
+    var attrs=hidden?' tabindex="-1" aria-hidden="true"':' data-nu-ticker-idx="'+idx+'"';
+    return'<button type="button" class="'+cls+'"'+attrs+'>'+esc(display)+'</button><span class="nu-ticker-sep" aria-hidden="true">•</span>';
+  }
+
+  var reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var first=items.map(function(t,i){return itemHtml(t,i,false);}).join('');
+  var second=reducedMotion?'':items.map(function(t,i){return itemHtml(t,i,true);}).join('');
+  track.innerHTML=first+second;
+
+  // Speed, not a fixed duration — a busy day's ticker has much more text,
+  // so a fixed ~45s loop raced past far faster than a quiet day's. 55px/s
+  // reads comfortably; the single-set width is half the (doubled) track.
+  if(!reducedMotion){
+    var singleSetWidth=track.scrollWidth/2;
+    var duration=Math.max(20,singleSetWidth/55);
+    track.style.animationDuration=duration+'s';
+  }
+
+  // Event delegation on the stable track element — survives re-renders
+  // (only its innerHTML changes, the node itself persists) and sidesteps
+  // any escaping concerns from embedding raw item text in attributes.
+  if(!track._nuClickBound){
+    track._nuClickBound=true;
+    track.addEventListener('click',function(ev){
+      var btn=ev.target.closest('[data-nu-ticker-idx]');
+      if(!btn)return;
+      var idx=parseInt(btn.getAttribute('data-nu-ticker-idx'),10);
+      var raw=(window._nuTickerItems||[])[idx];
+      if(raw==null)return;
+      var course=_nuTickerCourseFor(raw);
+      if(course)_nuOpenRaceResult(course);
+      else _nuOpenFeedPanel();
+    });
+  }
+  var vp=document.getElementById('t-nu-ticker-viewport');
+  if(vp&&!vp._nuHoldBound){
+    vp._nuHoldBound=true;
+    vp.addEventListener('pointerdown',_nuTickerHoldStart);
+    vp.addEventListener('pointerup',_nuTickerHoldEnd);
+    vp.addEventListener('pointerleave',_nuTickerHoldEnd);
+    vp.addEventListener('pointercancel',_nuTickerHoldEnd);
+  }
+}
+
 function renderTrackPulse(){
   var el=document.getElementById('t-track-pulse');
   if(!el)return;
+  if(document.body.classList.contains('ui-new')){
+    el.style.display='none';
+    _nuRenderTicker();
+    return;
+  }
   var races=(window._todayResultsCache||
     (window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races)))||[];
   if(!races.length){el.style.display='none';return;}
@@ -2479,8 +3484,10 @@ function renderFeedPanel(){
     return'<div class="feed-item '+cls+'"><span class="feed-dot"></span><span class="feed-text">'+display+'</span></div>';
   }
 
+  var isNew=document.body.classList.contains('ui-new');
   el.style.display='block';
   el.innerHTML='<div class="feed-panel">'
+    +(isNew?'<div class="nu-feed-hdr"><span>News</span><button type="button" class="nu-feed-close" onclick="toggleTodayFeed()" aria-label="Close">×</button></div>':'')
     +'<div class="feed-list">'+items.map(rowFor).join('')+'</div>'
     +'<div class="feed-footer">Updated '+_tpRelTime(window._tpLastRefreshAt)+' · refreshes every 10 min</div>'
   +'</div>';

@@ -182,6 +182,463 @@ function _lgOddsToDecimal(odds){
   return 0;
 }
 
+// ─── ui-new (redesign/UPDATE-2.md "Leagues and inside a league", designs/
+// Leagues.html, League.html, screenshots/league-*.png) ───────────────────────
+// Reuses every existing data/action function (_lgCalcScore, lgAddPickFromCard,
+// lgSyncResults, reactions, activity feed, swipe-to-delete, etc.) untouched —
+// this only changes what gets rendered when document.body has 'ui-new'.
+
+function _nuLgScoringWord(l){ return l.scoring==='wins'?'most winners':'£1 stakes'; }
+function _nuLgFmtScore(l,score){
+  if(l.scoring==='wins')return score.wins+' win'+(score.wins===1?'':'s');
+  return fmt(score.score);
+}
+function _nuLgFmtDateLong(d){
+  if(!d)return'';
+  try{
+    const dt=new Date(d.slice(0,10)+'T00:00:00');
+    const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const thisYear=new Date().getFullYear();
+    return dt.getDate()+' '+months[dt.getMonth()]+(dt.getFullYear()!==thisYear?' '+dt.getFullYear():'');
+  }catch(e){return _lgFmtDate(d);}
+}
+function _nuLgFmtDateShort(d){
+  try{
+    const dt=new Date(d.slice(0,10)+'T00:00:00');
+    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return dt.getDate()+' '+months[dt.getMonth()];
+  }catch(e){return d;}
+}
+function _nuLgPickDaysPhrase(l){
+  if(!l.pick_days)return'picks every day';
+  const days=l.pick_days.split(',');
+  if(days.length===7)return'picks every day';
+  if(days.length===2&&days.includes('sat')&&days.includes('sun'))return'picks on weekends';
+  const labels={mon:'Mon',tue:'Tue',wed:'Wed',thu:'Thu',fri:'Fri',sat:'Sat',sun:'Sun'};
+  return'picks on '+days.map(function(d){return labels[d]||d;}).join(', ');
+}
+function _nuLgDetailSubtitle(l, members){
+  const parts=[l.scoring==='wins'?'Most winners':'£1 level stakes', _nuLgPickDaysPhrase(l)];
+  if(l.end_date)parts.push('ends '+_nuLgFmtDateLong(l.end_date));
+  let sentence=parts.join(', ')+'.';
+  const admin=(members||[]).find(function(m){return m.user_id===l.created_by;});
+  if(admin&&admin.display_name)sentence+=' Run by '+_lgEsc(admin.display_name)+'.';
+  return sentence;
+}
+function _nuLgPickToday(leagueId){
+  const picks=_lgPicks[leagueId]||_lgMyPicks[leagueId]||[];
+  return picks.find(function(p){return p.user_id===_lgUid()&&p.pick_date===_lgToday();})||null;
+}
+function _nuLgNeedsPick(l){
+  if(_lgIsEnded(l))return false;
+  if(!_lgPickDayAllowed(l))return false;
+  return !_nuLgPickToday(l.id);
+}
+function _nuLgChooseHero(){
+  const active=_lgMyLeagues.filter(function(l){return !_lgIsEnded(l);});
+  if(!active.length)return null;
+  const needing=active.find(function(l){return _nuLgNeedsPick(l);});
+  if(needing)return needing;
+  let lastId=null;
+  try{lastId=localStorage.getItem('rp-lg-last-opened');}catch(e){}
+  const last=lastId&&active.find(function(l){return l.id===lastId;});
+  return last||active[0];
+}
+// "Would do it" line under the Table tab — only shown when it can actually be
+// worked out from real, loaded scores (redesign/UPDATE-2.md). Never invented.
+function _nuLgWouldDoIt(l){
+  if(typeof _lgComputeStanding!=='function')return'';
+  const standing=_lgComputeStanding(l);
+  if(!standing||standing.isLeader||!standing.gap)return'';
+  if(standing.isWins){
+    const n=Math.ceil(standing.gap);
+    return n+' more win'+(n===1?'':'s')+' would catch '+(standing.leaderName||'the leader')+'.';
+  }
+  const neededDec=Math.round((standing.gap+1)*100)/100;
+  if(!(neededDec>1))return'';
+  return fp(standing.gap)+' to catch '+(standing.leaderName||'the leader')+'. A winner at '+neededDec.toFixed(2)+' or bigger today would do it.';
+}
+function _nuLgGoPick(leagueId){
+  const l=_lgMyLeagues.find(function(x){return x.id===leagueId;});
+  if(!l)return;
+  _lgCurrent=l;
+  lgShowPick();
+}
+
+// ─── List screen ──────────────────────────────────────────────────────────
+function _nuLgOtherRow(l, dimmed){
+  const uid=_lgUid();
+  const myPicks=_lgMyPicks[l.id]||[];
+  const score=_lgCalcScore(myPicks,l.scoring);
+  const standing=typeof _lgComputeStanding==='function'?_lgComputeStanding(l):null;
+  const posTxt=standing?ordinal(standing.pos):'';
+  const members=_lgMembers[l.id];
+  const memberCount=members?members.length:null;
+  const isCommunity=!!l.is_community;
+  const subParts=[isCommunity?'Community':(memberCount!==null?memberCount+' player'+(memberCount===1?'':'s'):''),_nuLgScoringWord(l)];
+  let sub=subParts.filter(Boolean).join(', ');
+  sub+=_lgIsEnded(l)?' · Ended '+_nuLgFmtDateLong(l.end_date):(_nuLgPickToday(l.id)?'. Picked today':'. No pick yet');
+  return '<div class="nu-lg-row'+(dimmed?' dimmed':'')+'" onclick="lgOpenLeague(\''+l.id+'\')">'
+    +'<span class="nu-lg-row-pos">'+posTxt+'</span>'
+    +'<span class="nu-lg-row-info">'
+      +'<span class="nu-lg-row-name">'+_lgEsc(l.name)+'</span>'
+      +'<span class="nu-lg-row-sub">'+sub+'</span>'
+    +'</span>'
+    +'<span class="nu-lg-row-score">'+_nuLgFmtScore(l,score)+'</span>'
+  +'</div>';
+}
+
+function _nuLgHeroTicket(l){
+  const myPicks=_lgMyPicks[l.id]||[];
+  const score=_lgCalcScore(myPicks,l.scoring);
+  const standing=typeof _lgComputeStanding==='function'?_lgComputeStanding(l):null;
+  const posTxt=standing?ordinal(standing.pos):'';
+  const members=_lgMembers[l.id];
+  const memberCount=members?members.length:null;
+  const gapTxt=standing
+    ?(standing.isLeader?'Leading':(standing.isWins?standing.gap+' win'+(standing.gap===1?'':'s')+' behind'+(standing.leaderName?' '+standing.leaderName:''):fp(standing.gap)+' behind'+(standing.leaderName?' '+standing.leaderName:'')))
+    :'';
+  const subParts=[];
+  if(memberCount!==null)subParts.push(memberCount+' player'+(memberCount===1?'':'s'));
+  subParts.push(_nuLgScoringWord(l));
+  if(l.end_date)subParts.push('ends '+_nuLgFmtDateLong(l.end_date));
+  const needsPick=_nuLgNeedsPick(l);
+  const todayPick=_nuLgPickToday(l.id);
+  const nextOff=typeof _nuNextRaceOffTime==='function'?_nuNextRaceOffTime():'';
+
+  let actionsHtml;
+  if(needsPick){
+    actionsHtml='<div class="nu-lg-hero-msg">You still need a pick.'+(nextOff?' First race is '+nextOff+'.':'')+'</div>'
+      +'<div class="nu-lg-hero-actions">'
+        +'<button class="nu-btn nu-btn-dark" onclick="_nuLgGoPick(\''+l.id+'\')">Make your pick</button>'
+        +'<button class="nu-btn nu-btn-outline" onclick="lgOpenLeague(\''+l.id+'\')">See the table</button>'
+      +'</div>';
+  }else if(todayPick){
+    actionsHtml='<div class="nu-ticket-divider"></div>'
+      +'<div class="nu-lg-hero-actions">'
+        +'<div class="nu-lg-hero-pick"><strong>'+_lgEsc(todayPick.horse)+'</strong>'+(todayPick.odds?' · '+_lgEsc(todayPick.odds_display||todayPick.odds):'')+'</div>'
+        +'<button class="nu-btn nu-btn-outline" onclick="lgOpenLeague(\''+l.id+'\')">See the table</button>'
+      +'</div>';
+  }else{
+    actionsHtml='<div class="nu-ticket-divider"></div>'
+      +'<div class="nu-lg-hero-actions">'
+        +'<button class="nu-btn nu-btn-outline" onclick="lgOpenLeague(\''+l.id+'\')">See the table</button>'
+      +'</div>';
+  }
+
+  return '<div class="nu-rc-hero">'
+    +'<div class="nu-rc-hero-top">'
+      +'<div class="nu-lg-hero-pos">'+posTxt+'</div>'
+      +'<div class="nu-lg-hero-stats">'
+        +'<div class="nu-lg-hero-pnl">'+_nuLgFmtScore(l,score)+'</div>'
+        +(gapTxt?'<div class="nu-lg-hero-gap">'+gapTxt+'</div>':'')
+      +'</div>'
+    +'</div>'
+    +'<div class="nu-lg-hero-name">'+_lgEsc(l.name)+'</div>'
+    +'<div class="nu-lg-hero-sub">'+subParts.join(', ')+'</div>'
+    +(needsPick?'<div class="nu-ticket-divider"></div>':'')
+    +actionsHtml
+  +'</div>';
+}
+
+async function _nuLgQuickJoin(){
+  const inp=document.getElementById('lg-nu-code');
+  const errEl=document.getElementById('lg-nu-code-err');
+  const btn=document.getElementById('lg-nu-code-btn');
+  const code=(inp?inp.value:'').trim().toUpperCase();
+  if(errEl)errEl.textContent='';
+  if(code.length!==6){if(errEl)errEl.textContent='Enter a 6-character code.';return;}
+  const dname=_lgDefaultDisplayName();
+  if(btn){btn.disabled=true;btn.textContent='…';}
+  try{
+    const leagues=await _lgFetch('leagues?invite_code=eq.'+encodeURIComponent(code));
+    if(!leagues.length)throw new Error('No league found with that code.');
+    const l=leagues[0];
+    const uid=_lgUid();
+    const existing=await _lgFetch('league_members?league_id=eq.'+encodeURIComponent(l.id)+'&user_id=eq.'+encodeURIComponent(uid));
+    if(!existing.length){
+      await _lgFetch('league_members',{method:'POST',body:JSON.stringify({id:_lgGid(),league_id:l.id,user_id:uid,display_name:dname})});
+    }
+    await lgLoad();
+    const joined=_lgMyLeagues.find(function(x){return x.id===l.id;});
+    if(joined){
+      _lgCurrent=joined;_lgView='detail';
+      try{localStorage.setItem('rp-lg-last-opened',joined.id);}catch(e){}
+    }
+    lgRender();
+    if(typeof _lgToast==='function')_lgToast(existing.length?'Already a member of '+l.name:'Joined '+l.name);
+  }catch(e){
+    if(errEl)errEl.textContent=e.message||'Error joining league.';
+    if(btn){btn.disabled=false;btn.textContent='Join';}
+  }
+}
+
+function _nuLgRenderList(el){
+  let h='<div class="nu-lg-page-hdr">'
+    +'<h1 class="nu-lg-page-title">Leagues</h1>'
+    +'<div class="nu-lg-hdr-btns">'
+      +'<button class="nu-lg-hdr-btn" onclick="lgShowJoin()">Join</button>'
+      +'<button class="nu-lg-hdr-btn accent" onclick="lgShowCreate()">Start one</button>'
+    +'</div>'
+  +'</div>';
+
+  const active=_lgMyLeagues.filter(function(l){return !_lgIsEnded(l);});
+  const archived=_lgMyLeagues.filter(function(l){return _lgIsEnded(l);});
+  const hero=_nuLgChooseHero();
+  const others=active.filter(function(l){return !hero||l.id!==hero.id;});
+
+  if(hero)h+=_nuLgHeroTicket(hero);
+
+  if(others.length){
+    h+='<div style="margin-top:18px;">'
+      +'<h2 class="nu-list-title">Your other leagues</h2>'
+      +'<div>';
+    others.forEach(function(l){ h+=_nuLgOtherRow(l); });
+    h+='</div></div>';
+  }
+
+  if(!_lgMyLeagues.length){
+    h+='<div class="nu-empty-card">'
+      +'<div class="nu-empty-card-title">No leagues yet</div>'
+      +'<div class="nu-empty-card-body">Create a league or join one with a friend\'s invite code.</div>'
+    +'</div>';
+  }
+
+  const myJoinedIds=new Set(_lgMyLeagues.map(function(l){return l.id;}));
+  const availableCommunity=(_lgAllCommunity||[]).filter(function(l){return !myJoinedIds.has(l.id)&&!_lgIsEnded(l);});
+  if(availableCommunity.length){
+    h+='<div style="margin-top:18px;">'
+      +'<h2 class="nu-list-title">Open to everyone</h2>'
+      +'<div>';
+    availableCommunity.forEach(function(l){
+      h+='<div class="nu-lg-avail-row">'
+        +'<span class="nu-lg-row-info">'
+          +'<span class="nu-lg-row-name">'+_lgEsc(l.name)+'</span>'
+          +'<span class="nu-lg-row-sub">Community, '+_nuLgScoringWord(l)+(l.end_date?', ends '+_nuLgFmtDateLong(l.end_date):'')+'</span>'
+        +'</span>'
+        +'<button class="nu-lg-avail-join" onclick="lgJoinCommunity(\''+l.id+'\')">Join</button>'
+      +'</div>';
+    });
+    h+='</div></div>';
+  }
+
+  h+='<div class="nu-lg-code-box" style="margin-top:18px;">'
+    +'<div class="nu-lg-code-title">Got a code from a friend?</div>'
+    +'<label for="lg-nu-code" class="nu-lg-code-lbl">Six letters or numbers</label>'
+    +'<div class="nu-lg-code-row">'
+      +'<input id="lg-nu-code" type="text" maxlength="6" autocomplete="off" class="nu-lg-code-input" oninput="this.value=this.value.toUpperCase()">'
+      +'<button id="lg-nu-code-btn" class="nu-lg-code-join" onclick="_nuLgQuickJoin()">Join</button>'
+    +'</div>'
+    +'<div id="lg-nu-code-err" style="color:#f87171;font-size:12px;margin-top:8px;"></div>'
+  +'</div>';
+
+  if(archived.length){
+    h+='<button class="nu-lg-finished-row" onclick="_lgToggleArchived()">'
+      +'<span>Finished leagues</span>'
+      +'<span class="nu-lg-finished-count">'+archived.length+'</span>'
+    +'</button>';
+    if(_lgShowArchived){
+      h+='<div style="margin-top:4px;">';
+      archived.forEach(function(l){ h+=_nuLgOtherRow(l,true); });
+      h+='</div>';
+    }
+  }
+
+  el.innerHTML=h;
+}
+
+// ─── League detail ─────────────────────────────────────────────────────────
+function _nuLgPickSub(p){
+  const res=p.result||'pending';
+  let s=(p.horse||'');
+  const where=(p.race_time?p.race_time:'')+(p.race_time&&p.course?' ':'')+(p.course||'');
+  if(where)s+=', '+where;
+  if(res==='win')s+='. Won';
+  else if(res==='loss')s+='. Lost';
+  return s;
+}
+function _nuLgPickValue(l,p){
+  const res=p.result||'pending';
+  if(res==='pending')return p.odds?(p.odds_display||p.odds):'';
+  if(l.scoring==='wins')return'';
+  if(res==='win')return fmt(p.returns||0);
+  return fmt(-1);
+}
+function _nuLgPickRow(l, p, member, uid, isAdmin, withDate){
+  const isMe=p.user_id===uid;
+  const canEditOdds=(isMe||isAdmin)&&!p.odds;
+  const canOverrideOdds=(isMe||isAdmin)&&p.odds;
+  const res=p.result||'pending';
+  const name=withDate
+    ?_lgEsc(member?member.display_name:'Member')+', '+_nuLgFmtDateShort(p.pick_date)
+    :_lgEsc(member?member.display_name:'Member');
+  const showReact=withDate?((Date.now()-new Date(p.pick_date).getTime())<2*24*60*60*1000):true;
+  return '<div class="nu-lg-row nu-lg-row-pick'+(isMe?' me':'')+'">'
+    +'<div style="display:flex;align-items:center;gap:8px;width:100%;">'
+      +'<span class="nu-lg-row-info">'
+        +'<span class="nu-lg-row-name">'+name+'</span>'
+        +'<span class="nu-lg-row-sub">'+_nuLgPickSub(p)+'</span>'
+      +'</span>'
+      +(canEditOdds||canOverrideOdds?'<span id="lg-odds-edit-'+p.id+'"><button class="nu-lg-edit-odds-btn" onclick="lgShowOddsEdit(\''+p.id+'\',\''+_lgEsc(p.odds_display||p.odds||'')+'\')">'+(p.odds?'Edit odds':'Add odds')+'</button></span>':'')
+      +'<span class="nu-lg-row-score">'+_nuLgPickValue(l,p)+'</span>'
+      +(isMe&&res==='pending'?'<button class="nu-lg-row-remove" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" title="Remove pick">\u2715</button>':'')
+    +'</div>'
+    +(showReact?'<div id="lg-react-'+p.id+'" style="padding-left:2px;margin-top:4px;">'+_lgReactionBar(p.id,l.id)+'</div>':'')
+  +'</div>';
+}
+function _nuLgBoardTab(l, members, allPicks, uid){
+  const board=members.map(function(m){
+    const mp=allPicks.filter(function(p){return p.user_id===m.user_id;});
+    return{m:m,s:_lgCalcScore(mp,l.scoring),isMe:m.user_id===uid};
+  }).sort(function(a,b){return l.scoring==='wins'?(b.s.wins-a.s.wins):(b.s.score-a.s.score);});
+  if(!board.length)return'<div class="nu-empty-txt">No members yet</div>';
+  let h='<div>';
+  board.forEach(function(entry,i){
+    h+='<div class="nu-lg-row'+(entry.isMe?' me':'')+'">'
+      +'<span class="nu-lg-row-pos">'+(i+1)+'</span>'
+      +'<span class="nu-lg-row-info">'
+        +'<span class="nu-lg-row-name">'+_lgEsc(entry.m.display_name||'Member')+(entry.isMe?' (you)':'')+'</span>'
+        +'<span class="nu-lg-row-sub">'+entry.s.wins+' winner'+(entry.s.wins===1?'':'s')+' from '+entry.s.settled+'</span>'
+      +'</span>'
+      +'<span class="nu-lg-row-score">'+_nuLgFmtScore(l,entry.s)+'</span>'
+    +'</div>';
+  });
+  h+='</div>';
+  const would=_nuLgWouldDoIt(l);
+  if(would)h+='<div class="nu-lg-would">'+would+'</div>';
+  return h;
+}
+function _nuLgTodayTab(l, members, allPicks, uid, isAdmin, isArchived){
+  const todayPicks=allPicks.filter(function(p){return p.pick_date===_lgToday();});
+  let h='';
+  if(!isArchived){
+    h+='<button class="nu-btn nu-btn-solid-accent" style="margin-bottom:10px;" onclick="lgShowPick()">Make your pick</button>';
+  }
+  const rows=[];
+  members.forEach(function(m){
+    const mp=todayPicks.filter(function(p){return p.user_id===m.user_id;});
+    if(!mp.length){
+      rows.push('<div class="nu-lg-row'+(m.user_id===uid?' me':'')+'"><span class="nu-lg-row-info"><span class="nu-lg-row-name">'+_lgEsc(m.display_name||'Member')+'</span><span class="nu-lg-row-sub">No pick yet</span></span></div>');
+      return;
+    }
+    mp.forEach(function(p){ rows.push(_nuLgPickRow(l,p,m,uid,isAdmin,false)); });
+  });
+  h+='<div>'+(rows.join('')||'<div class="nu-empty-txt">No picks yet today</div>')+'</div>';
+  return h;
+}
+function _nuLgHistoryTab(l, members, allPicks, uid, isAdmin){
+  const histPicks=isAdmin
+    ?allPicks.slice().sort(function(a,b){return b.pick_date<a.pick_date?-1:b.pick_date>a.pick_date?1:0;})
+    :allPicks.filter(function(p){return p.user_id===uid;}).sort(function(a,b){return b.pick_date<a.pick_date?-1:b.pick_date>a.pick_date?1:0;});
+  if(!histPicks.length)return'<div class="nu-empty-txt">No pick history yet</div>';
+  return '<div>'+histPicks.map(function(p){
+    const m=members.find(function(x){return x.user_id===p.user_id;});
+    return _nuLgPickRow(l,p,m,uid,isAdmin,true);
+  }).join('')+'</div>';
+}
+function _nuLgReactCount(pickId){
+  const r=_lgReactions[pickId];
+  if(!r)return 0;
+  return Object.keys(r).reduce(function(sum,k){return sum+(r[k]||[]).length;},0);
+}
+function _nuLgRenderFeedItems(items){
+  function timeAgo(ts){
+    const diff=Math.floor((Date.now()-new Date(ts).getTime())/1000);
+    if(diff<60)return'just now';
+    if(diff<3600)return Math.floor(diff/60)+'m ago';
+    if(diff<86400)return Math.floor(diff/3600)+'h ago';
+    return Math.floor(diff/86400)+'d ago';
+  }
+  return items.map(function(a){
+    const count=a.pick_id?_nuLgReactCount(a.pick_id):0;
+    const label=count>0?count+' reaction'+(count===1?'':'s'):'React';
+    return '<div class="nu-lg-feed-item">'
+      +'<div class="nu-lg-feed-text">'+_lgEsc(a.message||'')+'</div>'
+      +'<div class="nu-lg-feed-row">'
+        +'<span class="nu-lg-feed-when">'+timeAgo(a.created_at)+'</span>'
+        +(a.pick_id?'<button class="nu-lg-feed-react" onclick="_lgToggleReactPicker(\''+a.pick_id+'\',\''+(a.league_id||_lgActivityLeague||'')+'\')">'+label+'</button>':'')
+      +'</div>'
+      +(a.pick_id?'<div id="lg-react-'+a.pick_id+'" style="margin-top:4px;">'+(_lgReactOpen[a.pick_id]?_lgReactionBar(a.pick_id,a.league_id||_lgActivityLeague||''):'')+'</div>':'')
+    +'</div>';
+  }).join('');
+}
+function _nuLgInviteCard(l){
+  return '<div class="nu-lg-invite">'
+    +'<div class="nu-lg-invite-title">Get another friend in</div>'
+    +'<div class="nu-lg-invite-row">'
+      +'<span class="nu-lg-invite-code">'+l.invite_code+'</span>'
+      +'<button class="nu-lg-invite-copy" onclick="lgCopyCode(\''+l.invite_code+'\')">Copy code</button>'
+    +'</div>'
+    +'<div class="nu-lg-invite-actions">'
+      +'<button class="nu-btn nu-btn-dark" onclick="lgShareWhatsApp(\''+_lgEsc(l.name).replace(/'/g,"\\'")+'\',\''+l.invite_code+'\')">WhatsApp invite</button>'
+      +'<button class="nu-btn nu-btn-outline" onclick="_lgToast(\'Coming soon\')">Share the table</button>'
+    +'</div>'
+  +'</div>';
+}
+function _nuLgActionSheet(leagueId){
+  const l=_lgMyLeagues.find(function(x){return x.id===leagueId;});
+  if(!l)return;
+  const uid=_lgUid();
+  const isAdmin=l.created_by===uid;
+  const members=_lgMembers[l.id]||[];
+  const soloAdmin=isAdmin&&members.length<=1;
+  const old=document.getElementById('_nu-lg-sheet-ov');if(old)old.remove();
+  const ov=document.createElement('div');
+  ov.id='_nu-lg-sheet-ov';
+  ov.className='nu-lg-sheet-ov';
+  let body='';
+  if(!isAdmin){
+    body+='<button class="nu-lg-sheet-opt danger" onclick="_nuLgCloseSheet();lgLeaveLeague(\''+l.id+'\')">Leave league</button>';
+  }else if(soloAdmin){
+    body+='<button class="nu-lg-sheet-opt danger" onclick="_nuLgCloseSheet();lgDeleteLeague(\''+l.id+'\')">Delete league</button>';
+  }else{
+    body+='<button class="nu-lg-sheet-opt danger" onclick="_nuLgCloseSheet();lgEndLeague(\''+l.id+'\')">End league</button>';
+  }
+  body+='<button class="nu-lg-sheet-opt" onclick="_nuLgCloseSheet()">Cancel</button>';
+  ov.innerHTML='<div class="nu-lg-sheet">'+body+'</div>';
+  ov.addEventListener('click',function(e){if(e.target===ov)_nuLgCloseSheet();});
+  document.body.appendChild(ov);
+}
+function _nuLgCloseSheet(){
+  const ov=document.getElementById('_nu-lg-sheet-ov');
+  if(ov)ov.remove();
+}
+
+function _nuLgRenderDetail(el){
+  const l=_lgCurrent;
+  const members=_lgMembers[l.id]||[];
+  const allPicks=_lgPicks[l.id]||[];
+  const uid=_lgUid();
+  const isAdmin=l.created_by===uid;
+  const isCommunity=!!l.is_community;
+  const isArchived=_lgIsEnded(l);
+
+  let h='<div class="nu-lg-detail-top">'
+    +'<button class="nu-lg-back" onclick="lgBack()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Leagues</button>'
+    +((!isCommunity&&!isArchived)?'<button class="nu-lg-leave" onclick="_nuLgActionSheet(\''+l.id+'\')">Leave or end</button>':'')
+  +'</div>'
+  +'<div class="nu-lg-detail-title">'+_lgEsc(l.name)+'</div>'
+  +'<div class="nu-lg-detail-sub">'+_nuLgDetailSubtitle(l,members)+(isArchived?' Competition ended.':'')+'</div>';
+
+  const tabsDef=[{id:'board',label:'Table'},{id:'today',label:'Today'},{id:'history',label:'History'},{id:'feed',label:'Feed'}];
+  h+='<div class="nu-seg" style="margin-bottom:16px;">'
+    +tabsDef.map(function(t){
+      const on=_lgDetailTab===t.id;
+      return'<button class="nu-seg-btn'+(on?' on':'')+'" onclick="lgDetailTab(\''+t.id+'\')">'+t.label+'</button>';
+    }).join('')
+  +'</div>';
+
+  const tab=_lgDetailTab;
+  if(tab==='board')h+=_nuLgBoardTab(l,members,allPicks,uid);
+  if(tab==='today')h+=_nuLgTodayTab(l,members,allPicks,uid,isAdmin,isArchived);
+  if(tab==='history')h+=_nuLgHistoryTab(l,members,allPicks,uid,isAdmin);
+  if(tab==='feed')h+='<div id="lg-feed-'+l.id+'">'+lgRenderFeed(l.id)+'</div>';
+
+  if(!isCommunity)h+=_nuLgInviteCard(l);
+
+  el.innerHTML=h;
+}
+
 // ─── Render (main entry) ─────────────────────────────────────────────────────
 function lgRender(){
   const el=document.getElementById('lg-inner');
@@ -220,6 +677,7 @@ const SVG_TROPHY='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" st
 const SVG_GLOBE='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
 
 function lgRenderList(el){
+  if(document.body.classList.contains('ui-new')){_nuLgRenderList(el);return;}
   let h='';
 
   // Action buttons row
@@ -391,8 +849,9 @@ async function lgRefreshFeed(leagueId){
 async function lgOpenLeague(id){
   _lgCurrent=_lgMyLeagues.find(function(l){return l.id===id;})||null;
   if(!_lgCurrent)return;
-  _lgDetailTab='today';
+  _lgDetailTab=document.body.classList.contains('ui-new')?'board':'today';
   _lgView='detail';
+  try{localStorage.setItem('rp-lg-last-opened',id);}catch(e){}
   lgRender();
   await lgLoadDetail(id);
   // Load reactions and activity feed in parallel
@@ -400,7 +859,11 @@ async function lgOpenLeague(id){
   lgRender();
 }
 
+function lgDetailTab(tab){ _lgDetailTab=tab; lgRender(); }
+window.lgDetailTab=lgDetailTab;
+
 function lgRenderDetail(el){
+  if(document.body.classList.contains('ui-new')){_nuLgRenderDetail(el);return;}
   const l=_lgCurrent;
   const allPicks=_lgPicks[l.id]||[];
   const members=_lgMembers[l.id]||[];
@@ -420,9 +883,6 @@ function lgRenderDetail(el){
   const todayPicks=myPicks.filter(function(p){return p.pick_date===_lgToday();});
   const isAdmin=l.created_by===uid;
   const SVG_ADMIN_KEY='<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5 18 5l3 3-2.5 2.5"/></svg>';
-
-  function lgDetailTab(tab){ _lgDetailTab=tab; lgRender(); }
-  window.lgDetailTab=lgDetailTab;
 
   let h=_lgBackBtn('Leagues');
 
@@ -1500,6 +1960,7 @@ function lgRenderFeed(leagueId){
   const _cutoff=Date.now()-7*24*60*60*1000;
   const items=(_lgActivityLeague===leagueId?_lgActivity:[]).filter(function(a){return new Date(a.created_at).getTime()>=_cutoff;});
   if(!items.length) return '<div style="font-size:13px;color:var(--mut);text-align:center;padding:20px 0;">No activity yet — make the first pick!</div>';
+  if(document.body.classList.contains('ui-new'))return _nuLgRenderFeedItems(items);
 
   function timeAgo(ts){
     const diff=Math.floor((Date.now()-new Date(ts).getTime())/1000);

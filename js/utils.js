@@ -251,6 +251,24 @@ function renderBetLimit(){
   const realBets=(D.bets||[]).map(function(b){return Object.assign({},b,{_isVirt:false});});
   const virtBets=((D.vBank&&D.vBank.bets)||[]).map(function(b){return Object.assign({},b,{_isVirt:true});});
   const last5=[].concat(realBets,virtBets).sort(function(a,b){return(b.createdAt||0)-(a.createdAt||0);}).slice(0,5);
+
+  if(document.body.classList.contains('ui-new')){
+    // W/L/P result chips instead of real/virtual dots (today.png) — same
+    // last5 array, just a different read on it.
+    const chips=Array.from({length:5},function(_,i){
+      const b=last5[i]||null;
+      if(!b)return '<span class="nu-last5-chip" style="background:rgba(255,255,255,.06);color:var(--nu-quiet);"></span>';
+      let letter,bg,fg;
+      if(b.result==='win'){letter='W';bg='var(--nu-accent)';fg='var(--nu-card-fg)';}
+      else if(b.result==='place'){letter='P';bg='#fff';fg='var(--nu-card-fg)';}
+      else if(b.result==='loss'){letter='L';bg='var(--nu-raised)';fg='#fff';}
+      else {letter='–';bg='rgba(255,255,255,.08)';fg='var(--nu-quiet)';}
+      return '<span class="nu-last5-chip" title="'+(b.horse||'').replace(/"/g,'&quot;')+'" style="background:'+bg+';color:'+fg+';">'+letter+'</span>';
+    }).join('');
+    el.innerHTML='<div class="nu-last5-row"><span class="nu-last5-lbl">Last five</span>'+chips+'</div>';
+    return;
+  }
+
   const dots=Array.from({length:5},function(_,i){
     const b=last5[i]||null;
     const col=b?(b._isVirt?'#ea580c':'#3b82f6'):'rgba(255,255,255,.08)';

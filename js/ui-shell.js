@@ -15,7 +15,11 @@ function setH(){
     document.body.appendChild(tTop);
     const sat = tTop.getBoundingClientRect().top;
     document.body.removeChild(tTop);
-    document.documentElement.style.setProperty('--shell-h', (window.innerHeight - 56 - sat - 34) + 'px');
+    // nu-fullscreen (ui-new Races/Results — redesign/designs/Races.html has
+    // no shared header at all) hides .hdr via CSS, so the 56px it normally
+    // takes isn't there to subtract.
+    const hdrH = document.body.classList.contains('nu-fullscreen') ? 0 : 56;
+    document.documentElement.style.setProperty('--shell-h', (window.innerHeight - hdrH - sat - 34) + 'px');
   }
 }
 setH();
@@ -54,10 +58,20 @@ function navTo(id){
 
 const _NAV_IDS=['today','races','results','tracker','stats','leagues'];
 function updNav(activeId){
+  // In the new 5-tab nav, Results has no bottom-nav button of its own —
+  // it's reached from inside Races — so Races stays highlighted for it.
+  const isNew=document.body.classList.contains('ui-new');
   _NAV_IDS.forEach(function(id){
     const el=document.getElementById('bn-'+id);
-    if(el)el.classList.toggle('on',id===activeId);
+    if(!el)return;
+    const on=id===activeId||(isNew&&id==='races'&&activeId==='results');
+    el.classList.toggle('on',on);
   });
+  // Races/Results/Leagues/Tracker go full-screen under ui-new, same as the
+  // designs (no shared header) — the shell height calc needs to know, since
+  // it normally reserves space for the header on desktop.
+  document.body.classList.toggle('nu-fullscreen', isNew&&(activeId==='races'||activeId==='results'||activeId==='leagues'||activeId==='tracker'));
+  setH();
 }
 
 

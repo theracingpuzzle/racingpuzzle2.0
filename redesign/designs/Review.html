@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Write a review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ffb938}a:hover{color:#ffd489}
+button,input{font:inherit}
+button:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #ffffff;outline-offset:2px}
+@keyframes unfold{from{transform:translateY(-10px);opacity:.3}}
+.unfold{animation:unfold .28s cubic-bezier(.2,.9,.3,1)}
+@media (prefers-reduced-motion: reduce){.unfold{animation:none}button:active{transform:none}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1160px; box-sizing: border-box; background: #12233d; color: #ffffff; font-family: Outfit, sans-serif; display: flex; flex-direction: column">
+<div style="padding: 12px 16px 0"><div style="display: flex; justify-content: space-between; align-items: center"><a href="TodayLater.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 600; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>Today</a><span style="font-size: 15px; color: #b4c4db">2:10 Kempton</span></div><h1 style="margin: 0; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 50px; line-height: 0.95">Review<br>Harbour Lights</h1></div>
+<div style="padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 22px"><div style="background: #ffffff; color: #12233d; border-radius: 12px; padding: 14px 16px"><div style="display: flex; justify-content: space-between; align-items: flex-end"><div style="font-family: 'Bebas Neue', sans-serif; font-size: 64px; line-height: 0.8">1st</div><div style="text-align: right"><div style="font-family: 'Bebas Neue', sans-serif; font-size: 30px; line-height: 1">9/2</div><div style="font-size: 13px">Starting price</div></div></div><div style="border-top: 2px dashed rgba(18,35,61,.35); margin: 12px 0"></div><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px"><div><div style="font-size: 13px">Won by</div><div style="font-size: 16px; font-weight: 700">1 length</div></div><div><div style="font-size: 13px">Going</div><div style="font-size: 16px; font-weight: 700">Standard</div></div><div><div style="font-size: 13px">Trip</div><div style="font-size: 16px; font-weight: 700">1m</div></div><div><div style="font-size: 13px">Class</div><div style="font-size: 16px; font-weight: 700">4</div></div><div><div style="font-size: 13px">Field</div><div style="font-size: 16px; font-weight: 700">9 ran</div></div><div><div style="font-size: 13px">Race</div><div style="font-size: 16px; font-weight: 700">Winter Mile</div></div></div><div style="font-size: 14px; margin-top: 10px">Filled in from the result. <button onClick="{{ toggle_edit }}" style="min-height: 44px; border: 0; padding: 0; background: transparent; color: #12233d; font-size: 15px; font-weight: 600; cursor: pointer">Change</button></div></div>
+<sc-if value="{{ edit }}" hint-placeholder-val="{{ false }}"><div class="unfold" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px"><div><label for="rv1" style="font-size: 15px; font-weight: 600">Position</label><input id="rv1" type="text" inputmode="text" value="1st" placeholder="" style="display: block; width: 100%; height: 50px; box-sizing: border-box; margin-top: 6px; padding: 0 14px; border: 2px solid #4d6a96; border-radius: 10px; background: #0c1a2f; color: #ffffff; font-size: 17px"></div><div><label for="rv2" style="font-size: 15px; font-weight: 600">Beaten by</label><input id="rv2" type="text" inputmode="text" value="0" placeholder="" style="display: block; width: 100%; height: 50px; box-sizing: border-box; margin-top: 6px; padding: 0 14px; border: 2px solid #4d6a96; border-radius: 10px; background: #0c1a2f; color: #ffffff; font-size: 17px"></div><div><label for="rv3" style="font-size: 15px; font-weight: 600">Odds</label><input id="rv3" type="text" inputmode="text" value="9/2" placeholder="" style="display: block; width: 100%; height: 50px; box-sizing: border-box; margin-top: 6px; padding: 0 14px; border: 2px solid #4d6a96; border-radius: 10px; background: #0c1a2f; color: #ffffff; font-size: 17px"></div><div><label for="rv4" style="font-size: 15px; font-weight: 600">Going</label><input id="rv4" type="text" inputmode="text" value="Standard" placeholder="" style="display: block; width: 100%; height: 50px; box-sizing: border-box; margin-top: 6px; padding: 0 14px; border: 2px solid #4d6a96; border-radius: 10px; background: #0c1a2f; color: #ffffff; font-size: 17px"></div></div></sc-if>
+<div><label for="rv-n" style="font-size: 15px; font-weight: 600">What did you see?</label><textarea id="rv-n" rows="4" onInput="{{ noop }}" style="display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px 14px; border: 2px solid #4d6a96; border-radius: 10px; background: #0c1a2f; color: #ffffff; font: inherit; font-size: 17px; line-height: 1.4; resize: vertical"></textarea></div>
+<div><div style="font-size: 15px; font-weight: 600; margin-bottom: 8px">Your verdict</div><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ verdicts }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="min-height: 44px; padding: 0 14px; border: 2px solid {{ c.bd }}; border-radius: 22px; background: {{ c.bg }}; color: {{ c.fg }}; font-size: 15px; font-weight: 600; cursor: pointer">{{ c.label }}</button></sc-for></div></div>
+<div><div style="font-size: 15px; font-weight: 600; margin-bottom: 8px">Change your rating <span style="font-weight: 400; color: #b4c4db">Official is 85</span></div><div style="display: flex; align-items: center; gap: 12px"><button onClick="{{ down }}" aria-label="Lower my rating" style="width: 56px; height: 56px; border: 2px solid #4d6a96; border-radius: 10px; background: transparent; color: #ffffff; font-family: 'Bebas Neue', sans-serif; font-size: 34px; cursor: pointer">−</button><div style="flex: 1; text-align: center"><div style="font-family: 'Bebas Neue', sans-serif; font-size: 56px; line-height: 0.9; color: #ffb938">{{ mr }}</div><div style="font-size: 14px">{{ mrText }}</div></div><button onClick="{{ up }}" aria-label="Raise my rating" style="width: 56px; height: 56px; border: 2px solid #4d6a96; border-radius: 10px; background: transparent; color: #ffffff; font-family: 'Bebas Neue', sans-serif; font-size: 34px; cursor: pointer">+</button></div></div>
+<div><div style="font-size: 15px; font-weight: 600; margin-bottom: 8px">How ready is he now?</div><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ ready }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="min-height: 44px; padding: 0 14px; border: 2px solid {{ c.bd }}; border-radius: 22px; background: {{ c.bg }}; color: {{ c.fg }}; font-size: 15px; font-weight: 600; cursor: pointer">{{ c.label }}</button></sc-for></div></div>
+<button onClick="{{ noop }}" style="width: 100%; min-height: 56px; border: 0; border-radius: 10px; background: #ffb938; color: #12233d; font-weight: 700; font-size: 18px; cursor: pointer">Save review</button><div style="text-align: center"><button onClick="{{ noop }}" style="min-height: 44px; border: 0; padding: 0; background: transparent; color: #b4c4db; font-size: 15px; font-weight: 600; cursor: pointer">Not now</button></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1160}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { edit: false, verdict: 'Upgrade', mr: 95, ready: 'Ready' }; }
+  pick(key, list, multi) { const cur = this.state[key]; return list.map(label => { const on = multi ? cur.includes(label) : cur === label; return { label, on, bg: on ? '#ffb938' : 'transparent', bd: on ? '#ffb938' : '#4d6a96', fg: on ? '#12233d' : '#ffffff', pick: () => this.setState({ [key]: multi ? (on ? cur.filter(x => x !== label) : [...cur, label]) : label }) }; }); }
+  tog(k) { return () => this.setState({ [k]: !this.state[k] }); }
+  renderVals() {
+    const d = this.state.mr - 92;
+    return { edit: this.state.edit, toggle_edit: this.tog('edit'), noop: () => {}, verdicts: this.pick('verdict', ['Upgrade', 'Hold', 'Downgrade', 'Back next time']), ready: this.pick('ready', ['Cold', 'Watching', 'Interesting', 'On radar', 'Ready']),
+      mr: this.state.mr, mrText: d === 0 ? 'No change from 92' : (d > 0 ? 'Up ' : 'Down ') + Math.abs(d) + ' from 92', up: () => this.setState({ mr: this.state.mr + 1 }), down: () => this.setState({ mr: this.state.mr - 1 }) };
+  }
+}
+</script>
+</body>
+</html>

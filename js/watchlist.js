@@ -4381,7 +4381,7 @@ function _nuWlProfileHTML(e){
         +'<div class="nu-wlp-front-name">'+esc(e.horse||'')+'</div>'
         +'<div class="nu-wlp-front-sub">'
           +'<span>'+[e.age?e.age+'yo':'',esc(e.trainer||'')].filter(Boolean).join(' ')+'</span>'
-          +(lastReview&&lastReview.position?'<span>'+esc(lastReview.position)+'</span>':'')
+          +(lastReview&&lastReview.position?'<span>'+esc(ordinal(lastReview.position))+'</span>':'')
         +'</div>'
       +'</div>'
     +'</div>';
@@ -4427,7 +4427,7 @@ function _nuWlProfileHTML(e){
   if(horseReviews.length){
     h+=horseReviews.map(function(r){
       return'<div class="nu-wlp-note-row">'
-        +'<div class="nu-wlp-note-pos"><div class="nu-wlp-note-pos-n">'+esc(r.position||'—')+'</div><div class="nu-wlp-note-date">'+_wlpFmt(r.date)+'</div></div>'
+        +'<div class="nu-wlp-note-pos"><div class="nu-wlp-note-pos-n">'+esc(r.position?ordinal(r.position):'—')+'</div><div class="nu-wlp-note-date">'+_wlpFmt(r.date)+'</div></div>'
         +'<div class="nu-wlp-note-body">'
           +(r.notes?'<div class="nu-wlp-note-text">'+esc(r.notes)+'</div>':'')
           +'<div class="nu-wlp-note-meta">'+[r.course,r.distance,r.going].filter(Boolean).map(function(s){return esc(s);}).join(', ')+'</div>'

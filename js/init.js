@@ -7,12 +7,15 @@ bldDots();
 // ?ui=new / ?ui=old sets the choice (persisted in localStorage so it sticks
 // without the param on every link); anything else — including no param at
 // all, and the existing ?join=CODE invite link — is left untouched and never
-// read or stripped here.
+// read or stripped here. The redesign is now the default: a visitor with no
+// stored preference gets ui-new; ?ui=old (or a previously-stored 'old') is
+// the only way back to the old UI, so that opt-out keeps working for anyone
+// who already used it.
 const _UI_KEY = 'rp-ui';
 (function () {
   const uiParam = new URLSearchParams(window.location.search).get('ui');
   if (uiParam === 'new' || uiParam === 'old') localStorage.setItem(_UI_KEY, uiParam);
-  document.body.classList.toggle('ui-new', localStorage.getItem(_UI_KEY) === 'new');
+  document.body.classList.toggle('ui-new', localStorage.getItem(_UI_KEY) !== 'old');
 })();
 
 // ── Dark mode ────────────────────────────────────────────────────────────────

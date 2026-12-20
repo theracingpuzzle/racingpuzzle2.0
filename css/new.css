@@ -1010,6 +1010,7 @@ body.ui-new {
 .ui-new #c1 .lbl, .ui-new #c2 .lbl { display: none; }
 .ui-new #c1 .card-title, .ui-new #c2 .card-title {
   color: #fff !important;
+  font-family: var(--font-display);
   font-size: 44px;
 }
 .ui-new #c1 .btn-refresh, .ui-new #c2 .btn-refresh {
@@ -2553,3 +2554,58 @@ body.ui-new {
 .ui-new .nu-welcome-item-num { font-family: var(--font-display); font-size: 26px; line-height: 1; width: 22px; flex-shrink: 0; }
 .ui-new .nu-welcome-item-title { display: block; font-size: 15px; font-weight: 700; }
 .ui-new .nu-welcome-item-desc { display: block; font-size: 13px; line-height: 1.35; opacity: .85; margin-top: 1px; }
+
+/* ── Log a Bet overlay (redesign/designs/SettleBet.html gives the visual
+   language — this screen itself has no mockup, so it's built from the same
+   vocabulary: nu-auth-field/input/chip, nu-btn-solid-accent) ─────────────── */
+.ui-new .nu-lbo-screen { min-height: 100%; box-sizing: border-box; padding: 14px 20px 40px; }
+.ui-new .nu-lbo-wrap { width: 100%; max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.ui-new .nu-lbo-topbar { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.ui-new .nu-lbo-close {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--nu-divider);
+  background: transparent;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+.ui-new .nu-lbo-badge {
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-radius: 20px;
+  flex-shrink: 0;
+}
+.ui-new .nu-lbo-badge.real { background: #fff; color: var(--nu-card-fg); }
+.ui-new .nu-lbo-badge.virt { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-lbo-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ui-new .nu-lbo-chiprow { display: flex; flex-wrap: wrap; gap: 8px; }
+.ui-new .nu-lbo-title { font-family: var(--font-display); font-weight: 400; font-size: 44px; line-height: .95; color: #fff; margin: 0; }
+.ui-new .nu-lbo-sub { font-size: 14px; color: var(--nu-quiet); margin-top: 4px; }
+.ui-new .nu-lbo-divider { border-top: 1px solid var(--nu-divider); padding-top: 18px; }
+.ui-new .nu-auth-textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 2px solid var(--nu-divider);
+  border-radius: 10px;
+  background: var(--nu-bg);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.4;
+  resize: vertical;
+  outline: none;
+}
+.ui-new .nu-auth-textarea:focus { border-color: var(--nu-accent); }

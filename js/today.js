@@ -1206,7 +1206,12 @@ function _nuQuietUseTheDayHtml(races){
       title:'Review '+p.horse,
       meta:'Ran at '+(p.course||'—')+(dayName?' on '+dayName:'')+'. Review due',
       cta:'Review',
-      onclick:'openWLPostRaceReview(\''+jsq(p.profileId)+'\',\''+jsq(p.horse)+'\',\''+jsq(p.course||'')+'\',\''+jsq(p.time||'')+'\',\''+jsq(p.raceName||'')+'\')'
+      // wlCompletePendingReview (not openWLPostRaceReview directly) — it
+      // prefills the review's Date field from p.date (the race day), not
+      // today. openWLPostRaceReview alone always defaults that field to
+      // today, so a review completed on any later day never matches this
+      // entry's p.date in the filter above and the card never clears.
+      onclick:'wlCompletePendingReview(\''+jsq(p.id)+'\')'
     });
   }
 
@@ -1221,7 +1226,10 @@ function _nuQuietUseTheDayHtml(races){
       title:notRated.length+' horse'+(notRated.length!==1?'s':'')+' not rated',
       meta:nameStr,
       cta:'Rate',
-      onclick:'openWLProfile(\''+jsq(notRated[0].id)+'\')'
+      // Tracker's own screen has to be the visible card for its profile
+      // view to be seen — opening the profile alone just updates the
+      // Tracker card's state off-screen while Today stays on top.
+      onclick:'navTo(\'tracker\');openWLProfile(\''+jsq(notRated[0].id)+'\')'
     });
   }
 

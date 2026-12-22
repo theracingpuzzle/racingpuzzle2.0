@@ -1728,6 +1728,7 @@ UK racing context: OR 0-59 = sellers/claimers, 60-79 = lower handicaps (Class 4-
     const sfEl=document.getElementById('wlf-surface');
     if(rtEl&&!rtEl.value&&parsed.race_type)rtEl.value=parsed.race_type;
     if(sfEl&&!sfEl.value&&parsed.surface)sfEl.value=parsed.surface;
+    _nuWlEditSyncChips();
 
     // Store result in memory and auto-save to profile immediately
     window._wlLastAIAssess = parsed;
@@ -1761,11 +1762,15 @@ UK racing context: OR 0-59 = sellers/claimers, 60-79 = lower handicaps (Class 4-
         +row('Sweet Spot',parsed.sweet_spot,'#f59e0b')
         +row('Watch For',parsed.watch_for,'#fb7185')
         +'<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(168,85,247,.2);font-size:13px;color:var(--txt);line-height:1.6;">'+esc2(parsed.verdict||'')+'</div>';
+      if(document.querySelector('.nu-wle-modal')){
+        const saved=document.getElementById('wle-ai-saved');if(saved)saved.remove();
+        res.innerHTML=_nuWlReportHTML(parsed)+'<div class="nu-wle-hint" style="margin-top:8px;">Saved.</div>';
+      }
     }
   }catch(e){
     if(res){res.style.display='block';res.innerHTML='<div style="color:var(--red);font-size:13px;">Assessment failed: '+e.message+'</div>';}
   }finally{
-    if(btn){btn.innerHTML=_puzzleSVG+' Generate Puzzle Report';btn.disabled=false;}
+    if(btn){btn.innerHTML=document.querySelector('.nu-wle-modal')?'Update report':_puzzleSVG+' Generate Puzzle Report';btn.disabled=false;}
   }
 }
 
@@ -1852,7 +1857,7 @@ Return ONLY the JSON object, no explanation.`;
     }catch(e){
       alert('Scan failed: '+e.message);
     }finally{
-      if(btn){btn.textContent='📷 Scan Screenshot';btn.disabled=false;}
+      if(btn){btn.textContent=document.querySelector('.nu-wle-modal')?'Fill in from a screenshot':'📷 Scan Screenshot';btn.disabled=false;}
     }
   };
   input.click();
@@ -1871,8 +1876,8 @@ function _wlApplyScan(d){
   set('wlf-cond-notes', d.notes);
   // Going preferences — activate matching buttons
   if(d.going_prefs&&d.going_prefs.length){
-    document.querySelectorAll('#wlf-going .wlf-going-btn').forEach(function(btn){
-      const g=btn.getAttribute('data-going')||'';
+    document.querySelectorAll('#wlf-going button').forEach(function(btn){
+      const g=btn.getAttribute('data-going')||btn.getAttribute('data-value')||'';
       if(d.going_prefs.some(function(p){return p.toLowerCase()===g.toLowerCase();})){
         if(!btn.classList.contains('on')){btn.click();}
         filled++;
@@ -1991,6 +1996,17 @@ function openWLForm(id,prefill){
     document.body.appendChild(modal);
     _nuWlBindCreateChips(modal);
     setTimeout(function(){const f=document.getElementById('wlf-horse');if(f)f.focus();},100);
+    return;
+  }
+  // Editing in the new UI: one page in the same style. Same element ids as the
+  // classic form below, so saveWLEntry() reads both.
+  if(e&&document.body.classList.contains('ui-new')){
+    modal.className='wlf-modal nu-wlc-modal nu-wle-modal';
+    modal.innerHTML=_nuWlEditHTML(e);
+    document.body.appendChild(modal);
+    _nuWlBindEditChips(modal);
+    _nuWlCreateDelta();
+    _renderTargetsList();_wlRenderIntelList();
     return;
   }
   // ── Build tab content ──────────────────────────────────────────────────────
@@ -2417,6 +2433,161 @@ function _nuWlCreateModalHTML(p){
   +'</div></div>';
 }
 
+// ── ui-new: Edit Horse Profile ─────────────────────────────────────────────
+// One scrolling page: the essentials first, then sections that open on tap.
+// Race notes aren't here — they're edited on the profile itself.
+const _WLE_GOING=_WLC_GOING.concat(['Standard','Standard to Slow']);
+const _WLE_GOING_JUNK=['confirmed','mixed','against']; // old data, not a going
+const _WLE_CLASSES=[['','Any'],['Group','Group / Listed'],['Class 1','Class 1'],['Class 2','Class 2'],['Class 3','Class 3'],['Class 4','Class 4'],['Class 5','Class 5'],['Class 6','Class 6'],['Class 7','Class 7']];
+const _WLE_FIELDS=[['small','Small, up to 8'],['medium','Medium'],['large','Large']];
+const _WLE_RACETYPES=[['handicap','Handicapper'],['group','Group / Listed'],['maiden','Maiden'],['claimer','Claimer']];
+function _wleNorm(s){return String(s||'').toLowerCase().replace(/\s+/g,'');} // "1m 2f" is "1m2f"
+function _wleHas(list,v){return (list||[]).some(function(x){return _wleNorm(x)===_wleNorm(v);});}
+
+function _nuWlEditHTML(e){
+  const c=_wlCompleteness(e);
+  const chip=function(group,value,label,on,extra){
+    return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'" aria-pressed="'+!!on+'" data-wle-group="'+group+'" data-value="'+esc(value)+'"'+(extra||'')+'>'+esc(label)+'</button>';
+  };
+  const single=function(group,opts,cur){return opts.map(function(o){return chip(group,o[0],o[1],o[0]===(cur||''));}).join('');};
+  const field=function(id,label,val,attrs){
+    return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><input id="'+id+'" class="nu-auth-input" autocomplete="off" '+(attrs||'type="text"')+' value="'+esc(val||'')+'"></div>';
+  };
+  const block=function(label,html,hint){
+    return'<div><div class="nu-auth-label" style="margin-bottom:8px;">'+label+(hint?' <span style="font-weight:400;color:var(--nu-quiet);">'+hint+'</span>':'')+'</div>'+html+'</div>';
+  };
+  const row=function(html){return'<div class="nu-lbo-chiprow">'+html+'</div>';};
+  const section=function(id,title,summary,html){
+    return'<div class="nu-wle-sec"><button type="button" class="nu-lg-finished-row" onclick="_nuWlEditToggle(\''+id+'\')" aria-expanded="false" aria-controls="'+id+'" id="'+id+'-btn">'
+        +'<span>'+title+'</span><span class="nu-lg-finished-count" id="'+id+'-sum" data-sum="'+esc(summary)+'">'+esc(summary)+'</span></button>'
+      +'<div id="'+id+'" class="nu-wle-sec-body" style="display:none;">'+html+'</div></div>';
+  };
+
+  // Anything saved that isn't one of the standard choices still gets a chip,
+  // so it can be seen and removed
+  const going=_wlDossier.goingPrefs;
+  const goingOpts=_WLE_GOING.concat(going.filter(function(g){return !_wleHas(_WLE_GOING,g)&&_WLE_GOING_JUNK.indexOf(g)===-1;}));
+  const dists=_wlDossier.distPrefs;
+  const allDists=_WLC_DIST_GROUPS.reduce(function(a,g){return a.concat(g.opts);},[]);
+  const otherDists=dists.filter(function(d){return !_wleHas(allDists,d);});
+  const distHtml=_WLC_DIST_GROUPS.concat(otherDists.length?[{label:'Other',opts:otherDists}]:[]).map(function(g){
+    return'<div style="margin-bottom:10px;"><div style="font-size:12px;font-weight:700;color:var(--nu-quiet);margin-bottom:6px;">'+g.label+'</div>'
+      +row(g.opts.map(function(d){return chip('dist',d,d,_wleHas(dists,d));}).join(''))+'</div>';
+  }).join('');
+  const nCond=[going.filter(function(g){return _WLE_GOING_JUNK.indexOf(g)===-1;}).length,dists.length,e.runStyle,e.classPref,e.fieldSizePref,e.trackPref].filter(Boolean).length;
+  const nT=_wlDossier.targets.length,nI=_wlDossier.intel.length,ai=e.aiAssessment;
+  const reason=e.reason||'eye-catcher';
+
+  const aiHtml=(ai
+      ?'<div class="nu-wle-ai" id="wle-ai-saved">'+_nuWlReportHTML(ai)+'</div>'
+      :'<div class="nu-wle-hint">An AI view of this horse\'s form, best conditions and race targets.</div>')
+    +'<button type="button" id="wlf-ai-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlAIAssess()">'+(ai?'Update report':'Create report')+'</button>'
+    +'<div id="wlf-ai-result" class="nu-wle-ai" style="display:none;"></div>';
+
+  return'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
+    +'<div class="nu-lbo-topbar">'
+      +'<button class="nu-auth-back accent" type="button" onclick="_nuWlCancelCreate()"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Cancel</button>'
+      +'<span class="nu-wle-hint">'+c.pct+'% complete</span>'
+    +'</div>'
+    +'<h1 class="nu-lbo-title">Edit '+esc(e.horse||'horse')+'</h1>'
+    +'<button type="button" id="wlf-scan-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlScanScreenshot()">Fill in from a screenshot</button>'
+    +'<div id="wlf-scan-notice" class="nu-wle-hint" style="display:none;"></div>'
+    +field('wlf-horse','Horse name',e.horse)
+    +'<div class="nu-lbo-grid2">'
+      +'<div><label class="nu-auth-label" for="wlf-myrating">Your rating</label><input id="wlf-myrating" class="nu-wlc-rating mine" type="number" inputmode="numeric" placeholder="—" value="'+esc(e.myRating||'')+'" oninput="_nuWlCreateDelta()"></div>'
+      +'<div><label class="nu-auth-label" for="wlf-rating">Official rating</label><input id="wlf-rating" class="nu-wlc-rating" type="number" inputmode="numeric" placeholder="—" value="'+esc(e.currentRating||'')+'" oninput="_nuWlCreateDelta()"></div>'
+    +'</div>'
+    +'<div id="wlf-rating-delta" style="font-size:14px;color:var(--nu-quiet);margin-top:-10px;"></div>'
+    +block('Why are you watching?',row(single('reason',_WLC_REASONS.map(function(r){return[r.value,r.label];}),reason)))
+    +'<input type="hidden" id="wlf-reason" value="'+esc(reason)+'">'
+    +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-reason-note">In one sentence</label><textarea id="wlf-reason-note" class="nu-auth-textarea" placeholder="What caught your eye?">'+esc(e.reasonNote||'')+'</textarea></div>'
+    +'<label style="display:flex;gap:12px;align-items:center;min-height:44px;font-size:15px;color:#fff;cursor:pointer;"><input type="checkbox" id="wlf-unraced"'+(e.unraced?' checked':'')+' style="width:22px;height:22px;margin:0;accent-color:var(--nu-accent);">Unraced, so no form to go on yet</label>'
+    +'<div class="nu-lbo-grid2">'+field('wlf-trainer','Trainer',e.trainer)+field('wlf-age','Age',e.age||'','type="number" inputmode="numeric" min="2" max="20" placeholder="e.g. 3"')+'</div>'
+    +block('Surface',row(single('surface',_WLC_SURFACES,e.surface)))
+    +'<input type="hidden" id="wlf-surface" value="'+esc(e.surface||'')+'">'
+    +block('Race type',row(single('racetype',_WLE_RACETYPES.concat(e.raceType&&!_WLE_RACETYPES.some(function(r){return r[0]===e.raceType;})?[[e.raceType,e.raceType]]:[]),e.raceType)))
+    +'<input type="hidden" id="wlf-race-type" value="'+esc(e.raceType||'')+'">'
+    +'<div>'
+    +section('wle-cond','What suits it',nCond?nCond+' set':'Add',
+      block('Going it likes','<div id="wlf-going" class="nu-lbo-chiprow">'+goingOpts.map(function(g){return chip('going',g,g,_wleHas(going,g));}).join('')+'</div>','pick any')
+      +block('Best trip',distHtml,'pick any')
+      +block('Running style',row(_WLC_STYLES.map(function(s){return chip('style',s,s,e.runStyle===s,' data-rs="'+s+'"');}).join('')))
+      +block('Class',row(single('class',_WLE_CLASSES.concat(e.classPref&&!_WLE_CLASSES.some(function(r){return r[0]===e.classPref;})?[[e.classPref,e.classPref]]:[]),e.classPref)))
+      +'<input type="hidden" id="wlf-classpref" value="'+esc(e.classPref||'')+'">'
+      +block('Field size',row(single('field',_WLE_FIELDS,e.fieldSizePref)))
+      +'<input type="hidden" id="wlf-fieldsize" value="'+esc(e.fieldSizePref||'')+'">'
+      +field('wlf-track','Track type',e.trackPref,'type="text" placeholder="e.g. Straight, galloping, sharp"'))
+    +section('wle-targets','Future targets',nT?String(nT):'Add','<div id="wlf-targets-list"></div><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="wlAddTargetRow()">Add a target</button>')
+    +section('wle-intel','Trainer intel',nI?String(nI):'Add','<div id="wlf-intel-list"></div>'
+      +'<button type="button" id="wle-intel-add" class="nu-btn nu-btn-outline-accent2" onclick="wlAddIntelEntry()">Add intel</button>'
+      +'<div id="wlf-intel-new" style="display:none;flex-direction:column;gap:14px;">'
+        +'<div class="nu-lbo-grid2">'+field('wlf-intel-new-date','Date',td(),'type="date"')+field('wlf-intel-new-src','Source','','type="text" placeholder="e.g. Interview"')+'</div>'
+        +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-intel-new-text">What did you hear?</label><textarea id="wlf-intel-new-text" class="nu-auth-textarea"></textarea></div>'
+        +'<div class="nu-lbo-grid2"><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="wlCancelIntelEntry()">Cancel</button><button type="button" class="nu-btn nu-btn-solid-accent" onclick="wlSaveIntelEntry()">Add</button></div>'
+      +'</div>')
+    +section('wle-ai','Puzzle report',ai?'Ready':'Create',aiHtml)
+    +'</div>'
+    +'<button type="button" class="nu-wle-delete" onclick="delWLEntry(\''+e.id+'\')">Delete this horse</button>'
+  +'</div>'
+  +'<div class="nu-wle-save"><button type="button" class="nu-btn nu-btn-solid-accent" onclick="_nuWlEditSave(\''+e.id+'\')">Save changes</button></div>'
+  +'</div>';
+}
+
+function _nuWlReportHTML(ai){
+  return [['Level',ai.level],['Sweet spot',ai.sweet_spot],['Projection',ai.projection],['Watch for',ai.watch_for]].filter(function(x){return x[1];}).map(function(x){return'<div><span>'+x[0]+'</span>'+esc(x[1])+'</div>';}).join('')
+    +(ai.verdict?'<p>'+esc(ai.verdict)+'</p>':'');
+}
+
+// Surface and race type can be filled in by the report: show that on the chips
+function _nuWlEditSyncChips(){
+  [['surface','wlf-surface'],['racetype','wlf-race-type']].forEach(function(p){
+    const el=document.getElementById(p[1]);
+    document.querySelectorAll('[data-wle-group="'+p[0]+'"]').forEach(function(b){
+      const on=!!el&&b.dataset.value===el.value;
+      b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+    });
+  });
+}
+
+function _nuWlEditToggle(id){
+  const box=document.getElementById(id),btn=document.getElementById(id+'-btn'),sum=document.getElementById(id+'-sum');
+  const open=box.style.display==='none';
+  box.style.display=open?'flex':'none';
+  btn.setAttribute('aria-expanded',String(open));
+  sum.textContent=open?'Hide':sum.dataset.sum;
+}
+
+function _nuWlBindEditChips(modal){
+  const hidden={reason:'wlf-reason',surface:'wlf-surface',racetype:'wlf-race-type',class:'wlf-classpref',field:'wlf-fieldsize'};
+  modal.querySelectorAll('[data-wle-group]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      const group=btn.dataset.wleGroup,value=btn.dataset.value;
+      const set=function(b,on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));};
+      if(group==='going'||group==='dist'){
+        const key=group==='going'?'goingPrefs':'distPrefs';
+        const on=!btn.classList.contains('on');
+        _wlDossier[key]=_wlDossier[key].filter(function(x){return _wleNorm(x)!==_wleNorm(value);});
+        if(on)_wlDossier[key].push(value);
+        set(btn,on);
+        return;
+      }
+      // One choice per group. Tapping the chosen one again clears it, except
+      // the reason, which always has a value.
+      const wasOn=btn.classList.contains('on');
+      modal.querySelectorAll('[data-wle-group="'+group+'"]').forEach(function(b){set(b,false);});
+      const on=group==='reason'||group==='class'||!wasOn;
+      if(on)set(btn,true);
+      if(hidden[group])document.getElementById(hidden[group]).value=on?value:'';
+    });
+  });
+}
+
+// Text typed into the intel box but not added yet is kept, not lost
+function _nuWlEditSave(id){
+  if(document.getElementById('wlf-intel-new').style.display!=='none')wlSaveIntelEntry();
+  saveWLEntry(id);
+}
+
 function _nuWlBindCreateChips(modal){
   modal.querySelectorAll('[data-wlc-group]').forEach(function(btn){
     btn.addEventListener('click',function(){
@@ -2472,6 +2643,7 @@ function _nuWlToggleDetail(){
 }
 
 function _nuWlCancelCreate(){
+  window._wlEditReturnId=null;
   const m=document.getElementById('wl-modal');
   if(m)m.remove();
 }
@@ -2569,6 +2741,17 @@ function _renderObsList(){
 
 function _renderTargetsList(){
   const el=document.getElementById('wlf-targets-list');if(!el)return;
+  if(document.querySelector('.nu-wle-modal')){
+    const f=function(i,key,label,val,type,ph){return'<div class="nu-auth-field"><label class="nu-auth-label" for="wle-t'+i+key+'">'+label+'</label><input id="wle-t'+i+key+'" class="nu-auth-input" type="'+type+'" placeholder="'+ph+'" value="'+esc(val||'')+'" onchange="_wlDossier.targets['+i+'].'+key+'=this.value"></div>';};
+    el.innerHTML=_wlDossier.targets.map(function(t,i){
+      return'<div class="nu-wle-item"><div class="nu-wle-item-hdr"><strong>Target '+(i+1)+'</strong><button type="button" onclick="_wlDelTarget('+i+')">Remove</button></div>'
+        +f(i,'race','Race',t.race,'text','e.g. Sandy Lane Stakes')
+        +'<div class="nu-lbo-grid2">'+f(i,'track','Track',t.track,'text','e.g. Haydock')+f(i,'date','Date',t.date,'date','')+'</div>'
+        +f(i,'condition','Only if',t.condition,'text','e.g. Ground is good or faster')
+      +'</div>';
+    }).join('')||'<div class="nu-wle-hint">No targets yet.</div>';
+    return;
+  }
   if(!_wlDossier.targets.length){el.innerHTML='<div class="wlf-target-empty">No targets set — tap Add to plan a race</div>';return;}
   el.innerHTML=_wlDossier.targets.map(function(t,i){
     return'<div class="wlf-target-row">'
@@ -2593,6 +2776,13 @@ function _wlDelTarget(i){_wlDossier.targets.splice(i,1);_renderTargetsList();}
 function _wlRenderIntelList(){
   const el=document.getElementById('wlf-intel-list');if(!el)return;
   const entries=_wlDossier.intel||[];
+  if(document.querySelector('.nu-wle-modal')){
+    el.innerHTML=entries.slice().sort(function(a,b){return(b.date||'').localeCompare(a.date||'');}).map(function(en){
+      return'<div class="nu-wle-item"><div class="nu-wle-item-hdr"><span class="nu-wle-hint">'+[_wlpFmt(en.date),en.source?esc(en.source):''].filter(Boolean).join(', ')+'</span><button type="button" onclick="_wlDelIntel('+entries.indexOf(en)+')">Remove</button></div>'
+        +'<div style="font-size:15px;line-height:1.45;white-space:pre-wrap;">'+esc(en.text||'')+'</div></div>';
+    }).join('')||'<div class="nu-wle-hint">No intel yet.</div>';
+    return;
+  }
   if(!entries.length){
     el.innerHTML='<div style="font-size:12px;color:var(--mut);padding:8px 0 4px;">No entries yet — tap + Add Entry to start the timeline.</div>';
     return;
@@ -2621,9 +2811,11 @@ function _wlDelIntel(i){if(!confirm('Remove this intel entry?'))return;_wlDossie
 function wlAddIntelEntry(){
   const n=document.getElementById('wlf-intel-new');
   if(n){n.style.display='flex';const t=document.getElementById('wlf-intel-new-text');if(t)t.focus();}
+  const add=document.getElementById('wle-intel-add');if(add)add.style.display='none';
 }
 function wlCancelIntelEntry(){
   const n=document.getElementById('wlf-intel-new');if(n)n.style.display='none';
+  const add=document.getElementById('wle-intel-add');if(add)add.style.display='';
   const t=document.getElementById('wlf-intel-new-text');if(t)t.value='';
   const s=document.getElementById('wlf-intel-new-src');if(s)s.value='';
 }

@@ -2732,6 +2732,123 @@ async function rcSwLoadResults(){
     if(stEl){ stEl.style.display='block'; stEl.textContent='\u26a0\ufe0f '+e.message; }
   }
 }
+// ── Latest result ticket (ui-new) ──────────────────────────────────────────
+// Tops Results the way the next race tops Today: your latest race, who won it,
+// how yours got on, and your day so far. No ticket until one of yours has run.
+function _rcResTime(r){return r.off_time||r.off||r.time||'';}
+function _rcResKey(r){return ((r.course||r.venue||'')+'_'+_rcResTime(r)).replace(/\W/g,'_');}
+function _rcFinishText(pos){
+  const code=String(pos||'').trim().toUpperCase();
+  return({F:'fell',PU:'pulled up',P:'pulled up',UR:'unseated',U:'unseated',BD:'brought down',RO:'ran out',REF:'refused',R:'refused',SU:'slipped up',DSQ:'disqualified',D:'disqualified',B:'brought down',S:'slipped up',CO:'carried out',C:'carried out',RR:'refused to race',L:'left at the start',LFT:'left at the start',DNF:'did not finish'})[code]||ordinal(pos)||'';
+}
+
+// Everything of yours in a race: your own bets first, then tracked horses and
+// league picks, then the model's bets. One line per horse.
+function _rcYoursInResult(race){
+  const today=td();
+  const norm=function(s){return stripCountrySuffix(s||'').toLowerCase().trim();};
+  const course=_rcValNormCourse(race.course||race.venue||'');
+  const mine=function(b){return b.date===today&&(!b.track||_rcValNormCourse(b.track)===course);};
+  const real=(D.bets||[]).filter(mine),virt=(getVBank().bets||[]).filter(mine);
+  const picks=_rcFilterHorseNames('league')||new Set();
+  const out=[];
+  (race.runners||[]).forEach(function(r){
+    const hn=norm(r.horse||r.name),pos=r.position||r.place||'';
+    if(!hn)return;
+    const has=function(b){return norm(b.horse)===hn;};
+    const rb=real.filter(has),vb=virt.filter(has);
+    const own=vb.filter(function(b){return !isModelPlacedBet(b,true);});
+    const wl=getWL().find(function(w){return norm(w.horse)===hn;});
+    const bets=rb.length?rb:own.length?own:vb;
+    const model=!rb.length&&!own.length&&vb.length>0&&!wl&&!picks.has(hn);
+    if(!bets.length&&!wl&&!picks.has(hn))return;
+    out.push({horse:stripCountrySuffix(r.horse||r.name),pos:pos,wl:wl,bets:bets,virtual:!rb.length&&bets.length>0,
+      who:model?'The model':'Yours',rank:rb.length?0:own.length?1:model?4:wl?2:3,runner:r});
+  });
+  return out.sort(function(a,b){return a.rank-b.rank;});
+}
+
+function _rcDaySoFarText(){
+  const today=td();
+  const say=function(bets,lead){
+    const done=bets.filter(function(b){return b.date===today&&b.result&&!['pending','void','nr'].includes(b.result);});
+    if(!done.length)return'';
+    const wins=done.filter(function(b){return b.result==='win'||b.result==='won';}).length;
+    const p=done.reduce(function(s,b){return s+(pnl(b)||0);},0);
+    return lead+': '+wins+' winner'+(wins===1?'':'s')+' from '+done.length+' bet'+(done.length===1?'':'s')+', '+(Math.abs(p)<.005?'level':(p>0?'up':'down')+' £'+Math.abs(p).toFixed(2))+'.';
+  };
+  const v=getVBank().bets||[];
+  return say(D.bets||[],'Today')
+    ||say(v.filter(function(b){return !isModelPlacedBet(b,true);}),'Virtual today')
+    ||say(v,'The model today');
+}
+
+// The last finished race you had something in: a bet, a tracked horse or a
+// league pick. The model's bets don't count on their own.
+function _rcLatestResult(){
+  let best=null;
+  rcSwResultsData.forEach(function(r){
+    if(!(r.runners||[]).some(function(x){return parseInt(x.position||x.place)===1;}))return;
+    if(best&&cmpTime(_rcResTime(r),_rcResTime(best.race))<=0)return;
+    const yours=_rcYoursInResult(r);
+    if(yours.some(function(y){return y.who==='Yours';}))best={race:r,yours:yours};
+  });
+  return best;
+}
+
+function _rcLatestResultHtml(){
+  const L=_rcLatestResult();
+  if(!L)return'';
+  const race=L.race;
+  const won=race.runners.filter(function(x){return parseInt(x.position||x.place)===1;});
+  const names=won.map(function(x){return _rcEsc(stripCountrySuffix(x.horse||x.name||''));}).join(' and ');
+  const sp=won.length===1?_rcEsc(won[0].sp||''):'';
+  const line=function(left,right){return'<div class="nu-res-tk-line"><span>'+left+'</span>'+(right?'<b>'+right+'</b>':'')+'</div>';};
+  const yours=L.yours.slice(0,3).map(function(y){
+    const settled=y.bets.filter(function(b){return b.result&&b.result!=='pending';});
+    const money=!y.bets.length?'':settled.length<y.bets.length?'To settle':fmt(settled.reduce(function(s,b){return s+(pnl(b)||0);},0));
+    return line(y.who+': '+_rcEsc(y.horse)+', '+_rcEsc(_rcFinishText(y.pos))+(y.virtual&&y.who!=='The model'?' (virtual)':''),money);
+  }).join('')+(L.yours.length>3?line('And '+(L.yours.length-3)+' more',''):'');
+  const day=_rcDaySoFarText();
+  const tracked=L.yours.find(function(y){return y.wl;});
+  const reviewed=tracked&&(D.reviews||[]).some(function(r){return r.profileId===tracked.wl.id&&r.date===td();});
+  return'<div class="nu-rc-hero nu-res-tk" id="nu-res-ticket">'
+    +'<div class="nu-rc-hero-top"><div class="nu-rc-hero-time">'+_rcEsc(_rcResTime(race))+'</div>'
+      +'<div class="nu-rc-hero-course-wrap"><div class="nu-rc-hero-sub">Your latest result</div><div class="nu-rc-hero-course">'+_rcEsc(race.course||race.venue||'')+'</div></div></div>'
+    +'<div class="nu-res-tk-won">'+line(names+(won.length>1?' dead-heated':' won'),sp)+'</div>'
+    +'<div class="nu-ticket-divider"></div>'
+    +yours
+    +(day?'<div class="nu-res-tk-day">'+day+'</div>':'')
+    +'<div class="nu-rc-hero-actions">'
+      +'<button class="nu-rc-hero-btn nu-rc-hero-btn-dark" onclick="_rcSeeLatestResult()">See the race</button>'
+      +(tracked?'<button class="nu-rc-hero-btn nu-rc-hero-btn-outline" onclick="_rcReviewLatestResult()">'+(reviewed?'Edit review':'Write review')+'</button>':'')
+    +'</div></div>';
+}
+
+function _rcSeeLatestResult(){
+  const L=_rcLatestResult();
+  if(!L)return;
+  rcSwResultsView='time';rcSwResultsFilter='all';
+  rcSwRenderResultsUI();
+  const el=document.getElementById('nu-res-'+_rcResKey(L.race));
+  if(el)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
+}
+
+function _rcReviewLatestResult(){
+  const L=_rcLatestResult();
+  const y=L&&L.yours.find(function(x){return x.wl;});
+  if(!y)return;
+  const done=(D.reviews||[]).find(function(r){return r.profileId===y.wl.id&&r.date===td();});
+  if(done){openWLEditReview(done.id);return;}
+  const race=L.race,n=parseInt(y.pos),size=race.runners.length;
+  const places=parseInt(race.each_way_places||race.num_places||race.places||0)||(size>=16?4:size>=8?3:size>=5?2:1);
+  const result=n===1?'win':n<=places?'place':'unplaced';
+  const r=y.runner;
+  openWLPostRaceReview(y.wl.id,y.wl.horse,race.course||race.venue||'',_rcResTime(race),race.race_name||race.name||'',
+    formatDist(race.distance_f||race.distance_round||race.distance||race.dist||''),race.going||'',String(race.race_class||race.class||''),
+    result,String(y.pos||''),String(r.ovr_btn||r.btn||r.distance_beaten||r.beaten||''),r.sp||'');
+}
+
 function rcSwRenderResultsUI(){
   const filterEl = document.getElementById('sw-results-filters');
   if(!filterEl) return;
@@ -2743,6 +2860,7 @@ function rcSwRenderResultsUI(){
     const t2=document.querySelector('#c2 .card-title');if(t2)t2.textContent='Races';
     filterEl.style.display='block';
     filterEl.innerHTML=_rcDayToggleHtml('results')
+      +_rcLatestResultHtml()
       // Same heading + small Time/Course toggle as Today. Switching view also
       // closes any open course.
       +_rcListHeaderHtml('Results',rcSwResultsView,'rcSwResultsOpenCourse=\'\';rcSwResultsView','rcSwRenderResultsUI')
@@ -2790,10 +2908,10 @@ function rcSwRaceCard(race, course){
     const d=formatDist(race.distance_f||race.distance_round||race.distance||race.dist||race.distance_furlongs||race.distance_yards||'');
     const wt=race.win_time||race.winning_time||'';
     const infoBits=[raceClass?'Class '+raceClass:'',d,g,wt].filter(Boolean).join(', ');
-    return '<div class="nu-res-card">'
+    return '<div class="nu-res-card" id="nu-res-'+_rcResKey(race)+'">'
       +'<div class="nu-res-hdr">'
         +'<div class="nu-res-time">'+time+'</div>'
-        +'<div><div class="nu-res-course">'+name+'</div>'+(infoBits?'<div class="nu-res-info">'+infoBits+'</div>':'')+'</div>'
+        +'<div><div class="nu-res-course">'+(rcSwResultsView==='time'&&course?course+', ':'')+name+'</div>'+(infoBits?'<div class="nu-res-info">'+infoBits+'</div>':'')+'</div>'
       +'</div>'
       +places.map(function(r,i){
         const pos=r.position||r.place||(i+1);

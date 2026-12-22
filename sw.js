@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v702-non-finisher-bets';
+const CACHE_VERSION = 'rp-v703-new-publishable-key';
 
 const APP_SHELL = [
   './',

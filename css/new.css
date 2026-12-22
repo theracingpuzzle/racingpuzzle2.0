@@ -1405,6 +1405,12 @@ body.ui-new {
   color: var(--nu-card-fg);
   font-size: 16px;
 }
+.ui-new .nu-runner-chart-stats { align-items: end; }
+.ui-new input.nu-runner-live-input { font-family: var(--font); font-weight: 600; background: #fff; border: 2px solid var(--nu-card-fg); border-radius: 6px; color: var(--nu-card-fg); }
+.ui-new input.nu-runner-live-input::placeholder { color: #6b7a92; font-weight: 400; }
+.ui-new label.nu-runner-live-lbl { margin: 0; font-family: var(--font); font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--nu-card-fg); }
+.ui-new .nu-price-note { display: flex; justify-content: space-between; gap: 10px; min-height: 20px; margin-top: 6px; font-size: 13px; }
+.ui-new .nu-price-note .rc-sl-status { font-weight: 700; text-align: right; }
 .ui-new .nu-runner-meta { font-size: 14px; line-height: 1.5; }
 
 /* ── Results — white tickets with numbered position rows ──────────────────── */

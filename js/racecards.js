@@ -268,6 +268,9 @@ async function _rcFetchTomorrowChances(raceId){
   if(!race)return;
   const chances=await rcSwFetchChances(raceId);
   if(!chances||!chances.length)return;
+  _rcMergeTomorrowChances(race,chances);
+}
+function _rcMergeTomorrowChances(race,chances){
   const byCloth={};
   chances.forEach(function(c){byCloth[c.cloth]=c;});
   (race.runners||[]).forEach(function(x){
@@ -281,7 +284,7 @@ async function _rcFetchTomorrowChances(raceId){
     // the next render (nothing else keeps it in sync with what actually
     // got saved) — looks exactly like the save silently failed, even
     // though the EV above it did update correctly.
-    if(c.is_live_price)x.live_price=c.price;
+    x.live_price=c.is_live_price?c.price:null;
   });
 }
 
@@ -395,7 +398,40 @@ function _rcOpenTomorrowChartOverlay(raceId){
   _rcOpenChartOverlay(chartRunners,(race.venue||'')+(race.off_time?' · '+race.off_time:''));
 }
 
+let _rcTomorrowOpenRunners={};
+function _nuToggleTomorrowRunner(cardId,key){
+  _nuRcRunnerToggle(cardId);
+  _rcTomorrowOpenRunners[key]=document.getElementById(cardId).classList.contains('nu-runner-open');
+}
+function _nuTomorrowRunnerRow(x,raceId){
+  const key=raceId+'|'+x.cloth,id='nu-tr-'+(++_rcRunnerRenderSeq);
+  const nr=!!x.non_runner,open=!nr&&!!_rcTomorrowOpenRunners[key];
+  const name=_rcEsc(x.horse||'');
+  const ratings=[['Official',x.official_rating],['RPR',x.rpr_best],['Topspeed',x.topspeed]].filter(function(r){return r[1];});
+  const live=x.live_price||'',fc=x.forecast||'';
+  return '<div class="nu-runner-card'+(open?' nu-runner-open':'')+'" id="'+id+'"'+(nr?' style="opacity:.5;"':'')+'>'
+    +'<button class="nu-runner-row"'+(nr?' disabled':' onclick="_nuToggleTomorrowRunner(\''+id+'\',\''+_rcEsc(key)+'\')" aria-expanded="'+open+'"')+'>'
+      +'<span class="nu-runner-plate" style="background:#fff;color:var(--nu-card-fg);">'+(x.cloth||'')+'</span>'
+      +'<span class="nu-runner-body">'
+        +'<span class="nu-runner-name-row"><span class="nu-runner-name">'+name+'</span></span>'
+        +'<span class="nu-runner-sub">'+(nr?'Non-runner':[x.jockey,x.trainer].filter(Boolean).map(_rcEsc).join(', '))+'</span>'
+        +(x.value_flag&&!nr?'<span class="nu-runner-value">Value</span>':'')
+      +'</span>'
+      +(nr?'':'<span class="nu-runner-stats">'
+        +'<span><span class="nu-runner-stat-num" data-price data-base="—">'+_rcEsc(live||fc||'—')+'</span><span class="nu-runner-stat-lbl" data-price-lbl>'+(!live&&fc?'Forecast':'Price')+'</span></span>'
+        +'<span><span class="nu-runner-stat-num">'+(x.official_rating||'—')+'</span><span class="nu-runner-stat-lbl">Off.</span></span>'
+      +'</span>')
+    +'</button>'
+    +(nr?'':'<div class="nu-runner-panel-wrap" id="'+id+'-panel" style="display:'+(open?'block':'none')+';"><div class="nu-runner-panel">'
+      +_nuPriceStripHtml({raceId:raceId,cloth:x.cloth,model:x.live_model_chance,market:x.live_market_chance,ev:x.live_ev,live:live,forecast:fc})
+      +(ratings.length?'<div class="nu-tcard-rating-cols">'+ratings.map(function(r){return '<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+_rcEsc(r[1])+'</div><div class="nu-tcard-rating-lbl">'+r[0]+'</div></div>';}).join('')+'</div>':'')
+      +(x.note?'<div class="nu-runner-detail">'+_rcEsc(x.note)+'</div>':'')
+    +'</div></div>')
+  +'</div>';
+}
+
 function _rcTomorrowRunnerRow(x,raceId){
+  if(document.body.classList.contains('ui-new'))return _nuTomorrowRunnerRow(x,raceId);
   const s1=x.silk_1,s2=x.silk_2||x.silk_1,s3=x.silk_3||x.silk_1;
   const swatch=s1?'<span style="position:relative;display:inline-block;width:14px;height:14px;border-radius:4px;flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,.18);background:linear-gradient(135deg,'+s1+' 50%,'+s2+' 50%);margin-right:8px;"><span style="position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.25);background:'+s3+';"></span></span>':'<span style="width:22px;flex-shrink:0;"></span>';
   const ratings=[x.official_rating?('OR '+x.official_rating):'',x.rpr_best?('RPR '+x.rpr_best):'',x.topspeed?('TS '+x.topspeed):''].filter(Boolean).join(' · ');
@@ -1489,7 +1525,7 @@ function rcSwRenderRunners(idx, course, el){
             +(valueText?'<span class="nu-runner-value">'+valueText+'</span>':'')
           +'</span>'
           +'<span class="nu-runner-stats">'
-            +'<span><span class="nu-runner-stat-num">'+(r.sp||r.price||r.odds||'—')+'</span><span class="nu-runner-stat-lbl">Price</span></span>'
+            +'<span><span class="nu-runner-stat-num" data-price>'+(r.sp||r.price||r.odds||'—')+'</span><span class="nu-runner-stat-lbl" data-price-lbl>Price</span></span>'
             +'<span><span class="nu-runner-stat-num">'+(qr?qr.mr:'—')+'</span><span class="nu-runner-stat-lbl">Mine</span></span>'
             +'<span><span class="nu-runner-stat-num">'+(rpr||'—')+'</span><span class="nu-runner-stat-lbl">Off.</span></span>'
           +'</span>'
@@ -1500,7 +1536,7 @@ function rcSwRenderRunners(idx, course, el){
             +'<div class="nu-tcard-rating-cols">'
               +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+(qr?qr.mr:'—')+'</div><div class="nu-tcard-rating-lbl">Mine</div></div>'
               +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+(rpr||'—')+'</div><div class="nu-tcard-rating-lbl">Official</div></div>'
-              +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+(r.sp||r.price||r.odds||'—')+'</div><div class="nu-tcard-rating-lbl">Price</div></div>'
+              +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num" data-price>'+(r.sp||r.price||r.odds||'—')+'</div><div class="nu-tcard-rating-lbl" data-price-lbl>Price</div></div>'
             +'</div>'
             +(hasExtra?'<div class="nu-runner-meta">'+[age,wt,(r.dslr!=null&&r.dslr!==''?r.dslr+' days ago':''),(r.owner?'Owner: '+r.owner:'')].filter(Boolean).join('<br>')+'</div>':'')
             +'<div class="nu-tcard-hero-actions">'
@@ -1723,6 +1759,8 @@ async function rcSwRefreshRaceChances(raceId){
   if(!strips.length)return;
   const chances=await rcSwFetchChances(raceId);
   if(!chances.length)return;
+  const _tRace=((_rcTomorrowData&&_rcTomorrowData.races)||[]).find(function(r){return r.race_id===raceId;});
+  if(_tRace)_rcMergeTomorrowChances(_tRace,chances);
   const byCloth={};
   chances.forEach(function(c){byCloth[c.cloth]=c;});
   strips.forEach(function(strip){
@@ -1750,6 +1788,7 @@ document.addEventListener('visibilitychange',function(){
 });
 
 function rcSwApplyChanceToStrip(strip,c){
+  if(strip.classList.contains('nu-price-strip')){_nuApplyChanceToStrip(strip,c);return;}
   const modelEl=strip.querySelector('.rc-sl-model b');
   const marketEl=strip.querySelector('.rc-sl-market b');
   const evEl=strip.querySelector('.rc-sl-ev');
@@ -1989,16 +2028,63 @@ function _rcResolveLiveChanceRunners(raceId){
   });
 }
 
+// ── ui-new: model figures and live price box inside an opened runner
+// (redesign/designs/Racecard.html). Shared by Today and Tomorrow. It is also an
+// .rc-sl-strip, so a saved price refreshes it through rcSwRefreshRaceChances.
+function _nuPct(v){return v==null?'—':Math.round(v*100)+'%';}
+function _nuEvTxt(ev){return ev==null?'—':(ev>=0?'+':'')+Math.round(ev*100)+'%';}
+function _nuPriceStripHtml(o){
+  const id='nu-lp-'+(++_rcRunnerRenderSeq);
+  const col=function(key,val,lbl){return '<div><div class="nu-tcard-rating-num" data-f="'+key+'">'+val+'</div><div class="nu-tcard-rating-lbl">'+lbl+'</div></div>';};
+  return '<div class="rc-sl-strip nu-price-strip" data-race-id="'+_rcEsc(o.raceId)+'" data-cloth="'+o.cloth+'" data-forecast="'+_rcEsc(o.forecast||'')+'">'
+    +'<div class="nu-runner-chart-stats">'
+      +col('model',_nuPct(o.model),'Model')+col('market',_nuPct(o.market),'Market')+col('ev',_nuEvTxt(o.ev),'Value')
+      +'<div><label class="nu-runner-live-lbl" for="'+id+'">Live price</label>'
+      +'<input id="'+id+'" class="nu-runner-live-input" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="done" placeholder="'+_rcEsc(o.forecast||'9/2')+'" value="'+_rcEsc(o.live||'')+'" data-race-id="'+_rcEsc(o.raceId)+'" data-cloth="'+o.cloth+'"'
+      +' onclick="event.stopPropagation()" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="rcSwSaveLivePrice(this,this.closest(\'.rc-sl-strip\'),this.value.trim())"></div>'
+    +'</div>'
+    +'<div class="nu-price-note"><span class="nu-price-fcst">'+(o.live&&o.forecast?'Forecast was '+_rcEsc(o.forecast):'')+'</span><span class="rc-sl-status" role="status"></span></div>'
+  +'</div>';
+}
+// The price on the runner's row: yours if you've typed one, else the forecast
+function _nuSetRowPrice(card,live,forecast){
+  if(!card)return;
+  const own=card.querySelector('[data-price]');
+  if(own&&own.dataset.base===undefined)own.dataset.base=own.textContent;
+  const base=own&&own.dataset.base!=='—'?own.dataset.base:'';
+  const txt=live||base||forecast||'—';
+  card.querySelectorAll('[data-price]').forEach(function(n){n.textContent=txt;});
+  card.querySelectorAll('[data-price-lbl]').forEach(function(n){n.textContent=!live&&!base&&forecast?'Forecast':'Price';});
+}
+function _nuApplyChanceToStrip(strip,c){
+  const set=function(k,v){const n=strip.querySelector('[data-f="'+k+'"]');if(n)n.textContent=v;};
+  set('model',_nuPct(c.chance));set('market',_nuPct(c.market_chance));set('ev',_nuEvTxt(c.ev));
+  const live=c.is_live_price?String(c.price||''):'',fc=strip.dataset.forecast;
+  const inp=strip.querySelector('.nu-runner-live-input');
+  if(inp&&document.activeElement!==inp)inp.value=live;
+  strip.querySelector('.nu-price-fcst').textContent=live&&fc?'Forecast was '+fc:'';
+  _nuSetRowPrice(strip.closest('.nu-runner-card'),live,fc);
+}
+
 function rcSwInjectAnalysis(el,data,raceLabel){
   window._rcChanceRunnersCache[data.race_id]=data.runners;
   // ui-new gets the same "model vs market" scatter (redesign/screenshots/
   // racecard.png) in its own themed chart, but skips the per-runner model%/
-  // market%/EV/live-price strip below — that strip is wired to the old
-  // markup's .rc-runner/.rc-runner-body/.rc-runner-actions selectors, and
-  // reworking that DOM-patching system for the new row markup is left for a
-  // follow-up; the inline VALUE badge (already shown on each runner row)
-  // still surfaces the value runners.
+  // market%/EV/live-price strip below, which is wired to the old markup. Its
+  // own version sits inside each opened runner (_nuPriceStripHtml).
   if(document.body.classList.contains('ui-new')){
+    const byHorse={};
+    data.runners.forEach(function(r){byHorse[stripCountrySuffix(r.horse||'').toLowerCase().trim()]=r;});
+    el.querySelectorAll('.nu-runner-card[data-horse]').forEach(function(card){
+      const r=byHorse[stripCountrySuffix(card.dataset.horse).toLowerCase().trim()];
+      const panel=card.querySelector('.nu-runner-panel');
+      if(!r||!panel||panel.querySelector('.nu-price-strip'))return;
+      panel.insertAdjacentHTML('afterbegin',_nuPriceStripHtml({raceId:data.race_id,cloth:r.cloth,
+        model:r.live_model_chance!=null?r.live_model_chance:r.model_chance,
+        market:r.live_market_chance!=null?r.live_market_chance:r.market_chance,
+        ev:r.live_ev!=null?r.live_ev:r.ev,live:r.live_price,forecast:r.forecast_price}));
+      _nuSetRowPrice(card,r.live_price,r.forecast_price);
+    });
     const plottable=data.runners.filter(function(r){return r.model_chance!=null&&r.market_chance!=null;});
     if(!plottable.length)return;
     const valueCount=data.runners.filter(function(r){return r.value_flag;}).length;

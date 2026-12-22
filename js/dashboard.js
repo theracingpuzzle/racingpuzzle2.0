@@ -1461,6 +1461,7 @@ function openVEM(id){
   _openModal(b,'virt');
 }
 function _openModal(b,type){
+  if(document.body.classList.contains('ui-new')){_nuOpenBetEdit(b,type);return;}
   const isPending=!b.result||b.result==='pending';
   document.getElementById('emid').value=b.id;
   document.getElementById('emtype').value=type;
@@ -1480,7 +1481,10 @@ function _openModal(b,type){
   document.getElementById('em-jockey').value=b.jockey||'';
   document.getElementById('em-trainer').value=b.trainer||'';
   populateSourceDropdowns();
-  document.getElementById('em-source').value=b.source||'Own Form Study';
+  const srcSel=document.getElementById('em-source'),src=b.source||'Own Form Study';
+  srcSel.value=src;
+  // A source since removed from Settings would leave this blank and be wiped on save
+  if(srcSel.value!==src){srcSel.add(new Option(src,src));srcSel.value=src;}
   document.getElementById('em-prenotes').value=b.notes||'';
   document.getElementById('emres').value=b.result||'pending';
   document.getElementById('emret').value=b.returns||'';
@@ -1543,6 +1547,14 @@ function _mdlBetExplanationHtml(b,data){
     verdict='The model\'s own <strong>top-rated runner</strong> in the race.';
   }
 
+  if(document.body.classList.contains('ui-new')){
+    const row=function(l,x){return x?'<div class="nu-em-why-row"><span>'+l+'</span><strong>'+x+'</strong></div>':'';};
+    return '<p>'+verdict+'</p>'
+      +row('Model’s chance',pct(data.model_chance))+row('Market’s chance',pct(data.market_chance))+row('Fair price',fairFrac)
+      +row('Expected return',evPct!=null?(evPct>=0?'+':'')+evPct+'%':'')
+      +row('Official rating',data.official_rating)+row('Best RPR',data.rpr_best)+row('Last RPR',data.rpr_last)+row('Topspeed',data.topspeed);
+  }
+
   const chip=function(label,val,color){
     return '<div style="flex:1 1 72px;min-width:72px;text-align:center;padding:7px 4px;border-radius:8px;background:var(--sur2);border:1px solid var(--bdr);">'
       +'<div style="font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-bottom:2px;">'+label+'</div>'
@@ -1568,6 +1580,84 @@ function _mdlBetExplanationHtml(b,data){
     +chips
     +(ratingParts.length?'<div style="margin-top:10px;color:var(--mut);font-size:12px;">'+ratingParts.join(' · ')+'</div>':'');
 }
+// ── Edit a bet, new design ──
+// Drawn into #emod with the classic form's ids, so saveEM, delBetEM,
+// onEditResChange and _mdlShowBetExplanation work on either. The result comes
+// first: settling is what this is mostly opened for.
+function _nuOpenBetEdit(b,type){
+  const virt=type==='virt',scr=document.getElementById('emod');
+  const v=function(x){return _rcEsc(x==null?'':x);};
+  const field=function(id,label,value,attrs){return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><input id="'+id+'" class="nu-auth-input" type="text" autocomplete="off" value="'+v(value)+'" '+(attrs||'')+'></div>';};
+  const money=function(id,label,value,attrs){return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><div class="nu-lbo-money"><input id="'+id+'" class="nu-auth-input" type="number" inputmode="decimal" min="0" value="'+v(value)+'" '+attrs+'></div></div>';};
+  const area=function(id,label,value){return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><textarea id="'+id+'" class="nu-auth-textarea" placeholder="Optional">'+v(value)+'</textarea></div>';};
+  const chips=function(id,label,opts,sel){return'<div role="group" aria-label="'+label+'"><div class="nu-auth-label">'+label+'</div><div class="nu-lbo-chiprow">'+opts.map(function(o){
+    return'<button type="button" class="nu-auth-chip'+(o[0]===sel?' on':'')+'" aria-pressed="'+(o[0]===sel)+'" data-for="'+id+'" data-value="'+v(o[0])+'" onclick="_nuEmPick(this)">'+v(o[1])+'</button>';
+  }).join('')+'</div><input type="hidden" id="'+id+'" value="'+v(sel)+'"></div>';};
+  const src=b.source||'Own Form Study';
+  const saved=((D.settings&&D.settings.sources)||[]).map(function(s){return typeof s==='object'?s.label:s;});
+  const sources=[...new Set(['Own Form Study','Model'].concat(saved,src))].filter(Boolean);
+  const day=b.date?new Date(b.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}):'';
+  scr.classList.add('nu-betform');
+  scr.innerHTML='<input type="hidden" id="emid" value="'+v(b.id)+'"><input type="hidden" id="emtype" value="'+type+'">'
+    +'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
+      +'<div class="nu-lbo-topbar"><span class="nu-lbo-badge '+(virt?'virt':'real')+'">'+(virt?'Virtual':'Real money')+'</span>'
+        +'<button class="nu-lbo-close" onclick="closeEM()" aria-label="Close without saving">'+_NU_BF_X+'</button></div>'
+      +'<div><h1 class="nu-lbo-title">'+v(b.horse||'Bet')+'</h1><div class="nu-lbo-sub">'+v([[b.time,b.track].filter(Boolean).join(' '),day].filter(Boolean).join(', '))+'</div></div>'
+      +chips('emres','How did it go?',[['pending','Not run yet'],['win','Won'],['place','Placed'],['loss','Lost'],['void','Void'],['nr','Non-runner']],b.result||'pending')
+      +'<div id="nu-em-settled" class="nu-lbo-fold">'
+        +'<div class="nu-lbo-grid2">'+money('emret','Returns',b.returns||'','step="0.01" placeholder="0.00" oninput="_nuEmSync()"')
+          +field('em-finish-pos','Finished',b.finishPosition||'','inputmode="numeric" placeholder="2"').replace('type="text"','type="number" min="1"')+'</div>'
+        +'<div id="nu-em-profit"></div>'
+        +area('emnotes','What happened?',b.postNotes)
+      +'</div>'
+      +'<div class="nu-lbo-grid2">'+field('em-odds','Odds'+(/^\d+(\.\d+)?$/.test(b.oddsDisplay||b.odds||'')&&fo(String(b.oddsDisplay||b.odds))>1?' <span>about '+_rcFrac(fo(String(b.oddsDisplay||b.odds)))+'</span>':''),b.oddsDisplay||b.odds||'','oninput="onEditResChange();_nuEmSync()"')
+        +money('em-stake','Stake',b.stake||'','step="0.5" oninput="onEditResChange();_nuEmSync()"')+'</div>'
+      +chips('em-type-sel','Bet type',[['win','Win'],['ew','Each way'],['place','Place']],b.betType||'win')
+      +'<div id="em-model-explain" style="display:none;"><div class="nu-auth-label">Why the model picked this</div><div id="em-model-explain-body"></div></div>'
+      +'<div><button class="nu-st-link" aria-expanded="false" onclick="_nuLboToggle(this,\'nu-em-more\')">Race details, source and notes</button>'
+        +'<div id="nu-em-more" class="nu-lbo-fold" style="display:none;">'
+          +chips('em-source','Source',sources.map(function(s){return[s,s==='Own Form Study'?'My own pick':s];}),src)
+          +area('em-prenotes','Why this horse?',b.notes)
+          +field('em-horse','Horse',b.horse)
+          +'<div class="nu-lbo-grid2">'+field('em-track','Track',b.track)+field('em-time','Time',b.time)+field('em-jockey','Jockey',b.jockey)+field('em-trainer','Trainer',b.trainer)+'</div>'
+        +'</div></div>'
+      +'<button class="nu-em-delete" onclick="delBetEM()">Delete this bet</button>'
+    +'</div></div>'
+    +'<div class="nu-bf-foot"><div class="nu-bf-foot-in"><div id="nu-em-err" role="alert"></div><button class="nu-btn nu-btn-solid-accent" onclick="_nuEmSave()">Save changes</button></div></div>';
+  _nuEmSync();
+  _mdlShowBetExplanation(b,type);
+  scr.style.display='block';scr.scrollTop=0;
+}
+function _nuEmPick(btn){
+  const id=btn.dataset.for;
+  document.getElementById(id).value=btn.dataset.value;
+  btn.parentElement.querySelectorAll('.nu-auth-chip').forEach(function(c){c.classList.toggle('on',c===btn);c.setAttribute('aria-pressed',c===btn);});
+  if(id!=='em-source')onEditResChange();
+  _nuEmSync();
+}
+function _nuEmSync(){
+  const g=function(id){return document.getElementById(id).value;};
+  const res=g('emres'),ran=['win','place','loss'].includes(res),stake=parseFloat(g('em-stake'))||0;
+  document.getElementById('nu-em-settled').style.display=ran?'':'none';
+  // Placing pays nothing on a win bet, so it isn't offered there
+  document.querySelector('#emod [data-for="emres"][data-value="place"]').style.display=g('em-type-sel')==='win'&&res!=='place'?'none':'';
+  const p=(parseFloat(g('emret'))||0)-stake;
+  document.getElementById('nu-em-profit').textContent=(p<0?'Down '+fp(-p):p>0?'Up '+fp(p):'Level')+' on this bet'+(g('em-type-sel')==='ew'&&stake?', '+fp(stake/2)+' each way':'')+'.';
+  document.querySelector('#nu-em-err').textContent='';
+}
+function _nuEmSave(){
+  const g=function(id){return document.getElementById(id).value.trim();};
+  const stop=function(msg,id){
+    document.querySelector('#nu-em-err').textContent=msg;
+    if(id==='em-horse')document.getElementById('nu-em-more').style.display='';
+    document.getElementById(id).focus();
+  };
+  if(!(parseFloat(g('em-stake'))>0))return stop('Enter your stake.','em-stake');
+  if(!g('em-horse'))return stop('Enter a horse name.','em-horse');
+  if(['win','place'].includes(g('emres'))&&!(parseFloat(g('emret'))>0)&&!(fo(g('em-odds'))>1))return stop('Enter the odds, or what it returned.','em-odds');
+  saveEM();
+}
+
 function closeEM(){
   document.getElementById('emod').style.display='none';
 }
@@ -1618,7 +1708,7 @@ function saveEM(){
       vb.current=parseFloat((vb.current-finalStake+newRet).toFixed(2));
     }
     // NR/void: returns = stake so net bank impact is zero (nothing to do)
-    save();updHdr();closeEM();renderToday();renderVBMini();
+    updHdr();save();closeEM();renderToday();renderVBMini();
     renderStats();renderHist();
     return;
   }
@@ -1631,7 +1721,7 @@ function saveEM(){
   const _fpEl=document.getElementById('em-finish-pos');
   if(_fpEl)b.finishPosition=_fpEl.value?parseInt(_fpEl.value)||null:null;
   applyBankDelta(b,oldResult,oldReturns);
-  save();updHdr();closeEM();renderToday();renderNums();
+  updHdr();save();closeEM();renderToday();
   renderStats();renderHist();
 }
 function delBetEM(){
@@ -1643,7 +1733,7 @@ function delBetEM(){
     const bet=vb.bets.find(x=>x.id===id);
     if(bet){
       const isPending=!bet.result||bet.result==='pending';
-      const outlay=(parseFloat(bet.stake)||0)*(bet.betType==='ew'?2:1);
+      const outlay=ewOutlay(bet);
       if(isPending){
         // Stake was pre-deducted on log — restore it. Unless this is a
         // model bet, which was never pre-deducted (see _vbWasPreDeducted).
@@ -1672,7 +1762,7 @@ function delBetEM(){
     }
     D.bets=D.bets.filter(x=>x.id!==id);
   }
-  save();updHdr();closeEM();renderVBMini();
+  updHdr();save();closeEM();renderVBMini();
   renderStats();renderHist();
 }
 

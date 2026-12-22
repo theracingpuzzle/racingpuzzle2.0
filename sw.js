@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v717-album-silks';
+const CACHE_VERSION = 'rp-v718-page-titles';
 
 const APP_SHELL = [
   './',

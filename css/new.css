@@ -2906,3 +2906,9 @@ body.ui-new {
 .ui-new .nu-pk-btns { display: grid; gap: 8px; }
 .ui-new #nu-pk-sheet .nu-btn { min-height: 50px; font-size: 16px; }
 .ui-new #nu-pk-sheet .nu-btn:disabled { opacity: .5; }
+
+/* ── Details a finished bet is missing (Stats list and Edit bet) ─────────── */
+.ui-new .nu-bl-row-gap { display: block; margin-top: 2px; font-size: 14px; font-weight: 600; color: var(--nu-accent); }
+.ui-new .nu-em-gap { padding: 12px 14px; border: 2px dashed var(--nu-accent); border-radius: 10px; font-size: 15px; font-weight: 600; line-height: 1.4; color: #fff; }
+.ui-new .nu-betform input.nu-em-need { border-color: var(--nu-accent) !important; }
+.ui-new .nu-betform div.nu-em-need .nu-auth-label { color: var(--nu-accent); }

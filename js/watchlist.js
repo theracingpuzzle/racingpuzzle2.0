@@ -1079,6 +1079,31 @@ function wlDismissPending(pendingId){
   save();
 }
 
+// Sets a drop-down to a saved value, matching loosely ("1m2f" is "1m 2f") and
+// adding it as an option if it isn't listed — otherwise the drop-down goes
+// blank and saving the edit would wipe it.
+function _rvwSetSelect(id,val){
+  const sel=document.getElementById(id);
+  if(!sel)return;
+  const v=String(val||'').trim();
+  const norm=function(s){return String(s||'').toLowerCase().replace(/\s+/g,'');};
+  const opt=Array.from(sel.options).find(function(o){return norm(o.value)===norm(v);});
+  if(opt){sel.value=opt.value;return;}
+  const added=document.createElement('option');
+  added.value=added.textContent=v;
+  sel.appendChild(added);
+  sel.value=v;
+}
+
+// Redraws the horse's profile if it's open, after a review is added or changed.
+function _wlRefreshOpenProfile(profileId){
+  if(document.body.classList.contains('ui-new')){
+    if(_nuWlScreen==='profile'&&_nuWlProfileId===profileId)_nuRenderWatchlist();
+    return;
+  }
+  if(document.getElementById('wlp-modal')){window._wlpActiveTab='history';openWLProfile(profileId);}
+}
+
 function openWLEditReview(reviewId){
   const r=(D.reviews||[]).find(function(x){return x.id===reviewId;});
   if(!r)return;
@@ -1089,15 +1114,15 @@ function openWLEditReview(reviewId){
   setTimeout(function(){
     const d=document.getElementById('rvw-date');if(d)d.value=r.date||'';
     const c=document.getElementById('rvw-course');if(c)c.value=r.course||'';
-    const dist=document.getElementById('rvw-dist');if(dist)dist.value=r.distance||'';
-    const cls=document.getElementById('rvw-class');if(cls)cls.value=r.raceClass||'';
+    _rvwSetSelect('rvw-dist',r.distance);
+    _rvwSetSelect('rvw-class',r.raceClass);
     const pos=document.getElementById('rvw-pos');if(pos)pos.value=r.position||'';
     const beaten=document.getElementById('rvw-beaten');if(beaten)beaten.value=r.beatenDistance||'';
     const odds=document.getElementById('rvw-odds');if(odds)odds.value=r.odds||'';
     const mr=document.getElementById('rvw-mr-adj');if(mr)mr.value=r.mrAdjustment||0;
     const notes=document.getElementById('rvw-notes');if(notes)notes.value=r.notes||'';
     const goingPre=document.getElementById('rvw-going-prefill');if(goingPre)goingPre.value=r.going||'';
-    const groundSel=document.getElementById('rvw-ground');if(groundSel)groundSel.value=r.going||r.groundConditions||'';
+    _rvwSetSelect('rvw-ground',r.going||r.groundConditions);
     // Pre-select toggle buttons
     ['result','verdict','back'].forEach(function(grp){
       const val={result:r.result,verdict:r.verdict}[grp];
@@ -1105,6 +1130,8 @@ function openWLEditReview(reviewId){
       const btn=document.querySelector('.rvw-btn[data-grp="'+grp+'"][data-'+grp+'="'+val+'"]');
       if(btn)wlRvwToggle(btn);
     });
+    if(pos)pos.value=r.position||''; // choosing a result above can overwrite it
+    const title=document.querySelector('#wl-review-modal .wlr-title');if(title)title.textContent='Edit race note';
     // Result UX (hide beaten if win)
     if(r.result==='win'||r.result==='nr'||r.result==='missed'){
       const beatenRow=document.getElementById('rvw-beaten-row');
@@ -1128,7 +1155,21 @@ function openWLEditReview(reviewId){
         r.odds=(document.getElementById('rvw-odds')||{value:''}).value.trim();
         r.result=_rvwGet('result')||r.result;
         r.verdict=_rvwGet('verdict')||r.verdict;
+        // Changing the rating adjustment moves My Rating by the difference
+        const oldAdj=r.mrAdjustment||0;
         r.mrAdjustment=parseInt((document.getElementById('rvw-mr-adj')||{value:0}).value)||0;
+        const horseEntry=(D.watchlist||[]).find(function(x){return x.id===r.profileId;});
+        if(horseEntry){
+          const diff=r.mrAdjustment-oldAdj, cur=parseFloat(horseEntry.myRating);
+          if(diff&&cur){
+            horseEntry.myRating=String(cur+diff);
+            if(!horseEntry.mrHistory)horseEntry.mrHistory=[];
+            horseEntry.mrHistory.push({mr:horseEntry.myRating,date:td(),source:'review-adj',adj:diff,race:r.raceName||''});
+          }
+          const readiness=_rvwGet('readiness');
+          if(readiness)horseEntry.betReadiness=readiness;
+          horseEntry.updatedAt=Date.now();
+        }
         r.notes=(document.getElementById('rvw-notes').value||'').trim();
         r.raceName=(document.getElementById('rvw-racename-prefill')||{value:''}).value.trim()||r.distance||'';
         const idx=(D.reviews||[]).findIndex(function(x){return x.id===reviewId;});
@@ -1136,7 +1177,7 @@ function openWLEditReview(reviewId){
         saveLocal();
         if(typeof _supaUpsertNow==='function')_supaUpsertNow();else save();
         document.getElementById('wl-review-modal').remove();
-        if(document.getElementById('wlp-modal')){window._wlpActiveTab='history';openWLProfile(r.profileId);}
+        _wlRefreshOpenProfile(r.profileId);
       });
     }
   },50);
@@ -1491,7 +1532,7 @@ function saveWLReview(profileId,horse,course){
       ||window._cachedRaces||[];
     if(_rr.length)checkWatchlistRunners(_rr);
   }
-  if(document.getElementById('wlp-modal')){window._wlpActiveTab='history';openWLProfile(profileId);}
+  _wlRefreshOpenProfile(profileId);
 }
 
 function _wlInferFromReview(profileId, review){
@@ -4646,6 +4687,10 @@ function _nuWlProfileHTML(e){
         +'<div class="nu-wlp-note-body">'
           +(r.notes?'<div class="nu-wlp-note-text">'+esc(r.notes)+'</div>':'')
           +'<div class="nu-wlp-note-meta">'+[r.course,r.distance,r.going].filter(Boolean).map(function(s){return esc(s);}).join(', ')+'</div>'
+          +'<div class="nu-wlp-note-actions">'
+            +'<button onclick="openWLEditReview(\''+r.id+'\')" aria-label="Edit note from '+_wlpFmt(r.date)+'">Edit</button>'
+            +'<button class="nu-wlp-note-del" onclick="wlDeleteReview(\''+r.id+'\',\''+e.id+'\')" aria-label="Delete note from '+_wlpFmt(r.date)+'">Delete</button>'
+          +'</div>'
         +'</div>'
       +'</div>';
     }).join('');

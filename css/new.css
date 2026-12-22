@@ -2060,6 +2060,9 @@ body.ui-new {
 .ui-new .nu-wlp-note-body { flex: 1; min-width: 0; }
 .ui-new .nu-wlp-note-text { font-size: 14px; line-height: 1.4; }
 .ui-new .nu-wlp-note-meta { font-size: 12px; color: var(--nu-quiet); margin-top: 4px; }
+.ui-new .nu-wlp-note-actions { display: flex; gap: 18px; margin-top: 2px; }
+.ui-new .nu-wlp-note-actions button { min-height: 40px; border: 0; padding: 0; background: transparent; color: var(--nu-accent); font-family: var(--font); font-weight: 600; font-size: 14px; cursor: pointer; }
+.ui-new .nu-wlp-note-actions .nu-wlp-note-del { color: var(--nu-quiet); }
 .ui-new .nu-wlp-note-empty { font-size: 14px; color: var(--nu-quiet); padding: 14px 0; border-top: 1px solid var(--nu-divider); }
 
 /* ═══════════════════════════════════════════════════════════

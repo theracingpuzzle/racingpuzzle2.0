@@ -132,7 +132,11 @@ async function lgLoad(){
     _lgLoaded=true;
     lgRender();
     // Background-load full detail for each league so the list can show position
-    Promise.all(_lgMyLeagues.map(function(l){return lgLoadDetail(l.id);})).then(function(){lgRender();}).catch(function(){});
+    Promise.all(_lgMyLeagues.map(function(l){return lgLoadDetail(l.id);})).then(function(){
+      lgRender();
+      // Today's league ticket also shows position and who else has picked
+      if(typeof renderToday==='function'&&typeof cur!=='undefined'&&CARDS[cur]&&CARDS[cur].id==='today')renderToday();
+    }).catch(function(){});
   }catch(e){
     _lgLoaded=true;
     lgRenderError('Could not load leagues. Make sure the Supabase tables are set up — see leagues.js header for SQL.');

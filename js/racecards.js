@@ -2594,55 +2594,52 @@ function _nuRenderLogbetOverlay(mode, prefill){
   const allSources=['Own Form Study','Model'].concat(savedLabels.filter(function(s){return s!=='Own Form Study'&&s!=='Model';}));
   if(preSrc&&allSources.indexOf(preSrc)===-1)allSources.push(preSrc);
 
-  const confOpts=[['1','1 · Speculative'],['2','2 · Interested'],['3','3 · Solid'],['4','4 · Strong'],['5','5 · Best Bet']];
-  const typeOpts=[['win','Win'],['ew','Each Way'],['place','Place']];
-  const resultOpts=[['pending','Pending'],['win','Win'],['place','Place (EW)'],['loss','Loss'],['void','Void'],['nr','Non-Runner']];
-
   function chip(group,value,label,selected){
     return '<button type="button" class="nu-auth-chip'+(selected?' on':'')+'" data-lbo-group="'+group+'" data-value="'+_escAttr(String(value))+'">'+_escAttr(label)+'</button>';
   }
 
-  const sub=[];
-  if(prefill&&prefill.time)sub.push(_escAttr(prefill.time));
-  if(prefill&&prefill.course)sub.push(_escAttr(prefill.course));
-
+  const pf=prefill||{};
   const tgt=document.getElementById('lbo-content');
   if(!tgt)return;
+  const field=function(id,label,value,attrs){return'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-'+id+'">'+label+'</label><input id="lbo-f-'+id+'" class="nu-auth-input" type="text" autocomplete="off" value="'+_escAttr(value||'')+'" '+(attrs||'')+'></div>';};
+  const block=function(label,group,opts,sel){return'<div role="group" aria-label="'+label+'"><div class="nu-auth-label">'+label+'</div><div class="nu-lbo-chiprow">'+opts.map(function(o){return chip(group,o[0],o[1],o[0]===sel);}).join('')+'</div><input type="hidden" id="lbo-f-'+group+'" value="'+_escAttr(sel)+'"></div>';};
+  const known=!!(pf.horse&&pf.course);
+  const sub=[[pf.time,pf.course].filter(Boolean).join(' '),pf.jockey,pf.trainer].filter(Boolean).map(_escAttr).join(', ');
   tgt.style.padding='0';
   tgt.innerHTML=
     '<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
       +'<div class="nu-lbo-topbar">'
-        +'<button class="nu-auth-back" onclick="_lboBackToChecklist()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Checklist</button>'
+        +'<button class="nu-auth-back" onclick="_lboBackToChecklist()">'+_NU_BF_BACK+(_ckEnabled()?'Checklist':'Back')+'</button>'
         +'<div style="display:flex;align-items:center;gap:10px;">'
-          +'<span class="nu-lbo-badge '+(isVirt?'virt':'real')+'">'+(isVirt?'Virtual':'Real')+'</span>'
-          +'<button class="nu-lbo-close" onclick="closeLogbetOverlay()" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
+          +'<span class="nu-lbo-badge '+(isVirt?'virt':'real')+'">'+(isVirt?'Virtual':'Real money')+'</span>'
+          +'<button class="nu-lbo-close" onclick="closeLogbetOverlay()" aria-label="Close">'+_NU_BF_X+'</button>'
         +'</div>'
       +'</div>'
-      +'<div><h1 class="nu-lbo-title">Log a bet</h1>'
-        +(sub.length?'<div class="nu-lbo-sub">'+sub.join(' · ')+'</div>':'')
+      +'<div><h1 class="nu-lbo-title">'+_escAttr(pf.horse||'Log a bet')+'</h1>'+(sub?'<div class="nu-lbo-sub">'+sub+'</div>':'')
+        +(known?'<button class="nu-st-link" aria-expanded="false" onclick="_nuLboToggle(this,\'lbo-race\')">Change race details</button>':'')
       +'</div>'
-      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-horse">Horse</label><input id="lbo-f-horse" class="nu-auth-input" type="text" autocomplete="off" value="'+(prefill&&prefill.horse?_escAttr(prefill.horse):'')+'"></div>'
+      // Already filled in from the racecard, so folded away
+      +'<div id="lbo-race" class="nu-lbo-fold"'+(known?' style="display:none;"':'')+'>'
+        +field('horse','Horse',pf.horse)
+        +'<div class="nu-lbo-grid2">'+field('track','Track',pf.course)+field('time','Time',pf.time)+field('jockey','Jockey',pf.jockey)+field('trainer','Trainer',pf.trainer)+'</div>'
+      +'</div>'
       +'<div class="nu-lbo-grid2">'
-        +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-track">Track</label><input id="lbo-f-track" class="nu-auth-input" type="text" autocomplete="off" value="'+(prefill&&prefill.course?_escAttr(prefill.course):'')+'"></div>'
-        +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-time">Time</label><input id="lbo-f-time" class="nu-auth-input" type="text" value="'+(prefill&&prefill.time?_escAttr(prefill.time):'')+'"></div>'
+        +field('odds','Odds','','placeholder="5/1" oninput="_lboResChange()"')
+        +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-stake">Stake</label><div class="nu-lbo-money"><input id="lbo-f-stake" class="nu-auth-input" type="number" inputmode="decimal" step="0.5" min="0" oninput="_lboResChange();_lboCalcStake()"></div></div>'
       +'</div>'
-      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-odds">Odds</label><input id="lbo-f-odds" class="nu-auth-input" type="text" style="font-family:var(--font-display);font-size:22px;" placeholder="e.g. 5/1" oninput="_lboResChange()"></div>'
-      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Confidence</div><div class="nu-lbo-chiprow">'+confOpts.map(function(c){return chip('conf',c[0],c[1],c[0]==='3');}).join('')+'</div><input type="hidden" id="lbo-f-conf" value="3"></div>'
-      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Bet type</div><div class="nu-lbo-chiprow">'+typeOpts.map(function(t){return chip('type',t[0],t[1],t[0]==='win');}).join('')+'</div><input type="hidden" id="lbo-f-type" value="win"></div>'
-      +'<div class="nu-lbo-grid2">'
-        +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-jockey">Jockey</label><input id="lbo-f-jockey" class="nu-auth-input" type="text" autocomplete="off" value="'+(prefill&&prefill.jockey?_escAttr(prefill.jockey):'')+'"></div>'
-        +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-trainer">Trainer</label><input id="lbo-f-trainer" class="nu-auth-input" type="text" autocomplete="off" value="'+(prefill&&prefill.trainer?_escAttr(prefill.trainer):'')+'"></div>'
-      +'</div>'
-      +'<div id="lbo-stake-guide" class="nu-auth-banner" onclick="_lboApplyStake()" style="display:none;cursor:pointer;"></div>'
-      +'<div class="nu-auth-field nu-auth-field-money"><label class="nu-auth-label" for="lbo-f-stake">Stake</label><input id="lbo-f-stake" class="nu-auth-input money" type="number" step="0.5" min="0" oninput="_lboResChange();_lboCalcStake()"></div>'
-      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Source</div><div class="nu-lbo-chiprow">'+allSources.map(function(s){return chip('source',s,s,s===preSrc);}).join('')+'</div><input type="hidden" id="lbo-f-source" value="'+_escAttr(preSrc)+'"></div>'
-      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-prenotes">Pre-race notes</label><textarea id="lbo-f-prenotes" class="nu-auth-textarea" placeholder="Why are you backing this horse?"></textarea></div>'
-      +'<div class="nu-lbo-divider"><h2 class="nu-lbo-title" style="font-size:24px;">Settle now <span style="font-size:13px;font-weight:400;color:var(--nu-quiet);">(optional)</span></h2></div>'
-      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Result</div><div class="nu-lbo-chiprow">'+resultOpts.map(function(r){return chip('result',r[0],r[1],r[0]==='pending');}).join('')+'</div><input type="hidden" id="lbo-f-result" value="pending"></div>'
-      +'<div class="nu-auth-field nu-auth-field-money"><label class="nu-auth-label" for="lbo-f-returns">Returns</label><input id="lbo-f-returns" class="nu-auth-input money" type="number" step="0.01" min="0" placeholder="Auto-calculated"></div>'
-      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-postnotes">Post-race notes</label><textarea id="lbo-f-postnotes" class="nu-auth-textarea" placeholder="What happened? What did I learn?"></textarea></div>'
-      +'<button id="lbo-save-btn" data-mode="'+mode+'" class="nu-btn nu-btn-solid-accent" onclick="_lboSave()">Log '+(isVirt?'virtual':'real')+' bet</button>'
-    +'</div></div>';
+      +'<button type="button" id="lbo-stake-guide" class="nu-lbo-guide" onclick="_lboApplyStake()" style="display:none;"></button>'
+      +block('Bet type','type',[['win','Win'],['ew','Each way'],['place','Place']],'win')
+      +block('Confidence','conf',[['1','1 Speculative'],['2','2 Interested'],['3','3 Solid'],['4','4 Strong'],['5','5 Best bet']],'3')
+      +block('Source','source',allSources.map(function(s){return[s,s==='Own Form Study'?'My own pick':s];}),preSrc)
+      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-prenotes">Why this horse?</label><textarea id="lbo-f-prenotes" class="nu-auth-textarea" placeholder="Optional"></textarea></div>'
+      +'<div><button class="nu-st-link" aria-expanded="false" onclick="_nuLboToggle(this,\'lbo-settle\')">Already run? Add the result</button>'
+        +'<div id="lbo-settle" class="nu-lbo-fold" style="display:none;">'
+          +block('Result','result',[['pending','Not yet'],['win','Won'],['place','Placed'],['loss','Lost'],['void','Void'],['nr','Non-runner']],'pending')
+          +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-returns">Returns</label><div class="nu-lbo-money"><input id="lbo-f-returns" class="nu-auth-input" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Worked out for you"></div></div>'
+          +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-postnotes">What happened?</label><textarea id="lbo-f-postnotes" class="nu-auth-textarea" placeholder="Optional"></textarea></div>'
+        +'</div></div>'
+    +'</div></div>'
+    +'<div class="nu-bf-foot"><div class="nu-bf-foot-in"><div id="lbo-err" role="alert"></div><button id="lbo-save-btn" data-mode="'+mode+'" class="nu-btn nu-btn-solid-accent" onclick="_lboSave()">Log '+(isVirt?'virtual':'real')+' bet</button></div></div>';
 
   tgt.querySelectorAll('[data-lbo-group]').forEach(function(btn){
     btn.addEventListener('click',function(){
@@ -2650,8 +2647,31 @@ function _nuRenderLogbetOverlay(mode, prefill){
     });
   });
 
-  setTimeout(_lboCalcStake,50);
+  // Back from the checklist: put back what was typed
+  const draft=window._lboDraft;
+  if(draft&&draft.key===_nuLboKey(pf))Object.keys(draft.v).forEach(function(k){
+    const el=document.getElementById('lbo-f-'+k);
+    if(k==='source'||!el)return;
+    if(el.type==='hidden')_nuLboSetChip(k,draft.v[k]);else el.value=draft.v[k];
+  });
+  window._lboDraft=null;
+  _lboCalcStake();
   overlay.style.display='block';
+  overlay.scrollTop=0;
+}
+function _nuLboKey(p){return[p.horse,p.course,p.time].join('|');}
+function _nuLboToggle(btn,id){
+  const el=document.getElementById(id),open=el.style.display==='none';
+  el.style.display=open?'':'none';
+  btn.setAttribute('aria-expanded',open);
+}
+function _lboError(msg,id){
+  const el=document.getElementById('lbo-err');
+  if(!el||!document.body.classList.contains('ui-new')){alert(msg);return;}
+  el.textContent=msg;
+  const f=document.getElementById('lbo-f-'+id);
+  if(id==='horse')document.getElementById('lbo-race').style.display='';
+  if(f){f.focus();f.addEventListener('input',function(){el.textContent='';},{once:true});}
 }
 
 function _nuLboSetChip(group,value){
@@ -2683,23 +2703,17 @@ function _lboCalcStake(){
   const mode=(_sb&&_sb.getAttribute('data-mode'))||window._lboMode||'real';
 
   if(!pv||pv<=0){
-    guideEl.style.display=isNew?'flex':'block';
-    guideEl.innerHTML=isNew
-      ?'<span>⚠️ Set your point value in Settings → Staking Plan.</span>'
-      :'<div style="font-size:12px;color:var(--gld);">⚠️ Set your point value in Settings → Staking Plan.</div>';
+    if(isNew){guideEl.style.display='none';return;}
+    guideEl.style.display='block';
+    guideEl.innerHTML='<div style="font-size:12px;color:var(--gld);">⚠️ Set your point value in Settings → Staking Plan.</div>';
     return;
   }
 
   if(isNew){
+    const cash=function(v){return'£'+v.toFixed(2).replace(/\.00$/,'');};
+    const same=Math.abs(current-suggested)<.005;
     guideEl.style.display='flex';
-    guideEl.innerHTML='<div style="flex:1;">'
-      +'<div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--nu-quiet);margin-bottom:2px;">Suggested stake</div>'
-      +'<div style="font-family:var(--font-display);font-size:28px;line-height:1;color:var(--nu-accent);">£'+suggested.toFixed(2)+'</div>'
-      +'<div style="font-size:12px;color:var(--nu-quiet);margin-top:2px;">'+pts+'pt × £'+pv.toFixed(2)+'/pt'+(isEW?' · EW (£'+(suggested/2).toFixed(2)+' each leg)':'')+'</div>'
-    +'</div>'
-    +'<div style="text-align:right;font-size:13px;white-space:nowrap;color:'+(current&&current!==suggested?'var(--nu-quiet)':'var(--nu-accent)')+';">'
-      +(current&&current!==suggested?'Your entry<br>£'+current.toFixed(2):'Tap to apply →')
-    +'</div>';
+    guideEl.innerHTML='<span>'+(isEW&&current&&!same?'Your stake covers both parts, '+cash(current/2)+' each way. ':'')+'Suggested '+cash(suggested)+(isEW?', '+cash(suggested/2)+' each way':'')+', '+pts+' point'+(pts===1?'':'s')+'</span>'+(same?'':'<strong>Use '+cash(suggested)+'</strong>');
     return;
   }
 
@@ -2766,8 +2780,8 @@ function _lboSave(){
   const result=(document.getElementById('lbo-f-result')||{value:'pending'}).value;
   const postNotes=(document.getElementById('lbo-f-postnotes')||{value:''}).value.trim();
   const od=fo(odRaw);
-  if(!horse){alert('Enter a horse name.');return;}
-  if(!stake||stake<=0){alert('Enter a valid stake.');return;}
+  if(!horse){_lboError('Enter a horse name.','horse');return;}
+  if(!stake||stake<=0){_lboError('Enter your stake.','stake');return;}
 
   // Resolve mode: primary = data-mode attr baked into save button at render time; fallback = window._lboMode
   const _saveBtn=document.getElementById('lbo-save-btn');
@@ -2828,11 +2842,19 @@ function closeLogbetOverlay(){
   const prebetOv=document.getElementById('prebet-overlay');if(prebetOv)prebetOv.style.display='none';
   document.body.style.overflow='';
   _pendingRCBet=null;
-  // Return to Racecards card
-  goTo(1);
+  // Classic goes back to Racecards; the new design leaves you where you were
+  if(!document.body.classList.contains('ui-new'))goTo(1);
 }
 
 function _lboBackToChecklist(){
+  if(document.body.classList.contains('ui-new')){
+    const v={};
+    document.querySelectorAll('#lbo-content [id^="lbo-f-"]').forEach(function(el){v[el.id.slice(6)]=el.value;});
+    window._lboDraft={key:_nuLboKey(_betFlowState),v:v};
+    document.getElementById('logbet-overlay').style.display='none';
+    _nuBfOpen(_ckEnabled()?'check':'mode');
+    return;
+  }
   // Close the log bet overlay without navigating away
   const overlay=document.getElementById('logbet-overlay');
   if(overlay)overlay.style.display='none';

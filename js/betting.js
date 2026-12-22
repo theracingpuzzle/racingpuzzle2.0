@@ -433,6 +433,7 @@ let _flowActiveCKS=[];
 
 function openBetFlow(mode,horse,course,time,jockey,trainer,raceName){
   _betFlowState={mode:mode||'real',horse,course,time,jockey,trainer,raceName,source:'own',tipSource:''};
+  if(document.body.classList.contains('ui-new')){_nuBfOpen('from');return;}
   const existing=document.getElementById('_bflow-ov');
   if(existing)existing.remove();
   const ov=document.createElement('div');
@@ -579,6 +580,7 @@ function _betFlowConfirmTip(){
 }
 function _betFlowConfirmTipName(name){
   _betFlowState.tipSource=name;
+  if(document.body.classList.contains('ui-new')){_nuBfPick('tip',name);return;}
   if(!_ckEnabled()){_betFlowShowModeSelect();return;}
   _flowActiveCKS=CKS_TIP;
   _betFlowShowChecklist();
@@ -735,19 +737,23 @@ function _betFlowScale(i,val){
   _betFlowUpdateScore();
 }
 function _betFlowAutoCapture(i,c){
-  if(c.autoCapture==='time-before-race'){
+  const band=_betFlowTimeBand(c);
+  const lbl=document.getElementById('_bflow-auto-lbl-'+i);
+  if(lbl){lbl.textContent=band.label;lbl.style.color=band.score>=75?'var(--grn)':band.score>=50?'var(--gld)':'var(--red)';}
+  _flowCks[i]=band.score/100;
+  _flowCkAnswers[c.id||i]=band.label;
+  _betFlowUpdateScore();
+}
+// How long before the race this bet is being logged
+function _betFlowTimeBand(c){
     const now=new Date();
     const nowMins=now.getHours()*60+now.getMinutes();
     // Parse race time from bet flow state
     const raceTimeStr=(_betFlowState&&_betFlowState.time)||'';
     let minsUntilRace=null;
     if(raceTimeStr){
-      const m=raceTimeStr.match(/(\d{1,2}):(\d{2})/);
-      if(m){
-        let rh=parseInt(m[1]),rm=parseInt(m[2]);
-        const raceMins=rh*60+rm;
-        minsUntilRace=raceMins-nowMins;
-      }
+      const raceMins=timeToMins(raceTimeStr,_betFlowState.course);
+      if(raceMins!==9999)minsUntilRace=raceMins-nowMins;
     }
     let band;
     if(minsUntilRace===null){
@@ -760,12 +766,7 @@ function _betFlowAutoCapture(i,c){
       const bands=(c.bands||[]).slice().sort(function(a,b){return b.minsMin-a.minsMin;});
       band=bands.find(function(b){return minsUntilRace>=b.minsMin;})||{label:'After start',score:10};
     }
-    const lbl=document.getElementById('_bflow-auto-lbl-'+i);
-    if(lbl){lbl.textContent=band.label;lbl.style.color=band.score>=75?'var(--grn)':band.score>=50?'var(--gld)':'var(--red)';}
-    _flowCks[i]=band.score/100;
-    _flowCkAnswers[c.id||i]=band.label;
-    _betFlowUpdateScore();
-  }
+    return band;
 }
 function _betFlowTick(i){
   _flowCks[i]=!_flowCks[i];
@@ -872,4 +873,146 @@ function _betFlowClose(cb){
   if(sh){sh.style.transform='translateY(40px)';sh.style.opacity='0';}
   ov.style.opacity='0';
   setTimeout(function(){if(ov.parentNode)ov.remove();if(cb)cb();},250);
+}
+
+// ─── BET FLOW, NEW DESIGN ───
+// Full-screen steps in #_bflow-ov: where the pick came from, the checklist (or
+// just real/virtual if the checklist is off), then the form in racecards.js.
+// Answers go in the same _flowCks/_flowCkAnswers the classic sheet uses.
+let _nuBfHow=false; // "How it's scored" open
+const _NU_BF_BACK='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+const _NU_BF_X='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+function _nuBfOpen(step){
+  let ov=document.getElementById('_bflow-ov');
+  if(!ov){
+    ov=document.createElement('div');
+    ov.id='_bflow-ov';ov.className='nu-bf';
+    ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Log a bet');
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML=step==='check'?_nuBfCheckHTML():step==='mode'?_nuBfModeHTML():_nuBfFromHTML();
+  ov.scrollTop=0;
+  if(step==='check')_nuBfUpdate();
+}
+function _nuBfTop(back){
+  return '<div class="nu-lbo-topbar">'+(back?'<button class="nu-auth-back" onclick="_nuBfOpen(\'from\')">'+_NU_BF_BACK+'Source</button>':'<span></span>')
+    +'<button class="nu-lbo-close" onclick="_betFlowClose()" aria-label="Close">'+_NU_BF_X+'</button></div>';
+}
+function _nuBfWhere(){
+  const s=_betFlowState;
+  return _rcEsc([[s.time,s.course].filter(Boolean).join(' '),s.raceName].filter(Boolean).join(', '));
+}
+function _nuBfRow(title,sub,attrs){
+  return '<button class="nu-bf-row" '+attrs+'><span><strong>'+title+'</strong>'+(sub?'<span>'+sub+'</span>':'')+'</span>'+_RC_CHEV+'</button>';
+}
+
+function _nuBfFromHTML(){
+  const tips=((D.settings&&D.settings.sources)||[]).map(function(s){return typeof s==='object'?s.label:s;}).filter(function(s){return s&&s!=='Own Form Study'&&s!=='Model';});
+  return '<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'+_nuBfTop(false)
+    +'<div><h1 class="nu-lbo-title">'+_rcEsc(_betFlowState.horse||'Log a bet')+'</h1><div class="nu-lbo-sub">'+_nuBfWhere()+'</div></div>'
+    +'<div><h2 class="nu-list-title">Whose pick is it?</h2><div class="nu-bf-rows">'
+      +_nuBfRow('Mine','I worked it out myself','onclick="_nuBfPick(\'own\')"')
+      +tips.map(function(n){return _nuBfRow(_rcEsc(n),'','data-tip="'+_rcEsc(n)+'" onclick="_nuBfPick(\'tip\',this.dataset.tip)"');}).join('')
+    +'</div></div>'
+    +'<form class="nu-bf-new" onsubmit="_betFlowConfirmTip();return false"><label for="_bflow-tip-src">Someone else</label>'
+      +'<div><input id="_bflow-tip-src" class="nu-auth-input" type="text" autocomplete="off" placeholder="Name of the tipster or paper"><button class="nu-btn nu-btn-outline-accent2">Next</button></div></form>'
+  +'</div></div>';
+}
+function _nuBfPick(source,name){
+  _betFlowState.source=source;
+  _betFlowState.tipSource=name||'';
+  if(!_ckEnabled()){_nuBfOpen('mode');return;}
+  _flowActiveCKS=source==='own'?CKS_OWN:CKS_TIP;
+  _flowCkAnswers={};
+  // Questions that don't apply are null, which leaves them out of the score
+  _flowCks=_flowActiveCKS.map(function(c){
+    if(c.autoSkipIfNotHandicap&&!_betFlowIsHandicap()){_flowCkAnswers[c.id]='N/A — not a handicap';return null;}
+    return false;
+  });
+  _nuBfHow=false;
+  _nuBfOpen('check');
+}
+
+function _nuBfModeHTML(){
+  return '<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'+_nuBfTop(true)
+    +'<div><h1 class="nu-lbo-title">'+_rcEsc(_betFlowState.horse||'')+'</h1><div class="nu-lbo-sub">'+_nuBfWhere()+'</div></div>'
+    +'<div><h2 class="nu-list-title">Real or virtual?</h2><div class="nu-bf-rows">'
+      +_nuBfRow('Real money','Comes out of your real bank','onclick="_betFlowSkipProceed(\'real\')"')
+      +_nuBfRow('Virtual','Practice, from your virtual bank','onclick="_betFlowSkipProceed(\'virt\')"')
+  +'</div></div></div></div>';
+}
+
+function _nuBfCheckHTML(){
+  const s=_betFlowState;
+  const qs=_flowActiveCKS.map(function(c,i){
+    if(_flowCks[i]===null)return'';
+    if(c.type==='auto'){
+      const band=_betFlowTimeBand(c);
+      _flowCks[i]=band.score/100;_flowCkAnswers[c.id]=band.label;
+      return '<div class="nu-bf-q auto"><strong>Time before the race</strong><span>'+_rcEsc(band.label)+'</span></div>';
+    }
+    const opts=c.type==='yes-no'?[{label:'Yes',v:'yes',score:c.goodAnswer==='yes'?100:10},{label:'No',v:'no',score:c.goodAnswer==='no'?100:10}]
+      :c.options.map(function(o){return{label:o.label,v:o.label,score:o.score};});
+    return '<fieldset class="nu-bf-q"><legend>'+_rcEsc(c.t)+'</legend><p>'+_rcEsc(c.s)+'</p><div class="nu-bf-opts'+(opts.length>2?' many':'')+'">'
+      +opts.map(function(o){
+        const on=_flowCkAnswers[c.id]===o.v;
+        return '<button type="button" class="nu-bf-opt'+(on?' on':'')+'" aria-pressed="'+on+'" data-v="'+_rcEsc(o.v)+'" onclick="_nuBfAnswer(this,'+i+','+o.score+')">'+_rcEsc(o.label)+'</button>';
+      }).join('')+'</div></fieldset>';
+  }).join('');
+  return '<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'+_nuBfTop(true)
+    +'<div><h1 class="nu-lbo-title">Before you bet</h1><div class="nu-lbo-sub">'+_rcEsc(s.horse||'')+', '+(s.source==='tip'?'tip from '+_rcEsc(s.tipSource):'your own pick')+'</div></div>'
+    +'<div class="nu-bf-bar" aria-hidden="true"><div id="nu-bf-fill"></div></div>'
+    +'<div class="nu-bf-qs">'+qs+'</div>'
+    +'<div><button class="nu-st-link" aria-expanded="false" onclick="_nuBfToggleHow(this)">How it’s scored</button><div id="nu-bf-how" style="display:none;">'+_nuBfHowHTML()+'</div></div>'
+    +'</div></div>'
+    +'<div class="nu-bf-foot"><div class="nu-bf-foot-in"><div id="nu-bf-msg" aria-live="polite"></div><div class="nu-lbo-grid2">'
+      +'<button id="nu-bf-real" class="nu-btn" onclick="_nuBfGo(\'real\')">Real money</button><button id="nu-bf-virt" class="nu-btn" onclick="_nuBfGo(\'virt\')">Virtual</button>'
+    +'</div></div></div>';
+}
+function _nuBfHowHTML(){
+  return '<p>Every question counts the same, out of 100. '+_NU_BF_REAL+' or more suggests real money, anything less suggests virtual. It’s only advice: you can pick either.</p>'
+    +_flowActiveCKS.filter(function(c,i){return _flowCks[i]!==null;}).map(function(c){
+      const o=c.type==='yes-no'?'Yes '+(c.goodAnswer==='yes'?100:10)+', No '+(c.goodAnswer==='yes'?10:100):(c.options||(c.bands||[])).map(function(x){return x.label+' '+x.score;}).join(', ');
+      return '<p><strong>'+_rcEsc(c.type==='auto'?'Time before the race':c.t)+'</strong><br>'+_rcEsc(o)+'</p>';
+    }).join('');
+}
+function _nuBfToggleHow(btn){
+  _nuBfHow=!_nuBfHow;
+  document.getElementById('nu-bf-how').style.display=_nuBfHow?'block':'none';
+  btn.setAttribute('aria-expanded',_nuBfHow);
+}
+
+function _nuBfAnswer(btn,i,score){
+  _flowCks[i]=score/100;
+  _flowCkAnswers[_flowActiveCKS[i].id]=btn.dataset.v;
+  btn.parentElement.querySelectorAll('.nu-bf-opt').forEach(function(b){b.classList.toggle('on',b===btn);b.setAttribute('aria-pressed',b===btn);});
+  _nuBfUpdate();
+}
+// Same sum that's saved with the bet. 75 is where Stats starts "High Discipline".
+const _NU_BF_REAL=75;
+function _nuBfScore(){
+  const v=_flowCks.filter(function(x){return x!==null;});
+  return v.length?Math.round(v.reduce(function(a,x){return a+(x||0);},0)/v.length*100):0;
+}
+function _nuBfUpdate(){
+  const live=_flowActiveCKS.filter(function(c,i){return _flowCks[i]!==null&&c.type!=='auto';});
+  const left=live.filter(function(c){return _flowCkAnswers[c.id]===undefined;}).length,score=_nuBfScore();
+  const pick=left?'':score>=_NU_BF_REAL?'real':'virt';
+  document.getElementById('nu-bf-fill').style.width=((live.length-left)/live.length*100)+'%';
+  document.getElementById('nu-bf-msg').innerHTML=left?(live.length-left)+' of '+live.length+' answered'
+    :'<strong>Score '+score+'.</strong> '+(pick==='real'?'Real money looks fine.':'Virtual suggested for this one.');
+  ['real','virt'].forEach(function(m){
+    const b=document.getElementById('nu-bf-'+m);
+    b.classList.toggle('nu-btn-solid-accent',pick===m);b.classList.toggle('nu-btn-outline-light',pick!==m);
+  });
+}
+function _nuBfGo(mode){
+  const blank=_flowActiveCKS.every(function(c,i){return _flowCks[i]===null||c.type==='auto'||_flowCkAnswers[c.id]===undefined;});
+  if(blank){document.getElementById('nu-bf-msg').textContent='Answer at least one question first.';return;}
+  _pendingCkScore=_nuBfScore();
+  _pendingCkAnswers=Object.assign({},_flowCkAnswers);
+  _betFlowState.mode=mode;
+  const s=Object.assign({},_betFlowState);
+  _betFlowClose(function(){_rcDoLogBet(s);});
 }

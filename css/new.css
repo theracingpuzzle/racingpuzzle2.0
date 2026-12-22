@@ -1387,6 +1387,26 @@ body.ui-new {
   justify-content: center;
 }
 .ui-new .nu-runner-body { flex: 1; min-width: 0; }
+/* Closed row (_nuRowInner): number over draw, then three lines that each pair
+   something on the left with a figure on the right */
+.ui-new .nu-rr-no { width: 42px; flex-shrink: 0; align-self: flex-start; text-align: center; }
+.ui-new .nu-rr-no .nu-runner-plate { height: 40px; }
+.ui-new .nu-rr-draw { display: block; margin: 4px -7px 0; font-size: 13px; font-weight: 600; line-height: 1.35; white-space: nowrap; }
+.ui-new .nu-rr-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; line-height: 1.35; }
+.ui-new .nu-rr-line .nu-runner-name-row { min-width: 0; padding-bottom: 2px; }
+.ui-new .nu-rr-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-new .nu-runner-open .nu-rr-who { white-space: normal; }
+.ui-new .nu-rr-who b { display: inline-block; width: 16px; font-weight: 700; }
+.ui-new .nu-rr-fig { flex-shrink: 0; display: flex; gap: 8px; }
+.ui-new .nu-rr-fig b { font-weight: 700; }
+.ui-new .nu-rr-form { letter-spacing: .04em; }
+.ui-new .nu-rr-mine.none { display: none; }
+.ui-new .nu-rr-price { flex-shrink: 0; font-family: var(--font-display); font-size: 28px; line-height: .9; }
+.ui-new .nu-rr-price.fc { color: #5d6c84; }
+.ui-new .nu-runner-open .nu-rr-price.fc { color: #4a3a12; }
+.ui-new .nu-rr-bet { display: block; margin-top: 2px; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.ui-new .nu-fc-note { display: none; padding: 10px 2px 0; font-size: 13px; line-height: 1.5; color: var(--nu-quiet); }
+.ui-new :has(.nu-rr-price.fc) > .nu-fc-note { display: block; }
 .ui-new .nu-runner-name-row { display: flex; align-items: center; gap: 7px; }
 .ui-new .nu-runner-name {
   font-family: var(--font-display);

@@ -1123,11 +1123,12 @@ function _nuQuietBetsHtml(){
     return cmpTime(a.time||'',b.time||'');
   });
 
-  const stillRunning=all.filter(function(b){return!b.result||b.result==='pending';})
-    .reduce(function(sum,b){return sum+(parseFloat(b.stake)||0);},0);
+  const mine=all.filter(function(b){return!isModelPlacedBet(b,b._type==='virt');});
+  const model=all.filter(function(b){return isModelPlacedBet(b,b._type==='virt');});
 
-  const rows=all.map(function(b){
+  const row=function(b){
     const isV=b._type==='virt';
+    const isModel=isModelPlacedBet(b,isV);
     const isPend=!b.result||b.result==='pending';
     const p2=isPend?null:(isV?((b.result==='void'||b.result==='nr')?0:(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0)):pnl(b));
     const os=b.oddsDisplay||(b.odds||'—');
@@ -1135,7 +1136,7 @@ function _nuQuietBetsHtml(){
     if(!isPend){
       const resWord=b.result==='win'?'Won.':b.result==='place'?'Placed.':b.result==='loss'?'Lost.':'';
       desc=(resWord?resWord+' ':'')+desc;
-    } else if(b.source){
+    } else if(b.source&&!isModel){
       desc+=' · '+b.source;
     }
     const statusColor=p2===null?'':(p2>=0?'var(--nu-accent)':(isV?'var(--nu-quiet)':'var(--nu-card-fg)'));
@@ -1146,25 +1147,38 @@ function _nuQuietBetsHtml(){
       +'<div class="nu-tcard-compact-time"><div class="nu-tcard-time">'+(b.time||'—')+'</div><div class="nu-tcard-course">'+esc(b.track||'—')+'</div></div>'
       +'<div class="nu-bet-ticket-sep"></div>'
       +'<div class="nu-bet-ticket-info">'
-        +'<div class="nu-bet-ticket-name-row"><span class="nu-bet-ticket-name">'+esc(b.horse)+'</span><span class="nu-bet-ticket-pill">'+(isV?'Virtual':'Real')+'</span></div>'
+        +'<div class="nu-bet-ticket-name-row"><span class="nu-bet-ticket-name">'+esc(b.horse)+'</span>'+(isModel?'':'<span class="nu-bet-ticket-pill">'+(isV?'Virtual':'Real')+'</span>')+'</div>'
         +'<div class="nu-bet-ticket-desc">'+esc(desc)+'</div>'
       +'</div>'
       +'<div class="nu-bet-ticket-status">'+statusHtml+'</div>'
     +'</div>';
-  }).join('');
+  };
 
-  const realPnl=(D.bets||[]).filter(function(b){return b.date===today;}).reduce(function(s,b){const p=pnl(b);return s+(p===null?0:p);},0);
-  const virtPnl=((getVBank().bets)||[]).filter(function(b){return b.date===today;}).reduce(function(s,b){
-    if(!b.result||b.result==='pending'||b.result==='void'||b.result==='nr')return s;
-    return s+((parseFloat(b.returns)||0)-(parseFloat(b.stake)||0));
-  },0);
+  const isPend=function(b){return!b.result||b.result==='pending';};
+  const profit=function(list){
+    return list.reduce(function(s,b){
+      if(isPend(b)||b.result==='void'||b.result==='nr')return s;
+      return s+((parseFloat(b.returns)||0)-(parseFloat(b.stake)||0));
+    },0);
+  };
+  const total=function(list,lbl,neutral){
+    return'<div><div class="nu-quiet-total-value'+(neutral?' nu-quiet-total-neutral':'')+'">'+fmt(profit(list))+'</div><div class="nu-quiet-total-lbl">'+lbl+'</div></div>';
+  };
+  const section=function(title,list,totalsHtml){
+    const running=list.filter(isPend).reduce(function(sum,b){return sum+(parseFloat(b.stake)||0);},0);
+    return'<div class="nu-quiet-bets-hdr"><div class="t-section-lbl">'+title+'</div><span class="nu-quiet-bets-running">'+(running?fp(running)+' still running':'')+'</span></div>'
+      +list.map(row).join('')
+      +'<div class="nu-quiet-totals">'+totalsHtml+'</div>';
+  };
 
-  return'<div class="nu-quiet-bets-hdr"><div class="t-section-lbl">Your bets today</div><span class="nu-quiet-bets-running">'+(stillRunning?fp(stillRunning)+' still running':'')+'</span></div>'
-    +rows
-    +'<div class="nu-quiet-totals">'
-      +'<div><div class="nu-quiet-total-value">'+fmt(realPnl)+'</div><div class="nu-quiet-total-lbl">Real today</div></div>'
-      +'<div><div class="nu-quiet-total-value nu-quiet-total-neutral">'+fmt(virtPnl)+'</div><div class="nu-quiet-total-lbl">Virtual today</div></div>'
-    +'</div>';
+  let html='';
+  if(mine.length){
+    const real=mine.filter(function(b){return b._type==='real';});
+    const virt=mine.filter(function(b){return b._type==='virt';});
+    html+=section('Your bets today',mine,(real.length?total(real,'Real today'):'')+(virt.length?total(virt,'Virtual today',true):''));
+  }
+  if(model.length)html+=section("The Model's bets today",model,total(model,'The Model today, virtual',true));
+  return html;
 }
 
 // "Use the quiet day" — races left at my best track (only with enough
@@ -2806,7 +2820,7 @@ function renderTodayBets(tb, vtb){
   }
   const bg={win:'bw1',place:'bp1',loss:'bl1',pending:'bpend',void:'bnr',nr:'bnr'};
   const isNew=document.body.classList.contains('ui-new');
-  le.innerHTML=allBets.map(function(b){
+  const rowHtml=function(b){
     const isV=b._type==='virt';
     const p2=isV?((b.result&&b.result!=='pending'&&b.result!=='nr')?(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0):null):pnl(b);
     const os=b.oddsDisplay||(b.odds||'—');
@@ -2818,12 +2832,17 @@ function renderTodayBets(tb, vtb){
     el.style.borderLeftColor=isV?'var(--ora)':'var(--blu)';
     el.style.cursor='pointer';
     el.setAttribute('onclick',isV?'openVEM("'+b.id+'")':'openEM("'+b.id+'")');
-    el.innerHTML='<div class="mbl"><div class="mh">'+b.horse+(isV?' <span class="t-virt-lbl">VIRT</span>':'')+'</div>'
+    el.innerHTML='<div class="mbl"><div class="mh">'+b.horse+(isV&&!isModelPlacedBet(b,true)?' <span class="t-virt-lbl">VIRT</span>':'')+'</div>'
       +'<div class="mm">'+(b.track||'—')+(b.time?' · '+b.time:'')+' · <span style="font-family:var(--font-ui);">'+os+'</span> · '+_betPts(b)+'</div></div>'
       +'<div class="mbr"><span class="bdg '+pendBadge+'">'+badgeLabel+(b.finishPosition&&b.result!=='win'?' · '+b.finishPosition+(b.finishPosition===1?'st':b.finishPosition===2?'nd':b.finishPosition===3?'rd':'th'):'')+'</span>'
       +'<div class="mp '+(p2===null?'':p2>=0?'pos':'neg')+'" style="margin-top:2px;">'+(p2===null?'—':fmt(p2))+'</div></div>';
     return el.outerHTML;
-  }).join('');
+  };
+  // Your own bets first, then the model's under their own heading
+  const mine=allBets.filter(function(b){return!isModelPlacedBet(b,b._type==='virt');});
+  const model=allBets.filter(function(b){return isModelPlacedBet(b,b._type==='virt');});
+  le.innerHTML=(mine.length?mine.map(rowHtml).join(''):'<div class="t-empty" style="padding:6px 0;">You have no bets today.</div>')
+    +(model.length?'<div class="t-section-lbl" style="margin-top:22px;">The Model\'s Bets</div>'+model.map(rowHtml).join(''):'');
 }
 
 // Position + gap-to-leader for a league, using the exact same scoring

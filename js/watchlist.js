@@ -4566,14 +4566,23 @@ function _nuRenderWatchlist(){
 }
 
 // ── Entry points ────────────────────────────────────────────────────────
+let _nuWlListScroll=0; // where the album or list was when a horse was opened
+function _nuWlScroller(){const r=document.getElementById('wl-nu-root');return r&&r.closest('.cin');}
 function _nuWlOpenProfile(id){
+  const from=CARDS[cur].id,box=_nuWlScroller();
+  // Opening it again after an edit isn't a fresh open: stay put
+  const again=from==='watch'&&_nuWlScreen==='profile'&&_nuWlProfileId===id;
+  if(!again&&_nuWlScreen==='list'){
+    _nuWlListScroll=from==='watch'&&box?box.scrollTop:0;
+    if(from==='watch')window._wlProfileSource='tracker';
+  }
   _nuWlProfileId=id;
   _nuWlProfileBack=false;
   _nuWlScreen='profile';
   // Profiles live on the Tracker page; remember where Back should return to
-  const from=CARDS[cur].id;
   if(from!=='watch'){window._wlProfileSource=from==='cards'?'races':from;navTo('tracker');}
   _nuRenderWatchlist();
+  if(!again&&box)box.scrollTop=0; // the card first, not wherever the album was
 }
 function _nuWlCloseProfile(){
   const src=window._wlProfileSource;
@@ -4581,6 +4590,8 @@ function _nuWlCloseProfile(){
   _nuWlProfileId=null;
   if(src&&src!=='tracker'){navTo(src==='results'?'results':src.startsWith('racecard')?'races':src);return;}
   _nuRenderWatchlist();
+  const box=_nuWlScroller();
+  if(box)box.scrollTop=_nuWlListScroll;
 }
 function _nuWlFlip(){_nuWlProfileBack=!_nuWlProfileBack;_nuRenderWatchlist();}
 function _nuWlSetReadiness(id,stage){wlSetReadiness(id,stage);_nuRenderWatchlist();}

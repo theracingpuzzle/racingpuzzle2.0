@@ -518,7 +518,7 @@ function _rcListHeaderHtml(title,view,varName,renderFn){
 
 // All / Tracked / Bets / League as text tabs under the list heading, each with
 // how many of these races it would show. Used by Today and Results.
-function _rcFilterTabsHtml(activeKey,varName,renderFn,races){
+function _rcFilterTabsHtml(activeKey,varName,renderFn,races,endHtml){
   const filters=[{k:'all',lbl:'All'},{k:'watchlist',lbl:'Tracked'},{k:'bets',lbl:'Bets'},{k:'league',lbl:'League'}];
   return '<div class="nu-ftabs" role="group" aria-label="Filter races">'
     +filters.map(function(f){
@@ -526,6 +526,7 @@ function _rcFilterTabsHtml(activeKey,varName,renderFn,races){
       const n=f.k==='all'?0:(races||[]).filter(function(r){return _rcRaceMatchesFilter(r,f.k);}).length;
       return '<button class="nu-ftab'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="'+varName+'=\''+f.k+'\';'+renderFn+'();">'+f.lbl+(n?' <span>'+n+'</span>':'')+'</button>';
     }).join('')
+  +(endHtml||'')
   +'</div>';
 }
 // Every race on today's cards, whether the feed groups them by meeting or not
@@ -2745,8 +2746,10 @@ function rcSwRenderResultsUI(){
       // Same heading + small Time/Course toggle as Today. Switching view also
       // closes any open course.
       +_rcListHeaderHtml('Results',rcSwResultsView,'rcSwResultsOpenCourse=\'\';rcSwResultsView','rcSwRenderResultsUI')
-      +_rcFilterTabsHtml(rcSwResultsFilter,'rcSwResultsFilter','rcSwRenderResultsUI',rcSwResultsData)
-      +(onT?'<div style="margin:0 0 10px;"><button onclick="rcSwResultsDesc=!rcSwResultsDesc;rcSwRenderResultsUI();" style="background:none;border:1px solid var(--nu-divider);border-radius:8px;padding:7px 13px;font-size:13px;font-weight:600;color:#fff;cursor:pointer;white-space:nowrap;">'+(rcSwResultsDesc?'↓ Latest first':'↑ Earliest first')+'</button></div>':'');
+      // The sort sits at the end of the tabs' row. It says the order you're
+      // seeing; tapping flips it.
+      +_rcFilterTabsHtml(rcSwResultsFilter,'rcSwResultsFilter','rcSwRenderResultsUI',rcSwResultsData,
+        onT?'<button class="nu-ftab nu-ftab-sort" aria-label="Sorted '+(rcSwResultsDesc?'latest':'earliest')+' first. Change order" onclick="rcSwResultsDesc=!rcSwResultsDesc;rcSwRenderResultsUI();">'+(rcSwResultsDesc?'Latest':'Earliest')+' <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg></button>':'');
   } else {
     filterEl.style.display = 'block';
     filterEl.innerHTML =

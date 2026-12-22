@@ -214,13 +214,6 @@ function _nuLgFmtDateLong(d){
     return dt.getDate()+' '+months[dt.getMonth()]+(dt.getFullYear()!==thisYear?' '+dt.getFullYear():'');
   }catch(e){return _lgFmtDate(d);}
 }
-function _nuLgFmtDateShort(d){
-  try{
-    const dt=new Date(d.slice(0,10)+'T00:00:00');
-    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return dt.getDate()+' '+months[dt.getMonth()];
-  }catch(e){return d;}
-}
 function _nuLgPickDaysPhrase(l){
   if(!l.pick_days)return'picks every day';
   const days=l.pick_days.split(',');
@@ -476,15 +469,13 @@ function _nuLgPickValue(l,p){
   if(res==='win')return fmt(p.returns||0);
   return fmt(-1);
 }
-function _nuLgPickRow(l, p, member, uid, isAdmin, withDate){
+function _nuLgPickRow(l, p, member, uid, isAdmin, isHistory){
   const isMe=p.user_id===uid;
   const canEditOdds=(isMe||isAdmin)&&!p.odds;
   const canOverrideOdds=(isMe||isAdmin)&&p.odds;
   const res=p.result||'pending';
-  const name=withDate
-    ?_lgEsc(member?member.display_name:'Member')+', '+_nuLgFmtDateShort(p.pick_date)
-    :_lgEsc(member?member.display_name:'Member');
-  const showReact=withDate?((Date.now()-new Date(p.pick_date).getTime())<2*24*60*60*1000):true;
+  const name=_lgEsc(member?member.display_name:'Member');
+  const showReact=isHistory?((Date.now()-new Date(p.pick_date).getTime())<2*24*60*60*1000):true;
   return '<div class="nu-lg-row nu-lg-row-pick'+(isMe?' me':'')+'">'
     +'<div style="display:flex;align-items:center;gap:8px;width:100%;">'
       +'<span class="nu-lg-row-info">'
@@ -543,9 +534,12 @@ function _nuLgHistoryTab(l, members, allPicks, uid, isAdmin){
     ?allPicks.slice().sort(function(a,b){return b.pick_date<a.pick_date?-1:b.pick_date>a.pick_date?1:0;})
     :allPicks.filter(function(p){return p.user_id===uid;}).sort(function(a,b){return b.pick_date<a.pick_date?-1:b.pick_date>a.pick_date?1:0;});
   if(!histPicks.length)return'<div class="nu-empty-txt">No pick history yet</div>';
-  return '<div>'+histPicks.map(function(p){
+  let day=null;
+  return '<div class="nu-lg-hist">'+histPicks.map(function(p){
     const m=members.find(function(x){return x.user_id===p.user_id;});
-    return _nuLgPickRow(l,p,m,uid,isAdmin,true);
+    const hdr=p.pick_date===day?'':'<h3 class="nu-lg-hist-day">'+new Date(p.pick_date.slice(0,10)+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})+'</h3>';
+    day=p.pick_date;
+    return hdr+_nuLgPickRow(l,p,m,uid,isAdmin,true);
   }).join('')+'</div>';
 }
 function _nuLgReactCount(pickId){

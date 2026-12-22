@@ -224,7 +224,13 @@ body.ui-new {
 
 /* ── Tracked-horses tickets (open + closed) — full width, 16px side margins
    via .cin's own padding; no "Running Today" wrapper box under ui-new. ── */
-.ui-new #t-today-alerts { margin-top: 14px !important; }
+/* One gap under the headline, the same with or without a ticket below it. A
+   section heading carries its own space above the letters, so it sits closer. */
+.ui-new #c0 .card-hdr-row { margin-bottom: 0; }
+.ui-new #t-today-alerts,
+.ui-new #t-nu-quiet { margin-top: 12px !important; }
+.ui-new #t-nu-quiet > :first-child .t-section-lbl:first-child,
+.ui-new #t-nu-quiet > .t-section-lbl:first-child { margin-top: -6px !important; }
 .ui-new .nu-tcard {
   border-radius: 14px;
   margin-bottom: 10px;
@@ -1150,6 +1156,8 @@ body.ui-new {
 }
 .ui-new .nu-ftab.on { color: #fff; border-bottom-color: var(--nu-accent); }
 .ui-new .nu-ftab span { color: var(--nu-accent); }
+.ui-new .nu-ftab-sort { margin-left: auto; color: var(--nu-accent); display: inline-flex; align-items: center; gap: 5px; }
+@media (max-width: 379px) { .ui-new .nu-ftabs { gap: 14px; } .ui-new .nu-ftab { font-size: 14px; } }
 .ui-new #sw-results-filters .nu-ftabs { margin-bottom: 14px; }
 /* Room between the day switch and the ticket */
 .ui-new #sw-rc-ui > .nu-seg { margin-bottom: 14px; }
@@ -1621,6 +1629,13 @@ body.ui-new {
 .ui-new .nu-lg-row-pick.me .nu-lg-edit-odds-btn { border-color: rgba(18,35,61,.3); color: var(--nu-card-fg); }
 .ui-new .nu-lg-row-remove { flex-shrink: 0; background: none; border: none; color: var(--nu-quiet); font-size: 14px; cursor: pointer; padding: 0 2px; }
 .ui-new .nu-lg-row-pick.me .nu-lg-row-remove { color: var(--nu-card-fg); }
+
+/* History tab — each pick is its own card, grouped under its day */
+.ui-new .nu-lg-hist { display: flex; flex-direction: column; gap: 10px; }
+.ui-new .nu-lg-hist-day { margin: 16px 0 0; font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--nu-quiet); }
+.ui-new .nu-lg-hist-day:first-child { margin-top: 4px; }
+.ui-new .nu-lg-hist .nu-lg-row { border: 0; border-radius: 8px; padding: 12px; }
+.ui-new .nu-lg-hist .nu-lg-row:not(.me) { background: var(--nu-raised); }
 
 .ui-new .nu-lg-avail-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--nu-divider); min-height: 60px; box-sizing: border-box; }
 .ui-new .nu-lg-avail-row:first-child { border-top: none; }

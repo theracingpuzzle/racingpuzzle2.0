@@ -527,7 +527,7 @@ function _nuStToReview(b){return _nuStSettled(b)&&!b.postNotes;}
 function _nuStBetListHTML(bets){
   const q=_nuStQuery.trim().toLowerCase(),tab=_nuStTab;
   const list=bets.filter(function(b){
-    return(tab==='bets'||(tab==='review'?_nuStToReview(b):b.result===tab))
+    return(tab==='bets'||(tab==='review'?_nuStToReview(b):(b.result==='unplaced'?'loss':b.result)===tab))
       &&(!q||(b.horse||'').toLowerCase().includes(q)||(b.track||'').toLowerCase().includes(q));
   });
   if(!list.length)return '<div class="nu-empty-txt">'+(q?'No bets match that.':({win:'No winners here yet.',place:'Nothing placed here yet.',loss:'No losers here.',review:'Every bet here has a review.'})[tab]||'No bets here.')+'</div>';
@@ -552,7 +552,7 @@ function _nuStBetListHTML(bets){
 
 function _nuStBetRowHTML(b){
   const virt=_nuStScope()==='virt',v=pnl(b),good=b.result==='win'||b.result==='place';
-  const res=({win:'Won',place:'Placed',loss:'Lost',void:'Void',nr:'Void'})[b.result]||'Waiting';
+  const res=({win:'Won',place:'Placed',loss:'Lost',unplaced:'Lost',void:'Void',nr:'Void'})[b.result]||'Waiting';
   const shown=String(b.oddsDisplay||'').trim();
   const odds=/^\d+(\.\d+)?$/.test(shown)||!shown?(parseFloat(b.odds)?_rcFrac(parseFloat(b.odds)):''):shown;
   const stake=parseFloat(b.stake)||0;

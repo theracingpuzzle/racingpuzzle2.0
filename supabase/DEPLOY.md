@@ -254,3 +254,16 @@ neither a real image nor real DB colours exist.
 
 Create a new folder under `supabase/functions/<function-name>/` with an `index.ts`,
 then deploy with `supabase functions deploy <function-name>`.
+
+---
+
+## Model bets on other accounts (shortlister.model_followers)
+
+Each account in `shortlister.model_followers` gets its own copy of the model's
+virtual bets from `from_date` on. `shortlister.copy_model_bets()` runs at the
+end of `shortlister_place_bets` and `shortlister.settle_model_bets`. It copies
+bets only: league picks, league settling and the Model tab stay with the
+model's own account. Remove a row to stop new copies; existing ones stay.
+
+Migration: `supabase/migrations/20261222_model_bet_followers.sql`. Follower
+accounts are added by hand, not in the migration, as this repo is public.

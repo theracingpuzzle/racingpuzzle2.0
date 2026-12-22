@@ -569,7 +569,7 @@ function _rcNextRaceHeroHtml(race,course,flatIdx,alsoInList){
     +(infoLine?'<div class="nu-rc-hero-info">'+infoLine+(/[.!?]$/.test(infoLine)?'':'.')+'</div>':'')
     +(yoursLine?'<div class="nu-ticket-divider"></div><div class="nu-rc-hero-yours">'+yoursLine+'</div>':'')
     +'<div class="nu-rc-hero-actions">'
-      +'<button class="nu-rc-hero-btn nu-rc-hero-btn-dark" onclick="rcSwToggleFlatRace('+flatIdx+')">Open the card</button>'
+      +'<button class="nu-rc-hero-btn nu-rc-hero-btn-dark" id="rc-hero-open" data-idx="'+flatIdx+'" aria-expanded="false" aria-controls="rcr-'+flatIdx+'" onclick="rcSwToggleFlatRace('+flatIdx+')">Open the card</button>'
       +'<button class="nu-rc-hero-btn nu-rc-hero-btn-outline" onclick="rcSlStartFromFlat('+flatIdx+')">'+(_rcSlCount(course,race)?'Shortlist ('+_rcSlCount(course,race)+')':'Shortlist')+'</button>'
     +'</div>'
   +'</div>'
@@ -1124,6 +1124,12 @@ function rcSwToggleFlatRace(idx){
   const open=el.style.display!=='none';
   el.style.display=open?'none':'block';
   if(chev){chev.style.transform=open?'':'rotate(90deg)';chev.style.color=open?'#9ca3af':'#3b82f6';}
+  // The ticket's button follows its card, also when the list row opens it
+  const heroBtn=document.getElementById('rc-hero-open');
+  if(heroBtn&&heroBtn.dataset.idx===String(idx)){
+    heroBtn.textContent=open?'Open the card':'Close the card';
+    heroBtn.setAttribute('aria-expanded',String(!open));
+  }
   if(!open&&!el.dataset.rendered){
     const entry=_rcSwFlatRaces[idx];
     if(entry){

@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v713-join-league';
+const CACHE_VERSION = 'rp-v714-profile-card';
 
 const APP_SHELL = [
   './',

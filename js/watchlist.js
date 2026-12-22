@@ -4998,7 +4998,7 @@ function _nuWlProfileHTML(e){
       +'<div class="nu-wlp-front-foot">'
         +'<div class="nu-wlp-front-name">'+esc(e.horse||'')+'</div>'
         +'<div class="nu-wlp-front-sub">'
-          +'<span>'+[e.age?e.age+'yo':'',esc(e.trainer||'')].filter(Boolean).join(' ')+'</span>'
+          +'<span>'+[e.age?e.age+'yo':'',esc(e.trainer||'')].filter(Boolean).join(', ')+'</span>'
           +(lastReview&&lastReview.position?'<span>'+esc(ordinal(lastReview.position))+'</span>':'')
         +'</div>'
       +'</div>'

@@ -1598,12 +1598,14 @@ function _nuOpenBetEdit(b,type){
   const saved=((D.settings&&D.settings.sources)||[]).map(function(s){return typeof s==='object'?s.label:s;});
   const sources=[...new Set(['Own Form Study','Model'].concat(saved,src))].filter(Boolean);
   const day=b.date?new Date(b.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}):'';
+  const gaps=_nuBetGaps(b,virt);
   scr.classList.add('nu-betform');
   scr.innerHTML='<input type="hidden" id="emid" value="'+v(b.id)+'"><input type="hidden" id="emtype" value="'+type+'">'
     +'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
       +'<div class="nu-lbo-topbar"><span class="nu-lbo-badge '+(virt?'virt':'real')+'">'+(virt?'Virtual':'Real money')+'</span>'
         +'<button class="nu-lbo-close" onclick="closeEM()" aria-label="Close without saving">'+_NU_BF_X+'</button></div>'
       +'<div><h1 class="nu-lbo-title">'+v(b.horse||'Bet')+'</h1><div class="nu-lbo-sub">'+v([[b.time,b.track].filter(Boolean).join(' '),day].filter(Boolean).join(', '))+'</div></div>'
+      +(gaps.length?'<div class="nu-em-gap">Your stats need the '+_nuListWords(gaps)+' for this bet.</div>':'')
       +chips('emres','How did it go?',[['pending','Not run yet'],['win','Won'],['place','Placed'],['loss','Lost'],['void','Void'],['nr','Non-runner']],b.result==='unplaced'?'loss':b.result||'pending')
       +'<div id="nu-em-settled" class="nu-lbo-fold">'
         +'<div class="nu-lbo-grid2">'+money('emret','Returns',b.returns||'','step="0.01" placeholder="0.00" oninput="_nuEmSync()"')
@@ -1611,7 +1613,7 @@ function _nuOpenBetEdit(b,type){
         +'<div id="nu-em-profit"></div>'
         +area('emnotes','What happened?',b.postNotes)
       +'</div>'
-      +'<div class="nu-lbo-grid2">'+field('em-odds','Odds'+(/^\d+(\.\d+)?$/.test(b.oddsDisplay||b.odds||'')&&fo(String(b.oddsDisplay||b.odds))>1?' <span>about '+_rcFrac(fo(String(b.oddsDisplay||b.odds)))+'</span>':''),b.oddsDisplay||b.odds||'','oninput="onEditResChange();_nuEmSync()"')
+      +'<div class="nu-lbo-grid2">'+field('em-odds','Odds'+(/^\d+(\.\d+)?$/.test(b.oddsDisplay||b.odds||'')&&fo(String(b.oddsDisplay||b.odds))>1?' <span>about '+_rcFrac(fo(String(b.oddsDisplay||b.odds)))+'</span>':''),gaps.includes('odds')?'':b.oddsDisplay||b.odds||'','oninput="onEditResChange();_nuEmSync()"')
         +money('em-stake','Stake',b.stake||'','step="0.5" oninput="onEditResChange();_nuEmSync()"')+'</div>'
       +chips('em-type-sel','Bet type',[['win','Win'],['ew','Each way'],['place','Place']],b.betType||'win')
       +'<div id="em-model-explain" style="display:none;"><div class="nu-auth-label">Why the model picked this</div><div id="em-model-explain-body"></div></div>'
@@ -1625,6 +1627,11 @@ function _nuOpenBetEdit(b,type){
       +'<button class="nu-em-delete" onclick="delBetEM()">Delete this bet</button>'
     +'</div></div>'
     +'<div class="nu-bf-foot"><div class="nu-bf-foot-in"><div id="nu-em-err" role="alert"></div><button class="nu-btn nu-btn-solid-accent" onclick="_nuEmSave()">Save changes</button></div></div>';
+  gaps.forEach(function(g){
+    const el=document.getElementById('em-'+g);
+    if(el.type==='hidden')el.parentElement.classList.add('nu-em-need');else el.classList.add('nu-em-need');
+  });
+  if(gaps.some(function(g){return g!=='odds'&&g!=='stake';}))scr.querySelector('.nu-st-link').click(); // the rest are folded away
   _nuEmSync();
   _mdlShowBetExplanation(b,type);
   scr.style.display='block';scr.scrollTop=0;

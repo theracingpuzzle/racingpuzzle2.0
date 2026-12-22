@@ -22,7 +22,7 @@ window._nuStSig = 'price';
 window._nuStQOpen = null; // 'own' | 'tip' | null
 let _nuStScopePick='';    // 'real' | 'virt', '' until chosen
 let _nuStMonth='all';     // 'all' or YYYY-MM
-let _nuStTab='bets';      // which list: bets | win | place | loss | review | from
+let _nuStTab='bets';      // which list: bets | win | place | loss | gaps | from
 let _nuStAllBets=false;   // All: the bets instead of the overview
 let _nuStQuery='';
 let _nuStShown=30;
@@ -134,6 +134,8 @@ function _nuStOverviewHTML(all){
   let html=_nuStHeadlineHTML(settled)+_nuStLineHTML(settled);
   if(settled.length)html+='<div class="nu-st-facts">'+(avg?'Average odds '+_rcFrac(avg)+'. ':'')+(own||!bank.start?'':'Bank '+fp(bank.current)+', from '+_nuStCash(bank.start)+'.')+'</div>';
   if(waiting.length)html+='<button class="nu-st-row" onclick="_nuStShowBets(true)"><span class="nu-st-row-main"><strong>'+waiting.length+' waiting for a result</strong><span>'+_nuStCash(_nuStStaked(waiting))+' staked</span></span>'+_RC_CHEV+'</button>';
+  const gaps=settled.filter(_nuStHasGaps).length;
+  if(gaps)html+='<button class="nu-st-row" onclick="_nuStShowBets(true,\'gaps\')"><span class="nu-st-row-main"><strong>'+gaps+' bet'+(gaps===1?' has':'s have')+' details missing</strong><span>Fill them in so your stats count them properly</span></span>'+_RC_CHEV+'</button>';
   if(!settled.length)return html;
 
   html+=_nuStFromHTML(settled);
@@ -152,7 +154,7 @@ function _nuStOverviewHTML(all){
     html+=_nuStRowHTML('eye','How good is your eye?','From your race reviews',_nuStEyeHTML);
   if(!(D.settings&&D.settings.checklistEnabled===false)&&settled.some(function(b){return b.checklistAnswers&&Object.keys(b.checklistAnswers).length;}))
     html+=_nuStRowHTML('prep','Does preparation pay?','From your checklists',function(){return _nuStDisciplineHTML(settled);});
-  html+='<button class="nu-st-row" onclick="_nuStShowBets(true)"><span class="nu-st-row-main"><strong>See all '+all.length+' bets</strong><span>Search, edit and review</span></span>'+_RC_CHEV+'</button></div>';
+  html+='<button class="nu-st-row" onclick="_nuStShowBets(true)"><span class="nu-st-row-main"><strong>See all '+all.length+' bets</strong><span>Search and edit</span></span>'+_RC_CHEV+'</button></div>';
   return html;
 }
 
@@ -512,25 +514,34 @@ function _nuStQuestionsHTML(disciplineSet){
 // ═══════════════════════════════════════════════════════════
 function _nuStPeriodHTML(){
   const bets=_nuStPeriodBets(),settled=bets.filter(_nuStSettled);
-  const tabs=[['bets','Bets'],['win','Won'],['place','Placed'],['loss','Lost'],['review','To review'],['from','Breakdown']];
-  const n={review:settled.filter(_nuStToReview).length};
+  const tabs=[['bets','Bets'],['win','Won'],['place','Placed'],['loss','Lost'],['gaps','Missing details'],['from','Breakdown']];
+  const n={gaps:settled.filter(_nuStHasGaps).length};
   let html=_nuStHeadlineHTML(settled)
-    +'<div class="nu-ftabs nu-st-tabs" role="group" aria-label="Show">'+tabs.map(function(o){
+    +'<div class="nu-ftabs nu-st-tabs" role="group" aria-label="Show">'+tabs.filter(function(o){return o[0]!=='gaps'||n.gaps||_nuStTab==='gaps';}).map(function(o){
       return '<button class="nu-ftab'+(_nuStTab===o[0]?' on':'')+'" aria-pressed="'+(_nuStTab===o[0])+'" onclick="_nuStPickTab(\''+o[0]+'\')">'+o[1]+(n[o[0]]?' <span>'+n[o[0]]+'</span>':'')+'</button>';
     }).join('')+'</div>';
   if(_nuStTab==='from')return html+(settled.length?_nuStFromHTML(settled):'<div class="nu-empty-txt">No results yet.</div>');
   if(bets.length>10)html+='<input class="nu-bl-search" type="search" aria-label="Find a bet" placeholder="Horse or track" value="'+_rcEsc(_nuStQuery)+'" oninput="_nuStSearch(this)">';
   return html+'<div id="st-bet-list">'+_nuStBetListHTML(bets)+'</div>';
 }
-function _nuStToReview(b){return _nuStSettled(b)&&!b.postNotes;}
+// What the stats are worked out from, and a finished bet of your own is missing.
+// The model fills in its own bets, so those never count.
+function _nuBetGaps(b,virt){
+  if(!_nuStSettled(b)||isModelPlacedBet(b,virt))return[];
+  const none=function(v){return['','—','-'].includes(String(v==null?'':v).trim());};
+  return[['odds',!(parseFloat(b.odds)>1)],['stake',!(parseFloat(b.stake)>0)],['source',none(b.source)],['track',none(b.track)],['jockey',none(b.jockey)],['trainer',none(b.trainer)]]
+    .filter(function(x){return x[1];}).map(function(x){return x[0];});
+}
+function _nuStHasGaps(b){return _nuBetGaps(b,_nuStScope()==='virt').length>0;}
+function _nuListWords(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
 
 function _nuStBetListHTML(bets){
   const q=_nuStQuery.trim().toLowerCase(),tab=_nuStTab;
   const list=bets.filter(function(b){
-    return(tab==='bets'||(tab==='review'?_nuStToReview(b):(b.result==='unplaced'?'loss':b.result)===tab))
+    return(tab==='bets'||(tab==='gaps'?_nuStHasGaps(b):(b.result==='unplaced'?'loss':b.result)===tab))
       &&(!q||(b.horse||'').toLowerCase().includes(q)||(b.track||'').toLowerCase().includes(q));
   });
-  if(!list.length)return '<div class="nu-empty-txt">'+(q?'No bets match that.':({win:'No winners here yet.',place:'Nothing placed here yet.',loss:'No losers here.',review:'Every bet here has a review.'})[tab]||'No bets here.')+'</div>';
+  if(!list.length)return '<div class="nu-empty-txt">'+(q?'No bets match that.':({win:'No winners here yet.',place:'Nothing placed here yet.',loss:'No losers here.',gaps:'Nothing missing. Every bet here counts in full.'})[tab]||'No bets here.')+'</div>';
   const waiting=list.filter(_nuStWaiting),rest=list.filter(function(b){return !_nuStWaiting(b);});
   const newest=function(a,b){return(b.date||'').localeCompare(a.date||'')||cmpTime(b.time||'',a.time||'')||(b.createdAt||0)-(a.createdAt||0);};
   let html='';
@@ -558,9 +569,10 @@ function _nuStBetRowHTML(b){
   const stake=parseFloat(b.stake)||0;
   const how=b.betType==='ew'?_nuStCash(stake/2)+' each way':_nuStCash(stake)+(b.betType==='place'?' to place':'');
   const sub=[b.track,how+(odds?' at '+odds:''),isModelPlacedBet(b,virt)?'model':''].filter(Boolean).join(', ');
+  const gaps=_nuBetGaps(b,virt);
   return '<button class="nu-bl-row" onclick="_nuBlOpenFromRoot(\''+b.id+'\','+virt+')">'
     +'<span class="nu-bl-row-res'+(good?' good':'')+'">'+res+'</span>'
-    +'<span class="nu-bl-row-info"><span class="nu-bl-row-horse">'+_rcEsc(b.horse||'')+'</span><span class="nu-bl-row-sub">'+_rcEsc(sub)+'</span></span>'
+    +'<span class="nu-bl-row-info"><span class="nu-bl-row-horse">'+_rcEsc(b.horse||'')+'</span><span class="nu-bl-row-sub">'+_rcEsc(sub)+'</span>'+(gaps.length?'<span class="nu-bl-row-gap">Missing '+_nuListWords(gaps)+'</span>':'')+'</span>'
     +'<span class="nu-bl-row-pl'+(v>0?' good':'')+'">'+(v===null?'Update':v===0?'£0.00':fmt(v))+'</span>'
   +'</button>';
 }

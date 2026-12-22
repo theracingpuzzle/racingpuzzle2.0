@@ -151,7 +151,9 @@ function _igContent(platform) {
 }
 
 // ── Render modal ──────────────────────────────────────────────────────────────
-function igShow() {
+function igShow(fromSetup) {
+  _igFromSetup = fromSetup === true;
+  if (document.body.classList.contains('ui-new')) { const m = document.getElementById('ig-modal'); if (m) m.remove(); }
   const existing = document.getElementById('ig-modal');
   if (existing) { existing.style.display = 'flex'; return; }
 
@@ -187,6 +189,7 @@ function igSwitchPlatform(platform) {
 }
 
 function _igBuild(platform) {
+  if (document.body.classList.contains('ui-new')) { _igNuBuild(platform); return; }
   const cfg = _igContent(platform);
   const hasNative = cfg.showNative && _igDeferredPrompt;
 
@@ -245,8 +248,64 @@ async function igNativeInstall() {
 function igMaybeShow() {
   // Don't show if already installed or permanently dismissed
   if (localStorage.getItem(_IG_KEY)) return;
+  if (obListOpen()) return; // it's one of the jobs on the list
   if (window.matchMedia('(display-mode: standalone)').matches) return;
   if (window.navigator.standalone === true) return;
   // Delay slightly so the app finishes rendering first
   setTimeout(igShow, 2500);
+}
+
+// ─── NEW DESIGN ─── the same steps on a ticket
+const _IG_NU = {
+  'ios-safari':      { name: 'iPhone or iPad', steps: [['share', 'Tap Share', 'In the Safari toolbar'], ['add', 'Tap Add to Home Screen', 'Scroll down the list to find it'], ['tick', 'Tap Add', 'Top right corner']] },
+  'ios-chrome':      { name: 'iPhone or iPad', steps: [['share', 'Tap Share', 'In the Chrome toolbar'], ['add', 'Tap Add to Home Screen', 'Scroll down the list to find it'], ['tick', 'Tap Add', 'Top right corner']] },
+  'android-chrome':  { name: 'Android', steps: [['menu', 'Tap the menu', 'Three dots, top right of Chrome'], ['add', 'Tap Add to Home screen', 'It may say Install app'], ['tick', 'Tap Install', 'It then appears with your other apps']] },
+  'desktop-chrome':  { name: 'Computer', steps: [['share', 'Click the install icon', 'Right-hand end of the address bar'], ['tick', 'Click Install', 'In the box that opens'], ['add', 'Pin it to your taskbar', 'So it\u2019s one click away']] },
+  'desktop-safari':  { name: 'Mac, Safari', steps: [['menu', 'Click File', 'In the menu bar'], ['add', 'Click Add to Dock', 'Needs macOS Sonoma or later'], ['tick', 'Click Add', 'It then opens from your Dock']] },
+  'desktop-firefox': { name: 'Computer', steps: [['share', 'Open this page in Chrome or Edge', 'Firefox can\u2019t install it'], ['add', 'Click the install icon', 'Right-hand end of the address bar'], ['tick', 'Click Install', 'In the box that opens']] },
+};
+_IG_NU['desktop-edge'] = _IG_NU['desktop-chrome'];
+const _IG_NU_ICONS = {
+  share: '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M8 7l4-4 4 4M12 3v13"/>',
+  add:   '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>',
+  tick:  '<path d="M4 12.5l5.5 5.5L20 7"/>',
+  menu:  '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+};
+let _igFromSetup = false; // opened from the "Get set up" list on Today
+
+function _igNuBuild(platform) {
+  const cfg = _IG_NU[platform] || _IG_NU['desktop-chrome'];
+  const others = ['ios-safari', 'android-chrome', 'desktop-chrome', 'desktop-safari'].filter(function(p) { return _IG_NU[p].name !== cfg.name; });
+  const native = platform !== 'ios-safari' && platform !== 'ios-chrome' && _igDeferredPrompt;
+  const m = document.createElement('div');
+  m.id = 'ig-modal';
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-modal', 'true');
+  m.setAttribute('aria-label', 'Add it to your Home Screen');
+  m.innerHTML = '<div class="nu-auth-screen"><div class="nu-auth-wrap">'
+    + '<div class="nu-auth-topbar" style="justify-content:flex-end;"><button type="button" class="nu-ig-x" aria-label="Close" onclick="igClose()">' + _obSvg('<path d="M6 6l12 12M18 6L6 18"/>', 24, 2.2) + '</button></div>'
+    + '<div class="nu-ig-ticket">'
+      + '<div class="nu-ig-top"><img src="icons/icon-192.png" alt=""><h1>Add it to your<br>Home Screen</h1></div>'
+      + '<div class="nu-ig-sub">One tap to open, full screen, like any other app.</div>'
+      + '<div class="nu-tear"><span></span></div>'
+      + cfg.steps.map(function(s, i) {
+          return '<div class="nu-ig-step"><span class="nu-ig-num">' + (i + 1) + '</span><span class="nu-setup-txt"><span class="nu-setup-name">' + s[1] + '</span><span class="nu-setup-hint">' + s[2] + '</span></span>' + _obSvg(_IG_NU_ICONS[s[0]], 26, 2.2) + '</div>';
+        }).join('')
+      + '<div id="ig-native-btn" style="display:' + (native ? 'flex' : 'none') + ';"><button type="button" class="nu-btn nu-btn-dark" onclick="igNativeInstall()">Install it for me</button></div>'
+    + '</div>'
+    + (_igFromSetup
+        ? '<button type="button" class="nu-btn nu-btn-solid-accent" onclick="igSetupDone()">I\u2019ve added it</button>'
+        : '<div class="nu-ig-btns"><button type="button" class="nu-btn nu-btn-outline-light" onclick="igDismiss()">Remind me later</button>'
+          + '<button type="button" class="nu-btn nu-btn-outline-light" onclick="igDismissPermanent()">Don\u2019t ask again</button></div>')
+    + '<div class="nu-ig-other"><span>Using something else?</span>' + others.map(function(p) {
+        return '<button type="button" class="nu-auth-link" onclick="igSwitchPlatform(\'' + p + '\')">' + _IG_NU[p].name + '</button>';
+      }).join('') + '</div>'
+  + '</div></div>';
+  document.body.appendChild(m);
+}
+
+function igSetupDone() {
+  igDismissPermanent();
+  _obSaveSetup({ setupHome: 'done' });
+  _obJobSaved();
 }

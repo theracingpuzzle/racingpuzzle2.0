@@ -64,10 +64,11 @@ async function bootApp() {
 
   if (SUPA_URL && SUPA_ANON && SUPA_USER_ID) {
     if (splashStatus) splashStatus.textContent = 'Syncing your data…';
+    document.getElementById('splash').classList.add('signed-in');
     if (dot) { dot.style.background = '#f59e0b'; dot.title = 'Supabase: syncing...'; }
     try {
       const access = typeof loadModelAccess === 'function' ? loadModelAccess() : null;
-      await supaLoad();
+      window._rpSynced = (await supaLoad()) === true;
       await access;
       if (dot) { dot.style.background = '#34d399'; dot.title = 'Supabase: synced ✅'; }
       if(typeof wlBackfillInference==='function')wlBackfillInference();

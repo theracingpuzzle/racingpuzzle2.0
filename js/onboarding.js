@@ -10,6 +10,15 @@ function obMaybeShow() {
   // sources steps inline and sets D.onboardingComplete itself — don't also
   // pop this overlay open underneath it mid-flow.
   if (window._nuSignupWizardActive) return;
+  if (document.body.classList.contains('ui-new')) {
+    const hasData = (D.bets && D.bets.length > 0) || (D.watchlist && D.watchlist.length > 0);
+    _obListNew = !D.onboardingComplete && !hasData;
+    // Remember it on the account, but only once we know the account is empty
+    // rather than failing to load
+    if (_obListNew && window._rpSynced && !(D.settings || {}).setupList) _obSaveSetup({});
+    if (_obListNew) renderToday();
+    return;
+  }
   // Already completed or has existing data — skip
   if (D.onboardingComplete) return;
   if ((D.bets && D.bets.length > 0) || (D.watchlist && D.watchlist.length > 0)) {
@@ -338,4 +347,181 @@ function obRemoveSource(i) {
   D.settings.sources.splice(i, 1);
   save();
   _obRenderSourceList();
+}
+
+// ─── NEW DESIGN ─── "Get set up" list on Today, instead of the wizard above.
+// D.settings.setupList is 'open' or 'done' and syncs with the account. It
+// covers people who didn't go through the sign-up steps in auth-nu.js.
+let _obListNew = false; // a new account, decided at boot, before anything is saved
+
+const _OB_JOBS = [
+  { id: 'name',    title: 'Your name',                  hint: 'Friends see this in leagues' },
+  { id: 'banks',   title: 'Set your banks',             hint: 'So your profit adds up' },
+  { id: 'sources', title: 'Where your bets come from',  hint: 'See which one makes you money' },
+  { id: 'home',    title: 'Add it to your Home Screen', hint: 'Opens like any other app' },
+];
+
+function obListOpen() {
+  const st = (D.settings || {}).setupList;
+  return document.body.classList.contains('ui-new') && st !== 'done' && (st === 'open' || _obListNew);
+}
+
+function _obInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function _obJobDone(id) {
+  const s = D.settings || {};
+  if (id === 'name') return !!(s.displayName || '').trim();
+  if (id === 'banks') return !!((D.bank && +D.bank.start > 0) || (D.vBank && +D.vBank.start > 0));
+  if (id === 'sources') return !!(s.sources && s.sources.length);
+  return s.setupHome === 'done' || _obInstalled();
+}
+
+function obListRender() {
+  const el = document.getElementById('t-nu-setup');
+  if (!el) return;
+  if (!obListOpen()) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const done = _OB_JOBS.filter(function(j) { return _obJobDone(j.id); }).length;
+  el.style.display = 'block';
+  el.innerHTML = '<div class="nu-setup">'
+    + '<div class="nu-setup-hdr"><h2 class="nu-setup-title">Get set up</h2><span>' + done + ' of ' + _OB_JOBS.length + ' done</span></div>'
+    + _OB_JOBS.map(function(j) {
+        const ok = _obJobDone(j.id);
+        const hint = ok && j.id === 'name' ? esc(D.settings.displayName) : ok ? 'Done' : j.hint;
+        return '<button type="button" class="nu-setup-job" onclick="obJobOpen(\'' + j.id + '\')">'
+          + '<span class="nu-setup-mark' + (ok ? ' done' : '') + '">' + (ok ? _obSvg('<path d="M4 12.5l5.5 5.5L20 7"/>', 17, 3) : '') + '</span>'
+          + '<span class="nu-setup-txt"><span class="nu-setup-name">' + j.title + '</span><span class="nu-setup-hint">' + hint + '</span></span>'
+          + _obSvg('<path d="M9 5l7 7-7 7"/>', 18, 2.5) + '</button>';
+      }).join('')
+    + '<button type="button" class="nu-setup-hide" onclick="obListFinish(false)">Hide this list</button>'
+  + '</div>';
+}
+
+function _obSvg(path, size, w) {
+  return '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+}
+
+function _obSaveSetup(changes) {
+  D.settings = Object.assign(D.settings || {}, { setupList: 'open' }, changes);
+  save();
+}
+
+// After each job: close the list for good once everything's done
+function _obJobSaved() {
+  obJobClose();
+  if (_OB_JOBS.every(function(j) { return _obJobDone(j.id); })) { obListFinish(true); return; }
+  renderToday();
+}
+
+function obListFinish(all) {
+  _obListNew = false;
+  D.onboardingComplete = true;
+  _obSaveSetup({ setupList: 'done' });
+  localStorage.setItem(_IG_KEY, '1'); // the list already offered the Home Screen steps
+  renderToday();
+  _lgToast(all ? 'You\u2019re all set up' : 'You can change these in Settings');
+}
+
+// ── One job, full screen ──
+let _obSources = [];
+function obJobOpen(id) {
+  if (id === 'home') { igShow(true); return; }
+  obJobClose();
+  const m = document.createElement('div');
+  m.id = 'nu-setup-job';
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-modal', 'true');
+  document.body.appendChild(m);
+  if (id === 'sources') _obSources = ((D.settings || {}).sources || []).map(function(s) { return typeof s === 'object' ? s.label : s; });
+  _obJobDraw(id);
+}
+function obJobClose() {
+  const m = document.getElementById('nu-setup-job');
+  if (m) m.remove();
+}
+
+function _obJobDraw(id) {
+  const m = document.getElementById('nu-setup-job');
+  if (!m) return;
+  const field = function(fid, label, value, hint, attrs) {
+    return '<div class="nu-auth-field"><label class="nu-auth-label" for="' + fid + '">' + label + '</label>'
+      + (attrs.money ? '<div class="nu-auth-field-money">' : '')
+      + '<input id="' + fid + '" class="nu-auth-input' + (attrs.money ? ' money' : '') + '" ' + attrs.html + ' value="' + esc(value) + '">'
+      + (attrs.money ? '</div>' : '')
+      + (hint ? '<div class="nu-auth-hint">' + hint + '</div>' : '') + '</div>';
+  };
+  let title, sub, body, btn = 'Save';
+  if (id === 'name') {
+    title = 'What should<br>we call you?'; sub = 'Friends see this in leagues.';
+    body = field('nu-job-name', 'Your name', (D.settings || {}).displayName || _nuSuSuggestName(), '', { html: 'type="text" autocomplete="nickname" maxlength="24"' });
+  } else if (id === 'banks') {
+    const v = function(b) { return b && +b.start > 0 ? String(b.start) : ''; };
+    const money = { money: true, html: 'type="number" min="0" step="1" inputmode="decimal" placeholder="0.00"' };
+    title = 'Set your<br>banks'; sub = 'Your profit and stats are worked out from these. Change them any time in Settings.';
+    body = field('nu-job-real', 'Real bank', v(D.bank), 'The money you actually bet with.', money)
+      + field('nu-job-virt', 'Virtual bank', v(D.vBank), 'Pretend money for testing ideas.', money);
+  } else {
+    title = 'Where do your<br>bets come from?'; sub = 'Pick any. Stats will show which one makes you money.';
+    const base = _NU_SOURCE_CHIPS.filter(function(s) { return s !== 'The model' || canSeeModel(); });
+    body = '<div class="nu-setup-chips">' + [...new Set(base.concat(_obSources))].map(function(s) {
+        const on = _obSources.includes(s);
+        return '<button type="button" class="nu-auth-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="_obSourceTap(\'' + esc(jsq(s)) + '\')">' + esc(s) + '</button>';
+      }).join('') + '</div>'
+      + field('nu-job-src', 'Add your own', '', '', { html: 'type="text" autocomplete="off" maxlength="40" onkeydown="if(event.key===\'Enter\'){event.preventDefault();_obSourceType();}"' });
+  }
+  m.innerHTML = '<div class="nu-auth-screen"><div class="nu-auth-wrap">'
+    + '<div class="nu-auth-topbar"><button type="button" class="nu-auth-back" onclick="obJobClose()">' + _obSvg('<path d="M15 5l-7 7 7 7"/>', 18, 2.5) + 'Today</button></div>'
+    + '<h1 class="nu-auth-title">' + title + '</h1><div class="nu-auth-sub">' + sub + '</div>' + body
+    + '<div id="nu-job-err" class="nu-setup-err" role="alert"></div>'
+    + '<button type="button" class="nu-btn nu-btn-solid-accent" style="margin-top:auto;" onclick="_obJobSave(\'' + id + '\')">' + btn + '</button>'
+  + '</div></div>';
+}
+
+function _obSourceTap(s) {
+  const i = _obSources.indexOf(s);
+  if (i < 0) _obSources.push(s); else _obSources.splice(i, 1);
+  const typed = document.getElementById('nu-job-src').value;
+  _obJobDraw('sources');
+  document.getElementById('nu-job-src').value = typed;
+}
+function _obSourceType() {
+  const v = document.getElementById('nu-job-src').value.trim();
+  if (v && !_obSources.includes(v)) _obSources.push(v);
+  _obJobDraw('sources');
+}
+
+function _obJobSave(id) {
+  const err = function(t) { document.getElementById('nu-job-err').textContent = t; };
+  const val = function(fid) { return document.getElementById(fid).value.trim(); };
+  if (id === 'name') {
+    const name = val('nu-job-name');
+    if (name.length < 2) { err('Your name needs at least 2 letters.'); return; }
+    if (_NU_RESERVED_NAMES.includes(name.toLowerCase())) { err('That name is taken. Try another.'); return; }
+    _obSaveSetup({ displayName: name });
+  } else if (id === 'banks') {
+    const real = parseFloat(val('nu-job-real')) || 0, virt = parseFloat(val('nu-job-virt')) || 0;
+    if (real < 0 || virt < 0) { err('A bank can\u2019t be less than zero.'); return; }
+    if (!real && !virt) { err('Put an amount in at least one.'); return; }
+    // Keep any profit or loss already made on top of the new starting amount
+    const set = function(b, start) {
+      const moved = (+b.current || 0) - (+b.start || 0);
+      b.start = start; b.current = Math.round((start + moved) * 100) / 100;
+    };
+    D.bank = D.bank || {}; set(D.bank, real);
+    set(getVBank(), virt);
+    _obSaveSetup({});
+    updHdr(); renderBkCard();
+  } else {
+    const typed = val('nu-job-src');
+    if (typed && !_obSources.includes(typed)) _obSources.push(typed);
+    if (!_obSources.length) { err('Pick at least one.'); return; }
+    const had = (D.settings || {}).sources || [];
+    _obSaveSetup({ sources: _obSources.map(function(s) {
+      return had.find(function(h) { return (typeof h === 'object' ? h.label : h) === s; }) || s;
+    }) });
+    if (typeof renderSources === 'function') renderSources();
+    if (typeof renderSetSources === 'function') renderSetSources();
+  }
+  _obJobSaved();
 }

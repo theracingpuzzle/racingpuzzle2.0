@@ -1027,6 +1027,13 @@ function _nuSetHeadline(n,mode){
     el.textContent='NONE OF YOURS RUN TODAY';
     return;
   }
+  // New accounts get a welcome here until their setup list is done
+  if(isNew&&!n&&obListOpen()&&!getWL().some(function(e){return e.horse;})){
+    const nm=((D.settings||{}).displayName||'').trim();
+    el.style.display='block';
+    el.textContent='Welcome'+(nm?', '+nm:'');
+    return;
+  }
   if(!isNew||!n){el.style.display='none';return;}
   el.style.display='block';
   const countWord=n===1?'ONE':String(n);
@@ -1380,7 +1387,9 @@ function _nuRenderQuietDay(races){
   const leaguesLoading=typeof _lgLoaded!=='undefined'&&!_lgLoaded;
 
   let topHtml;
-  if(!hasBets&&!hasLeaguePick){
+  if(!hasBets&&!hasLeaguePick&&!league&&!tracking&&obListOpen()){
+    topHtml=''; // the setup list says enough on a brand-new account
+  } else if(!hasBets&&!hasLeaguePick){
     const none=tracking?['No horses or bets today.','No horses, bets or league picks today.']:['No bets today.','No bets or league picks today.'];
     const bodyParts=[leaguesLoading?none[0]+' Checking your league picks…':none[1]];
     if(league)bodyParts.push(esc(league.name)+' still needs your pick'+(leagueData&&leagueData.nextOff?' by '+esc(leagueData.nextOff):'')+'.');
@@ -2697,6 +2706,7 @@ function renderToday(){
   // in this same call and don't know about it, so they can re-show the
   // normal-day elements it just hid. Re-assert the hide last.
   if(document.body.classList.contains('nu-quiet-day'))_nuHideForQuietDay();
+  obListRender();
 }
 
 function renderCheckIn(){

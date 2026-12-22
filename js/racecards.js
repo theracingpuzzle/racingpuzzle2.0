@@ -2733,8 +2733,8 @@ async function rcSwLoadResults(){
   }
 }
 // ── Latest result ticket (ui-new) ──────────────────────────────────────────
-// Tops Results the way the next race tops Today: who won the last race, how
-// anything of yours in it got on, and your day so far.
+// Tops Results the way the next race tops Today: your latest race, who won it,
+// how yours got on, and your day so far. No ticket until one of yours has run.
 function _rcResTime(r){return r.off_time||r.off||r.time||'';}
 function _rcResKey(r){return ((r.course||r.venue||'')+'_'+_rcResTime(r)).replace(/\W/g,'_');}
 function _rcFinishText(pos){
@@ -2783,18 +2783,17 @@ function _rcDaySoFarText(){
     ||say(v,'The model today');
 }
 
+// The last finished race you had something in: a bet, a tracked horse or a
+// league pick. The model's bets don't count on their own.
 function _rcLatestResult(){
-  let best=null,bestYours=[];
+  let best=null;
   rcSwResultsData.forEach(function(r){
     if(!(r.runners||[]).some(function(x){return parseInt(x.position||x.place)===1;}))return;
-    const c=best?cmpTime(_rcResTime(r),_rcResTime(best)):1;
-    if(c<0)return;
+    if(best&&cmpTime(_rcResTime(r),_rcResTime(best.race))<=0)return;
     const yours=_rcYoursInResult(r);
-    // Two races off at the same time: prefer the one you had something in
-    if(c===0&&!(yours.length&&!bestYours.length))return;
-    best=r;bestYours=yours;
+    if(yours.some(function(y){return y.who==='Yours';}))best={race:r,yours:yours};
   });
-  return best?{race:best,yours:bestYours}:null;
+  return best;
 }
 
 function _rcLatestResultHtml(){
@@ -2815,10 +2814,10 @@ function _rcLatestResultHtml(){
   const reviewed=tracked&&(D.reviews||[]).some(function(r){return r.profileId===tracked.wl.id&&r.date===td();});
   return'<div class="nu-rc-hero nu-res-tk" id="nu-res-ticket">'
     +'<div class="nu-rc-hero-top"><div class="nu-rc-hero-time">'+_rcEsc(_rcResTime(race))+'</div>'
-      +'<div class="nu-rc-hero-course-wrap"><div class="nu-rc-hero-sub">Latest result</div><div class="nu-rc-hero-course">'+_rcEsc(race.course||race.venue||'')+'</div></div></div>'
+      +'<div class="nu-rc-hero-course-wrap"><div class="nu-rc-hero-sub">Your latest result</div><div class="nu-rc-hero-course">'+_rcEsc(race.course||race.venue||'')+'</div></div></div>'
     +'<div class="nu-res-tk-won">'+line(names+(won.length>1?' dead-heated':' won'),sp)+'</div>'
     +'<div class="nu-ticket-divider"></div>'
-    +(yours||line('None of yours in this race',''))
+    +yours
     +(day?'<div class="nu-res-tk-day">'+day+'</div>':'')
     +'<div class="nu-rc-hero-actions">'
       +'<button class="nu-rc-hero-btn nu-rc-hero-btn-dark" onclick="_rcSeeLatestResult()">See the race</button>'

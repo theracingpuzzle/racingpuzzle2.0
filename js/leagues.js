@@ -356,24 +356,12 @@ async function _nuLgQuickJoin(){
   const dname=_lgDefaultDisplayName();
   if(btn){btn.disabled=true;btn.textContent='…';}
   try{
-    const leagues=await _lgFetch('leagues?invite_code=eq.'+encodeURIComponent(code));
-    if(!leagues.length)throw new Error('No league found with that code.');
-    const l=leagues[0];
-    const uid=_lgUid();
-    const existing=await _lgFetch('league_members?league_id=eq.'+encodeURIComponent(l.id)+'&user_id=eq.'+encodeURIComponent(uid));
-    if(!existing.length){
-      await _lgFetch('league_members',{method:'POST',body:JSON.stringify({id:_lgGid(),league_id:l.id,user_id:uid,display_name:dname})});
-    }
-    await lgLoad();
-    const joined=_lgMyLeagues.find(function(x){return x.id===l.id;});
-    if(joined){
-      _lgCurrent=joined;_lgView='detail';
-      try{localStorage.setItem('rp-lg-last-opened',joined.id);}catch(e){}
-    }
-    lgRender();
-    if(typeof _lgToast==='function')_lgToast(existing.length?'Already a member of '+l.name:'Joined '+l.name);
+    // Only members can read a private league, so the lookup has to go through
+    // the server function
+    const leagueId=await _lgFetch('rpc/lg_join_by_code',{method:'POST',body:JSON.stringify({p_code:code,p_display_name:dname})});
+    await _lgOpenJoined(leagueId);
   }catch(e){
-    if(errEl)errEl.textContent=e.message||'Error joining league.';
+    if(errEl)errEl.textContent=_lgJoinErrText(e);
     if(btn){btn.disabled=false;btn.textContent='Join';}
   }
 }
@@ -1400,7 +1388,83 @@ async function lgCreateSubmit(){
 }
 
 // ─── Screen 4: Join ───────────────────────────────────────────────────────────
-function lgShowJoin(){
+// ui-new: a full page like "Start a league", for an invite code or, with
+// _lgJoinLeagueId set, a community league. What's typed is kept in a draft so a
+// background refresh can't wipe it.
+let _lgJoinDraft={code:'',dname:''};
+let _lgJoinLeagueId=null;
+function _nuLgOpenJoin(code,leagueId){
+  const name=_lgDefaultDisplayName();
+  _lgJoinDraft={code:(code||'').toUpperCase(),dname:name==='Member'?'':name};
+  _lgJoinLeagueId=leagueId||null;
+  _lgView='join';
+  const el=document.getElementById('lg-inner');
+  if(el)el.innerHTML='';
+  lgRender();
+}
+function lgRenderJoin(el){
+  const l=_lgJoinLeagueId&&(_lgAllCommunity||[]).find(function(x){return x.id===_lgJoinLeagueId;});
+  // Leagues refresh in the background: leave an open form alone, so the keyboard
+  // doesn't close mid-word
+  const key=(_lgJoinLeagueId||'code')+(l?'-ready':'');
+  const open=el.querySelector('[data-join]');
+  if(open&&open.dataset.join===key)return;
+  const back='<div class="nu-lg-detail-top" data-join="'+_lgEsc(key)+'"><button class="nu-lg-back" onclick="lgBack()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Leagues</button></div>';
+  const name='<div class="nu-auth-field"><label class="nu-auth-label" for="lg-join-dname">Your name in this league</label>'
+    +'<input id="lg-join-dname" class="nu-auth-input" type="text" placeholder="e.g. Dan" autocomplete="off" value="'+_lgEsc(_lgJoinDraft.dname)+'" oninput="_lgJoinDraft.dname=this.value"></div>';
+  const err='<div id="lg-join-err" class="nu-auth-err" role="alert" style="display:none;"></div>';
+  el.innerHTML=back
+    +'<h1 class="nu-list-title" style="font-size:50px;margin:4px 0 18px;">'+(l?'Join<br>'+_lgEsc(l.name):'Join a league')+'</h1>'
+    +'<div style="display:flex;flex-direction:column;gap:20px;">'
+      +(l
+        ?'<div style="font-size:15px;line-height:1.45;color:var(--nu-quiet);">'+_nuLgDetailSubtitle(l,[])+' Open to everyone.</div>'
+        :'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-join-code">Invite code</label>'
+          +'<input id="lg-join-code" class="nu-lg-join-code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123" aria-describedby="lg-join-hint" value="'+_lgEsc(_lgJoinDraft.code)+'" oninput="this.value=this.value.toUpperCase();_lgJoinDraft.code=this.value">'
+          +'<div id="lg-join-hint" style="font-size:14px;color:var(--nu-quiet);">Six letters or numbers, from the person who runs it.</div></div>')
+      +name+err
+      +'<button id="lg-join-btn" class="nu-btn nu-btn-solid-accent" onclick="'+(l?'lgJoinCommunitySubmit(\''+l.id+'\')':'lgJoinSubmit()')+'">Join the league</button>'
+    +'</div>';
+}
+// Shows a problem on whichever join form is open
+function _lgShowJoinErr(id,msg){
+  const el=document.getElementById(id);
+  if(!el)return;
+  if(!el.classList.contains('nu-auth-err')){el.textContent=msg;return;}
+  el.style.display=msg?'flex':'none';
+  el.innerHTML=msg?'<span class="nu-auth-err-mark">!</span><span>'+_lgEsc(msg)+'</span>':'';
+}
+function _lgJoinErrText(e){
+  const msg=(e&&e.message)||String(e);
+  if(/no league found/i.test(msg))return'No league found with that code. Check it with the person who sent it.';
+  if(/already_member/i.test(msg))return'You\'re already in this league.';
+  return'Couldn\'t join the league. Check your connection and try again.';
+}
+async function _lgOpenJoined(leagueId){
+  await lgLoad();
+  const joined=_lgMyLeagues.find(function(x){return x.id===leagueId;});
+  if(joined){
+    _lgCurrent=joined;_lgView='detail';
+    try{localStorage.setItem('rp-lg-last-opened',joined.id);}catch(e){}
+  }else _lgView='list';
+  _lgCloseModal();
+  lgRender();
+  if(joined)_lgToast('Joined '+joined.name);
+}
+// An invite link opened by someone already signed in
+function lgOpenInvite(code){
+  if(!code)return;
+  if(typeof navTo==='function')navTo('leagues');
+  lgShowJoin(code);
+  // Already in it? Go to the league instead of asking
+  const open=function(){
+    const l=_lgMyLeagues.find(function(x){return(x.invite_code||'').toUpperCase()===code.toUpperCase();});
+    if(l&&_lgView==='join'){_lgCurrent=l;_lgView='detail';lgRender();_lgToast('You\'re already in '+l.name);}
+  };
+  if(_lgLoaded)open();else lgLoad().then(open);
+}
+
+function lgShowJoin(code){
+  if(document.body.classList.contains('ui-new')){_nuLgOpenJoin(code);return;}
   _lgOpenModal('Join a League',
     '<div class="fg"><label>Invite Code</label><input id="lg-join-code" type="text" placeholder="ABC123" autocomplete="off" style="width:100%;box-sizing:border-box;text-transform:uppercase;letter-spacing:.15em;font-size:16px;" maxlength="6" oninput="this.value=this.value.toUpperCase()"></div>'
     +'<div class="fg"><label>Your Display Name</label><input id="lg-join-dname" type="text" placeholder="e.g. Dan" autocomplete="off" style="width:100%;box-sizing:border-box;"></div>'
@@ -1408,33 +1472,23 @@ function lgShowJoin(){
     +'<div id="lg-join-err" style="color:var(--red);font-size:11px;margin-top:8px;text-align:center;"></div>'
   );
 }
-function lgRenderJoin(el){}
 
 async function lgJoinSubmit(){
   const code=(document.getElementById('lg-join-code')||{value:''}).value.trim().toUpperCase();
   const dname=(document.getElementById('lg-join-dname')||{value:''}).value.trim();
-  const errEl=document.getElementById('lg-join-err');
-  if(code.length!==6){if(errEl)errEl.textContent='Please enter a 6-character invite code.';return;}
-  if(!dname){if(errEl)errEl.textContent='Please enter your display name.';return;}
+  if(code.length!==6){_lgShowJoinErr('lg-join-err','Enter the 6-character invite code.');return;}
+  if(!dname){_lgShowJoinErr('lg-join-err','Enter the name you want to use in this league.');return;}
   _lgSetBtnLoading('lg-join-btn', true, 'Joining…');
-  if(errEl)errEl.textContent='';
+  _lgShowJoinErr('lg-join-err','');
   try{
     // Looking up a league by invite code (and inserting the membership row) has to go
     // through this RPC: a non-member can no longer SELECT a private league row directly
     // (see league_rls_tighten_policies), so the lookup is done server-side instead.
     const leagueId=await _lgFetch('rpc/lg_join_by_code',{method:'POST',body:JSON.stringify({p_code:code,p_display_name:dname})});
-    await lgLoad();
-    const joined=_lgMyLeagues.find(function(x){return x.id===leagueId;});
-    if(joined){_lgCurrent=joined;_lgView='detail';}
-    _lgCloseModal();
-    lgRender();
+    await _lgOpenJoined(leagueId);
   }catch(e){
-    _lgSetBtnLoading('lg-join-btn', false, 'Join League');
-    let msg=e.message||String(e);
-    if(/no league found/i.test(msg))msg='No league found with that code.';
-    else if(/already_member/i.test(msg))msg='You\'re already in this league.';
-    else msg='Error joining league: '+msg;
-    if(errEl)errEl.textContent=msg;
+    _lgSetBtnLoading('lg-join-btn', false, 'Join the league');
+    _lgShowJoinErr('lg-join-err',_lgJoinErrText(e));
   }
 }
 
@@ -1442,6 +1496,7 @@ async function lgJoinSubmit(){
 function lgJoinCommunity(leagueId){
   const league=(_lgAllCommunity||[]).find(function(l){return l.id===leagueId;});
   if(!league)return;
+  if(document.body.classList.contains('ui-new')){_nuLgOpenJoin('',leagueId);return;}
   const defaultName=_lgDefaultDisplayName();
   _lgOpenModal('Join '+_lgEsc(league.name),
     '<div class="fg"><label>Your Display Name</label><input id="lg-cjoin-dname" type="text" placeholder="e.g. Dan" autocomplete="off" style="width:100%;box-sizing:border-box;" value="'+_lgEsc(defaultName)+'"></div>'
@@ -1450,25 +1505,21 @@ function lgJoinCommunity(leagueId){
   );
 }
 async function lgJoinCommunitySubmit(leagueId){
-  const dname=(document.getElementById('lg-cjoin-dname')||{value:''}).value.trim();
-  const errEl=document.getElementById('lg-cjoin-err');
-  if(!dname){if(errEl)errEl.textContent='Please enter your display name.';return;}
-  _lgSetBtnLoading('lg-cjoin-btn', true, 'Joining…');
-  if(errEl)errEl.textContent='';
+  const pre=document.getElementById('lg-cjoin-dname')?'lg-cjoin':'lg-join'; // classic popup or the new page
+  const dname=(document.getElementById(pre+'-dname')||{value:''}).value.trim();
+  if(!dname){_lgShowJoinErr(pre+'-err','Enter the name you want to use in this league.');return;}
+  _lgSetBtnLoading(pre+'-btn', true, 'Joining…');
+  _lgShowJoinErr(pre+'-err','');
   try{
     const uid=_lgUid();
     const existing=await _lgFetch('league_members?league_id=eq.'+encodeURIComponent(leagueId)+'&user_id=eq.'+encodeURIComponent(uid));
     if(!existing.length){
       await _lgFetch('league_members',{method:'POST',body:JSON.stringify({id:_lgGid(),league_id:leagueId,user_id:uid,display_name:dname})});
     }
-    await lgLoad();
-    const joined=_lgMyLeagues.find(function(x){return x.id===leagueId;});
-    if(joined){_lgCurrent=joined;_lgView='detail';}
-    _lgCloseModal();
-    lgRender();
+    await _lgOpenJoined(leagueId);
   }catch(e){
-    _lgSetBtnLoading('lg-cjoin-btn', false, 'Join League');
-    if(errEl)errEl.textContent='Error joining: '+(e.message||e);
+    _lgSetBtnLoading(pre+'-btn', false, 'Join the league');
+    _lgShowJoinErr(pre+'-err',_lgJoinErrText(e));
   }
 }
 
@@ -1922,14 +1973,17 @@ function lgCopyCode(code){
   else{_lgToast(code);}
 }
 
+// Built from wherever the app is running, so the link always opens this app
+function _lgInviteUrl(code){return location.origin+location.pathname.replace(/index\.html$/,'')+'?join='+encodeURIComponent(code);}
+
 function lgShareWhatsApp(leagueName, code){
-  const appUrl='https://theracingpuzzle.github.io/?join='+code;
+  const appUrl=_lgInviteUrl(code);
   const msg='Join my Racing Puzzle league *'+leagueName+'*! 🏇\n\nTap the link to join instantly:\n'+appUrl;
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
 }
 
 function lgCopyInviteLink(code){
-  const appUrl='https://theracingpuzzle.github.io/?join='+code;
+  const appUrl=_lgInviteUrl(code);
   if(navigator.clipboard){navigator.clipboard.writeText(appUrl).then(function(){_lgToast('Invite link copied');});}
   else{_lgToast(appUrl);}
 }

@@ -151,6 +151,13 @@ async function bootApp() {
     const hasSession = await authInit();
     if (hasSession) {
       await bootApp();
+      // auth-nu.js takes the code out of an invite link's address for the sign-in
+      // screens; already signed in, it goes straight to the join page
+      if (typeof _nuAuthInviteCode !== 'undefined' && _nuAuthInviteCode) {
+        const invite = _nuAuthInviteCode;
+        _nuAuthInviteCode = null;
+        lgOpenInvite(invite);
+      }
     } else {
       authShowLogin();
     }

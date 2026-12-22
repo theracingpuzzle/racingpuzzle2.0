@@ -1666,6 +1666,13 @@ body.ui-new {
   text-transform: uppercase;
   font-family: var(--font);
 }
+/* Classic label and input rules leak into the league forms: put the new look back */
+.ui-new #lg-inner label.nu-auth-label, .ui-new #lg-inner .nu-auth-label { margin: 0; font-family: var(--font); font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #fff; }
+.ui-new #lg-inner label.nu-lg-code-lbl { margin: 8px 0 0; font-family: var(--font); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--nu-quiet); }
+.ui-new #lg-inner input.nu-auth-input { background: #0c1a30; border: 2px solid var(--nu-divider); border-radius: 10px; color: #fff; color-scheme: dark; font-size: 16px; }
+.ui-new #lg-inner input.nu-auth-input:focus { border-color: var(--nu-accent); }
+.ui-new input.nu-lg-join-code { display: block; width: 100%; height: 72px; box-sizing: border-box; padding: 0 14px; border: 2px solid var(--nu-accent); border-radius: 10px; background: #0c1a30; color: #fff; font-family: var(--font-display); font-size: 46px; letter-spacing: .14em; text-transform: uppercase; }
+.ui-new input.nu-lg-join-code::placeholder { color: #4d6a96; }
 .ui-new .nu-lg-code-join { min-height: 48px; padding: 0 18px; border: 0; border-radius: 8px; background: #fff; color: var(--nu-card-fg); font-size: 16px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
 
 .ui-new .nu-lg-finished-row {

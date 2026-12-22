@@ -1622,6 +1622,13 @@ body.ui-new {
 .ui-new .nu-lg-row-remove { flex-shrink: 0; background: none; border: none; color: var(--nu-quiet); font-size: 14px; cursor: pointer; padding: 0 2px; }
 .ui-new .nu-lg-row-pick.me .nu-lg-row-remove { color: var(--nu-card-fg); }
 
+/* History tab — each pick is its own card, grouped under its day */
+.ui-new .nu-lg-hist { display: flex; flex-direction: column; gap: 10px; }
+.ui-new .nu-lg-hist-day { margin: 16px 0 0; font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--nu-quiet); }
+.ui-new .nu-lg-hist-day:first-child { margin-top: 4px; }
+.ui-new .nu-lg-hist .nu-lg-row { border: 0; border-radius: 8px; padding: 12px; }
+.ui-new .nu-lg-hist .nu-lg-row:not(.me) { background: var(--nu-raised); }
+
 .ui-new .nu-lg-avail-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--nu-divider); min-height: 60px; box-sizing: border-box; }
 .ui-new .nu-lg-avail-row:first-child { border-top: none; }
 .ui-new .nu-lg-avail-join { min-height: 44px; border: 0; padding: 0 4px; background: transparent; color: var(--nu-accent); font-family: var(--font); font-weight: 600; font-size: 15px; cursor: pointer; flex-shrink: 0; }

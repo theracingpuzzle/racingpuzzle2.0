@@ -1105,6 +1105,11 @@ function _nuQuietLeagueTicketData(l){
   if(odds)sub+=(sub?' at ':'')+odds;
   if(sub)sub+='.';
 
+  const mineToday=picks.filter(function(p){return p.user_id===uid&&p.pick_date===today;});
+  const others=mineToday.filter(function(p){return p!==todayPick;});
+  if(others.length)sub+=(sub?' ':'')+'You also picked '+_nuPkList(others)+'.';
+  const unpriced=mineToday.find(function(p){return _lgNeedsPrice(l,p);});
+  const st=_lgPickState(l);
   const pickedLine=members.length
     ?pickedUserIds.length+' of '+members.length+' have picked.'+(leaderPick?' '+esc(standing.leaderName||'Leader')+' went for '+esc(leaderPick.horse)+'.':'')
     :'';
@@ -1116,10 +1121,12 @@ function _nuQuietLeagueTicketData(l){
     +'</div>'
     +'<div class="nu-tcard-horse nu-tcard-horse-hero">'+esc(todayPick.horse)+'</div>'
     +(sub?'<div class="nu-tcard-sub">'+esc(sub)+'</div>':'')
+    +(unpriced?'<div class="nu-tcard-sub">No price on '+(others.length?esc(unpriced.horse):'it')+' yet. A winner with no price scores nothing.</div>':'')
     +(pickedLine?'<div class="nu-ticket-divider"></div><div class="nu-tcard-suits">'+pickedLine+'</div>':'')
     +'<div class="nu-tcard-hero-actions" style="margin-top:12px;">'
       +'<button class="nu-btn nu-btn-dark" onclick="navTo(\'leagues\')">See the table</button>'
-      +'<button class="nu-btn nu-btn-outline" onclick="navTo(\'leagues\')">Change pick</button>'
+      +(unpriced?'<button class="nu-btn nu-btn-outline" onclick="_nuPkPriceSheet(\''+unpriced.id+'\')">Add the price</button>'
+        :st.off?'':'<button class="nu-btn nu-btn-outline" onclick="navTo(\'leagues\');_nuLgGoPick(\''+l.id+'\')">'+(st.swap?'Change pick':'Add another')+'</button>')
     +'</div>'
   +'</div>';
   return{hasPick:true,html:html,nextOff:null};

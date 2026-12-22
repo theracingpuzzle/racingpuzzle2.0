@@ -2835,3 +2835,54 @@ body.ui-new {
 #splash.signed-in .spl-acct svg { display: block; }
 #splash.signed-in .spl-acct small, #splash:not(.signed-in) .spl-bets small { display: none; }
 .spl-line small { font-size: 15px; font-weight: 600; }
+
+/* ── My rating sheet over the racecard (js/racecards.js) ─────────────────── */
+.ui-new .nu-qr { position: fixed; inset: 0; z-index: 9999; background: rgba(8,16,30,.72); display: flex; align-items: flex-end; justify-content: center; }
+.ui-new .nu-qr-sheet {
+  width: 100%; max-width: 520px; max-height: 100%; box-sizing: border-box; overflow-y: auto;
+  padding: 20px 18px calc(24px + env(safe-area-inset-bottom, 0px)); border-radius: 18px 18px 0 0;
+  background: var(--nu-card); color: var(--nu-card-fg); font-family: var(--font);
+  display: flex; flex-direction: column; gap: 16px; animation: nu-qr-up .22s ease-out;
+}
+@keyframes nu-qr-up { from { transform: translateY(40px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .ui-new .nu-qr-sheet { animation: none; } }
+.ui-new .nu-qr-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.ui-new .nu-qr-hdr h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: .95; overflow-wrap: anywhere; }
+.ui-new .nu-qr-lbl { display: block; margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: inherit; }
+.ui-new .nu-qr-x { width: 44px; height: 44px; margin: -6px -8px 0 0; flex-shrink: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.ui-new .nu-qr-step { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; }
+.ui-new .nu-qr-step button, .ui-new .nu-qr-step input { height: 72px; box-sizing: border-box; border: 2px solid var(--nu-card-fg) !important; border-radius: 10px; font-family: var(--font-display); }
+.ui-new .nu-qr-step button { background: none; color: inherit; font-size: 40px; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.ui-new .nu-qr-step input { min-width: 0; width: 100%; padding: 0; background: #fff !important; color: var(--nu-card-fg) !important; font-size: 56px; text-align: center; }
+.ui-new .nu-qr-gap { margin-top: -6px; font-size: 16px; font-weight: 600; text-align: center; }
+.ui-new .nu-qr-note { display: block; width: 100%; height: 50px; box-sizing: border-box; margin-top: 6px; padding: 0 14px; border: 2px solid var(--nu-card-fg) !important; border-radius: 10px; background: #fff !important; color: var(--nu-card-fg) !important; font-family: var(--font); font-size: 17px; }
+.ui-new .nu-qr-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ui-new .nu-qr-btns .nu-btn { min-height: 50px; font-size: 16px; }
+
+/* ── Making a league pick (js/leagues.js). The sheet reuses .nu-qr. ──────── */
+.ui-new .nu-pk-all .nu-race-course { color: #fff; }
+.ui-new .nu-pk-title { margin: 0 0 10px; font-family: var(--font-display); font-weight: 400; font-size: 44px; line-height: .95; color: #fff; }
+.ui-new .nu-pk-card { padding: 2px 14px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); }
+.ui-new .nu-pk-run, .ui-new .nu-pk-lg { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 8px 0; border: 0; border-top: 2px dashed rgba(18,35,61,.3); background: none; color: inherit; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-pk-run:first-child { border-top: 0; }
+.ui-new .nu-pk-run:disabled, .ui-new .nu-pk-lg:disabled { cursor: default; }
+.ui-new .nu-pk-no { width: 22px; flex-shrink: 0; font-family: var(--font-display); font-size: 26px; line-height: 1; }
+.ui-new .nu-pk-num { min-width: 34px; flex-shrink: 0; font-size: 12px; font-weight: 500; text-align: center; }
+.ui-new .nu-pk-num > span { display: block; font-family: var(--font-display); font-size: 24px; font-weight: 400; line-height: 1; }
+.ui-new .nu-pk-mine { flex-shrink: 0; padding: 4px 9px; border-radius: 6px; background: var(--nu-accent); font-size: 13px; font-weight: 700; }
+.ui-new .nu-pk-where { font-size: 15px; font-weight: 500; }
+.ui-new .nu-pk-box { width: 28px; height: 28px; box-sizing: border-box; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 2px solid var(--nu-card-fg); border-radius: 7px; color: transparent; }
+.ui-new .nu-pk-lg[aria-pressed="true"] .nu-pk-box { background: var(--nu-card-fg); color: #fff; }
+.ui-new .nu-pk-lg:disabled { opacity: .6; }
+.ui-new .nu-pk-swap { padding: 0 14px; border: 2px solid var(--nu-card-fg); border-radius: 12px; }
+.ui-new .nu-pk-swap > div { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+.ui-new .nu-pk-swap > div + div { border-top: 2px dashed rgba(18,35,61,.35); }
+.ui-new .nu-pk-swap > div:first-child { color: #4a5c78; }
+.ui-new .nu-pk-horse { font-family: var(--font-display); font-size: 30px; line-height: 1; overflow-wrap: anywhere; }
+.ui-new #nu-pk-sheet .nu-pk-price { display: block; width: 100%; height: 66px; box-sizing: border-box; margin-top: 6px; padding: 0 16px; border: 2px solid var(--nu-card-fg) !important; border-radius: 10px; background: #fff !important; color: var(--nu-card-fg) !important; font-family: var(--font-display); font-size: 42px; }
+.ui-new .nu-pk-note { margin-top: 8px; font-size: 15px; font-weight: 500; line-height: 1.4; }
+.ui-new .nu-pk-swap + .nu-pk-note, .ui-new .nu-qr-hdr + .nu-pk-note { margin-top: 0; }
+.ui-new .nu-pk-note.err { font-weight: 700; color: #a3233a; }
+.ui-new .nu-pk-btns { display: grid; gap: 8px; }
+.ui-new #nu-pk-sheet .nu-btn { min-height: 50px; font-size: 16px; }
+.ui-new #nu-pk-sheet .nu-btn:disabled { opacity: .5; }

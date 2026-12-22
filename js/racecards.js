@@ -1722,7 +1722,7 @@ function rcSwRenderRunners(idx, course, el){
           +'</span>'
           +'<span class="nu-runner-stats">'
             +'<span><span class="nu-runner-stat-num" data-price>'+(r.sp||r.price||r.odds||'—')+'</span><span class="nu-runner-stat-lbl" data-price-lbl>Price</span></span>'
-            +'<span><span class="nu-runner-stat-num">'+(qr?qr.mr:'—')+'</span><span class="nu-runner-stat-lbl">Mine</span></span>'
+            +'<span><span class="nu-runner-stat-num" data-mine>'+(qr?qr.mr:'—')+'</span><span class="nu-runner-stat-lbl">Mine</span></span>'
             +'<span><span class="nu-runner-stat-num">'+(rpr||'—')+'</span><span class="nu-runner-stat-lbl">Off.</span></span>'
           +'</span>'
         +'</button>'
@@ -1730,7 +1730,7 @@ function rcSwRenderRunners(idx, course, el){
           +'<div class="nu-runner-panel">'
             +(cmt?'<div class="nu-runner-detail">'+cmt+'</div>':'')
             +'<div class="nu-tcard-rating-cols">'
-              +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+(qr?qr.mr:'—')+'</div><div class="nu-tcard-rating-lbl">Mine</div></div>'
+              +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num" data-mine>'+(qr?qr.mr:'—')+'</div><div class="nu-tcard-rating-lbl">Mine</div></div>'
               +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+(rpr||'—')+'</div><div class="nu-tcard-rating-lbl">Official</div></div>'
               +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num" data-price>'+(r.sp||r.price||r.odds||'—')+'</div><div class="nu-tcard-rating-lbl" data-price-lbl>Price</div></div>'
             +'</div>'
@@ -1743,7 +1743,7 @@ function rcSwRenderRunners(idx, course, el){
                 ?'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();window._wlProfileSource=\'racecards\';openWLProfile(\''+prof.id+'\')">Full profile</button>'
                 :'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();rcRunnerWatch('+_rdi+')">Track this horse</button>')
             +'</div>'
-            +(prof?'<div class="nu-ticket-divider"></div>'+rcProfilePanelHtml(prof,panelId+'-pp'):'')
+            +(prof?'<div class="nu-ticket-divider"></div><div data-pp="'+panelId+'-pp">'+rcProfilePanelHtml(prof,panelId+'-pp')+'</div>':'')
           +'</div>'
         +'</div>'
       +'</div>';
@@ -3614,12 +3614,122 @@ function rcBetFromRunner(event, horse, course, time, jockey, trainer, raceName){
 }
 
 // ── Quick MR Rating ──────────────────────────────────────────────────────────
+// A tracked horse's rating lives on its profile; any other horse's in D.ratings
+function _rcTracked(horse){
+  const hn=(horse||'').toLowerCase().trim();
+  return getWL().find(function(w){return(w.horse||'').toLowerCase().trim()===hn;})||null;
+}
+function _rcMyRating(horse){
+  const prof=_rcTracked(horse);
+  return(prof&&prof.myRating)?{mr:prof.myRating}:((D.ratings||{})[(horse||'').toLowerCase().trim()]||{});
+}
+function _rcSetMyRating(horse,mr,note,orVal){
+  const prof=_rcTracked(horse);
+  if(prof){
+    if(String(prof.myRating||'')!==String(mr)){
+      prof.myRating=String(mr);
+      prof.mrHistory=prof.mrHistory||[];
+      prof.mrHistory.push({mr:String(mr),date:td(),source:'racecard'});
+      prof.updatedAt=Date.now();
+    }
+    // Left over from before the horse was tracked, or from when this screen
+    // saved here for tracked horses too
+    if(D.ratings)delete D.ratings[horse.toLowerCase().trim()];
+  } else {
+    D.ratings=D.ratings||{};
+    D.ratings[horse.toLowerCase().trim()]={horse:horse,mr:mr,note:note||'',or:String(orVal||''),date:td()};
+  }
+  save();
+}
+
+// New design: a sheet over the racecard (redesign/designs/QuickRate.html), with
+// - and + so a small change doesn't need the keyboard.
+let _nuQr=null;
+function _nuQrOpen(horse,orVal,trainer,age){
+  const prof=_rcTracked(horse),mine=_rcMyRating(horse),old=document.getElementById('rc-qr-overlay');
+  if(old)old.remove();
+  _nuQr={horse:horse,or:String(orVal||''),trainer:trainer||'',age:age||'',prof:prof,from:document.activeElement};
+  const m=document.createElement('div');
+  m.id='rc-qr-overlay';m.className='nu-qr';
+  m.innerHTML='<div class="nu-qr-sheet" role="dialog" aria-modal="true" aria-labelledby="nu-qr-name">'
+    +'<div class="nu-qr-hdr"><div><div class="nu-qr-lbl">My rating</div><h2 id="nu-qr-name">'+_rcEsc(horse)+'</h2></div>'
+      +'<button type="button" class="nu-qr-x" aria-label="Close" onclick="_nuQrClose()"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
+    +'<div class="nu-qr-step"><button type="button" aria-label="Lower my rating" onclick="_nuQrStep(-1)">−</button>'
+      +'<input id="qr-mr" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="My rating" placeholder="—" value="'+_rcEsc(String(mine.mr||_nuQr.or||''))+'" oninput="_nuQrSync()">'
+      +'<button type="button" aria-label="Raise my rating" onclick="_nuQrStep(1)">+</button></div>'
+    +'<div id="nu-qr-gap" class="nu-qr-gap" aria-live="polite"></div>'
+    +(prof?'':'<div><label class="nu-qr-lbl" for="qr-note">Note <span style="font-weight:400;">(optional)</span></label><input id="qr-note" class="nu-qr-note" type="text" maxlength="200" autocomplete="off" value="'+_rcEsc(mine.note||'')+'"></div>')
+    +'<div class="nu-qr-btns"><button type="button" class="nu-btn nu-btn-dark" onclick="_nuQrSave()">Save rating</button>'
+      +'<button type="button" class="nu-btn nu-btn-outline" onclick="_nuQrProfile()">'+(prof?'Full profile':'Track this horse')+'</button></div>'
+  +'</div>';
+  m.addEventListener('click',function(e){if(e.target===m)_nuQrClose();});
+  m.addEventListener('keydown',function(e){
+    if(e.key==='Escape')_nuQrClose();
+    if(e.key==='Enter'&&e.target.tagName==='INPUT')_nuQrSave();
+  });
+  document.body.appendChild(m);
+  m.querySelector('.nu-qr-x').focus({preventScroll:true});
+  _nuQrSync();
+}
+function _nuQrClose(){
+  const m=document.getElementById('rc-qr-overlay');if(m)m.remove();
+  if(_nuQr&&_nuQr.from&&_nuQr.from.focus)_nuQr.from.focus({preventScroll:true});
+}
+function _nuQrVal(){return parseInt(document.getElementById('qr-mr').value,10)||0;}
+function _nuQrStep(by){
+  const el=document.getElementById('qr-mr'),v=_nuQrVal();
+  if(!v){el.focus();return;} // nothing to step from yet
+  el.value=Math.min(200,Math.max(1,v+by));
+  _nuQrSync();
+}
+function _nuQrSync(){
+  const el=document.getElementById('qr-mr');
+  const clean=el.value.replace(/\D/g,'');if(clean!==el.value)el.value=clean;
+  const v=_nuQrVal(),or=parseInt(_nuQr.or,10)||0,gap=document.getElementById('nu-qr-gap');
+  gap.textContent=!or?'No official rating yet':!v?'Official is '+or
+    :v===or?'Same as the official '+or
+    :Math.abs(v-or)+(v>or?' higher':' lower')+' than the official '+or;
+}
+function _nuQrStore(){
+  const v=_nuQrVal();
+  if(v<1||v>200){document.getElementById('nu-qr-gap').textContent='Put in a rating from 1 to 200';document.getElementById('qr-mr').focus();return false;}
+  _rcSetMyRating(_nuQr.horse,v,(document.getElementById('qr-note')||{value:''}).value.trim(),_nuQr.or);
+  _nuQrRefresh(_nuQr.horse);
+  return true;
+}
+function _nuQrSave(){
+  if(!_nuQrStore())return;
+  _nuQrClose();
+  _lgToast('Rating saved');
+}
+function _nuQrProfile(){
+  const q=_nuQr;
+  if(q.prof){_nuQrClose();window._wlProfileSource='racecards';openWLProfile(q.prof.id);return;}
+  const v=_nuQrVal(),note=document.getElementById('qr-note').value.trim();
+  _nuQrClose();
+  openWLForm(null,{horse:q.horse,trainer:q.trainer,age:q.age,currentRating:q.or,myRating:v?String(v):''});
+  const why=document.getElementById('wlf-reason-note');
+  if(why&&note)why.value=note;
+}
+// Puts the new number on the open racecard without closing the horse
+function _nuQrRefresh(horse){
+  const hn=horse.toLowerCase().trim(),mr=_rcMyRating(horse).mr||'—',prof=_rcTracked(horse);
+  document.querySelectorAll('.nu-runner-card').forEach(function(c){
+    if((c.dataset.horse||'').trim()!==hn)return;
+    c.querySelectorAll('[data-mine]').forEach(function(e){e.textContent=mr;});
+    const pp=c.querySelector('[data-pp]');
+    if(pp&&prof)pp.innerHTML=rcProfilePanelHtml(prof,pp.dataset.pp);
+  });
+  renderToday();
+}
+
 function rcQuickRate(event, horse, or_val, trainer, age){
   event.stopPropagation();
   function _unesc(s){return(s||'').replace(/\\'/g,"'").replace(/\\"/g,'"').replace(/\\\\/g,'\\');}
   horse=_unesc(horse);trainer=_unesc(trainer);
   const key=(horse||'').toLowerCase().trim();
-  const existing=D.ratings[key]||{};
+  if(document.body.classList.contains('ui-new')){_nuQrOpen(horse,or_val,trainer,age);return;}
+  const existing=_rcMyRating(horse);
   const overlay=document.createElement('div');
   overlay.id='rc-qr-overlay';
   overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;';
@@ -3663,8 +3773,7 @@ function rcSaveQuickRate(horse, or_val){
   const mr=parseInt(document.getElementById('qr-mr').value)||0;
   const note=(document.getElementById('qr-note').value||'').trim();
   if(!mr){alert('Please enter a rating.');return;}
-  D.ratings[key]={horse:horse,mr:mr,note:note,or:String(or_val||''),date:td()};
-  save();
+  _rcSetMyRating(horse,mr,note,or_val);
   const overlay=document.getElementById('rc-qr-overlay');
   if(overlay){
     overlay.innerHTML='<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;">'
@@ -3683,12 +3792,11 @@ function rcPromoteToProfile(horse, or_val, trainer, age){
   const key=(horse||'').toLowerCase().trim();
   const mr=parseInt((document.getElementById('qr-mr')||{}).value)||0;
   const note=(document.getElementById('qr-note').value||'').trim();
-  if(mr){
-    D.ratings[key]={horse:horse,mr:mr,note:note,or:String(or_val||''),date:td()};
-    save();
-  }
+  const prof=_rcTracked(horse);
+  if(mr)_rcSetMyRating(horse,mr,note,or_val);
   const overlay=document.getElementById('rc-qr-overlay');
   if(overlay)overlay.remove();
+  if(prof){openWLProfile(prof.id);return;}
   openWLForm(null,{horse:horse,trainer:trainer||'',age:age||'',currentRating:String(or_val||''),myRating:mr?String(mr):''});
 }
 

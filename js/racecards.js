@@ -1319,6 +1319,12 @@ function _nuRcRunnerToggle(cardId){
   if(btn)btn.setAttribute('aria-expanded',open?'true':'false');
 }
 
+// Bumped on every rcSwRenderRunners call and included in each runner's element
+// IDs. Course + row number alone isn't unique — several races at the same
+// course can be on the page at once (Time view), and a tap would then open the
+// matching row in whichever race was rendered first.
+let _rcRunnerRenderSeq=0;
+
 function rcSwRenderRunners(idx, course, el){
   const race=(rcSwRacesByMeeting[course]||rcSwSortedRaces||[])[idx];if(!race){el.innerHTML='';return;}
   if(_rcIsAbandoned(race)){
@@ -1365,6 +1371,7 @@ function rcSwRenderRunners(idx, course, el){
   const mapSource=isNewUI
     ? runners.slice().sort(function(a,b){return (_rcIsRunnerNR(a)?1:0)-(_rcIsRunnerNR(b)?1:0);})
     : runners;
+  const _idBase=course.replace(/\W/g,'_')+'-'+(++_rcRunnerRenderSeq);
   html+=mapSource.map(function(r,i){
     const name=stripCountrySuffix(r.horse||r.name||'—');
     const no=r.number||r.saddle_cloth||(i+1);
@@ -1428,7 +1435,7 @@ function rcSwRenderRunners(idx, course, el){
       const silk=_rcResolveSilk(r);
       const plateBg=silk?silk.silk_1:'var(--nu-bg)';
       const plateFg=silk?_rcReadableTextOn(silk.silk_1):'#fff';
-      const cardId='nu-rc-'+course.replace(/\W/g,'_')+'-'+i;
+      const cardId='nu-rc-'+_idBase+'-'+i;
       const panelId=cardId+'-panel';
       const cmt=(r.comment||r.spotlight||'').trim();
       const hasExtra=!!(age||wt||(r.dslr!=null&&r.dslr!==''))||r.owner;
@@ -1479,9 +1486,9 @@ function rcSwRenderRunners(idx, course, el){
     const _PM2={'eye-catcher':{emoji:'👁',col:'#a78bfa'},'future-target':{emoji:'📰',col:'#34d399'},'trainer-intel':{emoji:'🗣',col:'#38bdf8'},'form-study':{emoji:'📊',col:'#f59e0b'},'tip-source':{emoji:'💡',col:'#fb7185'}};
     const _pm2=_pr2?_PM2[_pr2.reason||'eye-catcher']:null;
     const _qr2=(_pr2&&_pr2.myRating)?{mr:_pr2.myRating}:(D.ratings&&D.ratings[_nl2]);
-    const pid='sw-profile-'+course.replace(/\W/g,'_')+'-'+i;
+    const pid='sw-profile-'+_idBase+'-'+i;
     const _profileStrip=(!isNR&&!_bh&&_pm2)?'border-left:3px solid '+_pm2.col+';padding-left:11px;':'';
-    const _dpId='rc-dp-'+course.replace(/\W/g,'_')+'-'+i;
+    const _dpId='rc-dp-'+_idBase+'-'+i;
     return'<div class="rc-runner'+(isNR?' rc-runner-nr':_bh?(_bh.includes('96,165')?' rc-runner-bet-real':' rc-runner-bet-virt'):'')+'" data-horse="'+name.replace(/"/g,'&quot;').toLowerCase()+'" style="'+_profileStrip+'cursor:pointer;" onclick="rcToggleDetail(\''+_dpId+'\',this)">'
       +(isNR
         ?'<div class="rc-cloth"><span class="rc-nr-chip">NR</span></div>'

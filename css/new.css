@@ -1156,6 +1156,8 @@ body.ui-new {
 }
 .ui-new .nu-ftab.on { color: #fff; border-bottom-color: var(--nu-accent); }
 .ui-new .nu-ftab span { color: var(--nu-accent); }
+.ui-new .nu-ftab-sort { margin-left: auto; color: var(--nu-accent); display: inline-flex; align-items: center; gap: 5px; }
+@media (max-width: 379px) { .ui-new .nu-ftabs { gap: 14px; } .ui-new .nu-ftab { font-size: 14px; } }
 .ui-new #sw-results-filters .nu-ftabs { margin-bottom: 14px; }
 /* Room between the day switch and the ticket */
 .ui-new #sw-rc-ui > .nu-seg { margin-bottom: 14px; }

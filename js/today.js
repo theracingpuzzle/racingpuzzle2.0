@@ -1041,6 +1041,15 @@ function _nuTodaysLeague(){
   return todays.length?todays[0]:null;
 }
 
+// Picks to check for "have I picked today?". Everyone's picks (_lgPicks) load
+// after your own (_lgMyPicks), so use your own until they arrive — otherwise
+// Today says "No pick yet" to someone who has already picked.
+function _todayLeaguePicks(leagueId){
+  if(typeof _lgPicks!=='undefined'&&_lgPicks[leagueId])return _lgPicks[leagueId];
+  if(typeof _lgMyPicks!=='undefined'&&_lgMyPicks[leagueId])return _lgMyPicks[leagueId];
+  return[];
+}
+
 // Builds the league pick ticket — either the full "my pick, my position, how
 // many have picked, the leader's pick" ticket once a pick is made, or a
 // smaller "no pick yet" ticket with "Make your pick" as the main button.
@@ -1049,7 +1058,7 @@ function _nuTodaysLeague(){
 function _nuQuietLeagueTicketData(l){
   const uid=typeof _lgUid==='function'?_lgUid():null;
   const today=td();
-  const picks=(typeof _lgPicks!=='undefined'&&_lgPicks[l.id])||[];
+  const picks=_todayLeaguePicks(l.id);
   const todayPick=picks.find(function(p){return p.user_id===uid&&p.pick_date===today;});
   const members=(typeof _lgMembers!=='undefined'&&_lgMembers[l.id])||[];
 
@@ -1321,10 +1330,13 @@ function _nuRenderQuietDay(races){
   const betsHtml=_nuQuietBetsHtml();
   const hasBets=!!betsHtml;
   const hasLeaguePick=!!(leagueData&&leagueData.hasPick);
+  // Leagues load in the background just after boot — until then, don't claim
+  // there's no pick.
+  const leaguesLoading=typeof _lgLoaded!=='undefined'&&!_lgLoaded;
 
   let topHtml;
   if(!hasBets&&!hasLeaguePick){
-    const bodyParts=['No horses, bets or league picks today.'];
+    const bodyParts=[leaguesLoading?'No horses or bets today. Checking your league picks…':'No horses, bets or league picks today.'];
     if(league)bodyParts.push(esc(league.name)+' still needs your pick'+(leagueData&&leagueData.nextOff?' by '+esc(leagueData.nextOff):'')+'.');
     topHtml='<div class="nu-empty-card">'
       +'<div class="nu-empty-card-title">Nothing on yet</div>'
@@ -1335,7 +1347,7 @@ function _nuRenderQuietDay(races){
       +'</div>'
     +'</div>';
   } else {
-    topHtml=(leagueData?leagueData.html:'')+betsHtml;
+    topHtml=(leagueData?leagueData.html:(leaguesLoading?'<div class="nu-tcard-sub" style="padding:8px 0 12px;color:var(--nu-quiet);">Checking your league picks…</div>':''))+betsHtml;
   }
 
   const quietDayHtml=_nuQuietUseTheDayHtml(races);
@@ -2881,7 +2893,7 @@ function renderLeagueReminder(){
       const allowed=l.pick_days.split(',');
       if(!allowed.includes(todayDow))return false;
     }
-    const picks=(_lgPicks[l.id]||[]);
+    const picks=_todayLeaguePicks(l.id);
     const todayPick=picks.find(function(p){return p.user_id===uid&&p.pick_date===today;});
     return !todayPick;
   });

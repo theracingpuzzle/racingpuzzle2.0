@@ -10,6 +10,7 @@ function renderCmdRules(){
   seedRules();
   const el=document.getElementById('cp-rules');
   if(!el)return;
+  if(document.body.classList.contains('ui-new')){el.innerHTML=_pfChecksHTML();return;}
   el.innerHTML=
     '<div class="ptitle">Checklists</div>'
     +'<div class="psub">Edit your pre-bet checklists. Changes apply immediately in the bet flow.</div>'

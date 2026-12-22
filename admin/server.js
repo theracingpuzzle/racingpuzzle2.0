@@ -7,7 +7,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SUPA_URL      = 'https://stsmantobrvejfykstrl.supabase.co';
-const SERVICE_KEY   = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN0c21hbnRvYnJ2ZWpmeWtzdHJsIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3ODI4ODQwMCwiZXhwIjoyMDkzODY0NDAwfQ.0PKHSNiJGXxbEyb9ONEBngTfTQpiz4MuZk_rGHKI9X0';
+const SERVICE_KEY   = process.env.SUPA_SERVICE_KEY; // never paste the key here: this repo is public
+if (!SERVICE_KEY) { console.error('Set SUPA_SERVICE_KEY before running, e.g. SUPA_SERVICE_KEY=... node server.js'); process.exit(1); }
 
 // ─────────────────────────────────────────────────────────────────────────────
 

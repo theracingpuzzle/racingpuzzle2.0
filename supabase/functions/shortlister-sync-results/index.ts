@@ -13,17 +13,22 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // So all the matching/writing logic lives in that public-schema RPC instead
 // of here, and this function is now just: auth check, fetch, one RPC call.
 const OWNER_USER_IDS = [
-  "2f0b52af-4219-4508-b10d-f4ecf91b558c", // dan.hill7@hotmail.com
-  "0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f", // theracingpuzzle@gmail.com
+  "2f0b52af-4219-4508-b10d-f4ecf91b558c",
+  "0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f",
 ];
 
-// Lets the Supabase pg_cron scheduled job call this function without a user
-// session (there isn't one to have — cron runs with nobody logged in). Not a
-// secret in the "protects money" sense: it just distinguishes "our own
-// scheduled job" from a random caller, the same role a webhook signing
-// secret plays. Deployed with verify_jwt:false because of this — the
-// function does its own auth entirely below, for both callers.
-const CRON_SECRET = "5133603a680b4650caaa7ea8123f2449f361e2c8e40e7242";
+// Supabase's new API keys, falling back to the legacy ones if they aren't set.
+const NEW_SECRET = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default;
+const NEW_PUBLISHABLE = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}").default;
+const SECRET_KEY = NEW_SECRET ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const PUBLISHABLE_KEY = NEW_PUBLISHABLE ?? Deno.env.get("SUPABASE_ANON_KEY")!;
+
+// The pg_cron scheduled job calls this function without a user session (cron
+// runs with nobody logged in), so it sends its own key instead. That key lives
+// only in Supabase Vault ("shortlister_cron_key") and is checked in the database
+// by shortlister_check_cron_key(), which only the service role can call. Never
+// put it in this file: the repo is public. Deployed with verify_jwt:false
+// because of this — the function does its own auth entirely below.
 
 const PROXY = "https://racing-proxy.theracingpuzzle.workers.dev";
 const cors = {
@@ -70,9 +75,14 @@ Deno.serve(async (req) => {
   const jwt = authHeader.replace(/^Bearer\s+/i, "");
   if (!jwt) return json({ error: "missing bearer token" }, 401);
 
-  const isCron = jwt === CRON_SECRET;
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, SECRET_KEY);
+  let isCron = false;
+  if (/^[0-9a-f]{64}$/.test(jwt)) {
+    const { data: keyOk } = await db.rpc("shortlister_check_cron_key", { p_key: jwt });
+    isCron = keyOk === true;
+  }
   if (!isCron) {
-    const authClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    const authClient = createClient(Deno.env.get("SUPABASE_URL")!, PUBLISHABLE_KEY, {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: userData, error: userErr } = await authClient.auth.getUser(jwt);
@@ -93,12 +103,11 @@ Deno.serve(async (req) => {
   }
   apiRaces = apiRaces.filter((r) => ["GB", "IRE"].includes(String(r.region || "").toUpperCase()));
 
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data, error } = await db.rpc("shortlister_sync_results", {
     p_race_date: raceDate,
     p_api_races: apiRaces,
   });
 
   if (error) return json({ error: error.message }, 500);
-  return json(data);
+  return json({ ...data, new_secret_key: !!NEW_SECRET, new_publishable_key: !!NEW_PUBLISHABLE });
 });

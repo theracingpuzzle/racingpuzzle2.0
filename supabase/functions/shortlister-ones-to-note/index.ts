@@ -7,9 +7,14 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // role, owner-gated. Non-owners get an empty array, not an error, since this
 // is fetched automatically rather than from an explicit owner-only action.
 const OWNER_USER_IDS = [
-  "2f0b52af-4219-4508-b10d-f4ecf91b558c", // dan.hill7@hotmail.com
-  "0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f", // theracingpuzzle@gmail.com
+  "2f0b52af-4219-4508-b10d-f4ecf91b558c",
+  "0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f",
 ];
+
+// Supabase's new API keys, falling back to the legacy ones if they aren't set.
+// Deployed with verify_jwt:false — the getUser() check below does the auth.
+const SECRET_KEY = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const PUBLISHABLE_KEY = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}").default ?? Deno.env.get("SUPABASE_ANON_KEY")!;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -27,7 +32,7 @@ Deno.serve(async (req) => {
   const jwt = authHeader.replace(/^Bearer\s+/i, "");
   if (!jwt) return json([]);
 
-  const authClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+  const authClient = createClient(Deno.env.get("SUPABASE_URL")!, PUBLISHABLE_KEY, {
     global: { headers: { Authorization: authHeader } },
   });
   const { data: userData, error: userErr } = await authClient.auth.getUser(jwt);
@@ -39,7 +44,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { /* no body */ }
   if (!body.race_date) return json([]);
 
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, SECRET_KEY);
   const { data, error } = await db.rpc("shortlister_ones_to_note", { p_race_date: body.race_date });
 
   if (error) return json({ error: error.message }, 500);

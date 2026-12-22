@@ -56,19 +56,25 @@ function formatDist(d){
 }
 
 // ─── HEADGEAR LABEL ───
-// The Racing API's raw headgear code uses single letters per the industry
-// convention (b/h/p/t/v/e), plus combo codes like "tp" (tongue tie + cheekpieces).
-// "p" for cheekpieces reads as unclear/arbitrary to users unfamiliar with the
-// convention, so it (and any combo code containing it) is expanded to "CP" —
-// every other code is left as the API returns it.
-const _RC_HG_PART_MAP={p:'CP'};
+// The Racing API sends headgear as small letters run together ("tp" is a tongue
+// tie and cheekpieces, "b1" first-time blinkers). Shown in capitals with a plus
+// between pieces, and "p" as CP because a lone P means nothing to most people.
+const _RC_HG={b:['B','blinkers'],p:['CP','cheekpieces'],v:['V','visor'],h:['H','hood'],t:['T','tongue tie'],es:['ES','eyeshield'],ec:['EC','eye cover'],ow:['OW','overreach boots']};
+function _rcHgParts(code){
+  return ((code||'').toLowerCase().replace(/\be\b(?!\/)/g,'es').match(/e\/?s1?|e\/?c1?|ow1?|[a-z]1?/g)||[]).map(function(x){
+    const id=x.replace(/[\/1]/g,'');
+    return{id:id==='e'?'es':id,first:x.endsWith('1')};
+  });
+}
 function rcHeadgearLabel(code){
-  const raw=(code||'').trim();
-  if(!raw)return raw;
-  // Atomic multi-letter codes that aren't a combination of single-letter codes
-  if(raw.toLowerCase()==='ow')return raw;
-  if(!/p/i.test(raw))return raw;
-  return raw.toLowerCase().split('').map(function(ch){return _RC_HG_PART_MAP[ch]||ch.toUpperCase();}).join('+');
+  return _rcHgParts(code).map(function(x){return (_RC_HG[x.id]?_RC_HG[x.id][0]:x.id.toUpperCase())+(x.first?'1':'');}).join('+');
+}
+// The key for one race: only what its runners are wearing, in the same letters
+function _rcHeadgearKey(runners){
+  const worn=[].concat.apply([],runners.map(function(r){return _rcHgParts(r.headgear||r.head_gear);}));
+  const has=function(id){return worn.some(function(x){return x.id===id;});};
+  return Object.keys(_RC_HG).filter(has).map(function(id){return _RC_HG[id].join(' ');})
+    .concat(worn.some(function(x){return x.first;})?['1 first time wearing it']:[]).join(', ');
 }
 
 // ─── SWIPE RACECARDS / RESULTS ───
@@ -1844,14 +1850,14 @@ function rcSwRenderRunners(idx, course, el){
     +'</div>';
   }).join('');
   // Headgear key — only if any runner has headgear
-  const _hasHG=runners.some(function(r){return !!(r.headgear||r.head_gear);});
+  const _hgKey=_rcHeadgearKey(runners);
   if(isNewUI){
     html+=_NU_FC_NOTE;
-    if(_hasHG)html+='<div style="font-size:13px;line-height:1.5;color:var(--nu-quiet);padding:14px 2px 4px;">b blinkers, CP cheekpieces, v visor, h hood, t tongue tie.</div>';
-  } else if(_hasHG){
+    if(_hgKey)html+='<div class="nu-hg-key" style="font-size:14px;line-height:1.5;color:var(--nu-quiet);padding:14px 2px 4px;">'+_hgKey+'.</div>';
+  } else if(_hgKey){
     html+='<div style="padding:8px 14px 4px;font-size:10px;color:var(--mut);line-height:1.8;border-top:1px solid var(--bdr);">'
       +'<span style="font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-right:6px;">Headgear:</span>'
-      +'b Blinkers · CP Cheekpieces · v Visor · h Hood · t Tongue tie · e Eye shield · ow Overreach boots'
+      +_hgKey
     +'</div>';
   }
   el.innerHTML=html;

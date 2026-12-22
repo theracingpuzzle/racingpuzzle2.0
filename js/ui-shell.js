@@ -249,6 +249,45 @@ function flashHdrBalance(mode, deductedAmount){
 }
 
 // ─── HEADER ───
+// Days in a row the app has been opened, up to today (or yesterday, if today
+// isn't recorded yet). Steps in UTC to match td(): local steps skip a day when
+// the clocks go back.
+function _dayStreak(){
+  const days=new Set((D.dailyLog||[]).map(function(d){return d.date;}));
+  const d=new Date(td());
+  const key=function(){return d.toISOString().slice(0,10);};
+  if(!days.has(key()))d.setUTCDate(d.getUTCDate()-1);
+  let n=0;
+  while(days.has(key())){n++;d.setUTCDate(d.getUTCDate()-1);}
+  return n;
+}
+
+// Opening the app counts towards the streak. Sends only today's row, and never
+// over an existing one, rather than save(): a full sync from a phone that has
+// been asleep could overwrite newer data from another device.
+function recordVisit(){
+  const today=td();
+  D.dailyLog=D.dailyLog||[];
+  if(D.dailyLog.some(function(l){return l.date===today;}))return false;
+  D.dailyLog.push({date:today,visited:true,checkedIn:false,mood:'neutral',notes:'',tracks:[],createdAt:Date.now()});
+  saveLocal();
+  if(window._rpAccessToken&&SUPA_USER_ID){
+    fetch(SUPA_URL+'/rest/v1/daily_log?on_conflict=user_id,log_date',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Prefer':'resolution=ignore-duplicates,return=minimal'},
+      body:JSON.stringify([{user_id:SUPA_USER_ID,log_date:today,visited:true}])
+    }).then(function(r){if(!r.ok)console.warn('Streak not synced:',r.status);}).catch(function(){});
+  }
+  return true;
+}
+
+// Phones keep the app in memory overnight, so coming back to it on a new day
+// has to count too
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState!=='visible'||!window._rpBooted)return;
+  if(recordVisit()){updHdr();renderToday();}
+});
+
 function updHdr(){
   // ── Real bank — settled P&L minus pending stakes ──
   const bankStart=D.bank&&D.bank.start!=null?D.bank.start:0;
@@ -287,11 +326,7 @@ function updHdr(){
   if(hvbankArrow)hvbankArrow.innerHTML=varrow;
 
   // ── Streak ──
-  const all=new Set((D.dailyLog||[]).map(function(d){return d.date;}));
-  let streak=0;const t=td();
-  const yd=new Date();yd.setDate(yd.getDate()-1);const yds=yd.toISOString().slice(0,10);
-  let ch=all.has(t)?t:all.has(yds)?yds:null;
-  if(ch){let d=new Date(ch);while(all.has(d.toISOString().slice(0,10))){streak++;d.setDate(d.getDate()-1);}}
+  const streak=_dayStreak();
   window._streak=streak;
   const st=document.getElementById('tstreak-tile');
   if(st){st.innerHTML='<div style="font-family:var(--font);font-size:26px;font-weight:800;color:var(--txt);margin-bottom:2px;letter-spacing:1px;">'+streak+'</div><div style="font-family:var(--font);font-size:8px;letter-spacing:.15em;text-transform:uppercase;color:var(--mut);">Day Streak</div>';}

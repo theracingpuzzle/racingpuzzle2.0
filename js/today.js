@@ -3624,6 +3624,7 @@ function syncBetResults(results){
   results.forEach(function(race){
     const numRunners=(race.runners||race.horses||[]).length;
     const names=new Set();
+    let hasFinisher=false;
     (race.runners||race.horses||[]).forEach(function(r){
       const hn=normHorse(r.horse||r.name||'');
       if(!hn)return;
@@ -3631,12 +3632,13 @@ function syncBetResults(results){
       const posRaw=r.position||r.place||'';
       const pos=parseInt(posRaw);
       if(!posRaw||isNaN(pos))return;
+      hasFinisher=true;
       if(!resultMap[hn]){
         resultMap[hn]={pos,numRunners,sp:r.sp||r.starting_price||''};
       }
     });
     const course=normCourse(race.course||race.venue||'');
-    if(!course)return;
+    if(!course||!hasFinisher)return; // no finishing positions = not a settled race
     if(!raceMap[course])raceMap[course]=[];
     raceMap[course].push({off:race.off||race.off_time||race.time||'',names});
   });
@@ -3646,14 +3648,14 @@ function syncBetResults(results){
   // Finds the one race at this bet's course whose off-time matches, so a
   // horse missing from it can be told apart from a horse in a race at the
   // same course that just hasn't gone off yet. Skips silently (stays
-  // pending) if the course has several races and none matches confidently
-  // — never guess which one a bet belongs to.
+  // pending) unless the off-time matches — never guess which race a bet
+  // belongs to. That includes when the course has only one result in: early
+  // in the day that's just the first race, not necessarily this bet's.
   function _findSettledRace(track,time){
     const races=raceMap[normCourse(track)];
-    if(!races||!races.length)return null;
-    if(races.length===1)return races[0];
-    if(!time)return null;
+    if(!races||!races.length||!time)return null;
     const tMins=timeToMins(time,track);
+    if(tMins===9999)return null; // unreadable time
     const match=races.find(function(r){return Math.abs(timeToMins(r.off,track)-tMins)<=2;});
     return match||null;
   }
@@ -3705,7 +3707,9 @@ function syncBetResults(results){
     }
     if(!b.finishPosition&&res.pos){b.finishPosition=res.pos;changed=true;}
 
-    if(b.result&&b.result!=='pending')return changed; // already settled — fields filled above, done
+    // A horse with a finishing position can't have been a non-runner, so an
+    // 'nr' bet reaching here was voided by mistake — fall through and settle it.
+    if(b.result&&b.result!=='pending'&&b.result!=='nr')return changed; // already settled — fields filled above, done
 
     const pos=res.pos;
     const places=placesNum(res.numRunners);

@@ -267,7 +267,7 @@ function renderHist(){
         +'<div class="mp '+(p2===null?'':p2>=0?'pos':'neg')+'" style="margin-top:3px;">'+(p2===null?'—':fmt(p2))+'</div>'
       +'</div></div>';
   }).join('')+(total>_histVisible?'<button class="btn bout bsm" onclick="_histVisible+=20;renderHist()" style="width:100%;margin-top:10px;">Show more ('+(total-_histVisible)+' older)</button>':'');
-  if(document.body.classList.contains('ui-new')&&typeof _nuRenderBetLog==='function')_nuRenderBetLog();
+  if(document.body.classList.contains('ui-new')&&typeof _nuRenderStats==='function')_nuRenderStats();
 }
 function clrHF(){const hfr=document.getElementById('hfr');const hfs=document.getElementById('hfs');if(hfr)hfr.value='';if(hfs)hfs.value='';_histVisible=20;renderHist();}
 

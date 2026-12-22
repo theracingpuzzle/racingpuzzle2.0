@@ -92,6 +92,13 @@ function _rcFrac(dec){
   return best[0]===best[1]?'evens':best[0]+'/'+best[1];
 }
 
+// Result codes for a horse that ran but didn't finish (or was disqualified) —
+// the bet is a loser. Anything not listed, including NR and void codes, returns
+// false so an unfamiliar code leaves a bet pending rather than guessing.
+const _NON_FINISH_CODES=new Set(['PU','P','F','UR','U','BD','B','RO','SU','S','CO','C','REF','R','RR','LFT','L','DSQ','D','DNF']);
+function isNonFinisher(pos){
+  return _NON_FINISH_CODES.has(String(pos==null?'':pos).trim().toUpperCase());
+}
 function pnl(b){if(!b.result||b.result==='pending')return null;if(b.result==='void'||b.result==='nr')return 0;const outlay=parseFloat(b.stake)||0;return(parseFloat(b.returns)||0)-outlay;}
 
 function flash(id){const el=document.getElementById(id);if(!el)return;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),3500);}

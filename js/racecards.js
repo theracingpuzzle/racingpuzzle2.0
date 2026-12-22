@@ -2989,6 +2989,8 @@ function autoMatchBetResults(resultsData){
     const numPlaces=parseInt(race.each_way_places||race.num_places||race.places||0)||
       (runners.length>=16?4:runners.length>=8?3:runners.length>=5?2:1);
 
+    const raceHasResult=runners.some(function(r){return !isNaN(parseInt(r.position||r.place));});
+
     runners.forEach(function(r){
       const posRaw=r.position||r.place;
       const pos=parseInt(posRaw);
@@ -2998,6 +3000,7 @@ function autoMatchBetResults(resultsData){
 
       function resolveResult(b){
         if(isNR)return'nr';
+        if(raceHasResult&&isNonFinisher(posRaw))return'loss'; // fell, pulled up etc.
         if(isNaN(pos))return null; // position unknown yet — skip
         if(pos===1)return'win';
         if(pos<=numPlaces&&(b.betType==='ew'||b.betType==='place'))return'place';

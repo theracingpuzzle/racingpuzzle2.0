@@ -1104,8 +1104,7 @@ body.ui-new {
 }
 .ui-new .nu-seg-sm .nu-seg-btn { min-height: 38px; font-size: 13px; }
 
-/* ── Filter pills (All/Tracked/Bets/League) — themed replacement for the
-   old _rcFilterPillsHtml, same filter keys/logic. ─────────────────────────── */
+/* ── Filter pills — used by Stats and Tracker ─────────────────────────────── */
 .ui-new .nu-fpill-row {
   display: flex;
   flex-wrap: wrap;
@@ -1133,6 +1132,27 @@ body.ui-new {
   background: var(--nu-accent);
   color: var(--nu-card-fg);
 }
+
+/* ── Filter tabs (All/Tracked/Bets/League) under the race list heading ─────── */
+.ui-new .nu-ftabs { display: flex; gap: 22px; }
+.ui-new .nu-ftab {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--nu-quiet);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ui-new .nu-ftab.on { color: #fff; border-bottom-color: var(--nu-accent); }
+.ui-new .nu-ftab span { color: var(--nu-accent); }
+.ui-new #sw-results-filters .nu-ftabs { margin-bottom: 14px; }
+/* Room between the day switch and the ticket */
+.ui-new #sw-rc-ui > .nu-seg { margin-bottom: 14px; }
 
 /* "Later today" / "Early look" heading + the small Time/Course toggle that
    sits beside it, between the hero and the race list. */

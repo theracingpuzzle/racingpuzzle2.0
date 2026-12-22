@@ -418,7 +418,7 @@ function _rcTomorrowRunnerRow(x,raceId){
 }
 
 // Shared by the Races view (rcSwFilter/rcSwRenderUI) and the Results view
-// (rcSwResultsFilter/rcSwRenderResultsUI) — same pills, same icons, each
+// (rcSwResultsFilter/rcSwRenderResultsUI) in the classic UI — each
 // view just tracks its own active filter + re-render function.
 function _rcFilterPillsHtml(activeKey,varName,renderFn){
   const _svgTarget='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>';
@@ -469,7 +469,7 @@ function _rcGoDay(key){
 
 // "Later today" / Time-Course toggle — sits between the next-race hero and
 // the race list itself (redesign/designs/Races.html), not up with the day
-// toggle and filter pills.
+// toggle. The filter tabs go straight under it.
 function _rcListHeaderHtml(title,view,varName,renderFn){
   return '<div class="nu-list-hdr">'
     +'<h2 class="nu-list-title">'+title+'</h2>'
@@ -480,13 +480,21 @@ function _rcListHeaderHtml(title,view,varName,renderFn){
   +'</div>';
 }
 
-function _rcFilterPillsHtmlNew(activeKey,varName,renderFn){
+// All / Tracked / Bets / League as text tabs under the list heading, each with
+// how many of these races it would show. Used by Today and Results.
+function _rcFilterTabsHtml(activeKey,varName,renderFn,races){
   const filters=[{k:'all',lbl:'All'},{k:'watchlist',lbl:'Tracked'},{k:'bets',lbl:'Bets'},{k:'league',lbl:'League'}];
-  return '<div class="nu-fpill-row">'
+  return '<div class="nu-ftabs" role="group" aria-label="Filter races">'
     +filters.map(function(f){
-      return '<button class="nu-fpill'+(activeKey===f.k?' on':'')+'" onclick="'+varName+'=\''+f.k+'\';'+renderFn+'();">'+f.lbl+'</button>';
+      const on=activeKey===f.k;
+      const n=f.k==='all'?0:(races||[]).filter(function(r){return _rcRaceMatchesFilter(r,f.k);}).length;
+      return '<button class="nu-ftab'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="'+varName+'=\''+f.k+'\';'+renderFn+'();">'+f.lbl+(n?' <span>'+n+'</span>':'')+'</button>';
     }).join('')
   +'</div>';
+}
+// Every race on today's cards, whether the feed groups them by meeting or not
+function _rcTodayRaces(){
+  return rcSwCurrentRaces.reduce(function(all,m){return all.concat(m.runners?[m]:(m.races||[]));},[]);
 }
 
 // Plain win-rate sentence for the next-race hero — same bet-filtering
@@ -536,7 +544,7 @@ function _rcLeaguePickNeededText(){
   return missing.length?'League pick still needed.':'';
 }
 
-function _rcNextRaceHeroHtml(race,course,flatIdx){
+function _rcNextRaceHeroHtml(race,course,flatIdx,alsoInList){
   const time=race.off||race.off_time||race.time||'—';
   const activeRunners=(race.runners||race.horses||[]).filter(function(h){return !(h.non_runner||h.isNonRunner||(''+h.number).toUpperCase()==='NR');}).length;
   const dist=formatDist(race.distance_f||race.distance_round||race.distance||race.dist||'');
@@ -569,7 +577,8 @@ function _rcNextRaceHeroHtml(race,course,flatIdx){
   // runners list into — the plain-list row that normally carries it is
   // skipped for the hero's own race (rcSwRenderTime), so the hero has to
   // supply its own or "Open the card" has nothing to find and no-ops.
-  +'<div id="rcr-'+flatIdx+'" style="display:none;"></div>';
+  // When a filter is on, the race is in the list too and its row has the div.
+  +(alsoInList?'':'<div id="rcr-'+flatIdx+'" style="display:none;"></div>');
 }
 
 function rcSwRenderUI(){
@@ -583,7 +592,6 @@ function rcSwRenderUI(){
   const v=rcSwView;
   let html=isNew
     ? _rcDayToggleHtml('today')
-      +_rcFilterPillsHtmlNew(rcSwFilter,'rcSwFilter','rcSwRenderUI')
     : '<div style="display:flex;gap:6px;align-items:center;width:100%;margin-bottom:2px;">'
       +'<div class="rc-view-tog" style="flex:1;">'
         +'<button class="rc-view-btn '+(v==='time'?'on':'off')+'" onclick="rcSwView=\'time\';rcSwRenderUI();">Time</button>'
@@ -641,6 +649,10 @@ function _rcRaceMatchesFilter(r,filterKey){
   });
 }
 
+function _rcFilterEmptyText(){
+  return({watchlist:'None of your tracked horses run today.',bets:'No bets on today\'s races yet.',league:'No league picks on today\'s races yet.'})[rcSwFilter]||'No races today.';
+}
+
 function rcSwRenderTime(listEl){
   _rcSwFlatRaces=[];
   // Flatten all races
@@ -669,7 +681,7 @@ function rcSwRenderTime(listEl){
     if(mins===9999||(mins-nowMins)>-5) upcoming.push(r);
     else past.push(r);
   });
-  if(!filteredRaces.length){
+  if(!filteredRaces.length&&!(document.body.classList.contains('ui-new')&&allRaces.length)){
     const emptyMsg=rcSwFilter==='all'?'No races today.':'No races today matching this filter.';
     listEl.innerHTML='<div class="rc-empty">'+emptyMsg+'</div>'; return;
   }
@@ -680,18 +692,33 @@ function rcSwRenderTime(listEl){
   });
 
   const _isNewForHero=document.body.classList.contains('ui-new');
-  const _showHero=_isNewForHero&&nextIdx>=0&&rcSwFilter!=='bets'&&!_rcIsAbandoned(upcoming[nextIdx]);
+  // The ticket is always the next race of the day, whatever the filter
+  const _hero=_isNewForHero?allRaces.find(function(r){
+    const m=timeToMins(r.off||r.off_time||r.time||'',r._course);
+    return m!==9999&&m>=nowMins;
+  }):null;
+  const _showHero=!!_hero&&!_rcIsAbandoned(_hero);
+  let _heroIdx=-1,_heroInList=false;
   let html=upcoming.map(function(r,i){
+    if(r===_hero)_heroIdx=_rcSwFlatRaces.length;
     const rowHtml=rcSwRaceCardPreview(r, r._course||r.course||'', i===nextIdx&&nextIdx>=0);
-    // The hero below already shows this exact race — don't repeat it in the
-    // plain list underneath (rcSwRaceCardPreview still runs either way, so
-    // its _rcSwFlatRaces index registration stays in step with `nextIdx`).
-    if(_showHero&&i===nextIdx)return'';
+    // On "All" the ticket already shows this race, so don't repeat it below.
+    // With a filter on, keep it, so the list matches the tab's count.
+    if(_showHero&&r===_hero){
+      if(rcSwFilter==='all')return'';
+      _heroInList=true;
+    }
     return rowHtml;
   }).join('');
+  if(_showHero&&_heroIdx<0){ // filtered out of the list, but the ticket still opens it
+    _heroIdx=_rcSwFlatRaces.length;
+    rcSwRaceCardPreview(_hero,_hero._course||'',true);
+  }
 
   if(!upcoming.length){
-    html='<div class="rc-empty" style="padding:20px 0;">All races have finished for today.</div>';
+    html=!_isNewForHero||rcSwFilter==='all'
+      ?'<div class="rc-empty" style="padding:20px 0;">All races have finished for today.</div>'
+      :'<div class="nu-empty-txt">'+(past.length?'No more to come today.':_rcFilterEmptyText())+'</div>';
   }
 
   if(past.length){
@@ -707,10 +734,11 @@ function rcSwRenderTime(listEl){
   // list (redesign/designs/Races.html) — the toggle sits here, not up with
   // the day toggle and filter pills.
   if(_isNewForHero){
-    html=_rcListHeaderHtml('Later today','time','rcSwView','rcSwRenderUI')+html;
+    html=_rcListHeaderHtml('Later today','time','rcSwView','rcSwRenderUI')
+      +_rcFilterTabsHtml(rcSwFilter,'rcSwFilter','rcSwRenderUI',allRaces)+html;
   }
   if(_showHero){
-    html=_rcNextRaceHeroHtml(upcoming[nextIdx],upcoming[nextIdx]._course||upcoming[nextIdx].course||'',nextIdx)+html;
+    html=_rcNextRaceHeroHtml(_hero,_hero._course||_hero.course||'',_heroIdx,_heroInList)+html;
   }
 
   listEl.innerHTML=html;
@@ -763,9 +791,9 @@ function rcSwRenderCourse(listEl){
     return meetings[course].some(function(r){return _rcRaceMatchesFilter(r);});
   });
   const _isNewForCourseHdr=document.body.classList.contains('ui-new');
-  const _courseHdrHtml=_isNewForCourseHdr?_rcListHeaderHtml('Later today','course','rcSwView','rcSwRenderUI'):'';
+  const _courseHdrHtml=_isNewForCourseHdr?_rcListHeaderHtml('Later today','course','rcSwView','rcSwRenderUI')+_rcFilterTabsHtml(rcSwFilter,'rcSwFilter','rcSwRenderUI',_rcTodayRaces()):'';
   if(!filteredSorted.length){
-    listEl.innerHTML=_courseHdrHtml+(_isNewForCourseHdr?'<div class="nu-empty-txt">No races today matching this filter.</div>':'<div class="rc-empty">No races today matching this filter.</div>');
+    listEl.innerHTML=_courseHdrHtml+(_isNewForCourseHdr?'<div class="nu-empty-txt">'+_rcFilterEmptyText()+'</div>':'<div class="rc-empty">No races today matching this filter.</div>');
     return;
   }
   listEl.innerHTML=_courseHdrHtml+filteredSorted.map(function(course){
@@ -2622,10 +2650,10 @@ function rcSwRenderResultsUI(){
     const t2=document.querySelector('#c2 .card-title');if(t2)t2.textContent='Races';
     filterEl.style.display='block';
     filterEl.innerHTML=_rcDayToggleHtml('results')
-      +_rcFilterPillsHtmlNew(rcSwResultsFilter,'rcSwResultsFilter','rcSwRenderResultsUI')
       // Same heading + small Time/Course toggle as Today. Switching view also
       // closes any open course.
       +_rcListHeaderHtml('Results',rcSwResultsView,'rcSwResultsOpenCourse=\'\';rcSwResultsView','rcSwRenderResultsUI')
+      +_rcFilterTabsHtml(rcSwResultsFilter,'rcSwResultsFilter','rcSwRenderResultsUI',rcSwResultsData)
       +(onT?'<div style="margin:0 0 10px;"><button onclick="rcSwResultsDesc=!rcSwResultsDesc;rcSwRenderResultsUI();" style="background:none;border:1px solid var(--nu-divider);border-radius:8px;padding:7px 13px;font-size:13px;font-weight:600;color:#fff;cursor:pointer;white-space:nowrap;">'+(rcSwResultsDesc?'↓ Latest first':'↑ Earliest first')+'</button></div>':'');
   } else {
     filterEl.style.display = 'block';

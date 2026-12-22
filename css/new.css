@@ -1210,6 +1210,12 @@ body.ui-new {
   font-size: 32px;
   line-height: 1;
 }
+/* Latest result ticket on Results */
+.ui-new #sw-results-filters .nu-res-tk { margin-top: 14px; }
+.ui-new .nu-res-tk-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.ui-new .nu-res-tk-line b { flex-shrink: 0; font-family: var(--font-display); font-weight: 400; font-size: 24px; line-height: 1.1; }
+.ui-new .nu-res-tk-won { margin-top: 8px; }
+.ui-new .nu-res-tk-day { margin-top: 4px; font-size: 14px; }
 .ui-new .nu-rc-hero-info { font-size: 15px; font-weight: 500; margin-top: 10px; }
 .ui-new .nu-rc-hero-yours { font-size: 15px; font-weight: 600; }
 .ui-new .nu-rc-hero-actions { display: flex; gap: 10px; margin-top: 12px; }

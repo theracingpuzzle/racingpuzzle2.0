@@ -1099,6 +1099,8 @@ function _rvwSetSelect(id,val){
 
 // Redraws the horse's profile if it's open, after a review is added or changed.
 function _wlRefreshOpenProfile(profileId){
+  // The Results ticket's button says whether its horse is reviewed yet
+  if(document.getElementById('nu-res-ticket'))rcSwRenderResultsUI();
   if(document.body.classList.contains('ui-new')){
     if(_nuWlScreen==='profile'&&_nuWlProfileId===profileId)_nuRenderWatchlist();
     return;

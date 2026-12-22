@@ -224,7 +224,13 @@ body.ui-new {
 
 /* ── Tracked-horses tickets (open + closed) — full width, 16px side margins
    via .cin's own padding; no "Running Today" wrapper box under ui-new. ── */
-.ui-new #t-today-alerts { margin-top: 14px !important; }
+/* One gap under the headline, the same with or without a ticket below it. A
+   section heading carries its own space above the letters, so it sits closer. */
+.ui-new #c0 .card-hdr-row { margin-bottom: 0; }
+.ui-new #t-today-alerts,
+.ui-new #t-nu-quiet { margin-top: 12px !important; }
+.ui-new #t-nu-quiet > :first-child .t-section-lbl:first-child,
+.ui-new #t-nu-quiet > .t-section-lbl:first-child { margin-top: -6px !important; }
 .ui-new .nu-tcard {
   border-radius: 14px;
   margin-bottom: 10px;

@@ -1501,7 +1501,8 @@ async function _mdlShowBetExplanation(b,type){
   const sec=document.getElementById('em-model-explain');
   if(!sec)return;
   const isModelBet=type==='virt'&&/model/i.test(b.source||'')&&b.shortlisterRaceId&&b.shortlisterCloth!=null;
-  if(!isModelBet){sec.style.display='none';return;}
+  // Only accounts with the model can see its reasons; others get its bets alone
+  if(!isModelBet||!MODEL_OWNER_IDS.includes(SUPA_USER_ID)){sec.style.display='none';return;}
   sec.style.display='block';
   const bodyEl=document.getElementById('em-model-explain-body');
   if(bodyEl)bodyEl.textContent='Loading…';
@@ -1603,7 +1604,7 @@ function _nuOpenBetEdit(b,type){
       +'<div class="nu-lbo-topbar"><span class="nu-lbo-badge '+(virt?'virt':'real')+'">'+(virt?'Virtual':'Real money')+'</span>'
         +'<button class="nu-lbo-close" onclick="closeEM()" aria-label="Close without saving">'+_NU_BF_X+'</button></div>'
       +'<div><h1 class="nu-lbo-title">'+v(b.horse||'Bet')+'</h1><div class="nu-lbo-sub">'+v([[b.time,b.track].filter(Boolean).join(' '),day].filter(Boolean).join(', '))+'</div></div>'
-      +chips('emres','How did it go?',[['pending','Not run yet'],['win','Won'],['place','Placed'],['loss','Lost'],['void','Void'],['nr','Non-runner']],b.result||'pending')
+      +chips('emres','How did it go?',[['pending','Not run yet'],['win','Won'],['place','Placed'],['loss','Lost'],['void','Void'],['nr','Non-runner']],b.result==='unplaced'?'loss':b.result||'pending')
       +'<div id="nu-em-settled" class="nu-lbo-fold">'
         +'<div class="nu-lbo-grid2">'+money('emret','Returns',b.returns||'','step="0.01" placeholder="0.00" oninput="_nuEmSync()"')
           +field('em-finish-pos','Finished',b.finishPosition||'','inputmode="numeric" placeholder="2"').replace('type="text"','type="number" min="1"')+'</div>'

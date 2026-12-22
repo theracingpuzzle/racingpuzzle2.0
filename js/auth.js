@@ -138,6 +138,7 @@ function authGoForm(mode) {
 
 // ── Profile modal ─────────────────────────────────────────────────────────────
 function profileOpen() {
+  if (document.body.classList.contains('ui-new')) { _pfOpen(); return; }
   const overlay = document.getElementById('profile-overlay');
   if (!overlay) return;
 

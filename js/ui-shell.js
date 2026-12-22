@@ -51,6 +51,7 @@ function goHome(){if(mode!=='sw')navTo('today');else goTo(0);}
 
 // ─── NAV ───
 function navTo(id){
+  if(id==='settings'&&document.body.classList.contains('ui-new')){_pfOpen('settings');return;}
   if(mode!=='sw')setMode('sw');
   const idx={today:0,races:1,results:2,tracker:3,watch:3,stats:4,leagues:5,settings:6}[id];
   if(idx!=null)goTo(idx);

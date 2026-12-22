@@ -1,113 +1,56 @@
-// ─── delete-user Edge Function ────────────────────────────────────────────────
-// Deletes the authenticated user's account from Supabase Auth.
-// Data rows are deleted client-side first (in legal.js authDeleteAccount).
-// This function handles the auth record deletion which requires the service role key.
-//
-// Deploy:
-//   supabase functions deploy delete-user --no-verify-jwt
-//   (JWT verification is done manually below so we can read the user ID)
-//
-// Call from client:
-//   POST https://<project>.supabase.co/functions/v1/delete-user
-//   Authorization: Bearer <user JWT>
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+// Deletes the signed-in user's account: all their data, then their login.
+// Called from authDeleteAccount() in js/legal.js. It only ever deletes the
+// caller — the user id comes from their verified session, never the request.
+//
+// The data goes in one transaction in public.delete_user_data(), which also
+// hands any league they created to its longest-standing remaining member.
+// Deployed with verify_jwt:false — the getUser() check below does the auth.
+const SECRET_KEY = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const PUBLISHABLE_KEY = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}").default ?? Deno.env.get("SUPABASE_ANON_KEY")!;
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin':  '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-Deno.serve(async (req: Request) => {
-  // Handle CORS preflight
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const authHeader = req.headers.get("Authorization") || "";
+  const jwt = authHeader.replace(/^Bearer\s+/i, "");
+  if (!jwt) return json({ error: "Please sign in again, then retry." }, 401);
+
+  const authClient = createClient(Deno.env.get("SUPABASE_URL")!, PUBLISHABLE_KEY, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userData, error: userErr } = await authClient.auth.getUser(jwt);
+  if (userErr || !userData?.user) return json({ error: "Please sign in again, then retry." }, 401);
+  const userId = userData.user.id;
+
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, SECRET_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const { error: dataErr } = await db.rpc("delete_user_data", { p_user_id: userId });
+  if (dataErr) {
+    console.error("delete_user_data failed:", dataErr.message);
+    return json({ error: "Your account could not be deleted. Nothing was removed." }, 500);
   }
 
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+  const { error: authErr } = await db.auth.admin.deleteUser(userId);
+  if (authErr) {
+    console.error("deleteUser failed:", authErr.message);
+    return json({ error: "Your data was removed but your login was not. Please try again." }, 500);
   }
 
-  try {
-    // ── 1. Verify the caller's JWT and get their user ID ──────────────────────
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return new Response(JSON.stringify({ error: 'Missing authorization header' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-    const userJwt = authHeader.replace('Bearer ', '');
-
-    // Use a regular (anon-key) client to verify the user's JWT
-    const supabaseUrl     = Deno.env.get('SUPABASE_URL')!;
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-
-    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: `Bearer ${userJwt}` } },
-    });
-
-    const { data: { user }, error: userError } = await userClient.auth.getUser();
-    if (userError || !user) {
-      return new Response(JSON.stringify({ error: 'Invalid or expired session' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    const userId = user.id;
-
-    // ── 2. Delete all user data rows (belt-and-braces — client does this too) ─
-    const adminClient = createClient(supabaseUrl, supabaseServiceKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    const tables = [
-      'profile_observations',
-      'profile_targets',
-      'horse_reviews',
-      'horse_profiles',
-      'bets',
-      'daily_log',
-      'rules',
-      'settings',
-      'bank',
-    ];
-
-    for (const table of tables) {
-      const { error } = await adminClient.from(table).delete().eq('user_id', userId);
-      if (error) {
-        console.error(`Error deleting from ${table}:`, error.message);
-        // Continue — don't abort on partial failures
-      }
-    }
-
-    // ── 3. Delete the auth user ───────────────────────────────────────────────
-    const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
-    if (deleteError) {
-      console.error('Error deleting auth user:', deleteError.message);
-      return new Response(JSON.stringify({ error: deleteError.message }), {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    console.log(`User deleted successfully: ${userId}`);
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-
-  } catch (err) {
-    console.error('Unexpected error:', err);
-    return new Response(JSON.stringify({ error: 'Internal server error' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  }
+  return json({ success: true });
 });
+

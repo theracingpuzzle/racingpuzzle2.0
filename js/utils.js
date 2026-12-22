@@ -160,6 +160,10 @@ function ewOutlay(bet){
 // manually-logged pending bet double-counts the stake and leaves the
 // virtual bank short by however much is currently staked on model bets.
 function _vbWasPreDeducted(b){return !/model/i.test(b.source||'');}
+// A bet the shortlister model placed itself. Those are always virtual and carry
+// a link to its race analysis. Source alone isn't enough: "Model" can also be
+// picked as the source of a bet you log yourself, and that's still your bet.
+function isModelPlacedBet(b,isVirtual){return !!(isVirtual&&b.shortlisterRaceId);}
 function applyBankDelta(bet,oldResult,oldReturns){
   // Accounting model:
   //   betBanked=true  + pending   → stake was pre-deducted on log (new model)

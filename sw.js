@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v734-results';
+const CACHE_VERSION = 'rp-v735-coach-guide';
 
 const APP_SHELL = [
   './',
@@ -46,6 +46,8 @@ const APP_SHELL = [
   './js/help.js',
   './js/model.js',
   './js/profile-nu.js',
+  './js/coach-nu.js',
+  './js/guide-nu.js',
   './js/init.js',
 ];
 

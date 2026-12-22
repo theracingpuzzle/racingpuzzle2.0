@@ -1,6 +1,7 @@
 // ─── COACH ─── AI coach floating drawer
 
 function coachDrawerOpen(){
+  if(document.body.classList.contains('ui-new')){_pfOpen('coach');return;}
   const drawer=document.getElementById('coach-drawer');
   const overlay=document.getElementById('coach-drawer-overlay');
   if(!drawer||!overlay)return;

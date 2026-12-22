@@ -521,6 +521,7 @@ async function _nuSuFinish() {
     });
   }
   D.onboardingComplete = true;
+  D.settings = Object.assign(D.settings || {}, { setupList: 'done' });
   save();
   updHdr();
   renderBkCard();

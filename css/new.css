@@ -144,6 +144,7 @@ body.ui-new {
 .ui-new #c0 > .cin > #t-todays-bets-wrap { order: 5; }
 /* Bets to settle come before the rest when no horses are tracked */
 .ui-new.nu-quiet-day #c0 > .cin > #t-outstanding-wrap { order: 0; }
+.ui-new #c0 > .cin > #t-nu-setup { order: 0; }
 .ui-new #c0 > .cin > #t-upcoming-wrap    { order: 6; }
 .ui-new #c0 > .cin > #t-nu-tracks-heading { order: 7; }
 .ui-new #c0 > .cin > #t-next-race         { order: 8; }
@@ -2764,3 +2765,73 @@ body.ui-new {
   outline: none;
 }
 .ui-new .nu-auth-textarea:focus { border-color: var(--nu-accent); }
+
+/* ── Get set up list on Today (js/onboarding.js) ─────────────────────────── */
+.ui-new .nu-setup { background: var(--nu-accent); color: var(--nu-card-fg); border-radius: 12px; padding: 16px 16px 4px; margin: 14px 0 0; }
+.ui-new .nu-setup-hdr { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; font-size: 15px; font-weight: 600; }
+.ui-new .nu-setup-title { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 34px; line-height: .95; }
+.ui-new .nu-setup-job {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 8px 0;
+  border: 0; border-top: 2px dashed rgba(18,35,61,.35); background: none; color: inherit;
+  font-family: var(--font); text-align: left; cursor: pointer;
+}
+.ui-new .nu-setup-job svg, .ui-new .nu-ig-step svg { flex-shrink: 0; }
+.ui-new .nu-setup-mark { width: 30px; height: 30px; box-sizing: border-box; border: 2px solid var(--nu-card-fg); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ui-new .nu-setup-mark.done { background: var(--nu-card-fg); color: #fff; }
+.ui-new .nu-setup-txt { flex: 1; min-width: 0; }
+.ui-new .nu-setup-name { display: block; font-size: 17px; font-weight: 700; }
+.ui-new .nu-setup-hint { display: block; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.ui-new .nu-setup-hide { display: block; width: 100%; min-height: 44px; border: 0; border-top: 2px dashed rgba(18,35,61,.35); background: none; color: inherit; font: 600 14px var(--font); cursor: pointer; }
+.ui-new #nu-setup-job, .ui-new #ig-modal { position: fixed; inset: 0; z-index: 9500; background: var(--nu-bg); color: #fff; font-family: var(--font); overflow-y: auto; padding-top: env(safe-area-inset-top, 0px); }
+.ui-new #nu-setup-job > .nu-auth-screen, .ui-new #ig-modal > .nu-auth-screen { padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+.ui-new #nu-setup-job .nu-auth-title { font-size: 52px; }
+.ui-new #nu-setup-job .nu-auth-sub, .ui-new #nu-setup-job .nu-btn, .ui-new #ig-modal .nu-btn { font-size: 16px; }
+.ui-new #nu-setup-job .nu-auth-label { margin: 0; font-size: 15px; letter-spacing: 0; text-transform: none; }
+.ui-new #nu-setup-job .nu-auth-input { height: 52px; border: 2px solid var(--nu-divider) !important; background: #0c1a30 !important; font-size: 17px; }
+.ui-new #nu-setup-job .nu-auth-input:focus { border-color: var(--nu-accent) !important; }
+.ui-new #nu-setup-job .nu-auth-field-money::before { top: 15px; font-size: 17px; }
+.ui-new #nu-setup-job .nu-auth-hint { font-size: 14px; }
+.ui-new #nu-setup-job .nu-btn, .ui-new #ig-modal .nu-btn { min-height: 52px; }
+.ui-new .nu-setup-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ui-new .nu-setup-chips .nu-auth-chip { min-height: 44px; font-size: 15px; }
+.ui-new .nu-setup-err { font-size: 15px; font-weight: 600; color: var(--nu-accent); }
+.ui-new .nu-setup-err:empty { display: none; }
+
+/* ── Add to Home Screen ticket (js/install-guide.js) ─────────────────────── */
+.ui-new .nu-ig-x { width: 44px; height: 44px; border: 0; background: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ui-new .nu-ig-ticket { margin: auto 0; border-radius: 16px; background: var(--nu-accent); color: var(--nu-card-fg); padding: 22px 20px 14px; }
+.ui-new .nu-ig-top { display: flex; align-items: center; gap: 16px; }
+.ui-new .nu-ig-top img { width: 76px; height: 76px; border-radius: 17px; }
+.ui-new .nu-ig-top h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 42px; line-height: .9; }
+.ui-new .nu-ig-sub { margin: 14px 0; font-size: 16px; font-weight: 500; line-height: 1.4; }
+.ui-new .nu-ig-step { display: flex; align-items: center; gap: 14px; padding: 13px 0; }
+.ui-new .nu-ig-step + .nu-ig-step { border-top: 2px dashed rgba(18,35,61,.35); }
+.ui-new .nu-ig-num { width: 20px; font-family: var(--font-display); font-size: 34px; line-height: 1; }
+.ui-new .nu-ig-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ui-new .nu-ig-other { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 14px; font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-ig-other > span { flex-basis: 100%; text-align: center; }
+.ui-new .nu-ig-other .nu-auth-link { min-height: 44px; }
+
+/* Ticket tear line with a notch cut out of each side */
+.nu-tear { position: relative; height: 24px; margin: 0 -20px; display: flex; align-items: center; overflow: hidden; }
+.nu-tear::before, .nu-tear::after { content: ''; position: absolute; width: 24px; height: 24px; border-radius: 50%; background: #12233d; }
+.nu-tear::before { left: -12px; }
+.nu-tear::after { right: -12px; }
+.nu-tear span { flex: 1; margin: 0 20px; border-top: 2px dashed rgba(18,35,61,.45); }
+
+/* ── Loading ticket ── not under .ui-new: it paints before the scripts that
+   set that class. The small script beside it picks this or the old one. ──── */
+#splash-nu { display: none; }
+#splash.nu > *:not(#splash-nu) { display: none !important; }
+#splash.nu { background: #12233d !important; padding: 0 24px !important; }
+#splash.nu #splash-nu { display: block; width: 100%; max-width: 342px; box-sizing: border-box; border-radius: 16px; background: #ffb938; color: #12233d; padding: 22px 20px 20px; font-family: 'Outfit', sans-serif; }
+.spl-top { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; font: 400 44px/.86 'Bebas Neue', 'Arial Narrow', sans-serif; text-transform: uppercase; }
+.spl-top img { width: 60px; height: 60px; border-radius: 13px; }
+.spl-day { margin-top: 10px; font-size: 16px; font-weight: 600; }
+.spl-date { margin-bottom: 18px; font: 400 min(82px, 19.5vw)/.88 'Bebas Neue', 'Arial Narrow', sans-serif; text-transform: uppercase; }
+.spl-line { display: flex; align-items: center; justify-content: space-between; min-height: 40px; font-size: 18px; font-weight: 600; }
+.spl-line:first-of-type { margin-top: 6px; }
+.spl-line svg { display: none; }
+#splash.signed-in .spl-acct svg { display: block; }
+#splash.signed-in .spl-acct small, #splash:not(.signed-in) .spl-bets small { display: none; }
+.spl-line small { font-size: 15px; font-weight: 600; }

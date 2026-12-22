@@ -591,6 +591,16 @@ function _nuRenderLatestBet(){
 function _rcGoToRace(course, time){
   if(!course){navTo('races');return;}
   navTo('races');
+  if(document.body.classList.contains('ui-new')){
+    rcSwSetDay('today');
+    const until=Date.now()+8000;
+    (function open(){
+      // Not loaded yet: wait. Loaded without this course: leave them on Races.
+      if(rcSwCurrentRaces.length){rcOpenRaceAt(course,time);return;}
+      if(Date.now()<until)setTimeout(open,100);
+    })();
+    return;
+  }
   const safeId=course.replace(/\W/g,'_');
   const deadline=Date.now()+4000;
   (function waitForMeetingRow(){
@@ -1308,11 +1318,7 @@ function _nuQuietHorsesNextHtml(){
     }).join('');
 }
 
-function _nuOpenCourseInRaces(course){
-  goTo(1,true);
-  if(typeof rcSwSetDay==='function')rcSwSetDay('today');
-  if(course&&typeof rcSwSelectCourse==='function')rcSwSelectCourse(course);
-}
+function _nuOpenCourseInRaces(course){_rcGoToRace(course,'');}
 
 // Clears any inline display the quiet-day layout left on shared elements —
 // each one's own render function (renderOutstanding, renderTodayBets, etc.)

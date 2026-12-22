@@ -74,10 +74,22 @@ function rcHeadgearLabel(code){
 // ─── SWIPE RACECARDS / RESULTS ───
 let rcSwCurrentRaces=[], rcSwRacesByMeeting={}, rcSwView='time', _pendingRCBet=null, rcSwFilter='all', rcSwDensity='compact';
 
-// ─── Race Day Bet Shortlister value-runner badges (Dan-only) ──────────────────
-// Owner-gated the same way as the Model settings tab (MODEL_OWNER_IDS, config.js)
-// — the Edge Function itself also returns [] for every other account, so this
-// is belt-and-braces, mainly to skip a pointless fetch for everyone else.
+// Who sees the model's figures on racecards: the owners, and accounts it's been
+// shared with (shortlister.model_followers). This only decides what to ask for;
+// each Edge Function checks for itself.
+let _modelShared='';
+function canSeeModel(){return !!SUPA_USER_ID&&(MODEL_OWNER_IDS.includes(SUPA_USER_ID)||_modelShared===SUPA_USER_ID);}
+async function loadModelAccess(){
+  const id=SUPA_USER_ID;
+  _modelShared='';
+  if(!id||MODEL_OWNER_IDS.includes(id)||!window._rpAccessToken)return;
+  try{
+    const r=await fetch(SUPA_URL+'/rest/v1/rpc/my_model_access',{method:'POST',headers:{'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'},body:'{}'});
+    if(r.ok&&(await r.json())===true&&SUPA_USER_ID===id)_modelShared=id;
+  }catch(e){}
+}
+
+// ─── Race Day Bet Shortlister value-runner badges ─────────────────────────────
 let rcSwValueRunners=[];
 function _rcValNormCourse(s){return(s||'').replace(/\([^)]*\)/g,'').trim().toLowerCase();}
 function _rcFindValueRunner(courseStr,offDt,strippedName){
@@ -94,7 +106,7 @@ function _rcFindValueRunner(courseStr,offDt,strippedName){
   })||null;
 }
 async function rcSwLoadValueRunners(){
-  if(typeof MODEL_OWNER_IDS==='undefined'||!MODEL_OWNER_IDS.includes(SUPA_USER_ID))return;
+  if(!canSeeModel())return;
   if(window._rcValueRunnersLoaded)return;
   window._rcValueRunnersLoaded=true;
   try{
@@ -1834,10 +1846,7 @@ function rcSwRenderRunners(idx, course, el){
   // Headgear key — only if any runner has headgear
   const _hasHG=runners.some(function(r){return !!(r.headgear||r.head_gear);});
   if(isNewUI){
-    html+='<div style="font-size:13px;line-height:1.5;color:var(--nu-quiet);padding:14px 2px 4px;">'
-      +(_hasHG?'b blinkers, CP cheekpieces, v visor, h hood, t tongue tie. ':'')
-      +'Model figures only show on your account.'
-    +'</div>';
+    if(_hasHG)html+='<div style="font-size:13px;line-height:1.5;color:var(--nu-quiet);padding:14px 2px 4px;">b blinkers, CP cheekpieces, v visor, h hood, t tongue tie.</div>';
   } else if(_hasHG){
     html+='<div style="padding:8px 14px 4px;font-size:10px;color:var(--mut);line-height:1.8;border-top:1px solid var(--bdr);">'
       +'<span style="font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-right:6px;">Headgear:</span>'
@@ -1845,7 +1854,7 @@ function rcSwRenderRunners(idx, course, el){
     +'</div>';
   }
   el.innerHTML=html;
-  if(typeof MODEL_OWNER_IDS!=='undefined'&&MODEL_OWNER_IDS.includes(SUPA_USER_ID)){
+  if(canSeeModel()){
     rcSwEnhanceWithAnalysis(course,race,el);
   }
 }
@@ -1891,6 +1900,7 @@ async function rcSwEnhanceWithAnalysis(course,race,el){
 // guess, so there's nothing to "take over automatically" here beyond real
 // data actually arriving once that plan is in place.
 async function _rcSaveMissingSilks(course,race,dbRunners){
+  if(!MODEL_OWNER_IDS.includes(SUPA_USER_ID))return; // only owners write colours back
   try{
     const liveRunners=race.runners||race.horses||[];
     const byCloth={};
@@ -3887,7 +3897,7 @@ function rcSlStartFromExpanded(course, raceIdx){
       &&(''+r.jockey).toUpperCase()!=='NON-RUNNER';
   });
   _rcSlResume();
-  if(typeof MODEL_OWNER_IDS!=='undefined'&&MODEL_OWNER_IDS.includes(SUPA_USER_ID)){
+  if(canSeeModel()){
     _rcSlEnhanceSilks(course,race);
   }
 }
@@ -3950,7 +3960,7 @@ function rcSlStartRace(idx){
       &&(''+r.jockey).toUpperCase()!=='NON-RUNNER';
   });
   _rcSlResume();
-  if(typeof MODEL_OWNER_IDS!=='undefined'&&MODEL_OWNER_IDS.includes(SUPA_USER_ID)){
+  if(canSeeModel()){
     _rcSlEnhanceSilks(item.course,item.race);
   }
 }

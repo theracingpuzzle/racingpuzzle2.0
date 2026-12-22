@@ -34,7 +34,12 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: authHeader } },
   });
   const { data: userData, error: userErr } = await authClient.auth.getUser(jwt);
-  if (userErr || !userData?.user || !OWNER_USER_IDS.includes(userData.user.id)) {
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, SECRET_KEY);
+  // Owners, or accounts the model has been shared with (shortlister.model_followers)
+  const allowed = async (id: string) =>
+    OWNER_USER_IDS.includes(id) ||
+    (await db.rpc("shortlister_is_model_viewer", { p_user_id: id })).data === true;
+  if (userErr || !userData?.user || !(await allowed(userData.user.id))) {
     return json({ error: "forbidden" }, 403);
   }
 
@@ -42,7 +47,6 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { /* no body */ }
   if (!body.race_id || body.cloth == null) return json({ error: "race_id and cloth required" }, 400);
 
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, SECRET_KEY);
   const { data, error } = await db.rpc("shortlister_save_live_price", {
     p_race_id: body.race_id,
     p_cloth: body.cloth,

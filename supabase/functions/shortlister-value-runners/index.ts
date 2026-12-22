@@ -38,7 +38,12 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: authHeader } },
   });
   const { data: userData, error: userErr } = await authClient.auth.getUser(jwt);
-  if (userErr || !userData?.user || !OWNER_USER_IDS.includes(userData.user.id)) {
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, SECRET_KEY);
+  // Owners, or accounts the model has been shared with (shortlister.model_followers)
+  const allowed = async (id: string) =>
+    OWNER_USER_IDS.includes(id) ||
+    (await db.rpc("shortlister_is_model_viewer", { p_user_id: id })).data === true;
+  if (userErr || !userData?.user || !(await allowed(userData.user.id))) {
     // Not an error for most callers — every other account just gets nothing
     // to overlay. Keep that silent rather than surfacing 403s in the console
     // for every other user's racecard view.
@@ -48,7 +53,6 @@ Deno.serve(async (req) => {
   let body: any = {};
   try { body = await req.json(); } catch { /* no body -> today */ }
 
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, SECRET_KEY);
   const { data, error } = await db.rpc("shortlister_value_runners", {
     p_race_date: body.race_date || null,
   });

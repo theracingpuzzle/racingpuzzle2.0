@@ -267,3 +267,15 @@ model's own account. Remove a row to stop new copies; existing ones stay.
 
 Migration: `supabase/migrations/20261222_model_bet_followers.sql`. Follower
 accounts are added by hand, not in the migration, as this repo is public.
+
+### Seeing the model's figures (can_see_model)
+
+`can_see_model` on the same row lets that account see the model chart, forecast
+prices, value badges and Tomorrow page, and type into the shared live price box.
+A price typed by anyone with access shows for everyone with access. The app asks
+`my_model_access()` when it opens; the edge functions race-analysis,
+race-chances, value-runners, day-preview and save-live-price each check
+`shortlister_is_model_viewer()` themselves. The Model settings tab, stats, bet
+reasons and silk saving stay with the owners. Set it to false to switch it off.
+
+Migration: `supabase/migrations/20261222_model_viewers.sql`.

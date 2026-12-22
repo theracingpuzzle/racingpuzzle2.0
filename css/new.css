@@ -1466,47 +1466,46 @@ body.ui-new {
 .ui-new .nu-price-note .rc-sl-status { font-weight: 700; text-align: right; }
 .ui-new .nu-runner-meta { font-size: 14px; line-height: 1.5; }
 
-/* ── Results — white tickets with numbered position rows ──────────────────── */
-.ui-new .nu-res-card {
-  background: var(--nu-card);
-  color: var(--nu-card-fg);
-  border-radius: 10px;
-  overflow: hidden;
-  margin-bottom: 14px;
-}
-.ui-new .nu-res-hdr { display: flex; gap: 14px; align-items: center; padding: 14px; }
-.ui-new .nu-res-time { font-family: var(--font-display); font-size: 38px; line-height: 1; }
-.ui-new .nu-res-course { font-size: 16px; font-weight: 600; }
-.ui-new .nu-res-info { font-size: 13px; color: #42536d; }
-.ui-new button.nu-res-open { width: 100%; border: 0; background: transparent; color: inherit; font-family: var(--font); text-align: left; cursor: pointer; }
+/* ── Results — winner on white, the rest in blue rows, your bets in yellow ── */
+.ui-new .nu-res-list { padding-top: 8px; border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-res-hdr { display: flex; gap: 12px; align-items: center; min-height: 52px; padding: 0; }
+.ui-new button.nu-res-open { width: 100%; border: 0; background: transparent; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-res-open svg { color: var(--nu-quiet); }
+.ui-new .nu-res-time { font-family: var(--font-display); font-size: 36px; line-height: 1; }
 .ui-new .nu-res-hdr-main { flex: 1; min-width: 0; }
 .ui-new .nu-res-hdr-main > span { display: block; }
-.ui-new .nu-res-list { padding-top: 14px; border-top: 1px solid var(--nu-divider); }
-.ui-new .nu-res-yours-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; border-bottom: 1px solid var(--nu-divider); color: #fff; font-size: 16px; line-height: 1.35; }
-.ui-new .nu-res-yours-row span { flex: 1; min-width: 0; }
-.ui-new .nu-res-yours-row b { flex-shrink: 0; font-family: var(--font-display); font-weight: 400; font-size: 24px; line-height: 1; }
-.ui-new .nu-res-none { font-size: 15px; color: var(--nu-quiet); }
-.ui-new .nu-res-full { min-height: 48px; padding: 0; border: 0; background: transparent; color: var(--nu-accent); font-family: var(--font); font-size: 16px; font-weight: 700; cursor: pointer; }
-.ui-new .nu-res-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid #d5dde8; }
-.ui-new .nu-res-pos { width: 34px; font-family: var(--font-display); font-size: 26px; line-height: 1; }
-.ui-new .nu-res-name { font-size: 16px; font-weight: 600; }
-.ui-new .nu-res-sub { font-size: 13px; color: #42536d; }
-.ui-new .nu-res-bet { font-size: 13px; font-weight: 600; color: #0b6b3f; margin-top: 2px; }
-.ui-new .nu-res-sp { font-family: var(--font-display); font-size: 24px; line-height: 1; flex-shrink: 0; }
-.ui-new .nu-res-act {
-  font-family: var(--font);
-  min-width: 62px;
-  min-height: 44px;
-  border: 2px solid var(--nu-card-fg);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--nu-card-fg);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.ui-new .nu-res-act.on { background: var(--nu-accent); }
+.ui-new .nu-res-course { font-size: 17px; font-weight: 600; line-height: 1.2; }
+.ui-new .nu-res-info { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-res-card { margin: 4px 0 20px; border-radius: 10px; overflow: hidden; background: var(--nu-raised); color: #fff; }
+.ui-new .nu-res-card.big { margin: 14px 0; }
+.ui-new .nu-res-row { display: flex; align-items: center; gap: 12px; min-height: 56px; box-sizing: border-box; padding: 6px 12px 6px 14px; border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-res-row:first-child, .ui-new .nu-res-also + .nu-res-row { border-top: 0; }
+.ui-new .nu-res-pos { flex-shrink: 0; width: 34px; font-family: var(--font-display); font-size: 22px; line-height: 1; color: var(--nu-quiet); }
+.ui-new .nu-res-main { flex: 1; min-width: 0; }
+.ui-new .nu-res-name { font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.ui-new .nu-res-sub { font-size: 14px; line-height: 1.35; color: var(--nu-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-new .nu-res-bet { font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--nu-accent); }
+.ui-new .nu-res-card.big .nu-res-row { min-height: 60px; }
+.ui-new .nu-res-card.big .nu-res-name { font-size: 17px; }
+.ui-new .nu-res-row.won { padding-top: 12px; padding-bottom: 12px; background: var(--nu-card); }
+.ui-new .nu-res-row.yours { background: var(--nu-accent); }
+.ui-new .nu-res-row.won, .ui-new .nu-res-row.yours, .ui-new .nu-res-row.won > *, .ui-new .nu-res-row.yours > *, .ui-new .nu-res-row.won .nu-res-main > *, .ui-new .nu-res-row.yours .nu-res-main > * { color: var(--nu-card-fg); }
+.ui-new .nu-res-row.won .nu-res-pos { font-size: 26px; }
+.ui-new .nu-res-row.won .nu-res-name { font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: .98; }
+.ui-new .nu-res-card.big .nu-res-row.won { padding-top: 16px; padding-bottom: 16px; }
+.ui-new .nu-res-card.big .nu-res-row.won .nu-res-name { font-size: 40px; line-height: .95; margin-bottom: 2px; }
+.ui-new .nu-res-also { padding: 10px 14px 0; border-top: 2px dashed var(--nu-divider); font-size: 14px; font-weight: 600; color: var(--nu-quiet); }
+.ui-new .nu-res-act { flex-shrink: 0; width: 72px; min-height: 44px; box-sizing: border-box; padding: 0; border: 2px solid transparent; border-radius: 9px; background: var(--nu-bg); color: var(--nu-accent); font-family: var(--font); font-size: 14px; font-weight: 700; cursor: pointer; }
+.ui-new .nu-res-act.on { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-res-row.won .nu-res-act, .ui-new .nu-res-row.yours .nu-res-act { border-color: var(--nu-card-fg); background: transparent; }
+.ui-new .nu-res-row.won .nu-res-act.on, .ui-new .nu-res-row.yours .nu-res-act.on { background: var(--nu-card-fg); color: var(--nu-accent); }
+.ui-new .nu-res-btns { display: grid; gap: 10px; }
+.ui-new .nu-res-btns.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ui-new .nu-res-btns .nu-btn, .ui-new .nu-res-which .nu-btn { min-height: 50px; font-size: 16px; }
+.ui-new .nu-res-full { border: 2px solid var(--nu-divider); background: transparent; color: #fff; }
+.ui-new .nu-res-which { margin-top: 14px; padding-bottom: 16px; }
+.ui-new .nu-res-which .nu-res-also { padding: 0; border: 0; }
+.ui-new .nu-res-which .nu-btn { margin-top: 8px; }
 
 /* ── Shortlist ─────────────────────────────────────────────────────────────── */
 .ui-new .nu-sl-hdr-row { display: flex; align-items: center; justify-content: space-between; }

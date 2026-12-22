@@ -781,7 +781,7 @@ function _rcRenderMeeting(el,m){
   const res=gone?null:_rcResultFor(race,m.course),full=!!res&&_rcFullCard===race;
   const idx=_rcRegisterRace(m.course,race);
   const sl=_rcSlCount(m.course,race);
-  const facts=res?['Finished.',_rcResFacts(res)].filter(Boolean).join(' '):[gone?'Abandoned.':run?'Went off at '+time+'. Result to come.':_rcOffIn(time,m.course).replace(/^in /,'Off in ').replace(/^s/,'S')+'.',_rcCourseHitRateText(m.course)].filter(Boolean).join(' ');
+  const facts=res?['Finished, '+(res.runners||[]).filter(function(h){return !_rcIsRunnerNR(h);}).length+' ran.',_rcResFacts(res)].filter(Boolean).join(' '):[gone?'Abandoned.':run?'Went off at '+time+'. Result to come.':_rcOffIn(time,m.course).replace(/^in /,'Off in ').replace(/^s/,'S')+'.',_rcCourseHitRateText(m.course)].filter(Boolean).join(' ');
   el.innerHTML='<div class="nu-time-strip" role="group" aria-label="Race times at '+_rcEsc(m.course)+'">'
       +m.races.map(function(r){
         const on=r===race,lbl=_rcTimeLabel(r,m.course,next);
@@ -3022,9 +3022,9 @@ function _rcYoursLine(y){
   return{text:y.who+': '+_rcEsc(y.horse)+', '+_rcEsc(_rcFinishText(y.pos))+(y.virtual&&y.who!=='The model'?' (virtual)':''),
     money:!y.bets.length?'':settled.length<y.bets.length?'To settle':fmt(settled.reduce(function(s,b){return s+(pnl(b)||0);},0))};
 }
-function _rcReviewBtnHtml(race,y,cls){
-  const reviewed=(D.reviews||[]).some(function(r){return r.profileId===y.wl.id&&r.date===td();});
-  return'<button class="'+cls+'" data-race="'+_rcEsc(_rcResKey(race))+'" data-horse="'+_rcEsc(y.wl.id)+'" onclick="_rcReviewResult(this.dataset.race,this.dataset.horse)">'+(reviewed?'Edit review':'Write review')+'</button>';
+function _rcReviewBtnHtml(race,y,cls,label){
+  const reviewed=_rcReviewed(y.wl.id);
+  return'<button class="'+cls+'" data-race="'+_rcEsc(_rcResKey(race))+'" data-horse="'+_rcEsc(y.wl.id)+'" onclick="_rcReviewResult(this.dataset.race,this.dataset.horse)">'+(label?_rcEsc(label)+(reviewed?', edit':''):reviewed?'Edit review':'Write review')+'</button>';
 }
 
 function _rcLatestResultHtml(){
@@ -3108,68 +3108,54 @@ function _rcResFacts(race){
   return [c?'Class '+c:'',formatDist(race.distance_f||race.distance_round||race.distance||race.dist||race.distance_furlongs||race.distance_yards||''),race.going||''].filter(Boolean).join(', ');
 }
 function _rcResultHtml(race,course,hasCard){
-  const yours=_rcYoursInResult(race);
+  const mine=_rcYoursInResult(race).filter(function(y){return y.wl;});
+  const done=mine.every(function(y){return _rcReviewed(y.wl.id);});
+  const review=!mine.length?'':mine.length===1?_rcReviewBtnHtml(race,mine[0],'nu-btn nu-btn-solid-accent')
+    :'<button class="nu-btn nu-btn-solid-accent" aria-expanded="false" onclick="_rcPickReview(this)">'+(done?'Edit review':'Write review')+'</button>';
+  const card=hasCard?'<button class="nu-btn nu-res-full" onclick="rcToggleFullCard()">Full racecard</button>':'';
   return _rcResultCardHtml(race,course,true)
-    +(yours.length?'<div class="nu-res-yours">'+yours.map(function(y){
-        const l=_rcYoursLine(y);
-        return'<div class="nu-res-yours-row"><span>'+l.text+'</span>'+(l.money?'<b>'+l.money+'</b>':'')+(y.wl?_rcReviewBtnHtml(race,y,'nu-race-head-btn quiet'):'')+'</div>';
-      }).join('')+'</div>':'<div class="nu-res-none">None of yours ran in this one.</div>')
-    +(hasCard?'<button class="nu-res-full" onclick="rcToggleFullCard()">See the full card</button>':'');
+    +(review||card?'<div class="nu-res-btns'+(review&&card?' two':'')+'">'+review+card+'</div>':'')
+    +(mine.length>1?'<div class="nu-res-which" hidden><div class="nu-res-also">Which horse?</div>'+mine.map(function(y){
+        return _rcReviewBtnHtml(race,y,'nu-btn nu-res-full',y.horse);
+      }).join('')+'</div>':'');
+}
+function _rcPickReview(btn){
+  const box=btn.parentElement.nextElementSibling;
+  box.hidden=!box.hidden;
+  btn.setAttribute('aria-expanded',String(!box.hidden));
+  if(!box.hidden)box.scrollIntoView({block:'end'}); // it opens under the bottom bar otherwise
+}
+function _rcReviewed(id){return (D.reviews||[]).some(function(r){return r.profileId===id&&r.date===td();});}
+// What you had on it, in words. Yellow rows are the ones you put money or a league pick on.
+function _rcStakeText(y){
+  if(!y)return'';
+  if(!y.bets.length)return (_rcFilterHorseNames('league')||new Set()).has(y.horse.toLowerCase().trim())?'Your league pick':'';
+  return (y.who==='The model'?'The model’s bet':y.virtual?'Your virtual bet':'Your bet')+', '+(_rcYoursLine(y).money==='To settle'?'to settle':_rcYoursLine(y).money);
 }
 function _rcResultCardHtml(race,course,inMeet){
   const time=_rcResTime(race)||'—',name=race.race_name||race.name||'Race';
-  const places=(race.runners||[]).slice(0,5);
-  const resultDate=race.date||td();
-  const todayBets=[...D.bets,...(getVBank().bets||[])].filter(function(b){return b.date===resultDate;});
+  const yours=_rcYoursInResult(race),runners=race.runners||[],places=runners.slice(0,5);
+  const late=yours.filter(function(y){return !places.includes(y.runner);}).sort(function(a,b){return runners.indexOf(a.runner)-runners.indexOf(b.runner);});
   const esc=function(s){return(s+'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');};
   const raceClass=String(race.race_class||race.class||'').trim().replace(/^class\s*/i,'');
-  const n=(race.runners||[]).filter(function(h){return !_rcIsRunnerNR(h);}).length;
-  const second=(race.runners||[]).find(function(r){return parseInt(r.position||r.place)===2;});
-  const gap=second&&formatBeatenDistance(second.ovr_btn||second.btn||second.distance_beaten||second.beaten);
-  const won=race.win_time||race.winning_time||'';
-  const infoBits=[gap?(gap==='dead-heat'?'Dead heat':'Won by '+gap+(/^[\d.]+$/.test(gap)?(parseFloat(gap)===1?' length':' lengths'):'')):'',won?'Time '+won:''].filter(Boolean).join(', ');
-  return '<div class="nu-res-card">'
-    +(inMeet
-      ?'<div class="nu-res-hdr"><div class="nu-res-time">Result</div><div><div class="nu-res-course">'+n+' ran</div>'+(infoBits?'<div class="nu-res-info">'+_rcEsc(infoBits)+'</div>':'')+'</div></div>'
-      :'<button class="nu-res-hdr nu-res-open" data-course="'+_rcEsc(course)+'" data-time="'+_rcEsc(time)+'" onclick="rcOpenRaceAt(this.dataset.course,this.dataset.time)"><span class="nu-res-time">'+_rcEsc(time)+'</span><span class="nu-res-hdr-main"><span class="nu-res-course">'+_rcEsc(course)+'</span><span class="nu-res-info">'+_rcEsc([name,_rcResFacts(race)].filter(Boolean).join('. '))+'</span></span>'+_RC_CHEV+'</button>')
-    +places.map(function(r,i){
-      const pos=r.position||r.place||(i+1);
-      const horse=stripCountrySuffix(r.horse||r.name||'—');
-      const jock=r.jockey||'';
-      const trainer=r.trainer||'';
-      const sp=r.sp||'';
-      const ofr=r.ofr||r['or']||r.official_rating||r.officialRating||r.rpr||rcGetOFR(horse)||'';
-      const hn=horse.toLowerCase().trim();
-      const myBet=todayBets.find(function(b){return(b.horse||'').toLowerCase().trim()===hn;});
-      const myBetPnl=myBet?(parseFloat(myBet.returns||0)-parseFloat(myBet.stake||0)):0;
-      const betLine=(function(){
-        if(!myBet)return'';
-        const stk=parseFloat(myBet.stake)||0;
-        const bt=myBet.betType||'win';
-        const od=myBet.oddsDisplay||(myBet.odds?decToFrac(myBet.odds):'');
-        const btLbl={win:'win',ew:'e/w',place:'place'}[bt]||bt;
-        const pending=!myBet.result||myBet.result==='pending';
-        const pnlStr=pending?'':(myBetPnl>=0?', +£'+myBetPnl.toFixed(2):', -£'+Math.abs(myBetPnl).toFixed(2));
-        return '<div class="nu-res-bet">£'+stk.toFixed(2)+' '+btLbl+(od?' at '+od:'')+pnlStr+'</div>';
-      }());
-      const wlEntry=getWL().find(function(w){return(w.horse||'').toLowerCase().trim()===hn;});
-      const _rGoing=esc(race.going||race.going_description||'');
-      const _rDate=esc(race.date||td());
-      const _rDist=esc(race.distance_f||race.distance_round||race.distance||race.dist||'');
-      const trackBtn=wlEntry
-        ?'<button class="nu-res-act on" onclick="event.stopPropagation();window._wlProfileSource=\'racecards\';openWLProfile(\''+wlEntry.id+'\')">Profile</button>'
-        :'<button class="nu-res-act" onclick="event.stopPropagation();rcAddToWatchlist(\''+esc(horse)+'\',\''+esc(course)+'\',\''+esc(jock)+'\',\''+esc(trainer)+'\',\''+esc(name)+'\',\''+esc(ofr)+'\',\''+_rGoing+'\',\''+esc(time)+'\',\''+_rDate+'\',\''+_rDist+'\',\''+String(pos)+'\',\''+esc(raceClass)+'\',\''+esc(r.silk_url||r.silk||'')+'\',\''+esc(String(r.age||''))+'\')">Track</button>';
-      return '<div class="nu-res-row">'
-        +'<span class="nu-res-pos">'+ordinal(pos)+'</span>'
-        +'<div style="flex:1;min-width:0;">'
-          +'<div class="nu-res-name">'+horse+'</div>'
-          +'<div class="nu-res-sub">'+[ofr?'OR '+ofr:'',jock,trainer].filter(Boolean).join(', ')+'</div>'
-          +betLine
-        +'</div>'
-        +(sp?'<div class="nu-res-sp">'+sp+'</div>':'')
-        +trackBtn
-      +'</div>';
-    }).join('')
+  const row=function(r,i){
+    const pos=r.position||r.place||(i+1),num=parseInt(pos)>0;
+    const horse=stripCountrySuffix(r.horse||r.name||'—'),jock=r.jockey||'',trainer=r.trainer||'';
+    const ofr=r.ofr||r['or']||r.official_rating||r.officialRating||r.rpr||rcGetOFR(horse)||'';
+    const y=yours.find(function(x){return x.runner===r;}),line=_rcStakeText(y);
+    const btn=y&&y.wl
+      ?'<button class="nu-res-act on" aria-label="Open '+_rcEsc(horse)+'’s profile" onclick="window._wlProfileSource=\'racecards\';openWLProfile(\''+esc(y.wl.id)+'\')">Profile</button>'
+      :'<button class="nu-res-act" aria-label="Track '+_rcEsc(horse)+'" onclick="rcAddToWatchlist(\''+[horse,course,jock,trainer,name,ofr,race.going||race.going_description||'',time,race.date||td(),race.distance_f||race.distance_round||race.distance||race.dist||'',pos,raceClass,r.silk_url||r.silk||'',r.age||''].map(esc).join('\',\'')+'\')">Track</button>';
+    return '<div class="nu-res-row'+(parseInt(pos)===1?' won':'')+(line&&y.who!=='The model'?' yours':'')+'">'
+      +'<span class="nu-res-pos">'+(num?ordinal(pos):_rcEsc(pos))+'</span>'
+      +'<div class="nu-res-main"><div class="nu-res-name">'+_rcEsc(horse)+'</div>'
+        +'<div class="nu-res-sub">'+_rcEsc([num?'':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean).join(', '))+'</div>'
+        +(line?'<div class="nu-res-bet">'+line+'</div>':'')
+      +'</div>'+btn+'</div>';
+  };
+  return (inMeet?'':'<button class="nu-res-hdr nu-res-open" data-course="'+_rcEsc(course)+'" data-time="'+_rcEsc(time)+'" onclick="rcOpenRaceAt(this.dataset.course,this.dataset.time)"><span class="nu-res-time">'+_rcEsc(time)+'</span><span class="nu-res-hdr-main"><span class="nu-res-course">'+_rcEsc(course)+'</span><span class="nu-res-info">'+_rcEsc(_rcResFacts(race)||name)+'</span></span>'+_RC_CHEV+'</button>')
+    +'<div class="nu-res-card'+(inMeet?' big':'')+'">'+places.map(row).join('')
+    +(late.length?'<div class="nu-res-also">'+(late.every(function(y){return y.who==='Yours';})?'Also yours':'Further back')+'</div>'+late.map(function(y){return row(y.runner,runners.indexOf(y.runner));}).join(''):'')
   +'</div>';
 }
 

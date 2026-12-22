@@ -1926,9 +1926,8 @@ body.ui-new {
   font-size: 28px;
   line-height: .95;
 }
-/* Plain background, not the horse's silk colour — some silks made the name
-   hard to read. */
-.ui-new .nu-wl-album-foot { display: block; background: var(--nu-bg); color: #fff; padding: 9px 10px; }
+/* Navy unless the horse has a saved silk, whose colours are set inline */
+.ui-new .nu-wl-album-foot { display: block; background: var(--nu-bg); color: #fff; padding: 8px 10px 9px; border-top: 6px solid var(--nu-bg); box-shadow: inset 0 0 0 1px rgba(12,26,48,.18); border-radius: 0 0 7px 7px; }
 .ui-new .nu-wl-album-name {
   display: block;
   font-family: var(--font-display);

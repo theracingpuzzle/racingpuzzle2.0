@@ -1099,8 +1099,7 @@ function _rvwSetSelect(id,val){
 
 // Redraws the horse's profile if it's open, after a review is added or changed.
 function _wlRefreshOpenProfile(profileId){
-  // The Results ticket's button says whether its horse is reviewed yet
-  if(document.getElementById('nu-res-ticket'))rcSwRenderResultsUI();
+  _rcRedrawRaces(); // its buttons say whether a horse is reviewed yet
   if(document.body.classList.contains('ui-new')){
     if(_nuWlScreen==='profile'&&_nuWlProfileId===profileId)_nuRenderWatchlist();
     return;
@@ -4571,13 +4570,16 @@ function _nuWlOpenProfile(id){
   _nuWlProfileId=id;
   _nuWlProfileBack=false;
   _nuWlScreen='profile';
+  // Profiles live on the Tracker page; remember where Back should return to
+  const from=CARDS[cur].id;
+  if(from!=='watch'){window._wlProfileSource=from==='cards'?'races':from;navTo('tracker');}
   _nuRenderWatchlist();
 }
 function _nuWlCloseProfile(){
   const src=window._wlProfileSource;
   _nuWlScreen='list';
   _nuWlProfileId=null;
-  if(src&&src!=='tracker'){navTo(src==='results'?'results':src==='racecard'?'races':src);return;}
+  if(src&&src!=='tracker'){navTo(src==='results'?'results':src.startsWith('racecard')?'races':src);return;}
   _nuRenderWatchlist();
 }
 function _nuWlFlip(){_nuWlProfileBack=!_nuWlProfileBack;_nuRenderWatchlist();}
@@ -4979,7 +4981,7 @@ function _nuWlProfileHTML(e){
   const horseReviews=(D.reviews||[]).filter(function(r){return r.profileId===e.id;}).slice().sort(function(a,b){return(b.date||'').localeCompare(a.date||'');});
   const lastReview=horseReviews[0]||null;
   const back=_nuWlProfileBack;
-  const srcLabel={tracker:'Tracker',today:'Today',races:'Races',racecard:'Races',results:'Races'}[window._wlProfileSource]||'Tracker';
+  const srcLabel={tracker:'Tracker',today:'Today',races:'Races',racecard:'Races',racecards:'Races',results:'Races'}[window._wlProfileSource]||'Tracker';
 
   let h='<div class="nu-wlp">';
   h+='<div class="nu-wlp-topbar">'

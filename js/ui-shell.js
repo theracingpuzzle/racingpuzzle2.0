@@ -58,19 +58,17 @@ function navTo(id){
 
 const _NAV_IDS=['today','races','results','tracker','stats','leagues'];
 function updNav(activeId){
-  // In the new 5-tab nav, Results has no bottom-nav button of its own —
-  // it's reached from inside Races — so Races stays highlighted for it.
   const isNew=document.body.classList.contains('ui-new');
   _NAV_IDS.forEach(function(id){
     const el=document.getElementById('bn-'+id);
     if(!el)return;
-    const on=id===activeId||(isNew&&id==='races'&&activeId==='results');
+    const on=id===activeId;
     el.classList.toggle('on',on);
   });
   // Races/Results/Leagues/Tracker/Stats go full-screen under ui-new, same as
   // the designs (no shared header) — the shell height calc needs to know,
   // since it normally reserves space for the header on desktop.
-  document.body.classList.toggle('nu-fullscreen', isNew&&(activeId==='races'||activeId==='results'||activeId==='leagues'||activeId==='tracker'||activeId==='stats'));
+  document.body.classList.toggle('nu-fullscreen', isNew&&(activeId==='races'||activeId==='leagues'||activeId==='tracker'||activeId==='stats'));
   setH();
 }
 
@@ -107,6 +105,7 @@ function onEnd(){
   let n=cur;
   if(dx<-40||vel<-.3)n=cur>=SWIPE_MAX?0:cur+1;        // swipe left: wrap today after leagues
   else if(dx>40||vel>.3)n=cur<=0?SWIPE_MAX:cur-1;     // swipe right: wrap leagues before today
+  if(n===RESULTS_CARD&&_noResultsCard())n=n>cur?n+1:n-1;
   goTo(n);dx=0;vel=0;
 }
 
@@ -120,19 +119,26 @@ if(bNav){
 document.addEventListener('mousemove',e=>{if(drag)onMove(e);});
 document.addEventListener('mouseup',()=>{if(drag)onEnd();});
 
+// The new design shows results inside Races, so it has no Results card: swipes
+// pass over it and links to it open the results on Races.
+const RESULTS_CARD=CARDS.findIndex(c=>c.id==='results');
+function _noResultsCard(){return document.body.classList.contains('ui-new');}
+
 function rpos(off=0,isDrag=false){
   const W=window.innerWidth;
+  const at=i=>_noResultsCard()&&i>RESULTS_CARD?i-1:i;
   cEls.forEach((el,i)=>{
-    const x=(i-cur)*W+off;
+    const x=(at(i)-at(cur))*W+off;
     const tilt=isDrag&&i===cur?off*.01:0;
     const sc=i===cur?Math.max(.93,1-Math.abs(off)*.00015):.93;
     el.style.transition=isDrag?'none':'transform .38s cubic-bezier(.25,.46,.45,.94)';
     el.style.transform=`translateX(${x}px) scale(${sc}) rotate(${tilt}deg)`;
-    el.style.opacity=i===cur?'1':Math.abs(i-cur)===1?'0.4':'0';
+    el.style.opacity=i===cur?'1':Math.abs(at(i)-at(cur))===1?'0.4':'0';
   });
 }
 
 function goTo(i,instant=false){
+  if(i===RESULTS_CARD&&_noResultsCard()){i=RESULTS_CARD-1;rcSwSetDay('today');_rcMeet='';_rcShowResults=true;}
   const prev=cur;
   cur=i;
   if(instant){

@@ -282,7 +282,15 @@ function _nuStFromHTML(settled){
 function _nuStEyeHTML(){
   const reviews=D.reviews||[];
   const profiles=typeof getWL==='function'?getWL():(D.watchlist||[]);
-  const settled=reviews.filter(function(r){return r.result&&r.result!=='nr'&&r.result!=='missed'&&r.result!=='pending';});
+  // Several notes on one run still count as one run
+  const seen=new Set();
+  const settled=reviews.filter(function(r){
+    if(!r.result||['nr','missed','pending'].includes(r.result))return false;
+    const key=r.profileId+'|'+r.date;
+    if(r.date&&seen.has(key))return false;
+    seen.add(key);
+    return true;
+  });
   if(!settled.length){
     return '<div class="nu-st-eye-sub">Add race reviews to your horse profiles to see performance stats here.</div>';
   }

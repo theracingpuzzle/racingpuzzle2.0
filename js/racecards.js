@@ -3051,7 +3051,7 @@ function _rcReviewResult(raceKey,wlId){
   const race=_rcResults().find(function(r){return _rcResKey(r)===raceKey;});
   const y=race&&_rcYoursInResult(race).find(function(x){return x.wl&&String(x.wl.id)===wlId;});
   if(!y)return;
-  const done=(D.reviews||[]).find(function(r){return r.profileId===y.wl.id&&r.date===td();});
+  const done=_wlReviewFor(y.wl.id,td());
   if(done){openWLEditReview(done.id);return;}
   const n=parseInt(y.pos),size=race.runners.length;
   const places=parseInt(race.each_way_places||race.num_places||race.places||0)||(size>=16?4:size>=8?3:size>=5?2:1);

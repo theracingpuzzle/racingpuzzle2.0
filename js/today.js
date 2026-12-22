@@ -736,7 +736,7 @@ function _nuRaceMinsPast(time,course){
 function _nuTicketInfo(a,todayStr){
   const wid=(a.wlEntry&&a.wlEntry.id)||'';
   const alreadyReviewed=(D.reviews||[]).some(function(r){return r.profileId===wid&&r.date===todayStr;});
-  const existingReview=(D.reviews||[]).find(function(r){return r.profileId===wid&&r.date===todayStr;});
+  const existingReview=_wlReviewFor(wid,todayStr);
   const loggedBet=(D.bets||[]).find(function(b){
     return(b.horse||'').toLowerCase().trim()===(a.horse||'').toLowerCase().trim()
       && b.date===todayStr && b.result && b.result!=='pending';
@@ -1619,9 +1619,7 @@ async function checkWatchlistRunners(races){
       const alreadyReviewed=(D.reviews||[]).some(function(r){
         return r.profileId===wid&&r.date===todayStr;
       });
-      const _existingReview=(D.reviews||[]).find(function(r){
-        return r.profileId===wid&&r.date===todayStr;
-      });
+      const _existingReview=_wlReviewFor(wid,todayStr);
       const _hasOR=a.or&&a.or>0,_hasMR=a.mr&&a.mr>0;
       const edgeBadge=(_hasOR||_hasMR)
         ?'<span class="t-edge-badge" style="margin-left:7px;">'

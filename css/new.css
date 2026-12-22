@@ -2596,6 +2596,28 @@ body.ui-new {
 .ui-new .nu-lbo-title { font-family: var(--font-display); font-weight: 400; font-size: 44px; line-height: .95; color: #fff; margin: 0; }
 .ui-new .nu-lbo-sub { font-size: 14px; color: var(--nu-quiet); margin-top: 4px; }
 .ui-new .nu-lbo-divider { border-top: 1px solid var(--nu-divider); padding-top: 18px; }
+
+/* Create Horse Profile — rating inputs (redesign/designs/AddHorse.html) */
+.ui-new .nu-wlc-rating {
+  display: block;
+  width: 100%;
+  height: 64px;
+  box-sizing: border-box;
+  margin-top: 6px;
+  padding: 0 14px;
+  border: 2px solid var(--nu-divider);
+  border-radius: 10px;
+  background: var(--nu-bg);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 40px;
+  outline: none;
+}
+.ui-new .nu-wlc-rating:focus { border-color: var(--nu-accent); }
+.ui-new .nu-wlc-rating.mine { border-color: var(--nu-accent); color: var(--nu-accent); }
+.ui-new .nu-wlc-modal { background: var(--nu-bg); }
+.ui-new .nu-wlc-modal .nu-lbo-screen { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
 .ui-new .nu-auth-textarea {
   display: block;
   width: 100%;

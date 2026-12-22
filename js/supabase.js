@@ -243,6 +243,7 @@ async function _syncProfiles(){
     current_rating:e.currentRating||null,
     my_rating:e.myRating||null,
     or_history:e.orHistory||[],
+    mr_history:e.mrHistory||[],
     or_updated_date:e.orUpdatedDate||null,
     reason:e.reason||'eye-catcher',
     reason_note:e.reasonNote||null,
@@ -465,11 +466,14 @@ async function supaLoad(){
       const obsMap={};const targetMap={};
       (obsRows||[]).forEach(function(o){if(!obsMap[o.profile_id])obsMap[o.profile_id]=[];obsMap[o.profile_id].push({id:o.id,date:o.obs_date||'',raceName:o.race_name||'',track:o.track||'',going:o.going||'',result:o.result||'',notes:o.notes||'',createdAt:new Date(o.created_at).getTime()});});
       (targetRows||[]).forEach(function(t){if(!targetMap[t.profile_id])targetMap[t.profile_id]=[];targetMap[t.profile_id].push({id:t.id,race:t.race||'',track:t.track||'',date:t.target_date||'',condition:t.condition||''});});
+      const had={}; // ratings kept on this phone before mr_history was saved
+      (D.watchlist||[]).forEach(function(e){had[e.id]=e.mrHistory;});
       D.watchlist=profileRows.map(function(p){return{
         id:p.id,horse:p.horse,trainer:p.trainer||'',
         currentRating:p.current_rating||'',
         myRating:p.my_rating||'',
         orHistory:p.or_history||[],
+        mrHistory:(p.mr_history&&p.mr_history.length?p.mr_history:had[p.id])||[],
         orUpdatedDate:p.or_updated_date||null,
         reason:p.reason||'eye-catcher',
         reasonNote:p.reason_note||'',

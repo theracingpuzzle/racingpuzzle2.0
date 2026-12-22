@@ -1338,16 +1338,35 @@ function _nuRestoreNormalDayLayout(){
   if(goingHdr)goingHdr.style.display='block';
 }
 
+// The normal-day sections a quiet day hides. With no horses tracked at all,
+// every day is quiet, so To Settle and Upcoming stay or they'd never be seen.
+function _nuHideForQuietDay(){
+  const tracking=getWL().some(function(e){return e.horse;});
+  ['t-league-reminder','t-todays-bets-wrap','t-pnl-tiles','tbetlimit','t-nu-going-heading','t-this-week']
+    .concat(tracking?['t-outstanding-wrap','t-upcoming-wrap']:[]).forEach(function(id){
+    const elx=document.getElementById(id);if(elx)elx.style.display='none';
+  });
+}
+
+// Shown on Today until the first horse is tracked
+function _nuTrackFirstHorseHtml(){
+  return'<div class="nu-empty-card">'
+    +'<div class="nu-empty-card-title">Track your first horse</div>'
+    +'<div class="nu-empty-card-body">Horses you track show here on the days they run.</div>'
+    +'<div class="nu-tcard-hero-actions"><button class="nu-btn nu-btn-solid-accent" onclick="navTo(\'tracker\');openWLForm()">Track a horse</button></div>'
+  +'</div>';
+}
+
 // Main quiet-day render — hides the normal-day sections and builds the
 // league pick / bets / nothing-on-yet / use-the-quiet-day / horses-next /
 // responsible-gambling stack into the single #t-nu-quiet container.
 function _nuRenderQuietDay(races){
   document.body.classList.add('nu-quiet-day');
-  _nuSetHeadline(null,'quiet');
+  const tracking=getWL().some(function(e){return e.horse;});
+  _nuSetHeadline(null,tracking?'quiet':undefined);
 
-  ['t-league-reminder','t-outstanding-wrap','t-upcoming-wrap','t-todays-bets-wrap',
-    't-pnl-tiles','tbetlimit','t-nu-going-heading','t-this-week','t-mode-toggle',
-    't-today-headline'].forEach(function(id){
+  _nuHideForQuietDay();
+  ['t-mode-toggle','t-today-headline'].forEach(function(id){
     const elx=document.getElementById(id);if(elx)elx.style.display='none';
   });
 
@@ -1362,7 +1381,8 @@ function _nuRenderQuietDay(races){
 
   let topHtml;
   if(!hasBets&&!hasLeaguePick){
-    const bodyParts=[leaguesLoading?'No horses or bets today. Checking your league picks…':'No horses, bets or league picks today.'];
+    const none=tracking?['No horses or bets today.','No horses, bets or league picks today.']:['No bets today.','No bets or league picks today.'];
+    const bodyParts=[leaguesLoading?none[0]+' Checking your league picks…':none[1]];
     if(league)bodyParts.push(esc(league.name)+' still needs your pick'+(leagueData&&leagueData.nextOff?' by '+esc(leagueData.nextOff):'')+'.');
     topHtml='<div class="nu-empty-card">'
       +'<div class="nu-empty-card-title">Nothing on yet</div>'
@@ -1383,7 +1403,7 @@ function _nuRenderQuietDay(races){
   const el=document.getElementById('t-nu-quiet');
   if(el){
     el.style.display='block';
-    el.innerHTML=topHtml+quietDayHtml+horsesNextHtml+rg;
+    el.innerHTML=topHtml+(tracking?'':_nuTrackFirstHorseHtml())+quietDayHtml+horsesNextHtml+rg;
   }
 }
 
@@ -1395,6 +1415,12 @@ async function checkWatchlistRunners(races){
   const wl=getWL();
   const watching=wl.filter(function(e){return e.horse;});
   const alertEl=document.getElementById('t-today-alerts');
+  if(!watching.length&&document.body.classList.contains('ui-new')){
+    if(alertEl){alertEl.style.display='none';alertEl.innerHTML='';}
+    window._wlAlerts=[];
+    _nuRenderQuietDay(races);
+    return;
+  }
   if(!watching.length){
     _nuSetHeadline(null);
     document.body.classList.remove('nu-quiet-day');
@@ -2670,12 +2696,7 @@ function renderToday(){
   // renderTodayBets/renderLeagueReminder/renderThisWeek all ran afterwards
   // in this same call and don't know about it, so they can re-show the
   // normal-day elements it just hid. Re-assert the hide last.
-  if(document.body.classList.contains('nu-quiet-day')){
-    ['t-league-reminder','t-outstanding-wrap','t-upcoming-wrap','t-todays-bets-wrap',
-      't-pnl-tiles','tbetlimit','t-nu-going-heading','t-this-week'].forEach(function(id){
-      const elx=document.getElementById(id);if(elx)elx.style.display='none';
-    });
-  }
+  if(document.body.classList.contains('nu-quiet-day'))_nuHideForQuietDay();
 }
 
 function renderCheckIn(){
@@ -2827,6 +2848,7 @@ function renderTodayBets(tb, vtb){
   if(!allBets.length){
     const emptyLbl=document.querySelector('#t-todays-bets-wrap > .t-section-lbl');
     if(emptyLbl)emptyLbl.style.display='';
+    if(document.body.classList.contains('ui-new')){le.innerHTML='<div class="nu-empty-txt">No bets yet today. Open a race to log one.</div>';return;}
     le.innerHTML='<div style="text-align:center;padding:28px 16px;">'
       +'<div style="display:flex;justify-content:center;margin-bottom:10px;"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="color:var(--mut);opacity:.7;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></div>'
       +'<div style="font-family:var(--font);font-size:14px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--txt);margin-bottom:6px;">No bets today</div>'
@@ -2952,6 +2974,7 @@ function renderLeagueReminder(){
       ?'<span class="nu-league-ticket-pos">'+ordinal(standing.pos)+'</span> '
         +(standing.isLeader
           ?'Leading'
+          :!standing.gap?'Level with '+(standing.leaderName||'the leader')
           :(standing.isWins
             ?standing.gap+' win'+(standing.gap===1?'':'s')+' behind'+(standing.leaderName?' '+standing.leaderName:'')
             :fp(standing.gap)+' behind'+(standing.leaderName?' '+standing.leaderName:'')))

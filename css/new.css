@@ -142,6 +142,8 @@ body.ui-new {
 .ui-new #c0 > .cin > #t-league-reminder  { order: 3; }
 .ui-new #c0 > .cin > #t-outstanding-wrap { order: 4; }
 .ui-new #c0 > .cin > #t-todays-bets-wrap { order: 5; }
+/* Bets to settle come before the rest when no horses are tracked */
+.ui-new.nu-quiet-day #c0 > .cin > #t-outstanding-wrap { order: 0; }
 .ui-new #c0 > .cin > #t-upcoming-wrap    { order: 6; }
 .ui-new #c0 > .cin > #t-nu-tracks-heading { order: 7; }
 .ui-new #c0 > .cin > #t-next-race         { order: 8; }

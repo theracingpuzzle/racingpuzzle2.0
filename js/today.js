@@ -3635,12 +3635,15 @@ function syncBetResults(results){
   results.forEach(function(race){
     const numRunners=(race.runners||race.horses||[]).length;
     const names=new Set();
+    const nonFinishers=[];
     let hasFinisher=false;
     (race.runners||race.horses||[]).forEach(function(r){
       const hn=normHorse(r.horse||r.name||'');
       if(!hn)return;
-      names.add(hn);
       const posRaw=r.position||r.place||'';
+      if(String(posRaw).trim().toUpperCase()==='NR')return; // listed, but didn't run
+      names.add(hn);
+      if(isNonFinisher(posRaw)){nonFinishers.push({hn,sp:r.sp||r.starting_price||''});return;}
       const pos=parseInt(posRaw);
       if(!posRaw||isNaN(pos))return;
       hasFinisher=true;
@@ -3649,6 +3652,10 @@ function syncBetResults(results){
       }
     });
     const course=normCourse(race.course||race.venue||'');
+    // Fell, pulled up etc. — only once the race itself has a result in
+    if(hasFinisher)nonFinishers.forEach(function(n){
+      if(!resultMap[n.hn])resultMap[n.hn]={pos:null,didNotFinish:true,numRunners,sp:n.sp};
+    });
     if(!course||!hasFinisher)return; // no finishing positions = not a settled race
     if(!raceMap[course])raceMap[course]=[];
     raceMap[course].push({off:race.off||race.off_time||race.time||'',names});
@@ -3718,7 +3725,7 @@ function syncBetResults(results){
     }
     if(!b.finishPosition&&res.pos){b.finishPosition=res.pos;changed=true;}
 
-    // A horse with a finishing position can't have been a non-runner, so an
+    // A horse that finished, fell or pulled up can't have been a non-runner, so an
     // 'nr' bet reaching here was voided by mistake — fall through and settle it.
     if(b.result&&b.result!=='pending'&&b.result!=='nr')return changed; // already settled — fields filled above, done
 
@@ -3727,7 +3734,9 @@ function syncBetResults(results){
     const betType=b.betType||'win';
 
     let result;
-    if(pos===1){
+    if(res.didNotFinish){
+      result='loss';
+    } else if(pos===1){
       result='win';
     } else if(pos<=places&&(betType==='ew'||betType==='place')){
       result='place';

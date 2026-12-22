@@ -1996,10 +1996,17 @@ async function lgSyncResults(results){
   // Build a flat lookup: horseName → {pos, going, race} from all results
   const resultMap={};
   results.forEach(function(race){
-    (race.runners||race.horses||[]).forEach(function(r){
+    const raceRunners=race.runners||race.horses||[];
+    const raceHasResult=raceRunners.some(function(r){return !isNaN(parseInt(r.position||r.place));});
+    raceRunners.forEach(function(r){
       const hn=normHorse(r.horse||r.name||'');
       if(!hn)return;
       const posRaw=r.position||r.place||'';
+      // Fell, pulled up etc. — a losing pick once the race has a result in
+      if(raceHasResult&&isNonFinisher(posRaw)){
+        if(!resultMap[hn])resultMap[hn]={pos:null,sp:r.sp||r.starting_price||''};
+        return;
+      }
       const pos=parseInt(posRaw);
       if(!posRaw||isNaN(pos))return; // no result yet
       if(!resultMap[hn]){

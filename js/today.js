@@ -1159,8 +1159,7 @@ function _nuQuietBetsHtml(){
     return s+((parseFloat(b.returns)||0)-(parseFloat(b.stake)||0));
   },0);
 
-  return'<div class="t-section-lbl">Your bets today</div>'
-    +'<div class="nu-quiet-bets-hdr"><span></span><span class="nu-quiet-bets-running">'+(stillRunning?fp(stillRunning)+' still running':'')+'</span></div>'
+  return'<div class="nu-quiet-bets-hdr"><div class="t-section-lbl">Your bets today</div><span class="nu-quiet-bets-running">'+(stillRunning?fp(stillRunning)+' still running':'')+'</span></div>'
     +rows
     +'<div class="nu-quiet-totals">'
       +'<div><div class="nu-quiet-total-value">'+fmt(realPnl)+'</div><div class="nu-quiet-total-lbl">Real today</div></div>'

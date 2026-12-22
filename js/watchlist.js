@@ -4152,8 +4152,6 @@ function _nuWlAlbumCardHTML(e,runningNames){
   const mr=parseFloat(e.myRating)||null;
   const gap=(or&&mr)?(mr-or):null;
   const br=_brStage(e);
-  const accent=_nuWlAccentColor(e);
-  const accentFg=typeof _rcReadableTextOn==='function'?_rcReadableTextOn(accent):'#ffffff';
   const when=_nuWlWhenText(e,runningNames);
   return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-album-card">'
     +'<span class="nu-wl-album-ticket">'
@@ -4161,7 +4159,7 @@ function _nuWlAlbumCardHTML(e,runningNames){
         +'<span><span class="nu-wl-album-mr">'+(mr||'—')+'</span><span class="nu-wl-album-mr-lbl">My rating</span></span>'
         +'<span style="text-align:right;"><span class="nu-wl-album-gap">'+(gap!==null?(gap>0?'+':'')+gap:'—')+'</span><span class="nu-wl-album-mr-lbl">Gap</span></span>'
       +'</span>'
-      +'<span class="nu-wl-album-foot" style="background:'+accent+';color:'+accentFg+';">'
+      +'<span class="nu-wl-album-foot">'
         +'<span class="nu-wl-album-name">'+esc(e.horse||'')+'</span>'
         +(when?'<span class="nu-wl-album-when">'+esc(when)+'</span>':'')
       +'</span>'

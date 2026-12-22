@@ -982,7 +982,6 @@ function rcSwRaceCardPreview(r, course, isNext, isPast){
   const uid='rcr-'+idx;
   if(document.body.classList.contains('ui-new')){
     const betType=typeof getRaceBetType==='function'?getRaceBetType(course,time):null;
-    const srShort=(function(){const t=_rcCourseHitRateText(course);return t?t.replace(/^You hit /,'').replace(/\.$/,''):'';}());
     const tags=[
       betType?'<span class="nu-race-tag" style="background:#fff;color:var(--nu-card-fg);">'+(betType==='virt'?'Virtual bet':'Bet placed')+'</span>':'',
       _rcIsAbandoned(r)?'<span class="nu-race-tag" style="background:var(--nu-raised);color:#fff;">Abandoned</span>':''
@@ -990,7 +989,7 @@ function rcSwRaceCardPreview(r, course, isNext, isPast){
     return '<div class="nu-race-row"'+(isPast?' style="opacity:.4;"':'')+' onclick="rcSwToggleFlatRace('+idx+')">'
       +'<div class="nu-race-time'+(isPast?' nu-race-time-past':'')+'">'+time+'</div>'
       +'<div class="nu-race-main">'
-        +'<div class="nu-race-main-top"><span class="nu-race-course">'+course+'</span>'+(srShort?'<span class="nu-race-sr">'+srShort+'</span>':'')+'</div>'
+        +'<div class="nu-race-main-top"><span class="nu-race-course">'+course+'</span></div>'
         +(name?'<div class="nu-race-name">'+name+'</div>':'')
         +(tags?'<div class="nu-race-tags">'+tags+'</div>':'')
       +'</div>'
@@ -2619,12 +2618,11 @@ function rcSwRenderResultsUI(){
     const t2=document.querySelector('#c2 .card-title');if(t2)t2.textContent='Races';
     filterEl.style.display='block';
     filterEl.innerHTML=_rcDayToggleHtml('results')
-      +_rcSegHtml([
-          {lbl:'Time',on:onT,onclick:'rcSwResultsView=\'time\';rcSwRenderResultsUI();'},
-          {lbl:'Course',on:!onT,onclick:'rcSwResultsView=\'course\';rcSwResultsOpenCourse=\'\';rcSwRenderResultsUI();'}
-        ],'nu-seg-sm')
-      +(onT?'<div style="margin:10px 0 2px;"><button onclick="rcSwResultsDesc=!rcSwResultsDesc;rcSwRenderResultsUI();" style="background:none;border:1px solid var(--nu-divider);border-radius:8px;padding:7px 13px;font-size:13px;font-weight:600;color:#fff;cursor:pointer;white-space:nowrap;">'+(rcSwResultsDesc?'↓ Latest first':'↑ Earliest first')+'</button></div>':'')
-      +_rcFilterPillsHtmlNew(rcSwResultsFilter,'rcSwResultsFilter','rcSwRenderResultsUI');
+      +_rcFilterPillsHtmlNew(rcSwResultsFilter,'rcSwResultsFilter','rcSwRenderResultsUI')
+      // Same heading + small Time/Course toggle as Today. Switching view also
+      // closes any open course.
+      +_rcListHeaderHtml('Results',rcSwResultsView,'rcSwResultsOpenCourse=\'\';rcSwResultsView','rcSwRenderResultsUI')
+      +(onT?'<div style="margin:0 0 10px;"><button onclick="rcSwResultsDesc=!rcSwResultsDesc;rcSwRenderResultsUI();" style="background:none;border:1px solid var(--nu-divider);border-radius:8px;padding:7px 13px;font-size:13px;font-weight:600;color:#fff;cursor:pointer;white-space:nowrap;">'+(rcSwResultsDesc?'↓ Latest first':'↑ Earliest first')+'</button></div>':'');
   } else {
     filterEl.style.display = 'block';
     filterEl.innerHTML =

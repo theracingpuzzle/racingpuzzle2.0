@@ -898,7 +898,9 @@ body.ui-new {
   justify-content: space-between;
   margin-bottom: 8px;
 }
+.ui-new .nu-quiet-bets-hdr .t-section-lbl { margin: 0; }
 .ui-new .nu-quiet-bets-hdr .nu-quiet-bets-running {
+  white-space: nowrap;
   font-size: 12px;
   color: var(--nu-quiet);
 }
@@ -1853,7 +1855,9 @@ body.ui-new {
   font-size: 28px;
   line-height: .95;
 }
-.ui-new .nu-wl-album-foot { display: block; color: #fff; padding: 9px 10px; }
+/* Plain background, not the horse's silk colour — some silks made the name
+   hard to read. */
+.ui-new .nu-wl-album-foot { display: block; background: var(--nu-bg); color: #fff; padding: 9px 10px; }
 .ui-new .nu-wl-album-name {
   display: block;
   font-family: var(--font-display);

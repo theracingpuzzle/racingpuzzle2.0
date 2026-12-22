@@ -1216,8 +1216,6 @@ body.ui-new {
 .ui-new .nu-res-tk-line b { flex-shrink: 0; font-family: var(--font-display); font-weight: 400; font-size: 24px; line-height: 1.1; }
 .ui-new .nu-res-tk-won { margin-top: 8px; }
 .ui-new .nu-res-tk-day { margin-top: 4px; font-size: 14px; }
-.ui-new .nu-rc-hero-info { font-size: 15px; font-weight: 500; margin-top: 10px; }
-.ui-new .nu-rc-hero-yours { font-size: 15px; font-weight: 600; }
 .ui-new .nu-rc-hero-actions { display: flex; gap: 10px; margin-top: 12px; }
 .ui-new .nu-rc-hero-btn {
   flex: 1;
@@ -1239,6 +1237,32 @@ body.ui-new {
   color: var(--nu-bg);
 }
 
+/* ── Races, meeting by meeting ────────────────────────────────────────────── */
+.ui-new .nu-meet-tabs, .ui-new .nu-time-strip { display: flex; overflow-x: auto; touch-action: pan-x pan-y; overscroll-behavior-x: contain; scrollbar-width: none; }
+.ui-new .nu-meet-tabs::-webkit-scrollbar, .ui-new .nu-time-strip::-webkit-scrollbar { display: none; }
+.ui-new .nu-meet-tabs { gap: 24px; border-bottom: 1px solid var(--nu-divider); }
+.ui-new .nu-meet-tab { flex-shrink: 0; min-height: 46px; padding: 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--nu-quiet); font-family: var(--font-display); font-size: 28px; line-height: 1; white-space: nowrap; cursor: pointer; }
+.ui-new .nu-meet-tab.on { color: #fff; border-bottom-color: var(--nu-accent); }
+.ui-new .nu-rc-ticket { width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 12px 14px; border: 0; border-radius: 10px; background: var(--nu-accent); color: var(--nu-card-fg); font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-rc-ticket-time { font-family: var(--font-display); font-size: 48px; line-height: .85; }
+.ui-new .nu-rc-ticket-main { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
+.ui-new .nu-rc-ticket-main strong { display: block; font-size: 16px; line-height: 1.25; }
+.ui-new .nu-rc-ticket-go { font-size: 16px; font-weight: 700; }
+.ui-new .nu-run-line { width: 100%; min-height: 46px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border: 0; border-top: 1px solid var(--nu-divider); background: transparent; color: var(--nu-quiet); font-family: var(--font); font-size: 14px; line-height: 1.35; text-align: left; cursor: pointer; }
+.ui-new .nu-run-go { flex-shrink: 0; color: var(--nu-accent); font-size: 15px; font-weight: 600; }
+.ui-new .nu-time-strip { gap: 5px; margin-top: 10px; }
+.ui-new .nu-time { flex: 1 0 55px; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 0; border-radius: 8px; background: var(--nu-raised); color: #fff; font-family: var(--font); cursor: pointer; }
+.ui-new .nu-time.run { background: #0c1a30; color: var(--nu-quiet); }
+.ui-new .nu-time.on { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-time-t { font-family: var(--font-display); font-size: 23px; line-height: 1; }
+.ui-new .nu-time-l { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.ui-new .nu-race-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 14px 0 10px; }
+.ui-new .nu-race-head-main { min-width: 0; }
+.ui-new .nu-race-head-name { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1.05; color: #fff; }
+.ui-new .nu-race-head-sub { font-size: 14px; line-height: 1.35; color: var(--nu-quiet); }
+.ui-new .nu-race-head-btn { flex-shrink: 0; min-height: 44px; padding: 0 16px; border: 2px solid var(--nu-accent); border-radius: 8px; background: var(--nu-accent); color: var(--nu-card-fg); font-family: var(--font); font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.ui-new .nu-race-head-btn.quiet { background: transparent; color: var(--nu-accent); }
+
 /* ── Races list — row + meeting header ────────────────────────────────────── */
 .ui-new .nu-race-row {
   display: flex;
@@ -1257,11 +1281,16 @@ body.ui-new {
   line-height: 1;
   color: #fff;
 }
-.ui-new .nu-race-time-past { color: var(--nu-quiet); }
 .ui-new .nu-race-main { flex: 1; min-width: 0; color: #fff; }
-.ui-new .nu-race-main-top { display: flex; justify-content: space-between; gap: 8px; }
 .ui-new .nu-race-course { font-size: 17px; font-weight: 600; }
-.ui-new .nu-race-sr { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-race-link { width: 100%; align-items: center; padding: 10px 0; border: 0; border-top: 1px solid var(--nu-divider); background: transparent; font-family: var(--font); text-align: left; }
+.ui-new .nu-race-link .nu-race-course, .ui-new .nu-race-link .nu-race-name { display: block; }
+.ui-new .nu-race-link .nu-race-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-new .nu-race-link .nu-race-tags { flex-direction: column; align-items: flex-end; flex-shrink: 0; gap: 4px; margin: 0; }
+.ui-new .nu-race-chev { flex-shrink: 0; color: var(--nu-quiet); }
+.ui-new .nu-race-tag.tag-hi { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-race-tag.tag-bet { background: #fff; color: var(--nu-card-fg); }
+.ui-new .nu-race-tag.tag-off { background: var(--nu-raised); color: #fff; }
 .ui-new .nu-race-name { font-size: 14px; color: var(--nu-quiet); line-height: 1.35; }
 .ui-new .nu-race-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ui-new .nu-race-tag {
@@ -1269,19 +1298,6 @@ body.ui-new {
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 5px;
-}
-.ui-new .nu-race-short-btn {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 8px;
-  background: var(--nu-raised);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
 }
 .ui-new .nu-meeting-hdr {
   display: flex;

@@ -127,8 +127,7 @@ const _PF_PAGES = {
         + _pfTog('Checklist before a bet', '_pfChecklist()', ck) + (ck ? _pfRow('Checklist questions', "_pfGo('checklist')") : ''))
       + _pfGroup('App', _pfRow('Name in leagues', "_pfGo('name')", _pfVal(esc((s.displayName || '').trim() || 'Not set'))) + _pfAlertsRow()
         + _pfRow('Add to Home Screen', 'igShow()') + _pfRow('Your data', "_pfGo('data')", _pfVal('Export, import, clear'))
-        + (MODEL_OWNER_IDS.includes(SUPA_USER_ID) ? _pfRow('Model', "_pfGo('model')") : '')
-        + _pfRow('Tools', "_pfGo('tools')", _pfVal('Racing feed, recording')));
+        + (MODEL_OWNER_IDS.includes(SUPA_USER_ID) ? _pfRow('Model', "_pfGo('model')") + _pfRow('Tools', "_pfGo('tools')", _pfVal('Racing feed, recording')) : ''));
   },
   real: function() { return _pfBankPage(false); },
   virt: function() { return _pfBankPage(true); },

@@ -66,7 +66,9 @@ async function bootApp() {
     if (splashStatus) splashStatus.textContent = 'Syncing your data…';
     if (dot) { dot.style.background = '#f59e0b'; dot.title = 'Supabase: syncing...'; }
     try {
+      const access = typeof loadModelAccess === 'function' ? loadModelAccess() : null;
       await supaLoad();
+      await access;
       if (dot) { dot.style.background = '#34d399'; dot.title = 'Supabase: synced ✅'; }
       if(typeof wlBackfillInference==='function')wlBackfillInference();
       if (D.settings && D.settings.racingCreds) {

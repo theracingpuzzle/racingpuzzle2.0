@@ -3370,12 +3370,9 @@ function _nuTickerCourseFor(raw){
   return null;
 }
 
-function _nuOpenRaceResult(course){
-  if(!course){_nuOpenFeedPanel();return;}
-  goTo(2,true);
-  rcSwResultsView='course';
-  rcSwResultsOpenCourse=course;
-  if(typeof rcSwLoadResults==='function')rcSwLoadResults();
+function _nuOpenRaceResult(course,raw){
+  const m=String(raw||'').match(/\b\d{1,2}:\d{2}\b/);
+  _rcGoToRace(course,m?m[0]:'');
 }
 
 function _nuOpenFeedPanel(){
@@ -3465,7 +3462,7 @@ function _nuRenderTicker(){
       var raw=(window._nuTickerItems||[])[idx];
       if(raw==null)return;
       var course=_nuTickerCourseFor(raw);
-      if(course)_nuOpenRaceResult(course);
+      if(course)_nuOpenRaceResult(course,raw);
       else _nuOpenFeedPanel();
     });
   }
@@ -3624,6 +3621,7 @@ async function initTrackPulse(){
   if(window._todayResultsCache&&window._todayResultsCache.length){
     syncBetResults(window._todayResultsCache);
   }
+  _rcRedrawRaces();
 
   // Refresh every 10 minutes — bust caches so results are genuinely fresh
   if(window._tpRefreshTimer)clearInterval(window._tpRefreshTimer);
@@ -3653,6 +3651,7 @@ async function _tpRefreshResults(){
     syncBetResults(window._todayResultsCache);
   }
   window._tpLastRefreshAt=Date.now();
+  _rcRedrawRaces();
 }
 
 // A watched horse's race can finish while the app is backgrounded/suspended —

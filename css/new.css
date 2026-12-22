@@ -1012,15 +1012,25 @@ body.ui-new {
    redesign/screenshots/{races-*,racecard,shortlist-*}.png)
 ═══════════════════════════════════════════════════════════ */
 
-/* Races/Results card header — "Today's Racing" label hidden, title set to
-   "Races" for both cards via JS (rcSwRenderUI/rcSwRenderResultsUI), Refresh
-   restyled as a plain accent text link. */
-.ui-new #c1 .lbl { display: none; }
-.ui-new #c1 .card-title {
+/* Page titles — Races, Leagues, Tracker and Stats share one size and one
+   position: a 44px-high row at the top of the page. */
+.ui-new #c1 .card-title, .ui-new #c4 .card-title,
+.ui-new .nu-lg-page-title, .ui-new .nu-wl-page-title {
+  margin: 0;
   color: #fff !important;
   font-family: var(--font-display);
   font-size: 44px;
+  font-weight: 400;
+  line-height: 44px;
+  letter-spacing: 0;
+  text-transform: uppercase;
 }
+.ui-new #c1 .row-sb.mb12, .ui-new .nu-wl-top { min-height: 44px; align-items: center; }
+
+/* Races card header — "Today's Racing" label hidden, Refresh restyled as a
+   plain accent text link. */
+.ui-new #c1 .lbl { display: none; }
+.ui-new #c1 > .cin { background: transparent; padding-left: 17px; padding-right: 17px; }
 .ui-new #c1 .btn-refresh {
   background: transparent;
   border: none;
@@ -1559,15 +1569,6 @@ body.ui-new {
   gap: 10px;
   margin-bottom: 18px;
 }
-.ui-new .nu-lg-page-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 44px;
-  line-height: .95;
-  color: #fff;
-  text-transform: uppercase;
-}
 .ui-new .nu-lg-hdr-btns { display: flex; gap: 8px; flex-shrink: 0; }
 .ui-new .nu-lg-hdr-btn {
   min-height: 44px;
@@ -1792,12 +1793,11 @@ body.ui-new {
 /* ═══════════════════════════════════════════════════════════════════════
    TRACKER + HORSE PROFILE
    ═══════════════════════════════════════════════════════════════════════ */
-.ui-new #wl-nu-root { padding: 18px 16px 26px; }
+.ui-new #wl-nu-root { padding: 0; }
 
 .ui-new .nu-wl-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
   margin-bottom: 8px;
 }
 .ui-new .nu-wl-add-btn {
@@ -1927,7 +1927,7 @@ body.ui-new {
   line-height: .95;
 }
 /* Navy unless the horse has a saved silk, whose colours are set inline */
-.ui-new .nu-wl-album-foot { display: block; background: var(--nu-bg); color: #fff; padding: 8px 10px 9px; border-top: 6px solid var(--nu-bg); box-shadow: inset 0 0 0 1px rgba(12,26,48,.18); border-radius: 0 0 7px 7px; }
+.ui-new .nu-wl-album-foot { display: block; background: var(--nu-bg); color: #fff; padding: 8px 10px 9px; border-top: 6px solid var(--nu-bg); box-shadow: inset 1px 0 rgba(12,26,48,.18), inset -1px 0 rgba(12,26,48,.18), inset 0 -1px rgba(12,26,48,.18); border-radius: 0 0 7px 7px; }
 .ui-new .nu-wl-album-name {
   display: block;
   font-family: var(--font-display);
@@ -2152,58 +2152,10 @@ body.ui-new {
 /* Shared title + Stats/Bet Log tab bar sit above both panes — restyled
    in place (Races/Results pattern) rather than rebuilt per-pane. */
 .ui-new #c4 .lbl { display: none; }
-.ui-new #c4 .card-title {
-  color: #fff !important;
-  font-family: var(--font-display);
-  font-size: 44px;
-}
-.ui-new #stats-tab-bar {
-  background: var(--nu-raised);
-  border-radius: 10px;
-  padding: 3px;
-  gap: 0;
-}
-.ui-new .stats-tile {
-  background: transparent;
-  border: 0;
-  border-radius: 8px;
-  color: #fff;
-  min-height: 46px;
-}
-.ui-new .stats-tile.on {
-  background: var(--nu-accent);
-  border: 0;
-}
-.ui-new .stats-tile-icon { display: none; }
-.ui-new .stats-tile-sub { display: none; }
-.ui-new .stats-tile-label {
-  font-family: var(--font);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: normal;
-  text-transform: none;
-  color: #fff;
-}
-.ui-new .stats-tile.on .stats-tile-label { color: var(--nu-card-fg); }
-
-/* ── Controls: scope segment + own-study pill + month chip strip ────────── */
-.ui-new .nu-st-controls,
-.ui-new .nu-bl-controls {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin: 14px 0 10px;
-}
-.ui-new .nu-st-scope-seg { flex: 1; }
-.ui-new .nu-st-monthbar {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  margin-bottom: 18px;
-  scrollbar-width: none;
-}
-.ui-new .nu-st-monthbar::-webkit-scrollbar { display: none; }
+.ui-new #c4 .card-hdr { display: flex; align-items: center; min-height: 44px; margin-top: 0; padding-top: 0; }
+.ui-new #stats-tab-bar, .ui-new #cp-betlog { display: none !important; }
+.ui-new #cp-stats { display: block !important; }
+.ui-new #c4 .card-hdr { padding-bottom: 10px; }
 
 /* ── Section headings — reuses .nu-list-title's 28px Bebas treatment ─────── */
 .ui-new .nu-st-h {
@@ -2215,39 +2167,53 @@ body.ui-new {
   color: #fff;
 }
 .ui-new .nu-st-sub { font-size: 14px; color: var(--nu-quiet); margin: -4px 0 10px; }
-.ui-new .nu-st-section { margin-bottom: 26px; }
 
-/* ── Overview: headline hero + metric grid ───────────────────────────────── */
-.ui-new .nu-st-hero-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
-.ui-new .nu-st-hero-lbl { font-size: 14px; font-weight: 600; }
-.ui-new .nu-st-hero-pnl { font-family: var(--font-display); font-size: 60px; line-height: .9; margin-top: 6px; }
-.ui-new .nu-st-hero-right { text-align: right; flex-shrink: 0; }
-.ui-new .nu-st-hero-roi { font-family: var(--font-display); font-size: 36px; line-height: .95; }
-.ui-new .nu-st-hero-roi-lbl { font-size: 13px; font-weight: 600; }
-.ui-new .nu-st-hero-sub { font-size: 13px; font-weight: 500; margin-top: 8px; }
+/* Months strip, headline and running profit */
+.ui-new .nu-st-months .nu-time { flex: 1 0 66px; }
+.ui-new .nu-st-months .nu-time-l { font-size: 13px; }
+.ui-new .nu-st-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 16px; }
+.ui-new .nu-st-head-v { font-family: var(--font-display); font-size: 40px; line-height: .95; color: #fff; }
+.ui-new .nu-st-head-s { font-size: 14px; line-height: 1.35; color: var(--nu-quiet); }
+.ui-new .nu-st-head-r { flex-shrink: 0; text-align: right; }
+.ui-new .nu-st-head-roi { font-family: var(--font-display); font-size: 30px; line-height: 1; color: var(--nu-accent); }
+.ui-new .nu-st-head-roi.down { color: #fff; }
+.ui-new .nu-st-line { display: block; width: 100%; margin-top: 14px; }
+.ui-new .nu-st-line .zero { fill: none; stroke: #4d6a96; stroke-width: 1.5; stroke-dasharray: 3 5; }
+.ui-new .nu-st-line .fill { fill: rgba(255,185,56,.12); }
+.ui-new .nu-st-line .run { fill: none; stroke: var(--nu-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ui-new .nu-st-line circle { fill: var(--nu-accent); }
+.ui-new .nu-st-line text { font-family: var(--font); font-size: 13px; font-weight: 500; fill: var(--nu-quiet); }
+.ui-new .nu-st-facts { margin: 8px 0 6px; font-size: 14px; line-height: 1.4; color: var(--nu-quiet); }
 
-.ui-new .nu-st-metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 20px;
-  margin-top: 16px;
-}
-.ui-new .nu-st-metric { padding: 11px 0; border-top: 1px solid var(--nu-divider); }
-.ui-new .nu-st-metric-val { font-family: var(--font-display); font-size: 32px; line-height: 1; color: #fff; }
-.ui-new .nu-st-metric-lbl { font-size: 14px; font-weight: 600; color: #fff; margin-top: 2px; }
-.ui-new .nu-st-metric-sub { font-size: 12px; color: var(--nu-quiet); }
+/* Where your profit comes from */
+.ui-new .nu-st-from-h { margin-top: 20px; }
+.ui-new .nu-st-tabs { margin-top: 4px; border-bottom: 1px solid var(--nu-divider); overflow-x: auto; touch-action: pan-x pan-y; overscroll-behavior-x: contain; scrollbar-width: none; }
+.ui-new .nu-st-tabs::-webkit-scrollbar { display: none; }
+.ui-new .nu-st-tabs .nu-ftab { flex-shrink: 0; }
+.ui-new .nu-st-bar { padding: 11px 0; border-bottom: 1px solid var(--nu-divider); }
+.ui-new .nu-st-bar-top { display: flex; align-items: baseline; gap: 8px; color: #fff; }
+.ui-new .nu-st-bar-n { min-width: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-new .nu-st-bar-s { flex: 1 0 auto; font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-st-bar-v { flex-shrink: 0; font-family: var(--font-display); font-size: 24px; line-height: 1; color: var(--nu-accent); }
+.ui-new .nu-st-bar.few .nu-st-bar-v, .ui-new .nu-st-bar.down .nu-st-bar-v { color: #fff; }
+.ui-new .nu-st-bar-track { height: 10px; margin-top: 7px; border-radius: 5px; background: var(--nu-raised); }
+.ui-new .nu-st-bar-track > div { height: 10px; box-sizing: border-box; border-radius: 5px; background: var(--nu-accent); }
+.ui-new .nu-st-bar.down .nu-st-bar-track > div { background: #8fa9d0; }
+.ui-new .nu-st-bar.few .nu-st-bar-track > div { background: transparent; border: 2px solid var(--nu-accent); }
+.ui-new .nu-st-bar.few.down .nu-st-bar-track > div { border-color: #8fa9d0; }
+.ui-new .nu-st-note { margin-top: 10px; font-size: 14px; line-height: 1.4; color: var(--nu-quiet); }
+.ui-new .nu-st-link { display: block; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
 
-/* Month-by-month — two-tone bars (profit up in accent, loss down in neg) */
-.ui-new .nu-st-month-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
-.ui-new .nu-st-month-col { flex: 0 0 auto; min-width: 38px; text-align: center; }
-.ui-new .nu-st-month-up { height: 70px; display: flex; flex-direction: column; justify-content: flex-end; }
-.ui-new .nu-st-month-up-val { font-size: 11px; font-weight: 600; color: var(--nu-accent); margin-bottom: 2px; white-space: nowrap; }
-.ui-new .nu-st-month-up-bar { background: var(--nu-accent); border-radius: 3px 3px 0 0; min-height: 2px; }
-.ui-new .nu-st-month-zero { height: 2px; background: #fff; margin: 1px 0; }
-.ui-new .nu-st-month-down { height: 46px; }
-.ui-new .nu-st-month-down-bar { background: var(--nu-neg); border-radius: 0 0 3px 3px; min-height: 2px; }
-.ui-new .nu-st-month-down-val { font-size: 11px; font-weight: 600; color: var(--nu-neg); margin-top: 2px; white-space: nowrap; }
-.ui-new .nu-st-month-lbl { font-size: 11px; color: var(--nu-quiet); margin-top: 6px; }
+/* Rows that open: Coach, reviews, checklist, all bets */
+.ui-new .nu-st-rows { margin-top: 18px; border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-st-row { width: 100%; min-height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--nu-divider); background: transparent; color: #fff; font-family: var(--font); text-align: left; }
+.ui-new button.nu-st-row { cursor: pointer; }
+.ui-new .nu-st-row svg { flex-shrink: 0; color: var(--nu-quiet); }
+.ui-new .nu-st-row-main { flex: 1; min-width: 0; }
+.ui-new .nu-st-row-main strong { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; }
+.ui-new .nu-st-row-main span { display: block; font-size: 14px; line-height: 1.35; color: var(--nu-quiet); }
+.ui-new .nu-st-row-body { padding: 14px 0 18px; border-bottom: 1px solid var(--nu-divider); }
+.ui-new .nu-st-row-body > .nu-st-sub, .ui-new .nu-st-row-body > .nu-st-eye-sub { margin-top: 0; }
 
 /* Coach's Take — white card, same component for both Stats and (reused
    verbatim) nowhere else; three labelled rows: Working / Not working /
@@ -2260,14 +2226,6 @@ body.ui-new {
 .ui-new .nu-st-coach-empty { font-size: 14px; opacity: .65; font-style: italic; }
 .ui-new .nu-st-coach-alert { background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.4); border-radius: 8px; padding: 9px 11px; margin-bottom: 10px; font-size: 14px; line-height: 1.5; }
 
-/* You against the model */
-.ui-new .nu-st-vs-row { display: flex; gap: 16px; }
-.ui-new .nu-st-vs-col { flex: 1; min-width: 0; border-top: 4px solid var(--nu-accent); padding-top: 8px; }
-.ui-new .nu-st-vs-col.neg { border-top-color: var(--nu-neg); }
-.ui-new .nu-st-vs-val { font-family: var(--font-display); font-size: 40px; line-height: 1; }
-.ui-new .nu-st-vs-lbl { font-size: 13px; color: var(--nu-quiet); }
-
-/* ── Breakdown: one consolidated cut table + chip switcher ───────────────── */
 .ui-new .nu-st-cut-table { width: 100%; font-size: 15px; border-collapse: collapse; }
 .ui-new .nu-st-cut-table th {
   text-align: right;
@@ -2286,7 +2244,6 @@ body.ui-new {
   color: #fff;
 }
 .ui-new .nu-st-cut-table td:first-child { text-align: left; font-weight: 600; }
-.ui-new .nu-st-cut-note { font-size: 13px; color: var(--nu-quiet); margin-top: 10px; }
 
 /* "How good is your eye?" profiler block */
 .ui-new .nu-st-eye-sub { font-size: 14px; color: var(--nu-quiet); margin: -6px 0 12px; }
@@ -2339,31 +2296,10 @@ body.ui-new {
 .ui-new .nu-st-q-toggle-act { font-size: 15px; font-weight: 600; color: var(--nu-accent); flex-shrink: 0; }
 .ui-new .nu-st-q-panel { padding: 4px 0 6px; }
 
-/* ── Bet Log (merged real+virtual) ───────────────────────────────────────── */
-.ui-new .nu-bl-waiting-card { background: var(--nu-card); color: var(--nu-card-fg); border-radius: 10px; padding: 16px; margin-bottom: 20px; }
-.ui-new .nu-bl-waiting-row {
-  width: 100%;
-  min-height: 52px;
-  padding: 8px 0 0;
-  border: 0;
-  border-top: 1px solid rgba(18,35,61,.2);
-  background: transparent;
-  color: var(--nu-card-fg);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-  box-sizing: border-box;
-}
-.ui-new .nu-bl-waiting-row:first-of-type { border-top: 0; }
-.ui-new .nu-bl-waiting-name { display: block; font-size: 17px; font-weight: 600; }
-.ui-new .nu-bl-waiting-sub { display: block; font-size: 13px; }
-.ui-new .nu-bl-waiting-act { font-size: 14px; font-weight: 600; text-decoration: underline; flex-shrink: 0; }
-
-.ui-new .nu-bl-hdr { display: flex; justify-content: space-between; align-items: baseline; }
-.ui-new .nu-bl-count { font-size: 14px; color: var(--nu-quiet); }
+/* ── Bets, day by day ─────────────────────────────────────────────────────── */
+.ui-new .nu-st-day { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; margin-top: 10px; padding: 0 12px; border-radius: 8px; background: var(--nu-raised); color: #fff; font-size: 15px; font-weight: 600; }
+.ui-new .nu-st-day .up { color: var(--nu-accent); }
+.ui-new .nu-st-day + .nu-bl-row { border-top: 0; }
 .ui-new .nu-bl-search {
   width: 100%;
   height: 46px;
@@ -2377,11 +2313,10 @@ body.ui-new {
   font-size: 16px;
   font-family: var(--font);
 }
-.ui-new .nu-bl-list { margin-top: 10px; }
 .ui-new .nu-bl-row {
   width: 100%;
-  min-height: 68px;
-  padding: 11px 0;
+  min-height: 60px;
+  padding: 8px 0;
   border: 0;
   border-top: 1px solid var(--nu-divider);
   background: transparent;
@@ -2394,12 +2329,13 @@ body.ui-new {
   font: inherit;
   box-sizing: border-box;
 }
-.ui-new .nu-bl-row-res { width: 56px; flex-shrink: 0; font-family: var(--font-display); font-size: 22px; line-height: 1; }
+.ui-new .nu-bl-row-res { width: 56px; flex-shrink: 0; font-family: var(--font-display); font-size: 22px; line-height: 1; color: var(--nu-quiet); }
+.ui-new .nu-bl-row-res.good, .ui-new .nu-bl-row-pl.good { color: var(--nu-accent); }
 .ui-new .nu-bl-row-info { flex: 1; min-width: 0; }
 .ui-new .nu-bl-row-horse { display: block; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ui-new .nu-bl-row-sub { display: block; font-size: 13px; color: var(--nu-quiet); line-height: 1.4; }
+.ui-new .nu-bl-row-sub { display: block; font-size: 14px; color: var(--nu-quiet); line-height: 1.4; }
 .ui-new .nu-bl-row-pl { font-family: var(--font-display); font-size: 25px; flex-shrink: 0; }
-.ui-new .nu-bl-empty { padding: 16px 0; border-top: 1px solid var(--nu-divider); font-size: 16px; color: var(--nu-quiet); }
+
 
 /* ═══════════════════════════════════════════════════════════
    SIGN-IN / SIGN-UP — redesign/designs/Welcome.html, SignIn.html,

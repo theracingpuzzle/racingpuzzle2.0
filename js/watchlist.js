@@ -4682,7 +4682,7 @@ function _nuWlHeaderHTML(){
   const due=_nuWlDueReviews();
 
   let h='<div class="nu-wl-top">'
-    +'<h1 class="nu-list-title" style="font-size:50px;">Tracker</h1>'
+    +'<h1 class="nu-wl-page-title">Tracker</h1>'
     +'<button class="nu-wl-add-btn" onclick="openWLForm(null)">Add a horse</button>'
   +'</div>';
 

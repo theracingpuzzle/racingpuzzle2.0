@@ -358,7 +358,7 @@ function _rcTomorrowRaceRow(r){
       +'<div style="font-size:12px;color:var(--mut);margin-top:2px;">'+(r.race_name||'')+(goingLbl?' · '+goingLbl:'')+'</div>'
       +(r.spotlight_pick?'<div style="font-size:11px;color:var(--mut);margin-top:2px;">Spotlight: '+r.spotlight_pick+'</div>':'')
     +'</div>'
-    +(open?'<div style="padding:0 12px 10px;">'+_rcTomorrowSortToggleHtml()+_rcTomorrowChart(runners,r.race_id)+_rcSortTomorrowRunners(runners).map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+'</div>':'')
+    +(open?'<div style="padding:0 12px 10px;">'+_rcTomorrowSortToggleHtml()+_rcTomorrowChart(runners,r.race_id)+_rcSortTomorrowRunners(runners).map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+(document.body.classList.contains('ui-new')?_NU_FC_NOTE:'')+'</div>':'')
   +'</div>';
 }
 
@@ -420,6 +420,25 @@ function _nuToggleTomorrowRunner(cardId,key){
   _nuRcRunnerToggle(cardId);
   _rcTomorrowOpenRunners[key]=document.getElementById(cardId).classList.contains('nu-runner-open');
 }
+// What every racecard row shows closed (Today and Tomorrow): number over draw,
+// then name, jockey and trainer with price, form and ratings down the right.
+// Values are ready-made HTML. form is left out where a card has none to give.
+function _nuRowInner(o){
+  const line=function(k,left,right){return'<span class="nu-rr-line"><span class="nu-rr-who">'+(left?'<b>'+k+'</b>'+left:'')+'</span><span class="nu-rr-fig">'+right+'</span></span>';};
+  const has=o.mine&&o.mine!=='—';
+  const ratings=(o.mine===undefined?'':'<span class="nu-rr-mine'+(has?'':' none')+'">Mine <b data-mine>'+o.mine+'</b></span>')+(o.off?'<span>Off. <b>'+o.off+'</b></span>':'');
+  const form=o.form===undefined?null:o.form?'<b class="nu-rr-form">'+o.form+'</b>':'No form';
+  return'<span class="nu-rr-no"><span class="nu-runner-plate" style="'+o.plate+'">'+o.no+'</span>'+(o.draw?'<span class="nu-rr-draw">Draw '+o.draw+'</span>':'')+'</span>'
+    +'<span class="nu-runner-body">'
+      +'<span class="nu-rr-line"><span class="nu-runner-name-row"><span class="nu-runner-name">'+o.name+'</span>'+(o.hg?'<span class="nu-runner-hg">'+o.hg+'</span>':'')+'</span>'
+        +'<span class="nu-rr-price'+(o.forecast?' fc':'')+'" data-price'+(o.base?' data-base="'+o.base+'"':'')+'>'+o.price+'</span></span>'
+      +line('J',o.jockey,form===null?ratings:form)
+      +line('T',o.trainer,form===null?'':ratings)
+      +(o.extra||'')
+    +'</span>';
+}
+const _NU_FC_NOTE='<div class="nu-fc-note">Prices in grey are forecasts.</div>';
+
 function _nuTomorrowRunnerRow(x,raceId){
   const key=raceId+'|'+x.cloth,id='nu-tr-'+(++_rcRunnerRenderSeq);
   const nr=!!x.non_runner,open=!nr&&!!_rcTomorrowOpenRunners[key];
@@ -428,16 +447,9 @@ function _nuTomorrowRunnerRow(x,raceId){
   const live=x.live_price||'',fc=x.forecast||'';
   return '<div class="nu-runner-card'+(open?' nu-runner-open':'')+'" id="'+id+'"'+(nr?' style="opacity:.5;"':'')+'>'
     +'<button class="nu-runner-row"'+(nr?' disabled':' onclick="_nuToggleTomorrowRunner(\''+id+'\',\''+_rcEsc(key)+'\')" aria-expanded="'+open+'"')+'>'
-      +'<span class="nu-runner-plate" style="background:#fff;color:var(--nu-card-fg);">'+(x.cloth||'')+'</span>'
-      +'<span class="nu-runner-body">'
-        +'<span class="nu-runner-name-row"><span class="nu-runner-name">'+name+'</span></span>'
-        +'<span class="nu-runner-sub">'+(nr?'Non-runner':[x.jockey,x.trainer].filter(Boolean).map(_rcEsc).join(', '))+'</span>'
-        +(x.value_flag&&!nr?'<span class="nu-runner-value">Value</span>':'')
-      +'</span>'
-      +(nr?'':'<span class="nu-runner-stats">'
-        +'<span><span class="nu-runner-stat-num" data-price data-base="—">'+_rcEsc(live||fc||'—')+'</span><span class="nu-runner-stat-lbl" data-price-lbl>'+(!live&&fc?'Forecast':'Price')+'</span></span>'
-        +'<span><span class="nu-runner-stat-num">'+(x.official_rating||'—')+'</span><span class="nu-runner-stat-lbl">Off.</span></span>'
-      +'</span>')
+      +(nr?'<span class="nu-runner-plate" style="background:#fff;color:var(--nu-card-fg);">'+(x.cloth||'')+'</span><span class="nu-runner-body"><span class="nu-runner-name">'+name+'</span><span class="nu-runner-sub">Non-runner</span></span>'
+        :_nuRowInner({no:x.cloth||'',plate:'background:#fff;color:var(--nu-card-fg);',name:name,jockey:_rcEsc(x.jockey||''),trainer:_rcEsc(x.trainer||''),draw:_rcEsc(x.draw||''),
+          price:_rcEsc(live||fc||'—'),base:'—',forecast:!live&&!!fc,off:_rcEsc(x.official_rating||''),extra:x.value_flag?'<span class="nu-runner-value">Value</span>':''}))
     +'</button>'
     +(nr?'':'<div class="nu-runner-panel-wrap" id="'+id+'-panel" style="display:'+(open?'block':'none')+';"><div class="nu-runner-panel">'
       +_nuPriceStripHtml({raceId:raceId,cloth:x.cloth,model:x.live_model_chance,market:x.live_market_chance,ev:x.live_ev,live:live,forecast:fc})
@@ -1696,7 +1708,7 @@ function rcSwRenderRunners(idx, course, el){
         const pend=!anyB.result||anyB.result==='pending';
         const pnl=pend?null:(parseFloat(anyB.returns||0)-stk);
         const suffix=pend?'':(pnl>=0?' +£'+pnl.toFixed(2):' -£'+Math.abs(pnl).toFixed(2));
-        return' · <span style="font-weight:700;">'+(isVirtB?'V ':'')+'£'+stk.toFixed(2)+' '+btLbl+(od?' @ '+od:'')+suffix+'</span>';
+        return'<span class="nu-rr-bet">'+(isVirtB?'Virtual bet: ':'Your bet: ')+'£'+stk.toFixed(2)+' '+btLbl+(od?' @ '+od:'')+suffix+'</span>';
       }());
       const hg=rcHeadgearLabel(r.headgear||r.head_gear||'');
       const valRun=_rcFindValueRunner(course,race.off_dt,name);
@@ -1710,21 +1722,9 @@ function rcSwRenderRunners(idx, course, el){
       const hasExtra=!!(age||wt||(r.dslr!=null&&r.dslr!==''))||r.owner;
       return '<div class="nu-runner-card" id="'+cardId+'" data-horse="'+name.replace(/"/g,'&quot;').toLowerCase()+'">'
         +'<button class="nu-runner-row" onclick="_nuRcRunnerToggle(\''+cardId+'\')" aria-expanded="false">'
-          +'<span class="nu-runner-plate" style="background:'+plateBg+';color:'+plateFg+';">'+no+'</span>'
-          +'<span class="nu-runner-body">'
-            +'<span class="nu-runner-name-row">'
-              +'<span class="nu-runner-name">'+name+'</span>'
-              +(hg?'<span class="nu-runner-hg">'+hg+'</span>':'')
-            +'</span>'
-            +'<span class="nu-runner-sub">'+[jock,trainer].filter(Boolean).join(', ')+betChipHtml+'</span>'
-            +'<span class="nu-runner-sub">'+(draw?draw+'. ':'')+'Form '+(form||'—')+'</span>'
-            +(valueText?'<span class="nu-runner-value">'+valueText+'</span>':'')
-          +'</span>'
-          +'<span class="nu-runner-stats">'
-            +'<span><span class="nu-runner-stat-num" data-price>'+(r.sp||r.price||r.odds||'—')+'</span><span class="nu-runner-stat-lbl" data-price-lbl>Price</span></span>'
-            +'<span><span class="nu-runner-stat-num" data-mine>'+(qr?qr.mr:'—')+'</span><span class="nu-runner-stat-lbl">Mine</span></span>'
-            +'<span><span class="nu-runner-stat-num">'+(rpr||'—')+'</span><span class="nu-runner-stat-lbl">Off.</span></span>'
-          +'</span>'
+          +_nuRowInner({no:no,plate:'background:'+plateBg+';color:'+plateFg+';',name:name,hg:hg,jockey:jock==='—'?'':jock,trainer:trainer==='—'?'':trainer,
+            draw:r.draw&&String(r.draw)!=='0'?r.draw:'',form:form&&form!=='-'?form:'',price:r.sp||r.price||r.odds||'—',mine:qr?qr.mr:'—',off:rpr==='-'?'':rpr,
+            extra:betChipHtml+(valueText?'<span class="nu-runner-value">'+valueText+'</span>':'')})
         +'</button>'
         +'<div class="nu-runner-panel-wrap" id="'+panelId+'" style="display:none;">'
           +'<div class="nu-runner-panel">'
@@ -1846,6 +1846,7 @@ function rcSwRenderRunners(idx, course, el){
   // Headgear key — only if any runner has headgear
   const _hasHG=runners.some(function(r){return !!(r.headgear||r.head_gear);});
   if(isNewUI){
+    html+=_NU_FC_NOTE;
     if(_hasHG)html+='<div style="font-size:13px;line-height:1.5;color:var(--nu-quiet);padding:14px 2px 4px;">b blinkers, CP cheekpieces, v visor, h hood, t tongue tie.</div>';
   } else if(_hasHG){
     html+='<div style="padding:8px 14px 4px;font-size:10px;color:var(--mut);line-height:1.8;border-top:1px solid var(--bdr);">'
@@ -2247,8 +2248,9 @@ function _nuSetRowPrice(card,live,forecast){
   if(own&&own.dataset.base===undefined)own.dataset.base=own.textContent;
   const base=own&&own.dataset.base!=='—'?own.dataset.base:'';
   const txt=live||base||forecast||'—';
-  card.querySelectorAll('[data-price]').forEach(function(n){n.textContent=txt;});
-  card.querySelectorAll('[data-price-lbl]').forEach(function(n){n.textContent=!live&&!base&&forecast?'Forecast':'Price';});
+  const fc=!live&&!base&&!!forecast;
+  card.querySelectorAll('[data-price]').forEach(function(n){n.textContent=txt;if(n.classList.contains('nu-rr-price'))n.classList.toggle('fc',fc);});
+  card.querySelectorAll('[data-price-lbl]').forEach(function(n){n.textContent=fc?'Forecast':'Price';});
 }
 function _nuApplyChanceToStrip(strip,c){
   const set=function(k,v){const n=strip.querySelector('[data-f="'+k+'"]');if(n)n.textContent=v;};
@@ -3716,7 +3718,10 @@ function _nuQrRefresh(horse){
   const hn=horse.toLowerCase().trim(),mr=_rcMyRating(horse).mr||'—',prof=_rcTracked(horse);
   document.querySelectorAll('.nu-runner-card').forEach(function(c){
     if((c.dataset.horse||'').trim()!==hn)return;
-    c.querySelectorAll('[data-mine]').forEach(function(e){e.textContent=mr;});
+    c.querySelectorAll('[data-mine]').forEach(function(e){
+      e.textContent=mr;
+      const w=e.closest('.nu-rr-mine');if(w)w.classList.toggle('none',mr==='—');
+    });
     const pp=c.querySelector('[data-pp]');
     if(pp&&prof)pp.innerHTML=rcProfilePanelHtml(prof,pp.dataset.pp);
   });

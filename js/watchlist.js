@@ -1075,6 +1075,13 @@ function wlCompletePendingReview(pendingId){
   },50);
 }
 
+// The note to open for a horse's race on a day: the one with the result in it
+// if there are several.
+function _wlReviewFor(profileId,date){
+  const all=(D.reviews||[]).filter(function(r){return r.profileId===profileId&&r.date===date;});
+  return all.find(function(r){return r.position||(r.result&&r.result!=='watched');})||all[0];
+}
+
 function wlDismissPending(pendingId){
   if(!D.pendingReviews)return;
   D.pendingReviews=D.pendingReviews.filter(function(p){return p.id!==pendingId;});
@@ -1648,13 +1655,19 @@ function saveWLReview(profileId,horse,course){
   };
 
   if(!D.reviews)D.reviews=[];
-  // One review per profile+date — always update any existing one in place,
-  // never add a second row alongside it (whatever path called this).
-  const _existingIdx=D.reviews.findIndex(function(r){return r.profileId===profileId&&r.date===date;});
-  if(_existingIdx>-1){
-    review.id=D.reviews[_existingIdx].id;
-    review.createdAt=D.reviews[_existingIdx].createdAt;
-    D.reviews[_existingIdx]=review;
+  // A new note never replaces one you wrote, even on the same day. The only
+  // row it fills in is the bare one the app makes when you track a horse from
+  // a race, and whatever that already knew is kept.
+  const _bare=D.reviews.findIndex(function(r){
+    return r.profileId===profileId&&r.date===date&&r.source==='first-sighting'&&!r.notes&&!r.verdict&&!r.mrAdjustment
+      &&(!r.course||!rvwCourse||_rcValNormCourse(r.course)===_rcValNormCourse(rvwCourse));
+  });
+  if(_bare>-1){
+    const was=D.reviews[_bare];
+    Object.keys(was).forEach(function(k){if(review[k]===undefined||review[k]==='')review[k]=was[k];});
+    review.id=was.id;
+    review.createdAt=was.createdAt;
+    D.reviews[_bare]=review;
   } else {
     D.reviews.push(review);
   }
@@ -5001,8 +5014,8 @@ function _nuWlRatingsChartHTML(e){
 function _nuWlProfileHTML(e){
   const or=parseFloat(e.currentRating)||null;
   const mr=parseFloat(e.myRating)||null;
-  const horseReviews=(D.reviews||[]).filter(function(r){return r.profileId===e.id;}).slice().sort(function(a,b){return(b.date||'').localeCompare(a.date||'');});
-  const lastReview=horseReviews[0]||null;
+  const horseReviews=(D.reviews||[]).filter(function(r){return r.profileId===e.id;}).slice().sort(function(a,b){return(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0);});
+  const lastReview=horseReviews.length?_wlReviewFor(e.id,horseReviews[0].date):null;
   const back=_nuWlProfileBack;
   const srcLabel={tracker:'Tracker',today:'Today',races:'Races',racecard:'Races',racecards:'Races',results:'Races'}[window._wlProfileSource]||'Tracker';
 

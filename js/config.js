@@ -15,7 +15,7 @@ const CLR_WATCH_A8 = 'rgba(245,158,11,.5)';
 // App key & Supabase credentials
 const SK = 'racing-edge-v2';
 const SUPA_URL = 'https://stsmantobrvejfykstrl.supabase.co';
-const SUPA_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN0c21hbnRvYnJ2ZWpmeWtzdHJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyODg0MDAsImV4cCI6MjA5Mzg2NDQwMH0.mNxwB3lIBpTUNBXWIFJ6ODzrMFG4onvU4WIYsduo83E';
+const SUPA_ANON = 'sb_publishable_LBoRV9PDHSL8HSqGwtXNNQ_fCA54tws'; // publishable key — safe to be public
 let SUPA_USER_ID = 'racing-puzzle-default'; // update when auth is added
 
 // Accounts allowed to see the Race Day Bet Shortlister model's data (the

@@ -2021,7 +2021,9 @@ body.ui-new {
   color: var(--nu-card-fg);
   text-align: left;
   cursor: pointer;
-  display: block;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font);
 }
 @media (prefers-reduced-motion: no-preference) {
   .ui-new .nu-wlp-front, .ui-new .nu-wlp-back-face {
@@ -2030,7 +2032,7 @@ body.ui-new {
 }
 @keyframes nu-wlp-turn { from { transform: perspective(900px) rotateY(60deg); opacity: .4; } }
 .ui-new .nu-wlp-front {
-  height: 100%;
+  flex: 1;
   min-height: 380px;
   border-radius: 9px;
   overflow: hidden;
@@ -2040,18 +2042,20 @@ body.ui-new {
   color: #fff;
 }
 .ui-new .nu-wlp-front-plain { background: var(--nu-bg); }
-.ui-new .nu-wlp-front-top { display: flex; justify-content: space-between; padding: 14px 16px 0; }
+/* Ratings and name sit on solid navy: the silk colours can be any shade, so text
+   straight on top of them isn't always readable */
+.ui-new .nu-wlp-front-top { display: flex; justify-content: space-between; padding: 14px 16px 12px; background: var(--nu-bg); }
 .ui-new .nu-wlp-front-mr { font-family: var(--font-display); font-size: 58px; line-height: .85; color: var(--nu-accent); }
 .ui-new .nu-wlp-front-or { font-family: var(--font-display); font-size: 34px; line-height: .9; }
 .ui-new .nu-wlp-front-lbl { font-size: 13px; font-weight: 600; margin-top: 4px; }
 .ui-new .nu-wlp-front-art { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 120px; }
-.ui-new .nu-wlp-front-art img { max-width: 70%; max-height: 160px; object-fit: contain; }
-.ui-new .nu-wlp-front-foot { background: rgba(255,255,255,.08); padding: 13px 16px 14px; }
+.ui-new .nu-wlp-front-art img { max-width: 70%; max-height: 160px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.45)); }
+.ui-new .nu-wlp-front-foot { background: var(--nu-bg); padding: 13px 16px 14px; }
 .ui-new .nu-wlp-front-name { font-family: var(--font-display); font-size: 36px; line-height: .95; }
 .ui-new .nu-wlp-front-sub { font-size: 13px; font-weight: 500; display: flex; justify-content: space-between; margin-top: 3px; color: var(--nu-quiet); }
 
 .ui-new .nu-wlp-back-face {
-  height: 100%;
+  flex: 1;
   box-sizing: border-box;
   padding: 12px 10px;
   display: flex;

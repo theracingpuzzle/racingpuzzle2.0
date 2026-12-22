@@ -259,8 +259,8 @@ body.ui-new {
    rather than a fixed width, which overlapped the horse name for longer
    course names; capped and allowed to wrap so an extreme-length name can
    never push into the next column. */
-.ui-new .nu-tcard-compact-time { flex-shrink: 0; min-width: 44px; max-width: 92px; }
-.ui-new .nu-tcard-course { word-break: break-word; }
+.ui-new .nu-tcard-compact-time { flex-shrink: 0; min-width: 44px; max-width: 104px; } /* fits Wolverhampton, the longest one-word course */
+.ui-new .nu-tcard-course { overflow-wrap: break-word; }
 .ui-new .nu-tcard-compact-mid { flex: 1; min-width: 0; }
 .ui-new .nu-tcard-time {
   font-family: var(--font-display);

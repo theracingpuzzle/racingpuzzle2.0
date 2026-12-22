@@ -529,7 +529,7 @@ function _rcLeaguePickNeededText(){
       const allowed=l.pick_days.split(',');
       if(!allowed.includes(todayDow))return false;
     }
-    const picks=(_lgPicks[l.id]||[]);
+    const picks=_todayLeaguePicks(l.id); // js/today.js — your own picks load first
     const todayPick=picks.find(function(p){return p.user_id===uid&&p.pick_date===today;});
     return !todayPick;
   });
@@ -562,7 +562,7 @@ function _rcNextRaceHeroHtml(race,course,flatIdx){
     +(yoursLine?'<div class="nu-ticket-divider"></div><div class="nu-rc-hero-yours">'+yoursLine+'</div>':'')
     +'<div class="nu-rc-hero-actions">'
       +'<button class="nu-rc-hero-btn nu-rc-hero-btn-dark" onclick="rcSwToggleFlatRace('+flatIdx+')">Open the card</button>'
-      +'<button class="nu-rc-hero-btn nu-rc-hero-btn-outline" onclick="rcSlStartFromFlat('+flatIdx+')">Shortlist</button>'
+      +'<button class="nu-rc-hero-btn nu-rc-hero-btn-outline" onclick="rcSlStartFromFlat('+flatIdx+')">'+(_rcSlCount(course,race)?'Shortlist ('+_rcSlCount(course,race)+')':'Shortlist')+'</button>'
     +'</div>'
   +'</div>'
   // rcSwToggleFlatRace(flatIdx) looks for this exact id to expand the
@@ -982,7 +982,9 @@ function rcSwRaceCardPreview(r, course, isNext, isPast){
   const uid='rcr-'+idx;
   if(document.body.classList.contains('ui-new')){
     const betType=typeof getRaceBetType==='function'?getRaceBetType(course,time):null;
+    const slCount=_rcSlCount(course,r);
     const tags=[
+      slCount?'<span class="nu-race-tag" style="background:var(--nu-accent);color:var(--nu-card-fg);">'+slCount+' shortlisted</span>':'',
       betType?'<span class="nu-race-tag" style="background:#fff;color:var(--nu-card-fg);">'+(betType==='virt'?'Virtual bet':'Bet placed')+'</span>':'',
       _rcIsAbandoned(r)?'<span class="nu-race-tag" style="background:var(--nu-raised);color:#fff;">Abandoned</span>':''
     ].filter(Boolean).join('');
@@ -1048,11 +1050,13 @@ function rcSwFullRaceCard(r, course){
   _rcSwFlatRaces.push({race:r, course:course});
   const uid='rcr-'+idx;
   if(document.body.classList.contains('ui-new')){
+    const slCount=_rcSlCount(course,r);
     return '<div class="nu-race-row" onclick="rcSwToggleFlatRace('+idx+')">'
       +'<div class="nu-race-time">'+time+'</div>'
       +'<div class="nu-race-main">'
         +'<div class="nu-race-main-top"><span class="nu-race-course">'+name+'</span><span class="nu-race-sr">'+runnerCount+' run'+(nrCount?' ('+nrCount+' NR)':'')+'</span></div>'
-        +(_rcIsAbandoned(r)?'<div class="nu-race-tags"><span class="nu-race-tag" style="background:var(--nu-raised);color:#fff;">Abandoned</span></div>':'')
+        +(_rcIsAbandoned(r)?'<div class="nu-race-tags"><span class="nu-race-tag" style="background:var(--nu-raised);color:#fff;">Abandoned</span></div>'
+          :slCount?'<div class="nu-race-tags"><span class="nu-race-tag" style="background:var(--nu-accent);color:var(--nu-card-fg);">'+slCount+' shortlisted</span></div>':'')
       +'</div>'
       +(_rcIsAbandoned(r)?''
         :'<button class="nu-race-short-btn" aria-label="Shortlist the '+time+' at '+course+'" onclick="event.stopPropagation();rcSlStartFromFlat('+idx+')">'
@@ -3251,22 +3255,53 @@ function rcSetStatus(msg){
 // ─── SHORTLIST MODE ─── Tinder-style runner cards
 // ═══════════════════════════════════════════════════════════════════
 
-// Persist shortlist across view switches — stored under today's date so it auto-clears tomorrow
-var _RC_SL_KEY = 'rc-shortlist-v1';
-function _rcSlLoad(){
+// One shortlist per race, kept on this device until the end of the day:
+// {date, races:{key:{keep:[horse...], seen:[names decided on, kept or passed]}}}
+var _RC_SL_KEY = 'rc-shortlists-v2';
+function _rcSlStore(){
   try{
-    var raw=localStorage.getItem(_RC_SL_KEY);
-    if(!raw)return[];
-    var parsed=JSON.parse(raw);
-    if(parsed.date!==td())return[];   // stale — different day
-    return Array.isArray(parsed.items)?parsed.items:[];
-  }catch(e){return[];}
+    const s=JSON.parse(localStorage.getItem(_RC_SL_KEY)||'null');
+    if(s&&s.date===td()&&s.races)return s;
+  }catch(e){}
+  return{date:td(),races:{}};
+}
+function _rcSlRaceKey(course,race){
+  return (course||'').toLowerCase().trim()+'|'+(race.off||race.off_time||race.time||'');
+}
+function _rcSlName(r){return stripCountrySuffix(r.horse||r.name||'—');}
+function _rcSlActiveRunners(race){
+  return (race.runners||race.horses||[]).filter(function(r){return !_rcIsRunnerNR(r);});
 }
 function _rcSlSave(){
-  try{localStorage.setItem(_RC_SL_KEY,JSON.stringify({date:td(),items:_rcSlShortlist}));}catch(e){}
+  if(!_rcSlRace)return;
+  const s=_rcSlStore(), key=_rcSlRaceKey(_rcSlCourse,_rcSlRace);
+  const seen=_rcSlRunners.slice(0,_rcSlIdx).map(_rcSlName);
+  if(seen.length||_rcSlShortlist.length)s.races[key]={keep:_rcSlShortlist,seen:seen};
+  else delete s.races[key];
+  try{localStorage.setItem(_RC_SL_KEY,JSON.stringify(s));}catch(e){}
+}
+// How many horses are shortlisted in a race — ignores any that have since
+// become non-runners.
+function _rcSlCount(course,race){
+  const saved=_rcSlStore().races[_rcSlRaceKey(course,race)];
+  if(!saved||!saved.keep||!saved.keep.length)return 0;
+  const names=new Set(_rcSlActiveRunners(race).map(_rcSlName));
+  return saved.keep.filter(function(k){return names.has(k.name);}).length;
+}
+// Opens the current race where it was left: the next horse not yet decided on,
+// or the finished shortlist.
+function _rcSlResume(){
+  const saved=_rcSlStore().races[_rcSlRaceKey(_rcSlCourse,_rcSlRace)]||{keep:[],seen:[]};
+  const byName={};
+  _rcSlRunners.forEach(function(r){byName[_rcSlName(r)]=r;});
+  _rcSlShortlist=(saved.keep||[]).filter(function(k){return byName[k.name];})
+    .map(function(k){return Object.assign({},k,{_raw:byName[k.name]});});
+  const next=_rcSlRunners.findIndex(function(r){return !(saved.seen||[]).includes(_rcSlName(r));});
+  _rcSlIdx=next===-1?_rcSlRunners.length:next;
+  rcSlRenderCard();
 }
 
-let _rcSlShortlist = _rcSlLoad(); // persisted across view switches; clears on new day
+let _rcSlShortlist = [];          // horses kept in the current race
 let _rcSlRunners   = [];          // runners in the current race being reviewed
 let _rcSlIdx       = 0;           // current runner index
 let _rcSlRace      = null;        // current race object
@@ -3413,9 +3448,7 @@ function rcSlStartFromExpanded(course, raceIdx){
       &&(''+r.status).toLowerCase()!=='nr'
       &&(''+r.jockey).toUpperCase()!=='NON-RUNNER';
   });
-  _rcSlIdx=0;
-  _rcSlShortlist=[];
-  rcSlRenderCard();
+  _rcSlResume();
   if(typeof MODEL_OWNER_IDS!=='undefined'&&MODEL_OWNER_IDS.includes(SUPA_USER_ID)){
     _rcSlEnhanceSilks(course,race);
   }
@@ -3471,9 +3504,7 @@ function rcSlStartRace(idx){
       &&(''+r.status).toLowerCase()!=='nr'
       &&(''+r.jockey).toUpperCase()!=='NON-RUNNER';
   });
-  _rcSlIdx=0;
-  _rcSlShortlist=[];
-  rcSlRenderCard();
+  _rcSlResume();
   if(typeof MODEL_OWNER_IDS!=='undefined'&&MODEL_OWNER_IDS.includes(SUPA_USER_ID)){
     _rcSlEnhanceSilks(item.course,item.race);
   }
@@ -3790,6 +3821,7 @@ function rcSlAdd(){
 
 function rcSlPass(){
   _rcSlIdx++;
+  _rcSlSave();
   rcSlRenderCard();
 }
 

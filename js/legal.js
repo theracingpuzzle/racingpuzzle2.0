@@ -180,25 +180,21 @@ async function authDeleteAccount() {
     const token = _rpToken();
     const hdrs  = { 'apikey': SUPA_ANON, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
 
-    // ── Step 1: Call the Edge Function — deletes data rows + auth user server-side ──
-    // The Edge Function uses the service role key so it can call auth.admin.deleteUser.
-    const fnUrl = SUPA_URL + '/functions/v1/delete-user';
-    const fnRes = await fetch(fnUrl, { method: 'POST', headers: hdrs });
+    // Stop any queued sync, or it could put data back after it's been deleted
+    if (typeof _supaSyncTimer !== 'undefined') clearTimeout(_supaSyncTimer);
 
+    // ── Step 1: the delete-user Edge Function removes all data, then the login ──
+    // Any failure stops here and shows the message — never report a partial
+    // delete as done.
+    const fnRes = await fetch(SUPA_URL + '/functions/v1/delete-user', { method: 'POST', headers: hdrs });
     if (!fnRes.ok) {
-      // Edge Function not yet deployed — fall back to client-side data deletion only
-      if (fnRes.status === 404 || fnRes.status === 401) {
-        await _authDeleteDataOnly(token, hdrs);
-      } else {
-        const body = await fnRes.json().catch(function(){ return {}; });
-        throw new Error(body.error || ('Server error ' + fnRes.status));
-      }
+      const body = await fnRes.json().catch(function(){ return {}; });
+      throw new Error(body.error || ('Server error ' + fnRes.status));
     }
 
     // ── Step 2: Sign out and wipe local state ────────────────────────────────
-    if (_rpAuthClient && _rpAuthClient.auth) {
-      await _rpAuthClient.auth.signOut();
-    }
+    // The login no longer exists, so a sign-out error here doesn't matter
+    try { if (_rpAuthClient && _rpAuthClient.auth) await _rpAuthClient.auth.signOut(); } catch (e) {}
     localStorage.clear();
     window.location.reload();
 
@@ -206,23 +202,6 @@ async function authDeleteAccount() {
     if (errEl) { errEl.style.color = '#ef4444'; errEl.textContent = 'Error: ' + e.message; }
     if (btn) { btn.disabled = false; btn.textContent = 'Delete My Account'; btn.style.opacity = ''; }
   }
-}
-
-// Fallback: delete all data rows client-side when Edge Function isn't deployed yet
-async function _authDeleteDataOnly(token, hdrs) {
-  const uid  = SUPA_USER_ID;
-  const base = SUPA_URL + '/rest/v1/';
-  const tables = [
-    'profile_observations', 'profile_targets', 'horse_reviews',
-    'horse_profiles', 'bets', 'daily_log', 'rules', 'settings', 'bank'
-  ];
-  for (var i = 0; i < tables.length; i++) {
-    await fetch(base + tables[i] + '?user_id=eq.' + encodeURIComponent(uid), {
-      method: 'DELETE', headers: hdrs
-    });
-  }
-  // Can't delete auth user without service role — sign out is the best we can do
-  if (_rpAuthClient && _rpAuthClient.auth) await _rpAuthClient.auth.signOut();
 }
 
 // Wire the disabled state to the button opacity

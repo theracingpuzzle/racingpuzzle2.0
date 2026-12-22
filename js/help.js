@@ -3,6 +3,7 @@
 // counts from D (bets, profiles, reviews) so the guide reflects real usage.
 
 function helpOpen(startSection) {
+  if (document.body.classList.contains('ui-new')) { _pfOpen('guide'); return; }
   const existing = document.getElementById('help-modal');
   if (existing) existing.remove();
 

@@ -27,9 +27,10 @@ function _pfClose() {
   el.remove();
   if (_pfDirty) renderSwCard();
 }
+const _PF_UP = { settings: 'home', coach: 'home', guide: 'home', topic: 'guide' }; // everything else belongs to Settings
 function _pfBack() {
   if (_pfPage === 'home') _pfClose();
-  else _pfGo(_pfPage === 'settings' ? 'home' : 'settings');
+  else _pfGo(_PF_UP[_pfPage] || 'settings');
 }
 function _pfThen(fn) { _pfClose(); fn(); }
 
@@ -55,6 +56,7 @@ function _pfGo(page, keep) {
   _pfPage = page;
   el.innerHTML = '<div class="nu-pf-in">' + _PF_PAGES[page]() + '</div>';
   el.scrollTop = top;
+  if (page === 'coach') _coDraw(true);
   if (page === 'checklist') { _pfBorrow('cp-rules'); renderCmdRules(); }
   if (page === 'model') { _pfBorrow('set-panel-model'); renderModelStats(); }
   if (page === 'tools') { document.getElementById('racing-api-status').innerHTML = ''; _pfBorrow('racing-api-status'); }
@@ -113,8 +115,8 @@ const _PF_PAGES = {
       + '<div class="nu-pf-stats">' + stat('Real bank', _pfMoney(_pfBankNow(false))) + stat('Virtual bank', _pfMoney(_pfBankNow(true)))
       + stat('Bets logged', (D.bets || []).length) + stat('Horses tracked', (D.watchlist || []).length) + '</div></div>'
       + '<div class="nu-pf-rows nu-pf-menu">' + _pfRow('Settings', "_pfGo('settings')", '', 'Banks, stakes, bet sources, alerts')
-      + _pfRow('Coach', '_pfThen(coachDrawerOpen)', '', 'Where your betting could be tighter')
-      + _pfRow('Guide', "_pfThen(function(){helpOpen('overview')})", '', 'How everything works') + '</div>'
+      + _pfRow('Coach', "_pfGo('coach')", '', 'Where your betting could be tighter')
+      + _pfRow('Guide', "_pfGo('guide')", '', 'How everything works') + '</div>'
       + '<div class="nu-pf-end"><button class="nu-btn nu-pf-line" onclick="authSignOut()">Sign out</button>'
       + '<div class="nu-pf-small"><button onclick="authDeleteAccountPrompt()">Delete account</button><button onclick="showToS()">Terms and privacy</button></div></div>';
   },

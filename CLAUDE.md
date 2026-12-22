@@ -13,7 +13,8 @@ Scripts are loaded in this exact order in `index.html` and must stay that way:
 ```
 config.js → state.js → utils.js → supabase.js → auth.js → racing-api.js →
 racecards.js → ui-shell.js → today.js → betting.js → rules.js →
-dashboard.js → stats-nu.js → virtual.js → watchlist.js → coach.js → profile-nu.js → init.js
+dashboard.js → stats-nu.js → virtual.js → watchlist.js → coach.js → profile-nu.js →
+coach-nu.js → guide-nu.js → init.js
 ```
 `init.js` is the entry point — it calls `authInit()` first, then `bootApp()` which calls `supaLoad()` then renders all cards. `auth.js` must come after `supabase.js` (uses `SUPA_URL`/`SUPA_ANON`) and before `init.js`.
 

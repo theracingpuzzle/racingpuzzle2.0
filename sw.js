@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v729-rating-sheet';
+const CACHE_VERSION = 'rp-v730-league-picks';
 
 const APP_SHELL = [
   './',

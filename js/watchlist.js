@@ -1042,11 +1042,12 @@ function wlCompletePendingReview(pendingId){
   const entry=wl.find(function(x){return x.id===p.profileId;})||{};
   // Open the review modal pre-filled with all saved race data
   openWLPostRaceReview(p.profileId, entry.horse||p.horse||'', p.course||'', p.result||'', p.raceName||'', p.raceDist||'', p.raceGoing||'', p.raceClass||'');
+  const _m=document.getElementById('wl-review-modal');if(_m)_m._rvwWait=true;
   setTimeout(function(){
     const d=document.getElementById('rvw-date');if(d)d.value=p.date||'';
     const c=document.getElementById('rvw-course');if(c)c.value=p.course||'';
     const rn=document.getElementById('rvw-racename-prefill');if(rn)rn.value=p.raceName||'';
-    const dist=document.getElementById('rvw-dist');if(dist)dist.value=p.raceDist||'';
+    _rvwSetSelect('rvw-dist',p.raceDist);
     const going=document.getElementById('rvw-going-prefill');if(going)going.value=p.raceGoing||'';
     // Select result button if we have it
     if(p.result){
@@ -1070,6 +1071,7 @@ function wlCompletePendingReview(pendingId){
     if(saveBtn){
       saveBtn.addEventListener('click',function(){wlDismissPending(pendingId);},{once:true});
     }
+    _nuRvwSync();
   },50);
 }
 
@@ -1110,6 +1112,7 @@ function openWLEditReview(reviewId){
   const wl=getWL();
   const entry=wl.find(function(x){return x.id===r.profileId;})||{};
   openWLPostRaceReview(r.profileId,entry.horse||'',r.course||'','',r.raceName||'',r.distance||'',r.going||'','');
+  const _m=document.getElementById('wl-review-modal');if(_m){_m._rvwWait=true;_m._rvwEditing=true;_m._rvwOldAdj=r.mrAdjustment||0;}
   // After modal opens, populate all fields from existing review
   setTimeout(function(){
     const d=document.getElementById('rvw-date');if(d)d.value=r.date||'';
@@ -1155,6 +1158,7 @@ function openWLEditReview(reviewId){
         r.odds=(document.getElementById('rvw-odds')||{value:''}).value.trim();
         r.result=_rvwGet('result')||r.result;
         r.verdict=_rvwGet('verdict')||r.verdict;
+        r.backNextTime=_rvwBackValue(r.backNextTime);
         // Changing the rating adjustment moves My Rating by the difference
         const oldAdj=r.mrAdjustment||0;
         r.mrAdjustment=parseInt((document.getElementById('rvw-mr-adj')||{value:0}).value)||0;
@@ -1179,9 +1183,150 @@ function openWLEditReview(reviewId){
         document.getElementById('wl-review-modal').remove();
         _wlRefreshOpenProfile(r.profileId);
       });
+      const del=document.getElementById('nu-rvw-delete');
+      if(del){
+        saveBtn.textContent='Save changes';
+        _nuRvwSetBack(r.backNextTime==='yes');
+        del.style.display='';
+        del.addEventListener('click',function(){
+          if(!wlDeleteReview(r.id,r.profileId,true))return;
+          document.getElementById('wl-review-modal').remove();
+          _wlRefreshOpenProfile(r.profileId);
+          if(typeof checkWatchlistRunners==='function'&&(window._lastCheckedRaces||[]).length)checkWatchlistRunners(window._lastCheckedRaces);
+        });
+      }
     }
+    _nuRvwSync();
   },50);
 }
+// ── ui-new: Race review (redesign/designs/Review.html) ─────────────────────
+// Adding and editing share this screen. Same element ids and .rvw-btn data
+// attributes as the classic sheet, so both save paths read it unchanged.
+const _RVW_DISTS=['5f','6f','7f','1m','1m 1f','1m 2f','1m 3f','1m 4f','1m 6f','2m','2m 1f','2m 2f','2m 4f','2m 6f','3m','3m 2f'];
+const _RVW_CLASSES=['1','2','3','4','5','6','7','Group 1','Group 2','Group 3','Listed','Novice','Maiden','Handicap','Conditions'];
+const _RVW_GROUNDS=['Firm','Good to Firm','Good','Good to Soft','Soft','Heavy','Standard','Standard to Slow','Slow'];
+const _RVW_RESULTS=[['win','Won'],['place','Placed'],['unplaced','Unplaced'],['nr','Non-runner'],['missed','Missed target']];
+const _RVW_READY=[['cold','Cold'],['watching','Watching'],['interesting','Interesting'],['on-radar','On radar'],['ready','Ready']];
+
+// A race name that says Group or Listed beats the numeric class
+function _rvwClassFrom(raceName,raceClass){
+  const rn=raceName||'';
+  const g=rn.match(/\b(?:Group|Gr|Grade|G)\s*([123])\b/i);
+  if(g)return'Group '+g[1];
+  if(/\bListed\b/i.test(rn))return'Listed';
+  return(raceClass||'').replace(/^class\s*/i,'').trim();
+}
+
+function _nuRvwHTML(entry,horse,o){
+  const chip=function(grp,v,label,on){
+    return'<button type="button" class="rvw-btn nu-auth-chip" data-grp="'+grp+'" data-'+grp+'="'+v+'" data-selected="'+(on?'1':'')+'" aria-pressed="'+!!on+'" onclick="wlRvwToggle(this)">'+label+'</button>';
+  };
+  const row=function(html){return'<div class="nu-lbo-chiprow">'+html+'</div>';};
+  const input=function(id,label,val,attrs){
+    return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><input id="'+id+'" class="nu-auth-input" autocomplete="off" '+(attrs||'type="text"')+' value="'+esc(val||'')+'" oninput="_nuRvwSync()"></div>';
+  };
+  const select=function(id,label,opts){
+    return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><select id="'+id+'" class="nu-auth-input" onchange="'+(id==='rvw-ground'?'document.getElementById(\'rvw-going-prefill\').value=this.value;':'')+'_nuRvwSync()"><option value="">Choose</option>'
+      +opts.map(function(v){return'<option value="'+v+'">'+v+'</option>';}).join('')+'</select></div>';
+  };
+  const label=function(txt,hint){return'<div class="nu-auth-label" style="margin-bottom:8px;">'+txt+(hint?' <span style="font-weight:400;color:var(--nu-quiet);">'+hint+'</span>':'')+'</div>';};
+  const close="document.getElementById('wl-review-modal').remove()";
+  const mr=parseFloat(entry.myRating)||0;
+  const where=[o.time,o.course].filter(Boolean).join(' ');
+  return'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
+    +'<div class="nu-lbo-topbar">'
+      +'<button class="nu-auth-back accent" type="button" onclick="'+close+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back</button>'
+      +(where?'<span class="nu-wle-hint">'+esc(where)+'</span>':'')
+    +'</div>'
+    +'<h1 class="nu-lbo-title"><span class="wlr-title">Review</span><br>'+esc(horse||'')+'</h1>'
+    +'<div id="nu-rvw-ticket" class="nu-rvw-ticket" style="display:none;"></div>'
+    +'<input type="hidden" id="rvw-going-prefill" value="'+esc(o.going||'')+'">'
+    +'<div id="nu-rvw-fields" class="nu-rvw-fields">'
+      +'<div>'+label('How did it go?')+row(_RVW_RESULTS.map(function(r){return chip('result',r[0],r[1]);}).join(''))+'</div>'
+      +'<div class="nu-lbo-grid2" id="rvw-pos-row">'
+        +input('rvw-pos','Position','','type="text" placeholder="e.g. 3rd"')
+        +'<div id="rvw-beaten-row">'+input('rvw-beaten','Beaten by','','type="text" placeholder="e.g. 2.5L"')+'</div>'
+      +'</div>'
+      +'<div id="rvw-odds-row">'+input('rvw-odds','Odds','','type="text" placeholder="e.g. 7/2"')+'</div>'
+      +input('rvw-racename-prefill','Race',o.raceName,'type="text" placeholder="e.g. Goodwood Stakes"')
+      +'<div class="nu-lbo-grid2">'+input('rvw-date','Date',td(),'type="date"')+input('rvw-course','Course',o.course,'type="text" placeholder="e.g. Haydock"')+'</div>'
+      +'<div class="nu-lbo-grid2">'+select('rvw-dist','Trip',_RVW_DISTS)+select('rvw-class','Class',_RVW_CLASSES)+'</div>'
+      +select('rvw-ground','Going',_RVW_GROUNDS)
+    +'</div>'
+    +'<div class="nu-auth-field"><label class="nu-auth-label" for="rvw-notes">What did you see?</label><textarea id="rvw-notes" class="nu-auth-textarea" rows="4"></textarea></div>'
+    +'<div>'+label('Your verdict')
+      +'<div class="nu-lbo-chiprow"><div id="rvw-verdict-row" class="nu-lbo-chiprow">'+[['upgrade','Upgrade'],['hold','Hold'],['downgrade','Downgrade']].map(function(v){return chip('verdict',v[0],v[1]);}).join('')+'</div>'
+      +'<button type="button" id="rvw-back" class="nu-auth-chip" aria-pressed="false" onclick="_nuRvwSetBack(!this.classList.contains(\'on\'))">Back next time</button></div></div>'
+    +(mr
+      ?'<div>'+label('Change your rating',parseFloat(entry.currentRating)?'Official is '+esc(entry.currentRating):'')
+        +'<div class="nu-rvw-step"><button type="button" aria-label="Lower my rating" onclick="_nuRvwStep(-1)">−</button>'
+        +'<div aria-live="polite"><div class="nu-rvw-mr" id="nu-rvw-mr"></div><div id="nu-rvw-mr-txt" style="font-size:14px;"></div></div>'
+        +'<button type="button" aria-label="Raise my rating" onclick="_nuRvwStep(1)">+</button></div></div>'
+      :'')
+    +'<input type="hidden" id="rvw-mr-adj" value="0">'
+    +'<div>'+label('How ready is it now?')+'<div id="rvw-readiness-row">'+row(_RVW_READY.map(function(r){return chip('readiness',r[0],r[1],(entry.betReadiness||'watching')===r[0]);}).join(''))+'</div></div>'
+    +'<button type="button" id="rvw-save-btn" class="nu-btn nu-btn-solid-accent">Save review</button>'
+    +'<button type="button" class="nu-rvw-later" onclick="'+close+'">Not now</button>'
+    +'<button type="button" id="nu-rvw-delete" class="nu-wle-delete" style="display:none;">Delete this note</button>'
+  +'</div></div>';
+}
+
+function _nuRvwSetBack(on){
+  const b=document.getElementById('rvw-back');if(!b)return;
+  b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+}
+// Only 'yes' is set here. Turning it off clears it; an older 'depends' is left
+// alone unless the button is used.
+function _rvwBackValue(old){
+  const b=document.getElementById('rvw-back');
+  if(!b)return old||'';
+  return b.classList.contains('on')?'yes':(old==='yes'?'':old||'');
+}
+
+function _nuRvwStep(by){
+  const el=document.getElementById('rvw-mr-adj');
+  el.value=(parseInt(el.value)||0)+by;
+  _nuRvwSync();
+}
+
+// Redraws what depends on the fields: ticket, rating line and chip states
+function _nuRvwSync(){
+  const modal=document.getElementById('wl-review-modal');
+  if(!modal||!modal.classList.contains('nu-rvw-modal'))return;
+  modal.querySelectorAll('.rvw-btn').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.selected==='1'));});
+  const v=function(id){return(document.getElementById(id).value||'').trim();};
+  const mrEl=document.getElementById('nu-rvw-mr');
+  if(mrEl){
+    const adj=parseInt(v('rvw-mr-adj'))||0,was=modal._rvwOldAdj||0,cur=parseFloat(modal._rvwEntry.myRating)||0;
+    mrEl.textContent=cur+adj-was;
+    document.getElementById('nu-rvw-mr-txt').textContent=!adj?'No change':(adj>0?'Up ':'Down ')+Math.abs(adj)+(modal._rvwEditing?' for this race':' from '+cur);
+  }
+  const result=_rvwGet('result'),t=document.getElementById('nu-rvw-ticket');
+  if(modal._rvwTicket===undefined){
+    // First draw after prefilling: a known result shows as a ticket with the
+    // fields folded away; otherwise the fields are there to fill in
+    modal._rvwTicket=!!result;
+    document.getElementById('nu-rvw-fields').style.display=result?'none':'';
+  }
+  t.style.display=modal._rvwTicket?'':'none';
+  if(!modal._rvwTicket)return;
+  const ran=result!=='nr'&&result!=='missed';
+  const name=(_RVW_RESULTS.find(function(r){return r[0]===result;})||['',''])[1];
+  const big=ran&&v('rvw-pos')?ordinal(v('rvw-pos')):name;
+  const beaten=ran&&result!=='win'?formatBeatenDistance(normBeatenDistance(v('rvw-beaten'))):'';
+  const odds=ran?v('rvw-odds'):'';
+  const facts=[['Beaten by',beaten],['Going',v('rvw-ground')||v('rvw-going-prefill')],['Trip',v('rvw-dist')],['Class',v('rvw-class').replace(/^Class\s*/i,'')],['Course',v('rvw-course')],['Date',_wlpFmt(v('rvw-date'))],['Race',v('rvw-racename-prefill')]].filter(function(f){return f[1];});
+  const open=document.getElementById('nu-rvw-fields').style.display!=='none';
+  t.innerHTML='<div class="nu-rvw-ticket-top"><div class="nu-rvw-big">'+esc(big)+'</div>'+(odds?'<div style="text-align:right;"><div class="nu-rvw-odds">'+esc(odds)+'</div><div style="font-size:13px;">Odds</div></div>':'')+'</div>'
+    +'<div class="nu-rvw-facts">'+facts.map(function(f){return'<div'+(f[0]==='Race'?' style="grid-column:1/-1;"':'')+'><span>'+f[0]+'</span>'+esc(f[1])+'</div>';}).join('')+'</div>'
+    +'<button type="button" class="nu-rvw-change" aria-expanded="'+open+'" aria-controls="nu-rvw-fields" onclick="_nuRvwToggleFields()">'+(open?'Hide details':'Change details')+'</button>';
+}
+function _nuRvwToggleFields(){
+  const f=document.getElementById('nu-rvw-fields');
+  f.style.display=f.style.display==='none'?'':'none';
+  _nuRvwSync();
+}
+
 function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,raceGoing,raceClass,prefillResult,prefillPos,prefillBeaten,prefillSP){
   const existing=document.getElementById('wl-review-modal');if(existing)existing.remove();
   const wl=getWL();
@@ -1191,6 +1336,25 @@ function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,race
   modal.id='wl-review-modal';
   modal.className='wlr-modal';
   modal._rvwEntry=entry||{};
+  if(document.body.classList.contains('ui-new')){
+    modal.className='wlf-modal nu-wlc-modal nu-rvw-modal';
+    modal.innerHTML=_nuRvwHTML(entry||{},horse,{course:course,time:time,raceName:raceName,going:raceGoing});
+    document.body.appendChild(modal);
+    _rvwSetSelect('rvw-dist',raceDist);
+    _rvwSetSelect('rvw-class',_rvwClassFrom(raceName,raceClass));
+    _rvwSetSelect('rvw-ground',raceGoing);
+    document.getElementById('rvw-save-btn').addEventListener('click',function(){saveWLReview(profileId,horse,course);});
+    if(prefillResult){
+      const rbtn=modal.querySelector('.rvw-btn[data-grp="result"][data-result="'+prefillResult+'"]');
+      if(rbtn)wlRvwToggle(rbtn);
+      if(prefillPos)document.getElementById('rvw-pos').value=prefillPos;
+      if(prefillBeaten)document.getElementById('rvw-beaten').value=prefillBeaten;
+      if(prefillSP)document.getElementById('rvw-odds').value=prefillSP.replace(/[A-Za-z]+$/,'').trim();
+    }
+    // Editing and pending reviews fill the rest in after 50ms, then draw it themselves
+    if(!modal._rvwWait)setTimeout(function(){if(modal.isConnected&&!modal._rvwWait)_nuRvwSync();},0);
+    return;
+  }
   const F='width:100%;padding:9px 11px;background:#0a0a14;border:1px solid #1c1c30;border-radius:8px;color:#d4d8e8;font-size:14px;font-family:\'Segoe UI\',sans-serif;outline:none;box-sizing:border-box;';
   const L='display:block;font-family:var(--font);font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#4a4a6a;margin-bottom:5px;';
   modal.innerHTML=
@@ -1320,6 +1484,8 @@ function wlRvwToggle(btn){
     }
   }
   _rvwUpdateSignals();
+  const _m=document.getElementById('wl-review-modal');
+  if(_m&&_m._rvwTicket!==undefined)_nuRvwSync();
 }
 
 function _rvwGet(grp){
@@ -1474,6 +1640,7 @@ function saveWLReview(profileId,horse,course){
     beatenDistance:normBeatenDistance(document.getElementById('rvw-beaten').value),
     odds:(document.getElementById('rvw-odds')||{value:''}).value.trim(),
     verdict:_rvwGet('verdict'),
+    backNextTime:_rvwBackValue(''),
     mrAdjustment:mrAdj,
     notes:(document.getElementById('rvw-notes').value||'').trim(),
     source:'manual',createdAt:Date.now()
@@ -3072,11 +3239,12 @@ function saveWLEntry(id){
   else if(entry.raceDate&&wlView==='cal'){wlCalDate=new Date(entry.raceDate+'T00:00:00');renderWLCal();setTimeout(function(){wlSelectDay(entry.raceDate);},100);}
 }
 
-function wlDeleteReview(reviewId, profileId){
-  if(!confirm('Delete this review permanently?'))return;
+function wlDeleteReview(reviewId, profileId, stay){
+  if(!confirm('Delete this review permanently?'))return false;
   D.reviews=(D.reviews||[]).filter(function(r){return r.id!==reviewId;});
   save();
-  openWLProfile(profileId);
+  if(!stay)openWLProfile(profileId);
+  return true;
 }
 
 function wlDeleteTarget(profileId, targetIdOrRace){
@@ -4879,6 +5047,7 @@ function _nuWlProfileHTML(e){
         +'<div class="nu-wlp-note-body">'
           +(r.notes?'<div class="nu-wlp-note-text">'+esc(r.notes)+'</div>':'')
           +'<div class="nu-wlp-note-meta">'+[r.course,r.distance,r.going].filter(Boolean).map(function(s){return esc(s);}).join(', ')+'</div>'
+          +(r.backNextTime==='yes'?'<div class="nu-wlp-note-back">Back next time</div>':'')
           +'<div class="nu-wlp-note-actions">'
             +'<button onclick="openWLEditReview(\''+r.id+'\')" aria-label="Edit note from '+_wlpFmt(r.date)+'">Edit</button>'
             +'<button class="nu-wlp-note-del" onclick="wlDeleteReview(\''+r.id+'\',\''+e.id+'\')" aria-label="Delete note from '+_wlpFmt(r.date)+'">Delete</button>'

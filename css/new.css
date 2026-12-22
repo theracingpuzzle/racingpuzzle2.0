@@ -2623,21 +2623,42 @@ body.ui-new {
 
 /* The classic form's label and input rules also match inside #wl-modal; put the
    new design back for both Track a horse and Edit */
-.ui-new #wl-modal.nu-wlc-modal label { font-family: var(--font); letter-spacing: 0; text-transform: none; }
-.ui-new #wl-modal.nu-wlc-modal .nu-auth-label { font-size: 14px; font-weight: 700; color: #fff; margin: 0; }
-.ui-new #wl-modal.nu-wlc-modal label:not(.nu-auth-label) { font-weight: 400; }
-.ui-new #wl-modal.nu-wlc-modal input.nu-auth-input,
-.ui-new #wl-modal.nu-wlc-modal input.nu-wlc-rating { background: #0c1a30; border: 2px solid var(--nu-divider); border-radius: 10px; color: #fff; color-scheme: dark; }
-.ui-new #wl-modal.nu-wlc-modal textarea.nu-auth-textarea { background: #0c1a30; }
-.ui-new #wl-modal.nu-wlc-modal input.nu-auth-input { font-size: 16px; }
-.ui-new #wl-modal.nu-wlc-modal input.nu-wlc-rating { font-family: var(--font-display); font-size: 40px; height: 64px; }
-.ui-new #wl-modal.nu-wlc-modal input.nu-wlc-rating.mine { color: var(--nu-accent); }
-.ui-new #wl-modal.nu-wlc-modal input.nu-wlc-rating.mine,
-.ui-new #wl-modal.nu-wlc-modal input:focus { border-color: var(--nu-accent); }
+.ui-new .wlf-modal.nu-wlc-modal label { font-family: var(--font); letter-spacing: 0; text-transform: none; }
+.ui-new .wlf-modal.nu-wlc-modal .nu-auth-label { font-size: 14px; font-weight: 700; color: #fff; margin: 0; }
+.ui-new .wlf-modal.nu-wlc-modal label:not(.nu-auth-label) { font-weight: 400; }
+.ui-new .wlf-modal.nu-wlc-modal input.nu-auth-input,
+.ui-new .wlf-modal.nu-wlc-modal input.nu-wlc-rating { background: #0c1a30; border: 2px solid var(--nu-divider); border-radius: 10px; color: #fff; color-scheme: dark; }
+.ui-new .wlf-modal.nu-wlc-modal textarea.nu-auth-textarea { background: #0c1a30; }
+.ui-new .wlf-modal.nu-wlc-modal input.nu-auth-input { font-size: 16px; }
+.ui-new .wlf-modal.nu-wlc-modal input.nu-wlc-rating { font-family: var(--font-display); font-size: 40px; height: 64px; }
+.ui-new .wlf-modal.nu-wlc-modal input.nu-wlc-rating.mine { color: var(--nu-accent); }
+.ui-new .wlf-modal.nu-wlc-modal input.nu-wlc-rating.mine,
+.ui-new .wlf-modal.nu-wlc-modal input:focus { border-color: var(--nu-accent); }
 
 /* Edit Horse Profile — same page style as Track a horse, plus sections that
    open on tap and a Save button that stays in reach */
 .ui-new .nu-wle-modal .nu-lbo-screen { padding-bottom: 0; }
+
+/* Race review (redesign/designs/Review.html) */
+.ui-new .nu-rvw-ticket { background: var(--nu-card); color: var(--nu-card-fg); border-radius: 12px; padding: 16px 16px 6px; }
+.ui-new .nu-rvw-ticket-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding-bottom: 12px; border-bottom: 2px dashed rgba(18,35,61,.35); }
+.ui-new .nu-rvw-big { font-family: var(--font-display); font-size: 56px; line-height: .85; }
+.ui-new .nu-rvw-odds { font-family: var(--font-display); font-size: 30px; line-height: 1; }
+.ui-new .nu-rvw-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 12px; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.ui-new .nu-rvw-facts span { display: block; font-size: 13px; font-weight: 400; }
+.ui-new .nu-rvw-change { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--nu-card-fg); font-family: var(--font); font-size: 15px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.ui-new .nu-rvw-fields { display: flex; flex-direction: column; gap: 20px; }
+.ui-new .nu-rvw-modal { z-index: 600; }
+.ui-new .nu-rvw-modal .wlr-title { font: inherit; color: inherit; }
+.ui-new .nu-rvw-modal .rvw-btn { flex: 0 0 auto; padding: 0 14px; border-width: 2px; border-radius: 20px; font-family: var(--font); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 1 !important; border-color: var(--nu-divider); color: #fff; }
+.ui-new .nu-rvw-modal .rvw-btn[data-selected="1"] { background: var(--nu-accent); border-color: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-rvw-step { display: flex; align-items: center; gap: 12px; }
+.ui-new .nu-rvw-step > div { flex: 1; text-align: center; color: #fff; }
+.ui-new .nu-rvw-step button { width: 56px; height: 56px; border: 2px solid var(--nu-divider); border-radius: 10px; background: transparent; color: #fff; font-family: var(--font-display); font-size: 34px; cursor: pointer; }
+.ui-new .nu-rvw-mr { font-family: var(--font-display); font-size: 56px; line-height: .9; color: var(--nu-accent); }
+.ui-new .nu-rvw-later { min-height: 44px; margin-top: -8px; border: 0; background: transparent; color: var(--nu-quiet); font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
+.ui-new .wlf-modal.nu-wlc-modal select.nu-auth-input { background: #0c1a30; border: 2px solid var(--nu-divider); border-radius: 10px; color: #fff; font-size: 16px; }
+.ui-new .nu-wlp-note-back { margin-top: 4px; font-size: 13px; font-weight: 700; }
 .ui-new .nu-wle-modal .nu-lbo-wrap { padding-bottom: 28px; }
 .ui-new .nu-wle-modal .nu-lg-finished-row { font-weight: 700; }
 .ui-new .nu-wle-hint { font-size: 14px; line-height: 1.45; color: var(--nu-quiet); }

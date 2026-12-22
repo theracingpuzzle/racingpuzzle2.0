@@ -92,6 +92,10 @@ async function bootApp() {
     }
   }
 
+  // After the load above, which replaces the day log with the saved one
+  recordVisit();
+  window._rpBooted = true;
+
   goTo(0, true);
   updHdr();
   _applyBalanceVisibility();

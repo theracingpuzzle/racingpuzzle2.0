@@ -1127,22 +1127,36 @@ function stripCountrySuffix(name){
 // listed, whatever the pattern, rather than only understanding "solid".
 // Six hex digits get a '#' prefix; anything else (yellow, black, …) is
 // already a valid CSS colour keyword, used as-is.
-function _rcParseSilkUrl(url){
+// Silk colour names that aren't CSS colours, plus the feed's own shades where
+// the CSS one is far off.
+const _RC_SILK_HEX={emeraldgreen:'#0f9b57',mauve:'#b08bc4',red:'#d8232a',royalblue:'#1457b6',yellow:'#fde02f',black:'#1b1b1b',grey:'#9aa1a9'};
+function _rcSilkHex(v){
+  v=String(v||'').trim().toLowerCase();
+  if(/^#?[0-9a-f]{6}$/.test(v))return'#'+v.replace('#','');
+  v=v.replace(/[\s_-]+/g,'');
+  return _RC_SILK_HEX[v]||(/^[a-z]+$/.test(v)&&CSS.supports('color',v)?v:null);
+}
+// Every colour in a silk, main one first. The feed has two kinds of link:
+// ?body=stripes:white,red&sleeves=…&cap=… and ?c=<base64 JSON of the design>.
+function _rcSilkColours(url){
   if(!url)return null;
   try{
-    const u=new URL(url,location.href);
-    const pick=function(key){
-      const v=u.searchParams.get(key)||'';
-      const colourPart=v.split(':')[1];
-      if(!colourPart)return null;
-      const first=colourPart.split(',')[0].trim();
-      if(!first)return null;
-      return /^[0-9a-fA-F]{6}$/.test(first)?'#'+first:first;
-    };
-    const body=pick('body');
-    if(!body)return null;
-    return{silk_1:body,silk_2:pick('sleeves')||body,silk_3:pick('cap')||body};
+    const q=new URL(url,location.href).searchParams;
+    const out={};
+    if(q.get('c')){
+      const d=JSON.parse(atob(q.get('c').replace(/-/g,'+').replace(/_/g,'/')));
+      out.body=[].concat.apply([],((d.body&&d.body.layers)||[]).map(function(l){return l.color?[l.color]:l.colors||[];}));
+      ['sleeves','cap'].forEach(function(k){out[k]=(d[k]&&d[k].colors)||[];});
+    } else {
+      ['body','sleeves','cap'].forEach(function(k){out[k]=((q.get(k)||'').split(':')[1]||'').split(',');});
+    }
+    ['body','sleeves','cap'].forEach(function(k){out[k]=out[k].map(_rcSilkHex).filter(Boolean);});
+    return out.body.length?out:null;
   }catch(e){return null;}
+}
+function _rcParseSilkUrl(url){
+  const s=_rcSilkColours(url);
+  return s?{silk_1:s.body[0],silk_2:s.sleeves[0]||s.body[0],silk_3:s.cap[0]||s.body[0]}:null;
 }
 // Resolves a colour for one runner — only when the live Racing API actually
 // supplies a real silk_url (requires a paid plan; returns null otherwise).

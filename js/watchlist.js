@@ -4769,6 +4769,18 @@ function _nuWlAccentColor(e){
   return _nuWlSilkColor(e)||_brStage(e).col;
 }
 
+// Style for the name panel on an album card: the silk's main colour behind the
+// name and its second colour as a band above. The text is white unless that
+// clashes, then navy. No saved silk leaves the panel plain navy.
+function _nuWlSilkPanelStyle(e){
+  const s=typeof _rcSilkColours==='function'?_rcSilkColours(e.silkUrl):null;
+  if(!s)return'';
+  const main=s.body[0],lum=_rcColorLuminance(main);
+  const second=s.body.concat(s.sleeves,s.cap).find(function(c){return c!==main;})||main;
+  const white=1.05/(lum+.05),navy=(lum+.05)/(_rcColorLuminance('#0c1a30')+.05);
+  return' style="background:'+main+';color:'+(white>=4.5||white>=navy?'#fff':'#0c1a30')+';border-top-color:'+second+';"';
+}
+
 function _nuWlAlbumCardHTML(e,runningNames){
   const or=parseFloat(e.currentRating)||null;
   const mr=parseFloat(e.myRating)||null;
@@ -4781,7 +4793,7 @@ function _nuWlAlbumCardHTML(e,runningNames){
         +'<span><span class="nu-wl-album-mr">'+(mr||'—')+'</span><span class="nu-wl-album-mr-lbl">My rating</span></span>'
         +'<span style="text-align:right;"><span class="nu-wl-album-gap">'+(gap!==null?(gap>0?'+':'')+gap:'—')+'</span><span class="nu-wl-album-mr-lbl">Gap</span></span>'
       +'</span>'
-      +'<span class="nu-wl-album-foot">'
+      +'<span class="nu-wl-album-foot"'+_nuWlSilkPanelStyle(e)+'>'
         +'<span class="nu-wl-album-name">'+esc(e.horse||'')+'</span>'
         +(when?'<span class="nu-wl-album-when">'+esc(when)+'</span>':'')
       +'</span>'

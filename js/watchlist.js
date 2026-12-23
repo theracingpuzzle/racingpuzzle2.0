@@ -802,7 +802,7 @@ function renderWLList(){
         return'<div onclick="openWLProfile(\''+p.profileId+'\')" style="padding:10px 14px;border-bottom:1px solid rgba(245,158,11,.12);display:flex;align-items:center;gap:10px;cursor:pointer;">'
           +'<div style="flex:1;min-width:0;">'
             +'<div style="font-size:13px;font-weight:800;color:var(--txt);">'+(_pe.horse||p.horse||'Unknown')+'</div>'
-            +'<div style="font-size:11px;color:var(--mut);margin-top:1px;">'+(p.course||p.track||'')+( p.course&&p.time?' · ':'')+( p.time||'')+( p.raceName?' — '+p.raceName:'')+'</div>'
+            +'<div style="font-size:11px;color:var(--mut);margin-top:1px;">'+(p.course||p.track||'')+( p.course&&p.time?' · ':'')+clock24(p.time,p.course||p.track)+( p.raceName?' — '+p.raceName:'')+'</div>'
           +'</div>'
           +(p.sp?'<div style="font-size:12px;font-weight:700;color:var(--gld);">SP '+p.sp+'</div>':'')
           +'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>'
@@ -1240,7 +1240,7 @@ function _nuRvwHTML(entry,horse,o){
   const label=function(txt,hint){return'<div class="nu-auth-label" style="margin-bottom:8px;">'+txt+(hint?' <span style="font-weight:400;color:var(--nu-quiet);">'+hint+'</span>':'')+'</div>';};
   const close="document.getElementById('wl-review-modal').remove()";
   const mr=parseFloat(entry.myRating)||0;
-  const where=[o.time,o.course].filter(Boolean).join(' ');
+  const where=[clock24(o.time,o.course),o.course].filter(Boolean).join(' ');
   return'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
     +'<div class="nu-lbo-topbar">'
       +'<button class="nu-auth-back accent" type="button" onclick="'+close+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back</button>'

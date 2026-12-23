@@ -203,7 +203,7 @@ Toggle via `setMode('sw'|'cmd')` in `ui-shell.js`.
 - **No module system** — all functions are global. Name collisions are avoided by prefixing (e.g. `rcSw*` for racecard swipe functions).
 - **`gid()`** generates IDs for new records (`Date.now().toString(36) + random`).
 - **`td()`** returns today's date as `YYYY-MM-DD`.
-- **`timeToMins(t)`** normalises race times: anything before 09:30 is treated as PM (evening flat meetings).
+- **Race times** are 24-hour, UK time. `raceTo24(race)` converts every card as it arrives; show saved times with `clock24(t, course)` and compare any two with `timeToMins(t, course)`, never as strings (saved bets may still hold `2.30`).
 - EW bets store **total outlay** (stake × 2), not per-leg stake. A one-time migration in `state.js` handles legacy data.
 
 ## Config Constants (`config.js`)

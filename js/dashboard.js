@@ -1469,12 +1469,12 @@ function _openModal(b,type){
   if(lbl){lbl.textContent=type==='virt'?'Virtual Bet':'Real Bet';lbl.style.color=type==='virt'?'#fb923c':'var(--mut)';}
   document.getElementById('emttl').textContent=b.horse;
   const os=b.oddsDisplay||(b.odds||'—');
-  document.getElementById('emsub').textContent=fdate(b.date)+(b.track?' · '+b.track:'')+(b.time?' · '+b.time:'')+' · '+os+' · '+fp(b.stake);
+  document.getElementById('emsub').textContent=fdate(b.date)+(b.track?' · '+b.track:'')+(b.time?' · '+clock24(b.time,b.track):'')+' · '+os+' · '+fp(b.stake);
   const ff=document.getElementById('em-full-fields');
   if(ff)ff.style.display='block';
   document.getElementById('em-horse').value=b.horse||'';
   document.getElementById('em-track').value=b.track||'';
-  document.getElementById('em-time').value=b.time||'';
+  document.getElementById('em-time').value=clock24(b.time,b.track);
   document.getElementById('em-odds').value=b.oddsDisplay||b.odds||'';
   document.getElementById('em-stake').value=b.stake||'';
   document.getElementById('em-type-sel').value=b.betType||'win';
@@ -1604,7 +1604,7 @@ function _nuOpenBetEdit(b,type){
     +'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
       +'<div class="nu-lbo-topbar"><span class="nu-lbo-badge '+(virt?'virt':'real')+'">'+(virt?'Virtual':'Real money')+'</span>'
         +'<button class="nu-lbo-close" onclick="closeEM()" aria-label="Close without saving">'+_NU_BF_X+'</button></div>'
-      +'<div><h1 class="nu-lbo-title">'+v(b.horse||'Bet')+'</h1><div class="nu-lbo-sub">'+v([[b.time,b.track].filter(Boolean).join(' '),day].filter(Boolean).join(', '))+'</div></div>'
+      +'<div><h1 class="nu-lbo-title">'+v(b.horse||'Bet')+'</h1><div class="nu-lbo-sub">'+v([[clock24(b.time,b.track),b.track].filter(Boolean).join(' '),day].filter(Boolean).join(', '))+'</div></div>'
       +(gaps.length?'<div class="nu-em-gap">Your stats need the '+_nuListWords(gaps)+' for this bet.</div>':'')
       +chips('emres','How did it go?',[['pending','Not run yet'],['win','Won'],['place','Placed'],['loss','Lost'],['void','Void'],['nr','Non-runner']],b.result==='unplaced'?'loss':b.result||'pending')
       +'<div id="nu-em-settled" class="nu-lbo-fold">'
@@ -1622,7 +1622,7 @@ function _nuOpenBetEdit(b,type){
           +chips('em-source','Source',sources.map(function(s){return[s,s==='Own Form Study'?'My own pick':s];}),src)
           +area('em-prenotes','Why this horse?',b.notes)
           +field('em-horse','Horse',b.horse)
-          +'<div class="nu-lbo-grid2">'+field('em-track','Track',b.track)+field('em-time','Time',b.time)+field('em-jockey','Jockey',b.jockey)+field('em-trainer','Trainer',b.trainer)+'</div>'
+          +'<div class="nu-lbo-grid2">'+field('em-track','Track',b.track)+field('em-time','Time',clock24(b.time,b.track))+field('em-jockey','Jockey',b.jockey)+field('em-trainer','Trainer',b.trainer)+'</div>'
         +'</div></div>'
       +'<button class="nu-em-delete" onclick="delBetEM()">Delete this bet</button>'
     +'</div></div>'

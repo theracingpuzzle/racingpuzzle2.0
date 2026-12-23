@@ -174,13 +174,10 @@ function notifScheduleToday(races, watchlistAlerts) {
 
 // Parse "14:30" → today's Date at 14:30, offset by `minutesBefore`
 function _notifParseRaceTime(timeStr, minutesBefore) {
-  if (!timeStr || timeStr === '—') return null;
-  const parts = timeStr.split(':');
-  if (parts.length < 2) return null;
-  let h = parseInt(parts[0], 10);
-  const m = parseInt(parts[1], 10);
-  const now  = new Date();
-  const fire = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m + (minutesBefore || 0), 0, 0);
+  const mins = timeToMins(timeStr);
+  if (mins === 9999) return null;
+  const fire = new Date();
+  fire.setHours(0, mins + (minutesBefore || 0), 0, 0);
   return fire.getTime();
 }
 

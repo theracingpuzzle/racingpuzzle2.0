@@ -75,24 +75,45 @@ function saveLocal() {
 function gid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,5); }
 function td()  { return new Date().toISOString().slice(0,10); }
 
-// Courses that race in genuine early-morning UK time (HK, etc.) — no PM-bump for these
-const _EARLY_MORNING_COURSES = ['sha tin','happy valley','sha-tin'];
-
 // Time helpers
-// The Racing API returns 12h-format times (e.g. "2:30" = 14:30, "6:00" = 18:00).
-// Apply a PM-bump for times before 09:30, UNLESS the course is a known early-morning venue.
+// Race times are shown and compared on a 24-hour clock, UK time. The Racing API
+// and the model send "2:30" or "2.30" for 14:30, so cards are converted as they
+// arrive (raceTo24). Saved bets and picks may still hold the old style, so read
+// any time with timeToMins and show it with clock24.
+// Sha Tin mostly races in the UK morning. Only used when a race has no full date.
+const _EARLY_MORNING_COURSES = ['sha tin','sha-tin'];
 function timeToMins(t, course) {
   if (!t) return 9999;
-  // Race times show up in both "H:MM" (Racing API racecards) and "H.MM"
-  // (the shortlister model's own race_time, written in traditional UK
-  // racecard notation e.g. "2.20") -- split on either so neither format
-  // silently falls through to the 9999 "unknown" fallback below.
-  const p = String(t).split(/[:.]/);
+  const p = String(t).trim().split(/[:.]/);
   if (p.length < 2) return 9999;
   let h = parseInt(p[0])||0, m = parseInt(p[1])||0;
-  const isEarlyVenue = course && _EARLY_MORNING_COURSES.some(function(c){return (course+'').toLowerCase().includes(c);});
-  if (!isEarlyVenue && (h < 9 || (h === 9 && m < 30))) h += 12;
+  const early = /^0\d/.test(p[0]) // "02:50" is already 24-hour
+    || (course && _EARLY_MORNING_COURSES.some(function(c){return (course+'').toLowerCase().includes(c);}));
+  if (!early && (h < 9 || (h === 9 && m < 30))) h += 12;
   return h*60+m;
+}
+function clock24(t, course) {
+  const m = timeToMins(t, course);
+  if (!/^\s*\d{1,2}[:.]\d{2}/.test(t||'') || m >= 1440) return t || '';
+  return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+}
+// Puts a race from a card on the 24-hour clock. The full date settles morning or
+// afternoon, as long as it agrees with the printed time.
+function raceTo24(r) {
+  if (r.races) r.races.forEach(raceTo24);
+  const raw = r.off || r.off_time || r.time;
+  if (!raw || r._rawOff) return r;
+  let t = clock24(raw, r.course || r.venue);
+  const at = new Date(r.off_dt || r.off_at || NaN);
+  if (!isNaN(at)) {
+    const uk = at.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
+    if (timeToMins(uk) % 720 === timeToMins(t) % 720) t = uk;
+  }
+  r._rawOff = raw;
+  if (r.off) r.off = t;
+  if (r.off_time) r.off_time = t;
+  if (!r.off && !r.off_time) r.time = t; // on results "time" can be the winning time
+  return r;
 }
 function cmpTime(a, b) { return timeToMins(a) - timeToMins(b); }
 

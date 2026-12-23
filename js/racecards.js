@@ -189,6 +189,7 @@ async function _rcCheckTomorrowPreview(){
     const data=await resp.json().catch(function(){return{matched:false};});
     const btn=document.getElementById('rc-day-btn');
     if(data&&data.matched&&data.races&&data.races.length){
+      data.races.forEach(raceTo24);
       _rcTomorrowData=data;
       if(btn)btn.style.display='inline-block';
       if(_rcDay==='tomorrow')_rcRenderTomorrow(); // replace the "nothing yet" placeholder now it's arrived
@@ -418,7 +419,7 @@ function _rcOpenTomorrowChartOverlay(raceId){
   const chartRunners=(race.runners||[]).filter(function(x){return x.live_model_chance!=null&&x.live_market_chance!=null;})
     .map(function(x){return{cloth:x.cloth,horse:x.horse,model_chance:x.live_model_chance,market_chance:x.live_market_chance,value_flag:x.value_flag};});
   if(!chartRunners.length)return;
-  _rcOpenChartOverlay(chartRunners,(race.venue||'')+(race.off_time?' · '+race.off_time:''));
+  _rcOpenChartOverlay(chartRunners,(race.venue||'')+(race.off_time?' · '+clock24(race.off_time,race.venue):''));
 }
 
 let _rcTomorrowOpenRunners={};
@@ -1545,7 +1546,7 @@ function getRaceBetType(course, time){
     return (bets||[]).some(function(b){
       return b.date===today
         &&(!c||(b.track||'').trim().toLowerCase()===c||!b.track)
-        &&(!time||b.time===time||b.raceTime===time||!b.time);
+        &&(!time||!b.time||timeToMins(b.time,course)===timeToMins(time,course));
     });
   };
   if(hasBet(D.bets))return 'real';
@@ -1560,13 +1561,13 @@ function getBetHighlight(horseName, course, time){
   const today=td();
   // Check real bets (blue)
   const realBet=D.bets.find(function(b){
-    return b.date===today&&(b.horse||'').trim().toLowerCase()===hn&&(!course||(b.track||'').trim().toLowerCase()===(course||'').trim().toLowerCase()||!b.track)&&(!time||b.time===time||!b.time);
+    return b.date===today&&(b.horse||'').trim().toLowerCase()===hn&&(!course||(b.track||'').trim().toLowerCase()===(course||'').trim().toLowerCase()||!b.track)&&(!time||!b.time||timeToMins(b.time,course)===timeToMins(time,course));
   });
   if(realBet)return 'background:rgba(96,165,250,.13);border-left:3px solid #60a5fa;';
   // Check virtual bets (orange)
   const vb=getVBank();
   const virtBet=(vb.bets||[]).find(function(b){
-    return b.date===today&&(b.horse||'').trim().toLowerCase()===hn&&(!course||(b.track||'').trim().toLowerCase()===(course||'').trim().toLowerCase()||!b.track)&&(!time||b.time===time||!b.time);
+    return b.date===today&&(b.horse||'').trim().toLowerCase()===hn&&(!course||(b.track||'').trim().toLowerCase()===(course||'').trim().toLowerCase()||!b.track)&&(!time||!b.time||timeToMins(b.time,course)===timeToMins(time,course));
   });
   if(virtBet)return 'background:rgba(251,146,60,.13);border-left:3px solid #fb923c;';
   return '';
@@ -3828,7 +3829,7 @@ function _rcSlStore(){
   return{date:td(),races:{}};
 }
 function _rcSlRaceKey(course,race){
-  return (course||'').toLowerCase().trim()+'|'+(race.off||race.off_time||race.time||'');
+  return (course||'').toLowerCase().trim()+'|'+(race._rawOff||race.off||race.off_time||race.time||'');
 }
 function _rcSlName(r){return stripCountrySuffix(r.horse||r.name||'—');}
 function _rcSlActiveRunners(race){

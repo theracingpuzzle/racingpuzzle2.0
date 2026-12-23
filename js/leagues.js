@@ -445,7 +445,7 @@ function _nuLgRenderList(el){
 function _nuLgPickSub(p){
   const res=p.result||'pending';
   let s=(p.horse||'');
-  const where=(p.race_time?p.race_time:'')+(p.race_time&&p.course?' ':'')+(p.course||'');
+  const where=clock24(p.race_time,p.course)+(p.race_time&&p.course?' ':'')+(p.course||'');
   if(where)s+=', '+where;
   if(res==='win')s+='. Won';
   else if(res==='loss')s+='. Lost';
@@ -981,7 +981,7 @@ function lgRenderDetail(el){
           +'<div style="display:flex;align-items:center;gap:10px;padding:2px 0;">'
             +'<div style="flex:1;min-width:0;">'
               +'<div style="font-size:16px;font-weight:700;color:var(--txt);">'+_lgEsc(p.horse)+'</div>'
-              +'<div style="font-size:12px;color:var(--mut);">'+(p.race_time||'')+(p.course?' · '+p.course:'')+(p.odds?' · <span style="color:var(--gld);font-weight:700;">'+(p.odds_display||p.odds)+'</span>':'')+'</div>'
+              +'<div style="font-size:12px;color:var(--mut);">'+clock24(p.race_time,p.course)+(p.course?' · '+p.course:'')+(p.odds?' · <span style="color:var(--gld);font-weight:700;">'+(p.odds_display||p.odds)+'</span>':'')+'</div>'
             +'</div>'
             +'<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'
               +(canEditOdds||canOverrideOdds?'<div id="lg-odds-edit-'+p.id+'">'
@@ -1068,7 +1068,7 @@ function lgRenderDetail(el){
           h+='<div style="display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:8px;background:var(--bg);border:1px solid var(--bdr);">'
             +'<div style="flex:1;min-width:0;">'
               +'<div style="font-size:16px;font-weight:700;color:var(--txt);">'+_lgEsc(p.horse)+(isAdmin&&memberName?' <span style="font-size:11px;color:var(--mut);font-weight:500;">'+_lgEsc(memberName)+'</span>':'')+'</div>'
-              +'<div style="font-size:12px;color:var(--mut);">'+(p.race_time||'')+(p.course?' · '+p.course:'')+(p.odds?' · <span style="color:var(--gld);font-weight:700;">'+(p.odds_display||p.odds)+'</span>':'')+(res==='win'&&p.returns?' · <span style="color:var(--grn);">+'+Number(p.returns).toFixed(2)+'</span>':'')+'</div>'
+              +'<div style="font-size:12px;color:var(--mut);">'+clock24(p.race_time,p.course)+(p.course?' · '+p.course:'')+(p.odds?' · <span style="color:var(--gld);font-weight:700;">'+(p.odds_display||p.odds)+'</span>':'')+(res==='win'&&p.returns?' · <span style="color:var(--grn);">+'+Number(p.returns).toFixed(2)+'</span>':'')+'</div>'
             +'</div>'
             +'<div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">'
               +(canEdit?'<div id="lg-odds-edit-'+p.id+'">'
@@ -2482,7 +2482,7 @@ function _nuPkSheet(pk,leagues,fromPage){
   const one=rows.length===1?rows[0]:null,price=_lgParseOdds(pk.odds);
   const tick='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 7"/></svg>';
   let mid='';
-  if(one&&one.st.swap)mid='<div class="nu-pk-swap">'+_nuPkSwapRow('Now',one.st.swap.horse,one.st.swap.race_time,one.st.swap.course,one.st.swap.odds_display||one.st.swap.odds||'')+_nuPkSwapRow('New',pk.horse,pk.time,pk.course,'')+'</div>';
+  if(one&&one.st.swap)mid='<div class="nu-pk-swap">'+_nuPkSwapRow('Now',one.st.swap.horse,clock24(one.st.swap.race_time,one.st.swap.course),one.st.swap.course,one.st.swap.odds_display||one.st.swap.odds||'')+_nuPkSwapRow('New',pk.horse,pk.time,pk.course,'')+'</div>';
   else if(one&&one.st.mine.length)mid='<div class="nu-pk-note">You\u2019ve also picked '+_lgEsc(_nuPkList(one.st.mine))+' today. This adds another.</div>';
   else if(!one)mid='<div><div class="nu-qr-lbl" style="padding-bottom:8px;">Which leagues?</div>'+rows.map(function(r,i){
       const s=r.st,sub=s.off||(s.swap?'Swaps out '+s.swap.horse:s.mine.length?'You\u2019ve also picked '+_nuPkList(s.mine):'No pick yet');
@@ -2590,7 +2590,7 @@ function _nuPkPriceSheet(pickId){
   if(!pick)return;
   _nuPks={rows:null,stakes:l.scoring!=='wins',busy:false,from:document.activeElement};
   const go=function(){_nuPkPriceSave(pickId);};
-  _nuPkMount(_nuPkHdr(l.name,pick.horse,pick.race_time,pick.course)+_nuPkPriceHtml(pick.odds_display||pick.odds||'')
+  _nuPkMount(_nuPkHdr(l.name,pick.horse,clock24(pick.race_time,pick.course),pick.course)+_nuPkPriceHtml(pick.odds_display||pick.odds||'')
     +'<button type="button" id="nu-pk-go" class="nu-btn nu-btn-dark">Save price</button>',go);
   document.querySelector('label[for="nu-pk-price"]').textContent='Price';
   document.getElementById('nu-pk-go').onclick=go;

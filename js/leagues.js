@@ -1880,11 +1880,13 @@ async function _lgPickerSelect(leagueId, horse, course, time, odds){
   if(await lgAddPickFromCard(leagueId, horse, course, time, odds))_lgToast('Picked '+horse+(l?' for '+l.name:''));
 }
 
+let _lgToastTimer=null;
 function _lgToast(msg){
   let t=document.getElementById('lg-toast');
-  if(!t){t=document.createElement('div');t.id='lg-toast';t.style.cssText='position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:8px 18px;border-radius:20px;font-family:var(--font);font-size:12px;font-weight:800;letter-spacing:.06em;z-index:9000;pointer-events:none;transition:opacity .3s;';document.body.appendChild(t);}
+  if(!t){t=document.createElement('div');t.id='lg-toast';t.style.cssText='position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:8px 18px;border-radius:20px;font-family:var(--font);font-size:12px;font-weight:800;letter-spacing:.06em;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center;z-index:9999;pointer-events:none;transition:opacity .3s;';document.body.appendChild(t);}
   t.textContent=msg;t.style.opacity='1';
-  setTimeout(function(){t.style.opacity='0';},2500);
+  clearTimeout(_lgToastTimer);
+  _lgToastTimer=setTimeout(function(){t.style.opacity='0';},Math.max(2500,msg.length*80));
 }
 
 async function lgRemovePick(pickId, leagueId){

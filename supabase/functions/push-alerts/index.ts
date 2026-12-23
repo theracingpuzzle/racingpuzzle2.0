@@ -1,8 +1,9 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { type Device, newKey, publicKey, send } from "./webpush.ts";
-import { type Alert, london, owed, plan, type Race, type Result, tidyCards, tidyResults } from "./plan.ts";
+import { type Alert, london, owed, picksDue, plan, type Race, type Result, settlePick, tidyCards, tidyResults } from "./plan.ts";
 
-// Sends alerts to phones with the app closed. Run every 5 minutes by pg_cron.
+// Sends alerts to phones with the app closed, and marks Knockout and shortlist
+// picks (table race_picks). Run every 5 minutes by pg_cron.
 //   (cron key)          work out what's due and send it
 //   {action:"key"}      signed in: the public key a phone needs to sign up, or null
 //                       if this account isn't in push_allowed
@@ -87,12 +88,38 @@ async function allowedUsers(): Promise<string[]> {
   return ((await must(db.from("push_allowed").select("user_id"))) as any[] || []).map((r) => r.user_id);
 }
 
+// Everyone's picks, whether or not they have alerts on
+async function markPicks(now: Date, results: () => Promise<Result[]>) {
+  const today = london(now).date;
+  await must(db.from("race_picks").update({ status: "none" }).eq("status", "pending").lt("race_date", today));
+  const waiting = picksDue(await all((a, b) => db.from("race_picks").select("user_id,id,race_date,course,race_time,horses,odds").eq("status", "pending").eq("race_date", today).order("user_id").order("id").range(a, b)), now);
+  if (!waiting.length) return 0;
+  const res = await results();
+  let marked = 0;
+  for (const p of waiting) {
+    const change = settlePick(p, res);
+    if (!change) continue;
+    await must(db.from("race_picks").update(change).eq("user_id", p.user_id).eq("id", p.id).eq("status", "pending"));
+    marked++;
+  }
+  return marked;
+}
+
 async function run() {
+  const now = new Date(), date = london(now).date;
+  let got: Promise<Result[]> | undefined;
+  const results = () => got ??= todaysResults(date); // the feed is read once a run at most
+  let marked = 0;
+  try { marked = await markPicks(now, results); } catch (e) { console.error("picks", String(e)); }
+  return { marked, ...await alerts(now, date, results) };
+}
+
+async function alerts(now: Date, date: string, getResults: () => Promise<Result[]>) {
   const allowed = await allowedUsers();
   if (!allowed.length) return { devices: 0 };
   const devices: any[] = await all((a, b) => db.from("push_devices").select("endpoint,user_id,p256dh,auth").in("user_id", allowed).eq("paused", false).order("endpoint").range(a, b));
   if (!devices.length) return { devices: 0 };
-  const now = new Date(), date = london(now).date, users = [...new Set(devices.map((d) => d.user_id as string))];
+  const users = [...new Set(devices.map((d) => d.user_id as string))];
   const races = await todaysRaces(date);
   if (!races.length) return { devices: devices.length, races: 0 };
   const fortnight = london(new Date(+now - 14 * 86400000)).date;
@@ -105,7 +132,7 @@ async function run() {
   const ids = [...new Set(members.map((m) => m.league_id))];
   const leagues = ids.length ? await must(db.from("leagues").select("id,name,end_date,pick_days").in("id", ids)) as any[] : [];
   const already = new Set((await all((a, b) => db.from("push_sent").select("id").like("id", `a-ran-${date}-%`).order("id").range(a, b))).map((r) => r.id as string));
-  const results = owed({ now, races, users, horses, bets, picks }, already) ? await todaysResults(date) : [];
+  const results = owed({ now, races, users, horses, bets, picks }, already) ? await getResults() : [];
   const due = plan({ now, races, users, horses, bets, members, leagues, picks, results }).filter((a) => !already.has(a.id));
   let sent = 0;
   const statuses: Record<string, number>[] = [];

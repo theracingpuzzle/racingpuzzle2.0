@@ -72,6 +72,7 @@ async function bootApp() {
     try {
       const access = typeof loadModelAccess === 'function' ? loadModelAccess() : null;
       window._rpSynced = (await supaLoad()) === true;
+      pkLoad(); // sends any pick made with no signal
       await access;
       if (dot) { dot.style.background = '#34d399'; dot.title = 'Supabase: synced ✅'; }
       if(window._rpSynced)wlTidyRatings();

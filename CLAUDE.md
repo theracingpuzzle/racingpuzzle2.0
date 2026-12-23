@@ -13,7 +13,7 @@ Scripts are loaded in this exact order in `index.html` and must stay that way:
 ```
 config.js → state.js → utils.js → supabase.js → auth.js → racing-api.js →
 racecards.js → knockout.js → ui-shell.js → today.js → betting.js → rules.js →
-dashboard.js → stats-nu.js → virtual.js → watchlist.js → coach.js → profile-nu.js →
+dashboard.js → stats-nu.js → picks.js → virtual.js → watchlist.js → coach.js → profile-nu.js →
 coach-nu.js → guide-nu.js → init.js
 ```
 `init.js` is the entry point — it calls `authInit()` first, then `bootApp()` which calls `supaLoad()` then renders all cards. `auth.js` must come after `supabase.js` (uses `SUPA_URL`/`SUPA_ANON`) and before `init.js`.
@@ -177,6 +177,9 @@ Race targets attached to a profile. Synced by `_syncProfiles()`.
 
 ### `push_devices` / `push_cards` / `push_sent`
 Alerts sent by the server. `push_devices` has one row per phone (endpoint PK, user_id uuid, p256dh, auth, paused, created_at, seen_at); the app writes it only through the `push_register` RPC. `push_cards` keeps today's racecards for the job, `push_sent` stops an alert going twice. `push_allowed` lists the accounts that get server alerts; everyone else stays on `push_subscriptions`, the old Cloudflare job's list.
+
+### `race_picks`
+The horse landed on in Knockout or a shortlist, one row per user, race and kind (PK user_id uuid + id text). The app (`js/picks.js`) writes it before the off; `functions/push-alerts` fills in status, position, won, winner and field. `horses` holds more than one name when a shortlist stopped early.
 
 ### `rules` / `settings`
 Simple key/value and ordered text rows — no complex schema.

@@ -3859,6 +3859,9 @@ function _rcSlSave(){
   if(seen.length||_rcSlShortlist.length||_rcSlRounds.length)s.races[key]={keep:_rcSlShortlist,seen:seen,rounds:_rcSlRounds,both:_rcSlBoth};
   else delete s.races[key];
   try{localStorage.setItem(_RC_SL_KEY,JSON.stringify(s));}catch(e){}
+  // Half way through the first round there's no list yet; after that there always is
+  const listed=_rcSlRounds.length||_rcSlIdx>=_rcSlRunners.length;
+  pkSet('shortlist',listed?_rcSlShortlist.map(function(k){return k._raw;}):[]);
 }
 // How many horses are shortlisted in a race — ignores any that have since
 // become non-runners.

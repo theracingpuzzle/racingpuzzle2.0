@@ -114,6 +114,7 @@ function _privacyContent() {
     '<strong style="color:var(--txt);">Your account:</strong> your email address and an encrypted form of your password. We can’t read your password.',
     '<strong style="color:var(--txt);">Your betting:</strong> bets, stakes, odds, results, notes, banks and your daily log.',
     '<strong style="color:var(--txt);">Your horses:</strong> the horses you track, with your ratings, notes, targets and race reviews.',
+    '<strong style="color:var(--txt);">Your picks:</strong> the horses you end up with in Knockout and shortlists, and how they ran.',
     '<strong style="color:var(--txt);">Leagues:</strong> your league name, picks, results and reactions.',
     '<strong style="color:var(--txt);">Settings:</strong> bet sources, rules, checklist answers and preferences.',
     '<strong style="color:var(--txt);">Alerts:</strong> if you turn them on, the address your phone gives us for sending them, and a record of what was sent.',
@@ -125,7 +126,7 @@ function _privacyContent() {
 
   + _h('4. Who Can See It')
   + _ul([
-    'Other users can’t see your bets, banks, horses, notes or reviews.',
+    'Other users can’t see your bets, banks, horses, Knockout and shortlist picks, notes or reviews.',
     'People in the same league can see your league name, picks, results and reactions.',
     'If you have the model’s bets switched on, a live price you type in is shared with the others who have them.',
     'The person who runs Racing Puzzle can reach the database, to keep the app working and help when something goes wrong.'

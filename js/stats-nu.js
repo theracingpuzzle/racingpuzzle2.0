@@ -20,7 +20,7 @@ function _nuPill(label,on,handler){
 window._nuStCut = 'source';
 window._nuStSig = 'price';
 window._nuStQOpen = null; // 'own' | 'tip' | null
-let _nuStScopePick='';    // 'real' | 'virt', '' until chosen
+let _nuStScopePick='';    // 'real' | 'virt' | 'picks' (js/picks.js), '' until chosen
 let _nuStMonth='all';     // 'all' or YYYY-MM
 let _nuStTab='bets';      // which list: bets | win | place | loss | gaps | from
 let _nuStAllBets=false;   // All: the bets instead of the overview
@@ -167,7 +167,8 @@ function _nuRenderStats(toTop){
   const scope=_nuStScope(),all=_nuStBets();
   if(_nuStMonth!=='all'&&!all.some(function(b){return(b.date||'').slice(0,7)===_nuStMonth;}))_nuStMonth='all';
   const list=_nuStMonth!=='all'||_nuStAllBets;
-  let html='<div class="nu-seg">'+_nuSeg('Real money',scope==='real',"_nuStPickScope('real')")+_nuSeg('Virtual',scope==='virt',"_nuStPickScope('virt')")+'</div>';
+  let html='<div class="nu-seg">'+_nuSeg('Real money',scope==='real',"_nuStPickScope('real')")+_nuSeg('Virtual',scope==='virt',"_nuStPickScope('virt')")+_nuSeg('My picks',scope==='picks',"_nuStPickScope('picks')")+'</div>';
+  if(scope==='picks'){root.innerHTML=html+_pkPageHTML();if(box)box.scrollTop=toTop===true?0:y;return;}
   if(!all.length)html+=window._ownStudyOnly?'<div class="nu-empty-txt">No own study bets here. <button class="nu-st-link" onclick="toggleOwnStudy()">Show every bet</button></div>':_nuStEmptyHTML();
   else html+=_nuStMonthsHTML(all)+(list?_nuStPeriodHTML():_nuStOverviewHTML(all));
   root.innerHTML=html;

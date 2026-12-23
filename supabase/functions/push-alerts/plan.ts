@@ -2,7 +2,7 @@
 //  - Morning, 8am to noon: your horses running today, and any league needing a pick.
 //  - Up to 30 minutes before a race: a horse you track, backed or picked is in it.
 // The model's own bets never cause an alert.
-export type Race = { course: string; time: string; mins: number; horses: string[] };
+export type Race = { course: string; time: string; mins: number; horses: string[]; pickable: boolean };
 export type Alert = { id: string; user_id: string; title: string; body: string; tag: string; go: string; ttl: number };
 type Row = Record<string, any>;
 
@@ -31,7 +31,7 @@ export function tidyCards(list: Row[]): Race[] {
   for (const r of list || []) {
     const mins = offMins(r);
     if (mins === null || r.race_status === "abandoned") continue;
-    races.push({ course: String(r.course || "").trim(), time: clock(mins), mins, horses: (r.runners || []).filter((h: Row) => !out(h)).map((h: Row) => horseName(h.horse)) });
+    races.push({ course: String(r.course || "").trim(), time: clock(mins), mins, pickable: !r.region || /^(gb|ire)$/i.test(r.region), horses: (r.runners || []).filter((h: Row) => !out(h)).map((h: Row) => horseName(h.horse)) });
   }
   return races.sort((a, b) => a.mins - b.mins);
 }
@@ -50,7 +50,7 @@ export function plan(d: { now: Date; races: Race[]; users: string[]; horses: Row
 
     if (t.mins >= 480 && t.mins < 720) {
       const run = yours.flatMap(({ r, h }) => r.mins > t.mins ? h.filter((x) => tracked.has(horseKey(x))).map((x) => `${r.time} ${x}, ${r.course}`) : []);
-      const last = d.races.filter((r) => r.mins > t.mins);
+      const last = d.races.filter((r) => r.pickable && r.mins > t.mins); // league picks are British and Irish only
       const need = !last.length ? [] : mine(d.members).map((m) => ({ m, l: d.leagues.find((l) => l.id === m.league_id) })).filter(({ m, l }) => {
         if (!l || (l.end_date && l.end_date < t.date) || (l.pick_days && !l.pick_days.split(",").includes(t.dow))) return false;
         const theirs = picks.filter((p) => p.league_id === l.id);

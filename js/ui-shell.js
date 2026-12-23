@@ -101,12 +101,10 @@ function onEnd(){
   drag=false;
   // If barely moved it's a tap — let the button's onclick handle it
   if(Math.abs(dx)<8&&Math.abs(vel)<.15){dx=0;vel=0;return;}
-  // Settings (last card) is excluded from swipe navigation — only reachable via profile button
-  const SWIPE_MAX=CARDS.length-2; // highest index reachable by swiping
+  const order=_swOrder(),at=order.indexOf(cur),n0=order.length;
   let n=cur;
-  if(dx<-40||vel<-.3)n=cur>=SWIPE_MAX?0:cur+1;        // swipe left: wrap today after leagues
-  else if(dx>40||vel>.3)n=cur<=0?SWIPE_MAX:cur-1;     // swipe right: wrap leagues before today
-  if(n===RESULTS_CARD&&_noResultsCard())n=n>cur?n+1:n-1;
+  if(dx<-40||vel<-.3)n=order[(at+1)%n0];              // swipe left: next page, then back round to Today
+  else if(dx>40||vel>.3)n=order[at<=0?n0-1:at-1];     // swipe right: the page before
   goTo(n);dx=0;vel=0;
 }
 
@@ -125,41 +123,44 @@ document.addEventListener('mouseup',()=>{if(drag)onEnd();});
 const RESULTS_CARD=CARDS.findIndex(c=>c.id==='results');
 function _noResultsCard(){return document.body.classList.contains('ui-new');}
 
-function rpos(off=0,isDrag=false){
-  const W=window.innerWidth;
-  const at=i=>_noResultsCard()&&i>RESULTS_CARD?i-1:i;
-  cEls.forEach((el,i)=>{
-    const x=(at(i)-at(cur))*W+off;
-    const tilt=isDrag&&i===cur?off*.01:0;
-    const sc=i===cur?Math.max(.93,1-Math.abs(off)*.00015):.93;
-    el.style.transition=isDrag?'none':'transform .38s cubic-bezier(.25,.46,.45,.94)';
-    el.style.transform=`translateX(${x}px) scale(${sc}) rotate(${tilt}deg)`;
-    el.style.opacity=i===cur?'1':Math.abs(at(i)-at(cur))===1?'0.4':'0';
+// Swipe order, the same as the bottom bar (css/new.css puts Leagues after Races).
+// Settings isn't in it: that's only reached from the profile button.
+function _swOrder(){
+  const ids=document.body.classList.contains('ui-new')?['today','cards','leagues','watch','stats']:['today','cards','results','watch','stats','leagues'];
+  return ids.map(function(id){return CARDS.findIndex(function(c){return c.id===id;});});
+}
+// How many pages away each card sits. The order goes round, so the last page
+// waits to the left of the first, and the first to the right of the last.
+function _swRels(){
+  const order=_swOrder(),n=order.length,pos=function(i){const k=order.indexOf(i);return k<0?n:k;};
+  const here=pos(cur);
+  return CARDS.map(function(_,i){
+    const p=pos(i);
+    if(here===0&&p===n-1)return -1;
+    if(here===n-1&&p===0)return 1;
+    return p-here;
   });
 }
+let _swWas=null,_swWasCur=0;
 
-function goTo(i,instant=false){
+function rpos(off=0,isDrag=false){
+  const W=window.innerWidth,rels=_swRels();
+  cEls.forEach((el,i)=>{
+    const rel=rels[i];
+    // A page that changes sides jumps there out of sight, not across the screen
+    const jumps=_swWas&&i!==cur&&i!==_swWasCur&&_swWas[i]*rel<0;
+    const tilt=isDrag&&i===cur?off*.01:0;
+    const sc=i===cur?Math.max(.93,1-Math.abs(off)*.00015):.93;
+    el.style.transition=isDrag||jumps?'none':'transform .38s cubic-bezier(.25,.46,.45,.94)';
+    el.style.transform=`translateX(${rel*W+off}px) scale(${sc}) rotate(${tilt}deg)`;
+    el.style.opacity=i===cur?'1':Math.abs(rel)===1?'0.4':'0';
+  });
+  _swWas=rels;_swWasCur=cur;
+}
+
+function goTo(i){
   if(i===RESULTS_CARD&&_noResultsCard()){i=RESULTS_CARD-1;rcSwSetDay('today');_rcMeet='';_rcShowResults=true;}
-  const prev=cur;
   cur=i;
-  if(instant){
-    cEls.forEach(el=>el.style.transition='none');
-  } else {
-    if(prev===CARDS.length-1&&i===0){
-      const el=cEls[0];
-      el.style.transition='none';
-      el.style.transform=`translateX(${window.innerWidth}px) scale(0.93)`;
-      el.style.opacity='0.4';
-      el.offsetHeight;
-    }
-    if(prev===0&&i===CARDS.length-1){
-      const el=cEls[CARDS.length-1];
-      el.style.transition='none';
-      el.style.transform=`translateX(${-window.innerWidth}px) scale(0.93)`;
-      el.style.opacity='0.4';
-      el.offsetHeight;
-    }
-  }
   rpos(0,false);
   // Sync bottom nav
   const navKeys=['today','races','results','tracker','stats','leagues','settings'];

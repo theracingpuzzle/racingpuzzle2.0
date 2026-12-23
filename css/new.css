@@ -1587,6 +1587,8 @@ body.ui-new {
   cursor: pointer;
 }
 .ui-new .nu-sl-keep-btn.nu-sl-added { background: var(--nu-raised); color: #fff; }
+.ui-new .nu-sl-pass-btn, .ui-new .nu-sl-keep-btn { font-family: var(--font); }
+.ui-new .nu-sl-again { width: 100%; margin-top: 18px; }
 .ui-new .nu-sl-swipe-hint { text-align: center; font-size: 14px; color: var(--nu-quiet); margin-top: 12px; }
 .ui-new .nu-sl-summary-card {
   background: var(--nu-card);

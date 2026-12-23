@@ -3819,7 +3819,8 @@ function rcSetStatus(msg){
 // ═══════════════════════════════════════════════════════════════════
 
 // One shortlist per race, kept on this device until the end of the day:
-// {date, races:{key:{keep:[horse...], seen:[names decided on, kept or passed]}}}
+// {date, races:{key:{keep:[horse...], seen:[names decided on, kept or passed],
+//   rounds:[[names each extra round started with]...]}}}
 var _RC_SL_KEY = 'rc-shortlists-v2';
 function _rcSlStore(){
   try{
@@ -3839,7 +3840,7 @@ function _rcSlSave(){
   if(!_rcSlRace)return;
   const s=_rcSlStore(), key=_rcSlRaceKey(_rcSlCourse,_rcSlRace);
   const seen=_rcSlRunners.slice(0,_rcSlIdx).map(_rcSlName);
-  if(seen.length||_rcSlShortlist.length)s.races[key]={keep:_rcSlShortlist,seen:seen};
+  if(seen.length||_rcSlShortlist.length||_rcSlRounds.length)s.races[key]={keep:_rcSlShortlist,seen:seen,rounds:_rcSlRounds};
   else delete s.races[key];
   try{localStorage.setItem(_RC_SL_KEY,JSON.stringify(s));}catch(e){}
 }
@@ -3856,7 +3857,10 @@ function _rcSlCount(course,race){
 function _rcSlResume(){
   const saved=_rcSlStore().races[_rcSlRaceKey(_rcSlCourse,_rcSlRace)]||{keep:[],seen:[]};
   const byName={};
-  _rcSlRunners.forEach(function(r){byName[_rcSlName(r)]=r;});
+  _rcSlAll=_rcSlRunners;
+  _rcSlAll.forEach(function(r){byName[_rcSlName(r)]=r;});
+  _rcSlRounds=saved.rounds||[];
+  _rcSlRunners=_rcSlPool();
   _rcSlShortlist=(saved.keep||[]).filter(function(k){return byName[k.name];})
     .map(function(k){return Object.assign({},k,{_raw:byName[k.name]});});
   const next=_rcSlRunners.findIndex(function(r){return !(saved.seen||[]).includes(_rcSlName(r));});
@@ -3864,8 +3868,37 @@ function _rcSlResume(){
   rcSlRenderCard();
 }
 
+// The runners in this round: the whole race first, then only the ones kept
+function _rcSlPool(){
+  const names=_rcSlRounds[_rcSlRounds.length-1];
+  return names?_rcSlAll.filter(function(r){return names.includes(_rcSlName(r));}):_rcSlAll;
+}
+// Go through just the horses still on the shortlist. They all stay on it until
+// passed, so leaving half way loses nothing.
+function rcSlGoAgain(){
+  _rcSlRounds=_rcSlRounds.concat([_rcSlShortlist.map(function(k){return k.name;})]);
+  _rcSlRunners=_rcSlPool();
+  _rcSlIdx=0;
+  _rcSlSave();
+  rcSlRenderCard();
+  _rcScroller().scrollTop=0;
+}
+// Undo a whole round: back to the list it started with
+function rcSlLastList(){
+  if(!_rcSlRounds.length)return;
+  _rcSlShortlist=_rcSlRunners.map(_rcSlEntry);
+  _rcSlRounds=_rcSlRounds.slice(0,-1);
+  _rcSlRunners=_rcSlPool();
+  _rcSlIdx=_rcSlRunners.length;
+  _rcSlSave();
+  rcSlRenderCard();
+  _rcScroller().scrollTop=0;
+}
+
 let _rcSlShortlist = [];          // horses kept in the current race
-let _rcSlRunners   = [];          // runners in the current race being reviewed
+let _rcSlRunners   = [];          // runners in the round being reviewed
+let _rcSlAll       = [];          // every runner in the current race
+let _rcSlRounds    = [];          // names each extra round started with; empty on the first
 let _rcSlIdx       = 0;           // current runner index
 let _rcSlRace      = null;        // current race object
 let _rcSlCourse    = '';          // current course name
@@ -4027,7 +4060,7 @@ async function _rcSlEnhanceSilks(course,race){
     data.runners.forEach(function(dr){
       if(!dr.silk_1)return;
       const hn=stripCountrySuffix(dr.horse||'').toLowerCase().trim();
-      const match=_rcSlRunners.find(function(r){return stripCountrySuffix(r.horse||r.name||'').toLowerCase().trim()===hn;});
+      const match=_rcSlAll.find(function(r){return stripCountrySuffix(r.horse||r.name||'').toLowerCase().trim()===hn;});
       if(match){match.silk_1=dr.silk_1;match.silk_2=dr.silk_2;match.silk_3=dr.silk_3;}
     });
     rcSlRenderCard();
@@ -4128,11 +4161,11 @@ function rcSlRenderCard(){
     const plateFg=(r.silk_1||(silk&&silk.silk_1))?_rcReadableTextOn(r.silk_1||silk.silk_1):'#fff';
     return '<div class="nu-sl-hdr-row">'
         +'<button class="nu-sl-back" onclick="'+_slBackFnNew+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>Racecard</button>'
-        +(_rcSlIdx>0?'<button class="nu-sl-undo" onclick="rcSlUndo()">Undo</button>':'<span></span>')
+        +(_rcSlIdx>0||_rcSlRounds.length?'<button class="nu-sl-undo" onclick="rcSlUndo()">Undo</button>':'<span></span>')
       +'</div>'
       +'<div class="nu-sl-title-row">'
         +'<h1 class="nu-sl-title">Keep or pass?</h1>'
-        +'<span class="nu-sl-progress">'+(_rcSlIdx+1)+' of '+total+'</span>'
+        +'<span class="nu-sl-progress">'+(_rcSlRounds.length?'Round '+(_rcSlRounds.length+1)+', ':'')+(_rcSlIdx+1)+' of '+total+'</span>'
       +'</div>'
       +'<div class="nu-sl-dots" aria-hidden="true">'+dots.map(function(s){return'<span class="nu-sl-dot" style="'+s+'"></span>';}).join('')+'</div>'
       +'<div class="nu-runner-card" id="rc-sl-card" style="margin-top:18px;overflow:hidden;">'
@@ -4159,11 +4192,13 @@ function rcSlRenderCard(){
       +'</div>'
       +'<div class="nu-sl-actions">'
         +'<button class="nu-sl-pass-btn" onclick="rcSlPass()">Pass</button>'
-        +(alreadyIn
+        +(_rcSlRounds.length
+          ?'<button class="nu-sl-keep-btn" onclick="rcSlAdd()">Keep</button>'
+          :alreadyIn
           ?'<button class="nu-sl-keep-btn nu-sl-added" onclick="rcSlUnshortlist()">Shortlisted</button>'
           :'<button class="nu-sl-keep-btn" onclick="rcSlAdd()">Shortlist</button>')
       +'</div>'
-      +'<div class="nu-sl-swipe-hint">Or swipe left to pass, right to shortlist</div>';
+      +'<div class="nu-sl-swipe-hint">Or swipe left to pass, right to '+(_rcSlRounds.length?'keep':'shortlist')+'</div>';
   }
 
   const _slBackFn=_rcSlReturnCourse?'rcSlBackToRace()':'rcSwView=\'course\';rcSwRenderUI();';
@@ -4360,47 +4395,54 @@ function _rcSlBindSwipe(el){
 }
 
 // ── Actions ────────────────────────────────────────────────────────
+function _rcSlEntry(r){
+  return{
+    name:_rcSlName(r),
+    no:r.number||r.saddle_cloth||(_rcSlAll.indexOf(r)+1),
+    jockey:fmtJockey(r.jockey||r.jockeyName),
+    trainer:r.trainer||r.trainerName||'',
+    odds:r.sp||r.price||r.odds||'',
+    or:r.ofr||r.rpr||r.official_rating||r.officialRating||r.or||'',
+    form:r.form||'',
+    course:_rcSlCourse,
+    time:_rcSlRace.off||_rcSlRace.off_time||_rcSlRace.time||'—',
+    raceName:_rcSlRace.race_name||_rcSlRace.name||'',
+    _raw:r
+  };
+}
+// Puts a horse on or takes it off, keeping the list in racecard order
+function _rcSlSet(r,on){
+  const name=_rcSlName(r);
+  _rcSlShortlist=_rcSlShortlist.filter(function(k){return k.name!==name;}).concat(on?[_rcSlEntry(r)]:[]);
+  const order=_rcSlAll.map(_rcSlName);
+  _rcSlShortlist.sort(function(a,b){return order.indexOf(a.name)-order.indexOf(b.name);});
+}
 function rcSlAdd(){
   const r=_rcSlRunners[_rcSlIdx];
   if(!r)return;
-  const name=stripCountrySuffix(r.horse||r.name||'—');
-  if(!_rcSlShortlist.some(function(s){return s.name===name;})){
-    _rcSlShortlist.push({
-      name:name,
-      no:r.number||r.saddle_cloth||(_rcSlIdx+1),
-      jockey:fmtJockey(r.jockey||r.jockeyName),
-      trainer:r.trainer||r.trainerName||'',
-      odds:r.sp||r.price||r.odds||'',
-      or:r.ofr||r.rpr||r.official_rating||r.officialRating||r.or||'',
-      form:r.form||'',
-      course:_rcSlCourse,
-      time:_rcSlRace.off||_rcSlRace.off_time||_rcSlRace.time||'—',
-      raceName:_rcSlRace.race_name||_rcSlRace.name||'',
-      _raw:r
-    });
-  }
+  _rcSlSet(r,true);
   _rcSlIdx++;
   _rcSlSave();
   rcSlRenderCard();
 }
 
 function rcSlPass(){
+  const r=_rcSlRunners[_rcSlIdx];
+  if(r&&_rcSlRounds.length)_rcSlSet(r,false);
   _rcSlIdx++;
   _rcSlSave();
   rcSlRenderCard();
 }
 
-// Undo (ui-new only, redesign/designs/Shortlist.html) — steps back one
-// runner and reverses whatever was decided for it. _rcSlShortlist already
-// is the full "which ones were kept" record, so un-shortlisting the horse
-// at the index we're returning to is enough; nothing extra needs tracking.
+// Undo (ui-new only, redesign/designs/Shortlist.html) — steps back one runner
+// and reverses what was decided for it. On the first round that means off the
+// shortlist; on later ones everyone starts on it, so back on.
 function rcSlUndo(){
-  if(_rcSlIdx<=0)return;
+  if(_rcSlIdx<=0){rcSlLastList();return;}
   _rcSlIdx--;
   const r=_rcSlRunners[_rcSlIdx];
   if(r){
-    const name=stripCountrySuffix(r.horse||r.name||'—');
-    _rcSlShortlist=_rcSlShortlist.filter(function(s){return s.name!==name;});
+    _rcSlSet(r,_rcSlRounds.length>0);
     _rcSlSave();
   }
   rcSlRenderCard();
@@ -4421,6 +4463,8 @@ function rcSlUnshortlist(){
 function rcSlStartAgain(){
   _rcSlIdx=0;
   _rcSlShortlist=[];
+  _rcSlRounds=[];
+  _rcSlRunners=_rcSlPool();
   _rcSlSave();
   rcSlRenderCard();
 }
@@ -4437,25 +4481,28 @@ function rcSlRenderSummary(){
     });
     const hdr='<div class="nu-sl-hdr-row">'
         +'<button class="nu-sl-back" onclick="'+_slBackFnNew2+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>Racecard</button>'
-        +'<span></span>'
+        +'<button class="nu-sl-undo" onclick="rcSlUndo()">Undo</button>'
       +'</div>'
       +'<div class="nu-sl-title-row">'
-        +'<h1 class="nu-sl-title">Your shortlist</h1>'
+        +'<h1 class="nu-sl-title">'+(_rcSlRounds.length&&_rcSlShortlist.length===1?'Down to one':'Your shortlist')+'</h1>'
         +'<span class="nu-sl-progress">'+_rcSlShortlist.length+' of '+_rcSlRunners.length+'</span>'
       +'</div>'
       +'<div class="nu-sl-dots" aria-hidden="true">'+dots.map(function(s){return'<span class="nu-sl-dot" style="'+s+'"></span>';}).join('')+'</div>';
 
-    if(!_rcSlShortlist.length){
+    const n=_rcSlShortlist.length;
+    const lastList=_rcSlRounds.length?'<button class="nu-sl-pass-btn" onclick="rcSlLastList()">Back to your last '+_rcSlRunners.length+'</button>':'';
+    if(!n){
       uiEl.innerHTML=hdr
-        +'<div style="font-size:17px;line-height:1.5;margin:18px 0 14px;">You passed on everyone. That’s a fair answer too.</div>'
+        +'<div style="font-size:17px;line-height:1.5;margin:18px 0 14px;">'+(_rcSlRounds.length?'You passed on all '+_rcSlRunners.length+' this time.':'You passed on everyone. That’s a fair answer too.')+'</div>'
         +'<div class="nu-sl-actions">'
-          +'<button class="nu-sl-pass-btn" onclick="rcSlStartAgain()">Start again</button>'
+          +(lastList||'<button class="nu-sl-pass-btn" onclick="rcSlStartAgain()">Start again</button>')
           +'<button class="nu-sl-pass-btn" onclick="rcSlAnotherRace()">Another race</button>'
         +'</div>';
       return;
     }
 
     uiEl.innerHTML=hdr
+      +(n>1?'<button class="nu-sl-keep-btn nu-sl-again" onclick="rcSlGoAgain()">Go again with these '+n+'</button>':'')
       +'<div style="margin-top:18px;">'
       +_rcSlShortlist.map(function(s,idx){
         return '<div class="nu-sl-summary-card">'
@@ -4471,6 +4518,7 @@ function rcSlRenderSummary(){
         +'<button class="nu-sl-pass-btn" onclick="rcSlStartAgain()">Start again</button>'
         +'<button class="nu-sl-pass-btn" onclick="rcSlAnotherRace()">Another race</button>'
       +'</div>'
+      +(lastList?'<div class="nu-sl-actions" style="grid-template-columns:1fr;margin-top:10px;">'+lastList+'</div>':'')
       +'</div>';
     return;
   }

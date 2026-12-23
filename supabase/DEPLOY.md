@@ -80,8 +80,7 @@ not a separate shortlister-only one), with `ev`/`kelly_pct`/`model_version`/
 bet back to its match in the private `shortlister` schema (races/runners/
 results — course+time+horse matching, calibration, etc. all still live there
 and stay off PostgREST's exposed-schema list). Both functions are locked to
-two hardcoded owner user ids (`dan.hill7@
-hotmail.com` and `theracingpuzzle@gmail.com`) checked via `auth.getUser()`,
+two hardcoded owner user ids (`MODEL_OWNER_IDS` in `js/config.js`) checked via `auth.getUser()`,
 since `verify_jwt` only proves *some* valid session on this multi-user project.
 
 `shortlister` is deliberately not on PostgREST's exposed-schema list, so these

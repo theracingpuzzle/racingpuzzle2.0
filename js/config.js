@@ -22,9 +22,11 @@ let SUPA_USER_ID = 'racing-puzzle-default'; // update when auth is added
 // Model settings tab, and value-runner badges on racecards) — this project
 // has other users, and the shortlister schema/its data are private to these.
 const MODEL_OWNER_IDS = [
-  '2f0b52af-4219-4508-b10d-f4ecf91b558c', // dan.hill7@hotmail.com
-  '0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f', // theracingpuzzle@gmail.com
+  '2f0b52af-4219-4508-b10d-f4ecf91b558c', // one of ours
+  '0c3b4d3d-5380-4cfe-9485-e4cafa1ca03f', // one of ours
 ];
+// The account that runs the community leagues
+const COMMUNITY_OWNER_ID = MODEL_OWNER_IDS[1];
 
 // ─── SWIPE CARDS ───
 const CARDS = [

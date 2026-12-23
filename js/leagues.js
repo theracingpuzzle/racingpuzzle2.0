@@ -88,7 +88,7 @@ function _lgUid(){return SUPA_USER_ID||'anon';}
 function _lgToday(){return typeof td==='function'?td():new Date().toISOString().slice(0,10);}
 
 // ─── Load ────────────────────────────────────────────────────────────────────
-// Derive a friendly display name from the user's email (e.g. "dan.hill7@hotmail.com" → "Dan")
+// Derive a friendly display name from the user's email (e.g. "pat.smith@…" → "Pat")
 const _LG_RESERVED_NAMES=['the racing puzzle','racing puzzle','racing puzzle admin'];
 function _lgDefaultDisplayName(){
   // 1. User-chosen display name (set in onboarding or Settings)
@@ -1192,8 +1192,7 @@ function lgShowCreate(){
     +'</div>'
     +(function(){
         // Only show Community toggle for the app owner
-        const ownerEmail='theracingpuzzle@gmail.com';
-        if((window._rpUserEmail||'')!==ownerEmail)return'';
+        if(SUPA_USER_ID!==COMMUNITY_OWNER_ID)return'';
         return'<div class="fg"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;">'
           +'<input type="checkbox" id="lg-new-community" style="width:16px;height:16px;accent-color:var(--navy);">'
           +'<span>Community League <span style="color:var(--mut);font-weight:400;font-size:11px;">— all users auto-join</span></span>'
@@ -1298,8 +1297,7 @@ function _lgShowCreateErr(msg){
   }
 }
 function _nuLgCreateFormHTML(){
-  const ownerEmail='theracingpuzzle@gmail.com';
-  const showCommunity=(window._rpUserEmail||'')===ownerEmail;
+  const showCommunity=SUPA_USER_ID===COMMUNITY_OWNER_ID;
   return'<div class="nu-lg-detail-top">'
       +'<button class="nu-lg-back" onclick="lgBack()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Leagues</button>'
     +'</div>'

@@ -1,6 +1,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { type Device, newKey, publicKey, send } from "./webpush.ts";
-import { type Alert, london, plan, type Race, tidyCards } from "./plan.ts";
+import { type Alert, london, owed, plan, type Race, type Result, tidyCards, tidyResults } from "./plan.ts";
 
 // Sends alerts to phones with the app closed. Run every 5 minutes by pg_cron.
 //   (cron key)          work out what's due and send it
@@ -48,13 +48,30 @@ async function deliver(devices: Device[], a: Pick<Alert, "title" | "body" | "tag
   }));
   return tally;
 }
+async function feed(endpoint: string, params: Record<string, unknown> = {}): Promise<any> {
+  const resp = await fetch(PROXY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "racing", endpoint, params }) });
+  if (!resp.ok) throw new Error(`feed ${resp.status}`);
+  return await resp.json();
+}
+async function todaysResults(date: string): Promise<Result[]> {
+  try {
+    const rows: any[] = [];
+    for (let skip = 0; skip < 500; skip += 100) {
+      const page = (await feed("results/today/free", { limit: 100, skip })).results || [];
+      rows.push(...page);
+      if (page.length < 100) break;
+    }
+    return tidyResults(rows.filter((r) => !r.date || String(r.date).slice(0, 10) === date));
+  } catch (e) {
+    console.error("results", String(e));
+    return [];
+  }
+}
 async function todaysRaces(date: string): Promise<Race[]> {
   const kept: any = await must(db.from("push_cards").select("fetched_at,races").eq("day", date).maybeSingle());
   if (kept && Date.now() - +new Date(kept.fetched_at) < 28 * 60000) return kept.races;
   try {
-    const resp = await fetch(PROXY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "racing", endpoint: "racecards/free", params: {} }) });
-    const data = await resp.json();
-    if (!resp.ok) throw new Error(`feed ${resp.status}`);
+    const data = await feed("racecards/free");
     const races = tidyCards((data.racecards || []).filter((r: any) => !r.date || String(r.date).slice(0, 10) === date));
     if (!races.length) throw new Error("feed had no races for today");
     await must(db.from("push_cards").upsert({ day: date, fetched_at: new Date().toISOString(), races }));
@@ -87,7 +104,9 @@ async function run() {
   ]);
   const ids = [...new Set(members.map((m) => m.league_id))];
   const leagues = ids.length ? await must(db.from("leagues").select("id,name,end_date,pick_days").in("id", ids)) as any[] : [];
-  const due = plan({ now, races, users, horses, bets, members, leagues, picks });
+  const already = new Set((await all((a, b) => db.from("push_sent").select("id").like("id", `a-ran-${date}-%`).order("id").range(a, b))).map((r) => r.id as string));
+  const results = owed({ now, races, users, horses, bets, picks }, already) ? await todaysResults(date) : [];
+  const due = plan({ now, races, users, horses, bets, members, leagues, picks, results }).filter((a) => !already.has(a.id));
   let sent = 0;
   const statuses: Record<string, number>[] = [];
   const key = due.length ? await signingKey() : "";
@@ -98,7 +117,7 @@ async function run() {
     statuses.push(await deliver(devices.filter((d) => d.user_id === a.user_id), a, key));
     sent++;
   }
-  return { devices: devices.length, races: races.length, due: due.length, sent, statuses };
+  return { devices: devices.length, races: races.length, results: results.length, due: due.length, sent, statuses };
 }
 
 Deno.serve(async (req) => {

@@ -797,8 +797,10 @@ function _rcRenderMeeting(el,m){
     +'</div>'
     +'<div class="nu-race-head"><div class="nu-race-head-main"><h2 class="nu-race-head-name">'+_rcEsc(race.race_name||race.name||race.title||'Race')+'</h2><div class="nu-race-head-sub">'+_rcEsc(facts)+'</div></div>'
       +(gone||(run&&!full)?'':full?'<button class="nu-race-head-btn quiet" onclick="rcToggleFullCard()">Result</button>'
-        :'<button class="nu-race-head-btn" onclick="rcSlStartFromExpanded(_rcMeet,'+idx+')">'+(sl?'Shortlist ('+sl+')':'Shortlist')+'</button>')
+        :'')
     +'</div>'
+    +(gone||run||full?'':'<div class="nu-race-tools"><button class="nu-race-head-btn" onclick="rcSlStartFromExpanded(_rcMeet,'+idx+')">'+(sl?'Shortlist ('+sl+')':'Shortlist')+'</button>'
+      +(_rcSlActiveRunners(race).length>1?'<button class="nu-race-head-btn quiet" onclick="rcKoOpen(_rcMeet,'+idx+')">Knockout</button>':'')+'</div>')
     +'<div id="rc-meet-card"></div>';
   _rcMeetRace=race;
   const box=el.querySelector('#rc-meet-card');
@@ -3820,7 +3822,7 @@ function rcSetStatus(msg){
 
 // One shortlist per race, kept on this device until the end of the day:
 // {date, races:{key:{keep:[horse...], seen:[names decided on, kept or passed],
-//   rounds:[[names each extra round started with]...]}}}
+//   rounds:[[names each extra round started with]...], both:kept the last two}}}
 var _RC_SL_KEY = 'rc-shortlists-v2';
 function _rcSlStore(){
   try{
@@ -3840,7 +3842,7 @@ function _rcSlSave(){
   if(!_rcSlRace)return;
   const s=_rcSlStore(), key=_rcSlRaceKey(_rcSlCourse,_rcSlRace);
   const seen=_rcSlRunners.slice(0,_rcSlIdx).map(_rcSlName);
-  if(seen.length||_rcSlShortlist.length||_rcSlRounds.length)s.races[key]={keep:_rcSlShortlist,seen:seen,rounds:_rcSlRounds};
+  if(seen.length||_rcSlShortlist.length||_rcSlRounds.length)s.races[key]={keep:_rcSlShortlist,seen:seen,rounds:_rcSlRounds,both:_rcSlBoth};
   else delete s.races[key];
   try{localStorage.setItem(_RC_SL_KEY,JSON.stringify(s));}catch(e){}
 }
@@ -3855,17 +3857,22 @@ function _rcSlCount(course,race){
 // Opens the current race where it was left: the next horse not yet decided on,
 // or the finished shortlist.
 function _rcSlResume(){
+  _rcKoOn=false;
+  _rcSlLoad();
+  rcSlRenderCard();
+}
+function _rcSlLoad(){
   const saved=_rcSlStore().races[_rcSlRaceKey(_rcSlCourse,_rcSlRace)]||{keep:[],seen:[]};
   const byName={};
   _rcSlAll=_rcSlRunners;
   _rcSlAll.forEach(function(r){byName[_rcSlName(r)]=r;});
   _rcSlRounds=saved.rounds||[];
+  _rcSlBoth=!!saved.both;
   _rcSlRunners=_rcSlPool();
   _rcSlShortlist=(saved.keep||[]).filter(function(k){return byName[k.name];})
     .map(function(k){return Object.assign({},k,{_raw:byName[k.name]});});
   const next=_rcSlRunners.findIndex(function(r){return !(saved.seen||[]).includes(_rcSlName(r));});
   _rcSlIdx=next===-1?_rcSlRunners.length:next;
-  rcSlRenderCard();
 }
 
 // The runners in this round: the whole race first, then only the ones kept
@@ -3886,6 +3893,7 @@ function rcSlGoAgain(){
 // Undo a whole round: back to the list it started with
 function rcSlLastList(){
   if(!_rcSlRounds.length)return;
+  _rcSlBoth=false;
   _rcSlShortlist=_rcSlRunners.map(_rcSlEntry);
   _rcSlRounds=_rcSlRounds.slice(0,-1);
   _rcSlRunners=_rcSlPool();
@@ -3899,6 +3907,7 @@ let _rcSlShortlist = [];          // horses kept in the current race
 let _rcSlRunners   = [];          // runners in the round being reviewed
 let _rcSlAll       = [];          // every runner in the current race
 let _rcSlRounds    = [];          // names each extra round started with; empty on the first
+let _rcSlBoth      = false;       // down to two and happy with both
 let _rcSlIdx       = 0;           // current runner index
 let _rcSlRace      = null;        // current race object
 let _rcSlCourse    = '';          // current course name
@@ -4025,9 +4034,15 @@ let _rcSlReturnIdx=0;
 let _rcSlReturnSafeId='';
 
 function rcSlStartFromExpanded(course, raceIdx){
+  if(!_rcSlLoadRace(course,raceIdx))return;
+  _rcKoOn=false;
+  rcSlRenderCard();
+}
+// Sets up a race and its saved shortlist, for the shortlist or Knockout to show
+function _rcSlLoadRace(course,raceIdx){
   const races=rcSwRacesByMeeting[course]||rcSwSortedRaces||[];
   const race=races[raceIdx];
-  if(!race)return;
+  if(!race)return false;
   _rcSlReturnCourse=course;
   _rcSlReturnIdx=raceIdx;
   _rcSlReturnSafeId=course.replace(/\W/g,'_');
@@ -4039,10 +4054,11 @@ function rcSlStartFromExpanded(course, raceIdx){
       &&(''+r.status).toLowerCase()!=='nr'
       &&(''+r.jockey).toUpperCase()!=='NON-RUNNER';
   });
-  _rcSlResume();
+  _rcSlLoad();
   if(canSeeModel()){
     _rcSlEnhanceSilks(course,race);
   }
+  return true;
 }
 
 // Merges real silk colours (shortlister.runners silk_1/2/3) onto the Top-
@@ -4058,12 +4074,16 @@ async function _rcSlEnhanceSilks(course,race){
     if(!data||!data.matched||!data.runners||!data.runners.length)return;
     if(race!==_rcSlRace)return; // user already moved to a different race
     data.runners.forEach(function(dr){
-      if(!dr.silk_1)return;
       const hn=stripCountrySuffix(dr.horse||'').toLowerCase().trim();
       const match=_rcSlAll.find(function(r){return stripCountrySuffix(r.horse||r.name||'').toLowerCase().trim()===hn;});
-      if(match){match.silk_1=dr.silk_1;match.silk_2=dr.silk_2;match.silk_3=dr.silk_3;}
+      if(!match)return;
+      if(dr.silk_1){match.silk_1=dr.silk_1;match.silk_2=dr.silk_2;match.silk_3=dr.silk_3;}
+      match._slPrice=dr.live_price||dr.forecast_price||'';
+      match._slEv=dr.live_ev!=null?dr.live_ev:dr.ev;
     });
-    rcSlRenderCard();
+    // Not if they've already gone back to the racecard
+    if(document.body.classList.contains('ui-new')&&!document.querySelector('#sw-rc-ui .nu-sl-hdr-row'))return;
+    if(_rcKoOn)rcKoRender();else rcSlRenderCard();
   }catch(e){/* enhancement only — never blocks the shortlist flow */}
 }
 
@@ -4128,7 +4148,7 @@ function rcSlRenderCard(){
   const form=r.form||'';
   const rpr=r.ofr||r.rpr||r.official_rating||r.officialRating||r.or||'';
   const wt=(function(){const _r=r.weight||r.lbs||r.stone_lbs||r.weight_lbs||'';if(!_r)return'';if(/[a-zA-Z\-]/.test(String(_r)))return String(_r);const n=parseInt(_r,10);if(isNaN(n))return String(_r);return Math.floor(n/14)+'st '+(n%14)+'lb';})();
-  const sp=r.sp||r.price||r.odds||'';
+  const sp=_rcSlPrice(r);
   const time=_rcSlRace.off||_rcSlRace.off_time||_rcSlRace.time||'—';
   const dist=formatDist(_rcSlRace.distance_f||_rcSlRace.distance_round||_rcSlRace.distance||_rcSlRace.dist||'');
   const going=_rcSlRace.going||'';
@@ -4154,8 +4174,8 @@ function rcSlRenderCard(){
       if(n===_rcSlIdx)return'background:#fff;';
       return kept?'background:var(--nu-accent);':'background:var(--nu-neg);';
     });
-    const valRun=_rcFindValueRunner(_rcSlCourse,_rcSlRace.off_dt,name);
-    const evText=valRun?(valRun.ev>=0?'+':'−')+Math.abs(Math.round(valRun.ev*100))+'%':'—';
+    const ev=_rcSlEv(r);
+    const evText=ev!=null?(ev>=0?'+':'−')+Math.abs(Math.round(ev*100))+'%':'—';
     const silk=_rcResolveSilk(r);
     const plateBg=(r.silk_1||(silk&&silk.silk_1))||'var(--nu-raised)';
     const plateFg=(r.silk_1||(silk&&silk.silk_1))?_rcReadableTextOn(r.silk_1||silk.silk_1):'#fff';
@@ -4395,13 +4415,25 @@ function _rcSlBindSwipe(el){
 }
 
 // ── Actions ────────────────────────────────────────────────────────
+function _rcSlPrice(r){return String(r.sp||r.price||r.odds||r._slPrice||'');}
+function _rcSlEv(r){
+  if(r._slEv!=null)return +r._slEv;
+  const v=_rcFindValueRunner(_rcSlCourse,_rcSlRace.off_dt,_rcSlName(r));
+  return v&&v.ev!=null?+v.ev:null;
+}
+function _rcSlWeight(r){
+  const w=r.weight||r.lbs||r.stone_lbs||r.weight_lbs||'';
+  if(!w||/[a-zA-Z\-]/.test(String(w)))return String(w);
+  const n=parseInt(w,10);
+  return isNaN(n)?String(w):Math.floor(n/14)+'st '+(n%14)+'lb';
+}
 function _rcSlEntry(r){
   return{
     name:_rcSlName(r),
     no:r.number||r.saddle_cloth||(_rcSlAll.indexOf(r)+1),
     jockey:fmtJockey(r.jockey||r.jockeyName),
     trainer:r.trainer||r.trainerName||'',
-    odds:r.sp||r.price||r.odds||'',
+    odds:_rcSlPrice(r),
     or:r.ofr||r.rpr||r.official_rating||r.officialRating||r.or||'',
     form:r.form||'',
     course:_rcSlCourse,
@@ -4438,7 +4470,9 @@ function rcSlPass(){
 // and reverses what was decided for it. On the first round that means off the
 // shortlist; on later ones everyone starts on it, so back on.
 function rcSlUndo(){
-  if(_rcSlIdx<=0){rcSlLastList();return;}
+  _rcSlBoth=false;
+  // Between the last two there is only the one choice to take back
+  if(_rcSlIdx<=0||(_rcSlRounds.length&&_rcSlRunners.length===2&&document.body.classList.contains('ui-new'))){rcSlLastList();return;}
   _rcSlIdx--;
   const r=_rcSlRunners[_rcSlIdx];
   if(r){
@@ -4464,6 +4498,7 @@ function rcSlStartAgain(){
   _rcSlIdx=0;
   _rcSlShortlist=[];
   _rcSlRounds=[];
+  _rcSlBoth=false;
   _rcSlRunners=_rcSlPool();
   _rcSlSave();
   rcSlRenderCard();
@@ -4474,6 +4509,11 @@ function rcSlRenderSummary(){
   if(!uiEl)return;
 
   if(document.body.classList.contains('ui-new')){
+    const left=_rcSlShortlist.length;
+    if(left===1||(left===2&&!_rcSlBoth)){
+      uiEl.innerHTML=left===1?_slPickHtml():_slFinalHtml();
+      return;
+    }
     const _slBackFnNew2=_rcSlReturnCourse?'rcSlBackToRace()':'rcSwView=\'course\';rcSwRenderUI();';
     const dots=_rcSlRunners.map(function(rr){
       const kept=_rcSlShortlist.some(function(s){return s.name===stripCountrySuffix(rr.horse||rr.name||'—');});
@@ -4484,7 +4524,7 @@ function rcSlRenderSummary(){
         +'<button class="nu-sl-undo" onclick="rcSlUndo()">Undo</button>'
       +'</div>'
       +'<div class="nu-sl-title-row">'
-        +'<h1 class="nu-sl-title">'+(_rcSlRounds.length&&_rcSlShortlist.length===1?'Down to one':'Your shortlist')+'</h1>'
+        +'<h1 class="nu-sl-title">Your shortlist</h1>'
         +'<span class="nu-sl-progress">'+_rcSlShortlist.length+' of '+_rcSlRunners.length+'</span>'
       +'</div>'
       +'<div class="nu-sl-dots" aria-hidden="true">'+dots.map(function(s){return'<span class="nu-sl-dot" style="'+s+'"></span>';}).join('')+'</div>';
@@ -4502,7 +4542,9 @@ function rcSlRenderSummary(){
     }
 
     uiEl.innerHTML=hdr
-      +(n>1?'<button class="nu-sl-keep-btn nu-sl-again" onclick="rcSlGoAgain()">Go again with these '+n+'</button>':'')
+      +(n===2?'<button class="nu-sl-keep-btn nu-sl-again" onclick="rcSlKeepBoth(false)">Choose between them</button>'
+        :'<button class="nu-sl-keep-btn nu-sl-again" onclick="rcSlGoAgain()">Go again with these '+n+'</button>'
+          +'<button class="nu-sl-pass-btn nu-sl-again second" onclick="rcKoFromShortlist()">Or play them off in a knockout</button>')
       +'<div style="margin-top:18px;">'
       +_rcSlShortlist.map(function(s,idx){
         return '<div class="nu-sl-summary-card">'
@@ -4566,8 +4608,18 @@ function rcSlRenderSummary(){
 
 function rcSlBet(idx){
   const s=_rcSlShortlist[idx];
-  if(!s)return;
-  openBetFlow('real',s.name,s.course,s.time,s.jockey,s.trainer,s.raceName);
+  if(s)_rcSlBetOn(s);
+}
+function _rcSlBetOn(s){openBetFlow('real',s.name,s.course,s.time,s.jockey,s.trainer,s.raceName);}
+function _rcSlTrack(s){
+  getWL().push({
+    id:gid(),horse:s.name,trainer:s.trainer,
+    currentRating:orNumber(s.or),myRating:'',
+    reason:'eye-catcher',reasonNote:'Added from shortlist',
+    orHistory:orNumber(s.or)?[{or:orNumber(s.or),date:td()}]:[],observations:[],targets:[],
+    createdAt:Date.now()
+  });
+  save();
 }
 
 function rcSlAddToTracker(idx){
@@ -4579,14 +4631,7 @@ function rcSlAddToTracker(idx){
     alert(s.name+' is already in your Tracker.');
     return;
   }
-  wl.push({
-    id:gid(),horse:s.name,trainer:s.trainer,
-    currentRating:orNumber(s.or),myRating:'',
-    reason:'eye-catcher',reasonNote:'Added from shortlist',
-    orHistory:orNumber(s.or)?[{or:orNumber(s.or),date:td()}]:[],observations:[],targets:[],
-    createdAt:Date.now()
-  });
-  save();
+  _rcSlTrack(s);
   // Update button to show added
   const btn=document.querySelectorAll('.rc-sl-summary-row')[idx];
   if(btn){

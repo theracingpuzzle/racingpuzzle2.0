@@ -936,7 +936,7 @@ function _nuBfPick(source,name){
 
 function _nuBfModeHTML(){
   return '<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'+_nuBfTop(true)
-    +'<div><h1 class="nu-lbo-title">'+_rcEsc(_betFlowState.horse||'')+'</h1><div class="nu-lbo-sub">'+_nuBfWhere()+'</div></div>'
+    +'<div><h1 class="nu-lbo-title">'+_rcEsc(_betFlowState.horse||'Log a bet')+'</h1><div class="nu-lbo-sub">'+_nuBfWhere()+'</div></div>'
     +'<div><h2 class="nu-list-title">Real or virtual?</h2><div class="nu-bf-rows">'
       +_nuBfRow('Real money','Comes out of your real bank','onclick="_betFlowSkipProceed(\'real\')"')
       +_nuBfRow('Virtual','Practice, from your virtual bank','onclick="_betFlowSkipProceed(\'virt\')"')
@@ -961,7 +961,7 @@ function _nuBfCheckHTML(){
       }).join('')+'</div></fieldset>';
   }).join('');
   return '<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'+_nuBfTop(true)
-    +'<div><h1 class="nu-lbo-title">Before you bet</h1><div class="nu-lbo-sub">'+_rcEsc(s.horse||'')+', '+(s.source==='tip'?'tip from '+_rcEsc(s.tipSource):'your own pick')+'</div></div>'
+    +'<div><h1 class="nu-lbo-title">Before you bet</h1><div class="nu-lbo-sub">'+(s.horse?_rcEsc(s.horse)+', ':'')+(s.source==='tip'?'tip from '+_rcEsc(s.tipSource):'your own pick')+'</div></div>'
     +'<div class="nu-bf-bar" aria-hidden="true"><div id="nu-bf-fill"></div></div>'
     +'<div class="nu-bf-qs">'+qs+'</div>'
     +'<div><button class="nu-st-link" aria-expanded="false" onclick="_nuBfToggleHow(this)">How it’s scored</button><div id="nu-bf-how" style="display:none;">'+_nuBfHowHTML()+'</div></div>'

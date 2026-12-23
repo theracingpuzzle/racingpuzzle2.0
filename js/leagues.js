@@ -369,6 +369,21 @@ async function _nuLgQuickJoin(){
   }
 }
 
+// Before your first league: how one works, with an example table
+function _nuLgStartHtml(){
+  const row=function(pos,name,pick,score,me){
+    return '<div class="nu-lg-row nu-lg-eg-row'+(me?' me':'')+'"><span class="nu-lg-row-pos">'+pos+'</span><span class="nu-lg-row-info"><span class="nu-lg-row-name">'+name+'</span><span class="nu-lg-row-sub">'+pick+'</span></span><span class="nu-lg-row-score">'+score+'</span></div>';
+  };
+  return '<h2 class="nu-wl-start-h">Pick a horse.<br>Beat your friends.</h2>'
+    +'<p class="nu-wl-start-p">Everyone picks from the day’s races, with a pretend £1 on each. The table shows who’s ahead.</p>'
+    +'<div class="nu-lg-eg"><div class="nu-lg-eg-hdr"><span>Saturday Club</span><span class="nu-wl-start-tag">Example</span></div>'
+      +row('1st','You','Harbour Lights won at 5/1','+£6.50',true)
+      +row('2nd','Sam','Copper Mill won at 3/1','+£4.00')
+      +row('3rd','Alex','Slow Burn lost','-£2.00')
+    +'</div>'
+    +'<button class="nu-btn nu-btn-solid-accent nu-wl-start-go" onclick="lgShowCreate()">Start a league</button>';
+}
+
 function _nuLgRenderList(el){
   let h='<div class="nu-lg-page-hdr">'
     +'<h1 class="nu-lg-page-title">Leagues</h1>'
@@ -394,10 +409,7 @@ function _nuLgRenderList(el){
   }
 
   if(!_lgMyLeagues.length){
-    h+='<div class="nu-empty-card">'
-      +'<div class="nu-empty-card-title">No leagues yet</div>'
-      +'<div class="nu-empty-card-body">Create a league or join one with a friend\'s invite code.</div>'
-    +'</div>';
+    h+=_nuLgStartHtml();
   }
 
   const myJoinedIds=new Set(_lgMyLeagues.map(function(l){return l.id;}));
@@ -2393,11 +2405,16 @@ function _nuPkShut(){
   return !all.length?'none':all.some(_nuPkMeetOpen)?'':'done';
 }
 function _nuPkShutText(){return{none:'No British or Irish racing today.',done:'No races left to pick from today.'}[_nuPkShut()]||'';}
+// A British or Irish course
+function _nuPkHome(course){
+  const k=(course||'').toLowerCase().trim();
+  return !!k&&TKS.some(function(t){t=t.toLowerCase();return k===t||k.startsWith(t)||t.startsWith(k);});
+}
 function _nuPkAll(){
   const c=_nuPkCards(),by={};
   ((c&&(c.racecards||c.races))||[]).forEach(function(m){
-    const course=m.course||m.venue||'',k=course.toLowerCase().trim();
-    if(!k||!TKS.some(function(t){t=t.toLowerCase();return k===t||k.startsWith(t)||t.startsWith(k);}))return;
+    const course=m.course||m.venue||'';
+    if(!_nuPkHome(course))return;
     (by[course]=by[course]||[]).push.apply(by[course],m.runners?[m]:(m.races||[]));
   });
   return Object.keys(by).sort().map(function(course){
@@ -2584,7 +2601,7 @@ async function _nuPkSave(o){
   }
   s.busy=false;
   const saved=on.length-failed.length;
-  if(saved)renderToday();
+  if(saved){renderToday();_vsLeagueSync();}
   if(failed.length){
     if(_nuPks!==s){_lgToast('Couldn\u2019t save your pick');return;}
     // Leave only what still needs saving ticked

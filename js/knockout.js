@@ -77,7 +77,29 @@ function _vsPickTicket(r,label){
     +(stats.length?'<div class="nu-vs-pick-stats">'+stats.map(function(s){return'<div><div class="nu-vs-pick-n">'+_rcEsc(s[1])+'</div><div class="nu-vs-pick-l">'+s[0]+'</div></div>';}).join('')+'</div>':'')
     +'<div class="nu-vs-pick-btns"><button class="nu-vs-b solid" onclick="vsBet()">Place bet</button>'
       +'<button class="nu-vs-b" '+(tracked?'disabled':'onclick="vsTrack(this)"')+'>'+(tracked?'Tracked':'Track')+'</button></div>'
+    +'<div id="nu-vs-league">'+_vsLeagueHtml(r)+'</div>'
   +'</div>';
+}
+// The league button: only while the race can still be picked in one of your
+// leagues. Leagues are for British and Irish racing.
+function _vsLeagueHtml(r){
+  _vsPickedRaw=r;
+  if(!_nuPkHome(_rcSlCourse)||!_nuPkOpen(_rcSlRace,_rcSlCourse))return'';
+  const st=_lgMyLeagues.filter(function(l){return !_lgIsEnded(l);}).map(function(l){return _lgPickState(l,_rcSlName(r));});
+  if(st.some(function(x){return !x.off;}))return '<button class="nu-vs-b nu-vs-lg" onclick="vsLeague()">Make it my league pick</button>';
+  return st.some(function(x){return x.off==='Already your pick';})?'<button class="nu-vs-b nu-vs-lg" disabled>Your league pick today</button>':'';
+}
+let _vsPickedRaw=null;
+function vsLeague(){
+  if(!_vsPicked)return;
+  // A forecast price isn't one you could have taken, so the sheet asks instead
+  const r=_vsPickedRaw,price=r.sp||r.price||r.odds||r._slLive||'';
+  lgPickFromRacecard(_vsPicked.name,_rcSlCourse,_rcRaceTime(_rcSlRace),String(price));
+}
+// After a pick is saved from here
+function _vsLeagueSync(){
+  const el=document.getElementById('nu-vs-league');
+  if(el&&_vsPickedRaw)el.innerHTML=_vsLeagueHtml(_vsPickedRaw);
 }
 function vsBet(){if(_vsPicked)_rcSlBetOn(_vsPicked);}
 function vsTrack(btn){

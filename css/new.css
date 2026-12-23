@@ -2049,6 +2049,20 @@ body.ui-new {
 .ui-new .nu-wl-album-when { display: block; font-size: 13px; margin-top: 2px; }
 .ui-new .nu-wl-album-stage { display: block; font-size: 13px; font-weight: 600; padding: 7px 4px 2px; }
 
+/* Before the first horse is tracked */
+.ui-new .nu-wl-start-h { margin: 8px 0 0; font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: .95; color: #fff; }
+.ui-new .nu-wl-start-p { margin: 8px 0 16px; font-size: 17px; line-height: 1.4; color: #c6d4e6; }
+.ui-new .nu-wl-start-grid { gap: 10px; margin-bottom: 16px; }
+.ui-new .nu-wl-start-eg { display: flex; flex-direction: column; justify-content: space-between; }
+.ui-new .nu-wl-start-egfoot { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 4px 1px; font-size: 14px; font-weight: 600; }
+.ui-new .nu-wl-start-tag { padding: 3px 8px; border-radius: 5px; background: var(--nu-bg); color: #fff; font-size: 13px; font-weight: 700; }
+.ui-new .nu-wl-start-slot { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-width: 0; min-height: 143px; box-sizing: border-box; padding: 11px 12px; border: 2px dashed #8ba3c4; border-radius: 12px; background: transparent; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-wl-start-slot:active { background: var(--nu-raised); }
+.ui-new .nu-wl-start-ico { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--nu-raised); color: var(--nu-accent); }
+.ui-new .nu-wl-start-name { display: block; font-family: var(--font-display); font-size: 26px; line-height: .95; }
+.ui-new .nu-wl-start-sub { display: block; margin-top: 4px; font-size: 14px; line-height: 1.3; color: #c6d4e6; }
+.ui-new .nu-wl-start-go { width: 100%; }
+
 /* ── List view ────────────────────────────────────────────────────────────── */
 .ui-new .nu-wl-list-grid { margin-bottom: 8px; }
 .ui-new .nu-wl-list-row {

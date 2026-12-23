@@ -2592,7 +2592,8 @@ function _nuWlCreateModalHTML(p){
   function chip(group,value,label,on){
     return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'" data-wlc-group="'+group+'" data-value="'+esc(value)+'">'+esc(label)+'</button>';
   }
-  const reasonChips=_WLC_REASONS.map(function(r){return chip('reason',r.value,r.label,r.value==='eye-catcher');}).join('');
+  const reason=_WLC_REASONS.some(function(r){return r.value===_wlcPrefill.reason;})?_wlcPrefill.reason:'eye-catcher';
+  const reasonChips=_WLC_REASONS.map(function(r){return chip('reason',r.value,r.label,r.value===reason);}).join('');
   const surfaceChips=_WLC_SURFACES.map(function(s){return chip('surface',s[0],s[1],false);}).join('');
   const goingChips=_WLC_GOING.map(function(g){return chip('going',g,g,false);}).join('');
   const distGroupsHtml=_WLC_DIST_GROUPS.map(function(grp){
@@ -2634,7 +2635,7 @@ function _nuWlCreateModalHTML(p){
       +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Running style</div><div class="nu-lbo-chiprow">'+styleChips+'</div></div>'
       +'<div style="font-size:13px;line-height:1.5;color:var(--nu-quiet);">You can add class, field size, track, targets and trainer intel from the full profile later.</div>'
     +'</div>'
-    +'<input type="hidden" id="wlf-reason" value="eye-catcher">'
+    +'<input type="hidden" id="wlf-reason" value="'+reason+'">'
     +'<button class="nu-btn nu-btn-solid-accent" onclick="_nuWlCreateSave()">Start tracking</button>'
   +'</div></div>';
 }
@@ -4926,7 +4927,47 @@ function _nuWlCalendarHTML(){
 function _nuWlCalMove(dir){wlCalDate=new Date(wlCalDate.getFullYear(),wlCalDate.getMonth()+dir,1);_nuWlCalSelected=null;_nuRenderWatchlist();}
 function _nuWlCalSelect(d){_nuWlCalSelected=d;_nuRenderWatchlist();}
 
+// Before the first horse: an album with an example card and an empty slot for
+// each reason to follow one. A slot opens the form with that reason chosen.
+const _WL_START_SLOTS=[
+  ['eye-catcher','Better than it looked','<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
+  ['future-target','Has a race in mind','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>'],
+  ['trainer-intel','Something they said','<path d="M4 5h16v11H10l-5 4v-4H4z"/>'],
+  ['form-study','The numbers look good','<path d="M5 20v-8M12 20V5M19 20v-9"/>'],
+  ['tip-source','Someone told you','<path d="M9 18h6M10 21h4M7 13a6 6 0 1 1 10 0c-1 1-1.5 2-1.5 3h-7c0-1-.5-2-1.5-3z"/>']
+];
+function _nuWlStartHTML(){
+  const c=window._todayMeetingsCache;
+  const noRacing=c&&!((c.racecards||c.races||[]).length);
+  const rated=Object.keys(D.ratings||{}).length;
+  return'<div class="nu-wl-wrap">'
+    +'<div class="nu-wl-top"><h1 class="nu-wl-page-title">Tracker</h1></div>'
+    +'<h2 class="nu-wl-start-h">Spot one. Rate it.<br>Know when it runs.</h2>'
+    +'<p class="nu-wl-start-p">Every horse you follow gets a card. Tap a reason to add your first.</p>'
+    +'<div class="nu-wl-album-grid nu-wl-start-grid">'
+      +'<div class="nu-wl-album-card nu-wl-start-eg">'
+        +'<span class="nu-wl-album-ticket">'
+          +'<span class="nu-wl-album-top"><span><span class="nu-wl-album-mr">94</span><span class="nu-wl-album-mr-lbl">My rating</span></span>'
+            +'<span style="text-align:right;"><span class="nu-wl-album-gap">+4</span><span class="nu-wl-album-mr-lbl">Gap</span></span></span>'
+          +'<span class="nu-wl-album-foot" style="background:#0f5f3c;border-top-color:#0f5f3c;"><span class="nu-wl-album-name">Harbour Lights</span></span>'
+        +'</span>'
+        +'<span class="nu-wl-start-egfoot"><span>Runs Sat</span><span class="nu-wl-start-tag">Example</span></span>'
+      +'</div>'
+      +_WL_START_SLOTS.map(function(x){
+        const r=_WLC_REASONS.find(function(y){return y.value===x[0];});
+        return'<button class="nu-wl-start-slot" onclick="openWLForm(null,{reason:\''+x[0]+'\'})">'
+          +'<span class="nu-wl-start-ico"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+x[2]+'</svg></span>'
+          +'<span><span class="nu-wl-start-name">'+r.label+'</span><span class="nu-wl-start-sub">'+x[1]+'</span></span>'
+        +'</button>';
+      }).join('')
+    +'</div>'
+    +(noRacing?'':'<button class="nu-btn nu-btn-solid-accent nu-wl-start-go" onclick="navTo(\'races\')">Pick one from today’s races</button>')
+    +(rated?'<div class="nu-vs-links"><button class="nu-vs-link" onclick="wlShowRatedList()">See the '+(rated===1?'horse':rated+' horses')+' you’ve rated</button></div>':'')
+  +'</div>';
+}
+
 function _nuWlListScreenHTML(){
+  if(!getWL().length)return _nuWlStartHTML();
   let h='<div class="nu-wl-wrap">'+_nuWlHeaderHTML();
 
   if(_nuWlView==='cal'){

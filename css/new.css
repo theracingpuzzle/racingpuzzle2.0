@@ -1297,6 +1297,10 @@ body.ui-new {
 .ui-new .nu-race-head-btn { flex-shrink: 0; min-height: 44px; padding: 0 16px; border: 2px solid var(--nu-accent); border-radius: 8px; background: var(--nu-accent); color: var(--nu-card-fg); font-family: var(--font); font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .ui-new .nu-race-head-btn.quiet { background: transparent; color: var(--nu-accent); }
 
+/* Shortlist and Knockout, under the race name */
+.ui-new .nu-race-tools { display: flex; gap: 8px; margin: 0 0 12px; }
+.ui-new .nu-race-tools .nu-race-head-btn { flex: 1; }
+
 /* ── Races list — row + meeting header ────────────────────────────────────── */
 .ui-new .nu-race-row {
   display: flex;
@@ -1562,7 +1566,7 @@ body.ui-new {
   line-height: .95;
   color: #fff;
 }
-.ui-new .nu-sl-progress { font-size: 15px; color: var(--nu-quiet); }
+.ui-new .nu-sl-progress { flex-shrink: 0; margin-left: 10px; white-space: nowrap; font-size: 15px; color: var(--nu-quiet); }
 .ui-new .nu-sl-dots { display: flex; gap: 4px; margin-top: 10px; }
 .ui-new .nu-sl-dot { flex: 1; height: 8px; border-radius: 4px; }
 .ui-new .nu-sl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
@@ -1589,6 +1593,7 @@ body.ui-new {
 .ui-new .nu-sl-keep-btn.nu-sl-added { background: var(--nu-raised); color: #fff; }
 .ui-new .nu-sl-pass-btn, .ui-new .nu-sl-keep-btn { font-family: var(--font); }
 .ui-new .nu-sl-again { width: 100%; margin-top: 18px; }
+.ui-new .nu-sl-again.second { margin-top: 10px; min-height: 54px; font-size: 17px; }
 .ui-new .nu-sl-swipe-hint { text-align: center; font-size: 14px; color: var(--nu-quiet); margin-top: 12px; }
 .ui-new .nu-sl-summary-card {
   background: var(--nu-card);
@@ -1603,6 +1608,55 @@ body.ui-new {
 .ui-new .nu-sl-summary-spot { font-size: 15px; margin: 4px 0 12px; }
 .ui-new .nu-sl-summary-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ui-new .nu-sl-summary-actions button.nu-added { color: var(--grn, #22c55e); }
+
+/* Two horses side by side: the last two of a shortlist, and Knockout (js/knockout.js) */
+.ui-new .nu-vs { margin-top: 14px; border-radius: 12px; overflow: hidden; background: var(--nu-card); color: var(--nu-card-fg); }
+.ui-new .nu-vs-plates { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 2px; border-bottom: 1px solid rgba(18,35,61,.18); }
+.ui-new .nu-vs-plate { box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; min-width: 0; }
+.ui-new .nu-vs-plate + .nu-vs-plate { text-align: right; }
+.ui-new .nu-vs-tag { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; }
+.ui-new .nu-vs-tag svg { flex-shrink: 0; }
+.ui-new .nu-vs-plate + .nu-vs-plate .nu-vs-tag { justify-content: flex-end; }
+.ui-new .nu-vs-name { flex: 1; margin-top: 8px; font-family: var(--font-display); line-height: .94; overflow-wrap: anywhere; }
+.ui-new .nu-vs-price { margin-top: 10px; font-family: var(--font-display); font-size: 42px; line-height: .9; }
+.ui-new .nu-vs-rows { padding: 7px 14px 9px; }
+.ui-new .nu-vs-row { display: grid; grid-template-columns: minmax(0,1fr) 68px minmax(0,1fr); align-items: center; min-height: 38px; }
+.ui-new .nu-vs-lbl { text-align: center; font-size: 14px; color: #4a5a70; }
+.ui-new .nu-vs-val { justify-self: start; padding: 3px 8px 1px; border-radius: 6px; font-family: var(--font-display); font-size: 27px; line-height: 1; min-width: 0; overflow-wrap: anywhere; }
+.ui-new .nu-vs-val:last-child { justify-self: end; text-align: right; }
+.ui-new .nu-vs-val.small { font-family: var(--font); font-size: 15px; font-weight: 600; line-height: 1.2; }
+.ui-new .nu-vs-val.best { background: var(--nu-accent); }
+.ui-new .nu-vs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ui-new .nu-vs-links { text-align: center; margin-top: 4px; }
+.ui-new .nu-vs-link { min-height: 44px; padding: 0 12px; border: 0; background: none; color: #fff; font: 500 15px var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ui-new .nu-vs-pick { margin-top: 14px; padding: 16px 18px; border-radius: 14px; overflow: hidden; background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-vs-pick .nu-ticket-divider { margin: 14px -18px; }
+.ui-new .nu-vs-pick-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ui-new .nu-vs-pick-name { margin-top: 8px; font-family: var(--font-display); line-height: .9; overflow-wrap: anywhere; }
+.ui-new .nu-vs-pick-price { flex-shrink: 0; font-family: var(--font-display); font-size: 52px; line-height: .85; }
+.ui-new .nu-vs-pick-stats { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+.ui-new .nu-vs-pick-n { font-family: var(--font-display); font-size: 30px; line-height: 1; }
+.ui-new .nu-vs-pick-l { font-size: 14px; font-weight: 500; }
+.ui-new .nu-vs-pick-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ui-new .nu-vs-b { min-height: 52px; border: 2px solid var(--nu-card-fg); border-radius: 10px; background: transparent; color: var(--nu-card-fg); font: 700 17px var(--font); cursor: pointer; }
+.ui-new .nu-vs-b.solid { background: var(--nu-card-fg); color: #fff; }
+.ui-new .nu-vs-b:disabled { border-style: dashed; cursor: default; }
+.ui-new .nu-vs-missed { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding: 9px 0; border: solid var(--nu-divider); border-width: 1px 0; }
+.ui-new .nu-vs-quiet { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-vs-strong { display: block; font-size: 17px; font-weight: 700; }
+.ui-new .nu-vs-swap { min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; color: var(--nu-accent); font: 700 15px var(--font); cursor: pointer; }
+.ui-new .nu-ko-intro { margin-top: 12px; font-size: 17px; line-height: 1.45; }
+.ui-new .nu-ko-ask { margin: 18px 0 8px; font-size: 15px; font-weight: 600; }
+.ui-new .nu-ko-opt { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 66px; margin-bottom: 8px; padding: 8px 14px; border: 2px solid var(--nu-divider); border-radius: 10px; background: transparent; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-ko-opt.on { border-color: var(--nu-accent); background: var(--nu-raised); }
+.ui-new .nu-ko-sub { display: block; font-size: 14px; color: #c6d4e6; }
+.ui-new .nu-ko-radio { flex-shrink: 0; box-sizing: border-box; width: 22px; height: 22px; border: 2px solid var(--nu-quiet); border-radius: 50%; }
+.ui-new .nu-ko-opt.on .nu-ko-radio { border: 7px solid var(--nu-accent); }
+.ui-new .nu-ko-btn { min-width: 0; padding: 6px 8px; font-size: 17px; line-height: 1.15; overflow-wrap: anywhere; }
+.ui-new .nu-ko-h2 { margin: 20px 0 8px; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1; color: #fff; }
+.ui-new .nu-ko-past { border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-ko-past-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 54px; border-bottom: 1px solid var(--nu-divider); }
+.ui-new .nu-ko-past-price { font-family: var(--font-display); font-size: 25px; line-height: 1; }
 
 /* ═══════════════════════════════════════════════════════════
    STAGE: Leagues and inside a league

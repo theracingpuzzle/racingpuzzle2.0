@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v741-server-alerts';
+const CACHE_VERSION = 'rp-v742-today-flash';
 
 const APP_SHELL = [
   './',

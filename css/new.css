@@ -1325,6 +1325,7 @@ body.ui-new {
 .ui-new .nu-race-link .nu-race-course, .ui-new .nu-race-link .nu-race-name { display: block; }
 .ui-new .nu-race-link .nu-race-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-new .nu-race-link .nu-race-tags { flex-direction: column; align-items: flex-end; flex-shrink: 0; gap: 4px; margin: 0; }
+.ui-new .nu-race-facts { display: inline-block; margin-left: 4px; font-size: 14px; font-weight: 400; color: var(--nu-quiet); }
 .ui-new .nu-race-chev { flex-shrink: 0; color: var(--nu-quiet); }
 .ui-new .nu-race-tag.tag-hi { background: var(--nu-accent); color: var(--nu-card-fg); }
 .ui-new .nu-race-tag.tag-bet { background: #fff; color: var(--nu-card-fg); }

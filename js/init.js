@@ -147,6 +147,9 @@ async function bootApp() {
   // Handle ?join=CODE deep link from WhatsApp invite
   if (typeof lgHandleJoinLink === 'function') lgHandleJoinLink();
 
+  // Opened by tapping an alert
+  if (typeof notifOpenFromLink === 'function') notifOpenFromLink();
+
 }
 
 // ── Auth-first startup ─────────────────────────────────────────────────────────

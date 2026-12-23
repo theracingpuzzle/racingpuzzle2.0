@@ -236,7 +236,8 @@ function _pfAlertsRow() {
   const stuck = function(v, sub) { return '<div class="nu-pf-row"><span class="nu-pf-name">' + name + '<span class="nu-pf-hint">' + sub + '</span></span>' + _pfVal(v) + '</div>'; };
   if (!notifSupported()) return stuck('Not available', 'On an iPhone, add the app to your Home Screen first.');
   if (notifPermission() === 'denied') return stuck('Blocked', 'Allow notifications for Racing Puzzle in your phone’s settings.');
-  return _pfTog(name, '_pfAlerts()', _pfAlertsOn());
+  return _pfTog(name, '_pfAlerts()', _pfAlertsOn(), notifFromServer() ? 'In the morning, and up to 30 minutes before each race' : 'While the app is open')
+    + (_pfAlertsOn() ? _pfRow('Send a test alert', 'notifTest()') : '');
 }
 function _pfAlertsOn() {
   return notifPermission() === 'granted' && localStorage.getItem('rp-notif-disabled') !== '1' && localStorage.getItem('rp-notif-paused') !== '1';

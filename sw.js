@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v740-no-racing';
+const CACHE_VERSION = 'rp-v741-server-alerts';
 
 const APP_SHELL = [
   './',
@@ -127,19 +127,22 @@ self.addEventListener('push', event => {
       icon:    data.icon    || './icons/icon-192.png',
       badge:   data.badge   || './icons/icon-192.png',
       tag:     data.tag     || 'rp-notification',
-      data:    data.data    || {},
+      data:    { go: /^\?go=/.test(data.go || '') ? data.go : '' },
       vibrate: [200, 100, 200],
       requireInteraction: true,
     })
   );
 });
 
+// Open the page the alert is about (notifOpen in js/notifications.js)
 self.addEventListener('notificationclick', event => {
   event.notification.close();
+  const go = (event.notification.data && event.notification.data.go) || '';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-      if (list.length > 0) return list[0].focus();
-      return clients.openWindow('./');
+      if (!list.length) return clients.openWindow('./' + go);
+      if (go) list[0].postMessage({ go });
+      return list[0].focus();
     })
   );
 });

@@ -176,7 +176,7 @@ Race targets attached to a profile. Synced by `_syncProfiles()`.
 | created_at | timestamptz | YES |
 
 ### `push_devices` / `push_cards` / `push_sent`
-Alerts sent by the server. `push_devices` has one row per phone (endpoint PK, user_id uuid, p256dh, auth, paused, created_at, seen_at); the app writes it only through the `push_register` RPC. `push_cards` keeps today's racecards for the job, `push_sent` stops an alert going twice. `push_subscriptions` is the old Cloudflare job's list; phones leave it as they move over.
+Alerts sent by the server. `push_devices` has one row per phone (endpoint PK, user_id uuid, p256dh, auth, paused, created_at, seen_at); the app writes it only through the `push_register` RPC. `push_cards` keeps today's racecards for the job, `push_sent` stops an alert going twice. `push_allowed` lists the accounts that get server alerts; everyone else stays on `push_subscriptions`, the old Cloudflare job's list.
 
 ### `rules` / `settings`
 Simple key/value and ordered text rows — no complex schema.

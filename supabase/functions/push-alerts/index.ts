@@ -4,7 +4,8 @@ import { type Alert, london, plan, type Race, tidyCards } from "./plan.ts";
 
 // Sends alerts to phones with the app closed. Run every 5 minutes by pg_cron.
 //   (cron key)          work out what's due and send it
-//   {action:"key"}      the public key a phone needs to sign up; not a secret
+//   {action:"key"}      signed in: the public key a phone needs to sign up, or null
+//                       if this account isn't in push_allowed
 //   {action:"test"}     signed in: a test to your own phones, 12 seconds later
 // The signing key is made here once and kept in Supabase Vault. Never put it, or
 // the cron key, in this file: the repo is public. Deployed with verify_jwt:false
@@ -65,8 +66,14 @@ async function todaysRaces(date: string): Promise<Race[]> {
   }
 }
 
+async function allowedUsers(): Promise<string[]> {
+  return ((await must(db.from("push_allowed").select("user_id"))) as any[] || []).map((r) => r.user_id);
+}
+
 async function run() {
-  const devices: any[] = await all((a, b) => db.from("push_devices").select("endpoint,user_id,p256dh,auth").eq("paused", false).order("endpoint").range(a, b));
+  const allowed = await allowedUsers();
+  if (!allowed.length) return { devices: 0 };
+  const devices: any[] = await all((a, b) => db.from("push_devices").select("endpoint,user_id,p256dh,auth").in("user_id", allowed).eq("paused", false).order("endpoint").range(a, b));
   if (!devices.length) return { devices: 0 };
   const now = new Date(), date = london(now).date, users = [...new Set(devices.map((d) => d.user_id as string))];
   const races = await todaysRaces(date);
@@ -98,12 +105,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const { action } = await req.json().catch(() => ({} as any));
-    if (action === "key") return json({ key: publicKey(await signingKey()) });
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     if (!token) return json({ error: "missing bearer token" }, 401);
-    if (action === "test") {
+    if (action === "key" || action === "test") {
       const { data } = await db.auth.getUser(token);
       if (!data?.user) return json({ error: "forbidden" }, 403);
+      const allowed = (await allowedUsers()).includes(data.user.id);
+      if (action === "key") return json({ key: allowed ? publicKey(await signingKey()) : null });
+      if (!allowed) return json({ devices: 0 });
       const mine: any[] = await must(db.from("push_devices").select("endpoint,p256dh,auth").eq("user_id", data.user.id)) as any[];
       if (!mine.length) return json({ devices: 0 });
       // One test a minute each

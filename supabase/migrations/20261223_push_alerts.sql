@@ -18,6 +18,12 @@ create policy "own devices: read"   on public.push_devices for select to authent
 create policy "own devices: pause"  on public.push_devices for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "own devices: remove" on public.push_devices for delete to authenticated using (user_id = (select auth.uid()));
 
+-- Who gets server alerts. Add a row to include someone; everyone else keeps the
+-- old alerts. Rows are added by hand, never here: this repo is public.
+create table if not exists public.push_allowed (user_id uuid primary key references auth.users (id) on delete cascade);
+alter table public.push_allowed enable row level security;
+revoke all on public.push_allowed from anon, authenticated;
+
 -- Registers the phone someone is signed in on. A phone belongs to whoever signed
 -- in last. p_old is its previous address, which the old alert job used.
 create or replace function public.push_register(p_endpoint text, p_p256dh text, p_auth text, p_paused boolean default false, p_old text default null)
@@ -25,6 +31,7 @@ returns void language plpgsql security definer set search_path to '' as $$
 declare v_uid uuid := (select auth.uid());
 begin
   if v_uid is null then raise exception 'not signed in'; end if;
+  if not exists (select 1 from public.push_allowed where user_id = v_uid) then raise exception 'not switched on for this account'; end if;
   if p_endpoint !~ '^https://(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*notify\.windows\.com)/'
      or length(p_endpoint) > 1000 or length(p_p256dh) > 200 or length(p_auth) > 100 then
     raise exception 'not a push address';

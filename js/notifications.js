@@ -7,6 +7,8 @@
 const NOTIF_PERM_KEY   = 'rp-notif-permission';  // 'granted'|'denied'|'default'
 const NOTIF_FIRED_KEY  = 'rp-notif-fired-';       // + date string, stores array of notif IDs fired
 
+// Public key of the old Cloudflare job, still used by accounts not yet on server alerts
+const VAPID_PUBLIC_KEY = window._VAPID_PUBLIC_KEY || '';
 const NOTIF_SERVER_KEY = 'rp-notif-server';       // user this phone is signed up for
 
 // ── Permission state ──────────────────────────────────────────────────────────
@@ -42,7 +44,8 @@ function _notifCall(path, method, body) {
   });
 }
 let _notifSaving = null;
-// Runs at every sign-in and token refresh. True once the server has this phone.
+// Runs at every sign-in and token refresh. True once the server has this phone,
+// 'old' if this account isn't on server alerts yet (push_allowed), false if it failed.
 function notifSavePushSubscription() {
   if (!_notifSaving) _notifSaving = _notifSignUp().finally(function() { _notifSaving = null; });
   return _notifSaving;
@@ -52,20 +55,10 @@ async function _notifSignUp() {
   const uid = SUPA_USER_ID;
   try {
     const got = await _notifCall('/functions/v1/push-alerts', 'POST', { action: 'key' });
-    const key = got.ok ? (await got.json()).key : '';
-    if (!key) return false;
-    const reg = await navigator.serviceWorker.ready;
-    let sub = await reg.pushManager.getSubscription(), old = null;
-    // Signed up with a different key (the old Cloudflare job): the phone has to start again
-    if (sub && _notifKeyOf(sub) !== key) {
-      old = sub.endpoint;
-      await sub.unsubscribe();
-      sub = null;
-    }
-    if (!sub) sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), function(c) { return c.charCodeAt(0); }),
-    });
+    if (!got.ok) return false;
+    const key = (await got.json()).key;
+    if (!key) return await _notifSignUpOld(uid);
+    const got2 = await _notifSubscribe(key), sub = got2.sub, old = got2.old;
     const j = sub.toJSON();
     const resp = await _notifCall('/rest/v1/rpc/push_register', 'POST', {
       p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth,
@@ -81,6 +74,39 @@ async function _notifSignUp() {
     return false;
   }
 }
+// Signed up with a different key: the phone has to start again. old is its previous address.
+async function _notifSubscribe(key) {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription(), old = null;
+  // Some browsers don't say which key was used, so fall back to the one we noted
+  if (sub && (_notifKeyOf(sub) || localStorage.getItem('rp-notif-key') || VAPID_PUBLIC_KEY) !== key) {
+    old = sub.endpoint;
+    await sub.unsubscribe();
+    sub = null;
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), function(c) { return c.charCodeAt(0); }),
+  });
+  localStorage.setItem('rp-notif-key', key);
+  return { sub: sub, old: old };
+}
+async function _notifSignUpOld(uid) {
+  localStorage.removeItem(NOTIF_SERVER_KEY);
+  if (!VAPID_PUBLIC_KEY) return false;
+  const j = (await _notifSubscribe(VAPID_PUBLIC_KEY)).sub.toJSON();
+  const resp = await fetch(SUPA_URL + '/rest/v1/push_subscriptions?on_conflict=user_id,endpoint', {
+    method: 'POST',
+    headers: {
+      'apikey': SUPA_ANON,
+      'Authorization': 'Bearer ' + window._rpAccessToken,
+      'Content-Type': 'application/json',
+      'Prefer': 'resolution=merge-duplicates,return=minimal',
+    },
+    body: JSON.stringify({ user_id: uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, paused: localStorage.getItem('rp-notif-paused') === '1' }),
+  });
+  return resp.ok ? 'old' : false;
+}
 function _notifKeyOf(sub) {
   const k = sub.options && sub.options.applicationServerKey;
   return k ? btoa(String.fromCharCode.apply(null, new Uint8Array(k))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '';
@@ -88,12 +114,14 @@ function _notifKeyOf(sub) {
 function notifFromServer() {
   return !!SUPA_USER_ID && localStorage.getItem(NOTIF_SERVER_KEY) === SUPA_USER_ID;
 }
-// This phone's row on the server
+// This phone's row on the server, in the new list or the old one
 async function _notifDevice(method, body) {
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return true;
-  return (await _notifCall('/rest/v1/push_devices?endpoint=eq.' + encodeURIComponent(sub.endpoint), method, body)).ok;
+  const q = '?endpoint=eq.' + encodeURIComponent(sub.endpoint);
+  const done = await Promise.all(['push_devices', 'push_subscriptions'].map(function(t) { return _notifCall('/rest/v1/' + t + q, method, body); }));
+  return done.every(function(r) { return r.ok; });
 }
 // Take this phone off the server. Used by Disable and when signing out.
 async function notifForgetPhone() {
@@ -307,7 +335,7 @@ async function notifTogglePause() {
   let ok = false;
   // Turning them back on signs the phone up again, in case it had dropped off
   try { ok = paused ? await _notifDevice('PATCH', { paused: true }) : await notifSavePushSubscription(); } catch(e) {}
-  if (!paused || ok || !notifFromServer()) return;
+  if (!paused || ok) return;
   localStorage.setItem('rp-notif-paused', '0');
   renderNotifSettings();
   if (typeof _pfPage !== 'undefined' && _pfPage === 'settings') _pfGo('settings', true);
@@ -333,7 +361,9 @@ async function notifDisable() {
 async function notifTest() {
   let msg = 'Couldn’t send a test. Check your connection and try again.';
   try {
-    if (await notifSavePushSubscription()) {
+    const signedUp = await notifSavePushSubscription();
+    if (signedUp === 'old') { notifFire('Alerts are working', 'You’ll be alerted when your horses run, while the app is open.', 'rp-test'); return; }
+    if (signedUp) {
       const r = await _notifCall('/functions/v1/push-alerts', 'POST', { action: 'test' });
       if (r.ok) msg = 'Close the app now. The test arrives in about 12 seconds.';
       else if (r.status === 429) msg = 'You’ve just sent one. Try again in a minute.';

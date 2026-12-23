@@ -396,6 +396,11 @@ async function loadTodayMeetings(){
     rfrTL();
     checkWatchlistRunners(races);
     renderNextRace();
+    // Now we know whether there's anything to pick from, stop asking if not
+    if(_nuPkShut()){
+      renderLeagueReminder();
+      if(_lgLoaded&&_lgView==='list'&&!(document.activeElement||{}).value)lgRender();
+    }
     initTrackPulse();
   }catch(e){if(stEl)stEl.textContent='';}
 }
@@ -1370,8 +1375,11 @@ function _nuRenderQuietDay(races){
     const elx=document.getElementById(id);if(elx)elx.style.display='none';
   });
 
-  const league=_nuTodaysLeague();
-  const leagueData=league?_nuQuietLeagueTicketData(league):null;
+  let league=_nuTodaysLeague();
+  let leagueData=league?_nuQuietLeagueTicketData(league):null;
+  // Nothing left to pick from: don't ask for one
+  const shut=league&&!leagueData.hasPick?_nuPkShut():'';
+  if(shut)league=leagueData=null;
   const betsHtml=_nuQuietBetsHtml();
   const hasBets=!!betsHtml;
   const hasLeaguePick=!!(leagueData&&leagueData.hasPick);
@@ -1380,11 +1388,12 @@ function _nuRenderQuietDay(races){
   const leaguesLoading=typeof _lgLoaded!=='undefined'&&!_lgLoaded;
 
   let topHtml;
-  if(!hasBets&&!hasLeaguePick&&!league&&!tracking&&obListOpen()){
+  if(!hasBets&&!hasLeaguePick&&!league&&!shut&&!tracking&&obListOpen()){
     topHtml=''; // the setup list says enough on a brand-new account
   } else if(!hasBets&&!hasLeaguePick){
     const none=tracking?['No horses or bets today.','No horses, bets or league picks today.']:['No bets today.','No bets or league picks today.'];
     const bodyParts=[leaguesLoading?none[0]+' Checking your league picks…':none[1]];
+    if(shut==='none')bodyParts.push(_nuPkShutText());
     if(league)bodyParts.push(esc(league.name)+' still needs your pick'+(leagueData&&leagueData.nextOff?' by '+esc(leagueData.nextOff):'')+'.');
     topHtml='<div class="nu-empty-card">'
       +'<div class="nu-empty-card-title">Nothing on yet</div>'
@@ -2888,25 +2897,13 @@ function renderTodayBets(tb, vtb){
 // 1st of 1 — so it's reported as such rather than withheld. Returns null
 // only when it genuinely can't be worked out yet (members/picks not
 // loaded) rather than guessing.
-// The off time of the soonest race still to run today, across all of
-// today's racing — not just tracked horses. A lightweight parallel to
-// renderNextRace()'s own flatten+sort (which doesn't expose its result),
-// used only for the league ticket's "Pick by HH:MM" deadline text.
+// The off time of the next race a league pick can come from, or null
 function _nuNextRaceOffTime(){
-  const raw=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
-  const todayStr=td();
-  const now=new Date();
-  let best=null,bestDiff=Infinity;
-  raw.forEach(function(race){
-    const t=race.off||race.off_time||race.time||'';
-    if(!t)return;
-    const mins=timeToMins(t,race.course||race.venue);
-    if(mins===9999)return;
-    const dt=new Date(todayStr+'T00:00:00');dt.setHours(0,mins,0,0);
-    if(isNaN(dt.getTime()))return;
-    const diff=(dt-now)/60000;
-    if(diff>-5&&diff<bestDiff){bestDiff=diff;best=t;}
-  });
+  let best=null,mins=9999;
+  _nuPkMeetings().forEach(function(m){m.races.forEach(function(r){
+    const t=_rcRaceTime(r),n=timeToMins(t,m.course);
+    if(_nuPkOpen(r,m.course)&&n<mins){mins=n;best=t;}
+  });});
   return best;
 }
 
@@ -2948,7 +2945,7 @@ function renderLeagueReminder(){
     const todayPick=picks.find(function(p){return p.user_id===uid&&p.pick_date===today;});
     return !todayPick;
   });
-  if(!missing.length){el.style.display='none';return;}
+  if(!missing.length||_nuPkShut()){el.style.display='none';return;}
   const names=missing.map(function(l){return l.name;});
   const multi=missing.length>1;
   el.style.display='block';

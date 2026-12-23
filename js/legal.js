@@ -100,62 +100,85 @@ function _tosContent() {
   + _p('For any questions about these Terms, please contact us at <strong style="color:var(--txt);">support@theracingpuzzle.com</strong>.');
 }
 
+// Keep this in step with what the app sends: buildCoachContext in js/coach.js,
+// wlAIAssess and wlScanScreenshot in js/watchlist.js, and any new outside service.
 function _privacyContent() {
-  var eff = 'Last updated: June 2026';
+  var eff = 'Last updated: December 2026';
   return '<div style="font-size:11px;color:var(--mut);margin-bottom:16px;">' + eff + '</div>'
 
   + _h('1. Who We Are')
-  + _p('Racing Puzzle ("we", "us", "our") operates the Racing Puzzle mobile web app. This Privacy Policy explains how we collect, use, and protect your personal data.')
+  + _p('Racing Puzzle (“we”, “us”) runs this app and decides how your data is used. This policy says what we keep, who else sees it, and what you can do about it.')
 
-  + _h('2. Data We Collect')
-  + _p('We collect and store the following data when you use the App:')
+  + _h('2. What We Keep')
   + _ul([
-    '<strong style="color:var(--txt);">Account data</strong> — email address, hashed password (handled by Supabase Auth).',
-    '<strong style="color:var(--txt);">Betting data</strong> — bet records, stakes, odds, results, and notes you enter.',
-    '<strong style="color:var(--txt);">Horse profiles</strong> — profile notes, ratings, and race observations you create.',
-    '<strong style="color:var(--txt);">Settings</strong> — staking plan, sources, and app preferences.',
-    '<strong style="color:var(--txt);">Usage data</strong> — standard server logs (IP address, browser type) for security and debugging.'
+    '<strong style="color:var(--txt);">Your account:</strong> your email address and an encrypted form of your password. We can’t read your password.',
+    '<strong style="color:var(--txt);">Your betting:</strong> bets, stakes, odds, results, notes, banks and your daily log.',
+    '<strong style="color:var(--txt);">Your horses:</strong> the horses you track, with your ratings, notes, targets and race reviews.',
+    '<strong style="color:var(--txt);">Leagues:</strong> your league name, picks, results and reactions.',
+    '<strong style="color:var(--txt);">Settings:</strong> bet sources, rules, checklist answers and preferences.',
+    '<strong style="color:var(--txt);">Alerts:</strong> if you turn them on, the address your phone gives us for sending them, and a record of what was sent.',
+    '<strong style="color:var(--txt);">Technical logs:</strong> our hosting services record things like your IP address and browser, for security and fixing faults.'
   ])
 
-  + _h('3. How We Use Your Data')
+  + _h('3. How We Use It')
+  + _p('We use your data to run the app for you, keep it in step across your devices, keep it secure, and send emails you need, such as a password reset. Alerts are only sent if you allow them. We don’t show adverts, and we don’t sell your data.')
+
+  + _h('4. Who Can See It')
   + _ul([
-    'To provide and operate the App and sync your data across devices.',
-    'To send transactional emails (e.g. password reset).',
-    'To improve the App based on aggregated, anonymised usage patterns.',
-    'We do not sell your data to third parties.'
+    'Other users can’t see your bets, banks, horses, notes or reviews.',
+    'People in the same league can see your league name, picks, results and reactions.',
+    'If you have the model’s bets switched on, a live price you type in is shared with the others who have them.',
+    'The person who runs Racing Puzzle can reach the database, to keep the app working and help when something goes wrong.'
   ])
 
-  + _h('4. Data Storage')
-  + _p('Your data is stored securely on <a href="https://supabase.com" target="_blank" style="color:var(--gld2);">Supabase</a> infrastructure, hosted in the EU. All data in transit is encrypted via TLS. Row-Level Security ensures only you can access your own data.')
-
-  + _h('5. Third-Party Services')
+  + _h('5. Coach and Other AI Features')
+  + _p('Three features use Claude, an AI service made by Anthropic. Nothing is sent to Claude unless you use one of them.')
   + _ul([
-    '<strong style="color:var(--txt);">Supabase</strong> — database, authentication, and storage.',
-    '<strong style="color:var(--txt);">Cloudflare Workers</strong> — Racing API proxy (no personal data is sent to the proxy).',
-    '<strong style="color:var(--txt);">theracingapi.com</strong> — live race data (anonymous requests only).'
+    '<strong style="color:var(--txt);">Coach:</strong> each message sends what you typed and the recent chat, your bank and profit figures, your last five bets, your rules, some of the horses you track with their ratings, and your latest race reviews.',
+    '<strong style="color:var(--txt);">Horse reports:</strong> sends that horse’s details, including your ratings, notes, reviews and observations.',
+    '<strong style="color:var(--txt);">Fill in from a screenshot:</strong> sends the picture you choose.'
+  ])
+  + _p('We don’t add your name or email address, so leave personal details out of what you type and out of screenshots. These requests go through our Cloudflare server to Anthropic, which handles them under its own <a href="https://www.anthropic.com/legal/privacy" target="_blank" style="color:var(--gld2);">privacy policy</a>.')
+
+  + _h('6. Services We Rely On')
+  + _ul([
+    '<strong style="color:var(--txt);">Supabase:</strong> stores your account and data, in Paris, France.',
+    '<strong style="color:var(--txt);">Cloudflare:</strong> passes on racecard requests, which don’t say who you are, and the AI requests described above.',
+    '<strong style="color:var(--txt);">Anthropic:</strong> answers the AI requests.',
+    '<strong style="color:var(--txt);">The Racing API:</strong> supplies racecards, results and silks.',
+    '<strong style="color:var(--txt);">GitHub:</strong> hosts the app itself.',
+    '<strong style="color:var(--txt);">Google Fonts, jsDelivr and cdnjs:</strong> supply fonts and code the app needs.',
+    '<strong style="color:var(--txt);">Apple, Google, Mozilla or Microsoft:</strong> deliver alerts to your phone or browser, if you turn them on.'
+  ])
+  + _p('Your phone connects straight to some of these, so they see your IP address. Some of them handle data outside the UK, including in the United States.')
+
+  + _h('7. Our Legal Reasons')
+  + _p('We use your data to provide the app you signed up for. We keep technical logs because we have a legitimate interest in keeping the app secure. Alerts rely on your consent, which you can withdraw at any time in Settings.')
+
+  + _h('8. Your Rights')
+  + _p('Under UK data protection law you can:')
+  + _ul([
+    'See and take a copy of your data: Settings, then Your data.',
+    'Correct anything that’s wrong, in the app or by asking us.',
+    'Delete your account and everything in it: use Delete account on your profile.',
+    'Ask us to stop or limit how we use your data.',
+    'Complain to the Information Commissioner’s Office at <a href="https://ico.org.uk/make-a-complaint/" target="_blank" style="color:var(--gld2);">ico.org.uk</a>.'
   ])
 
-  + _h('6. Your Rights (UK GDPR)')
-  + _p('You have the right to:')
-  + _ul([
-    'Access the personal data we hold about you.',
-    'Correct inaccurate data.',
-    'Request deletion of your data ("right to be forgotten") — use the Delete Account button in Settings.',
-    'Export your data — use the Export Data button in Settings.',
-    'Object to or restrict certain processing.'
-  ])
+  + _h('9. How Long We Keep It')
+  + _p('We keep your data while you have an account. Deleting your account removes your data and login straight away, and any backup copies within 30 days. A league you started passes to another member if it has one.')
 
-  + _h('7. Data Retention')
-  + _p('Your data is retained for as long as your account is active. When you delete your account, all personal data is permanently removed from our systems within 30 days.')
+  + _h('10. Stored on Your Device')
+  + _p('The app keeps a copy of your data and your sign-in on your device so it opens quickly and works offline. We don’t use advertising or tracking cookies.')
 
-  + _h('8. Cookies')
-  + _p('The App uses browser <strong style="color:var(--txt);">localStorage</strong> to store your session and app state locally. No advertising or tracking cookies are used.')
+  + _h('11. Children')
+  + _p('Racing Puzzle is only for people aged 18 and over. We don’t knowingly keep data about anyone younger.')
 
-  + _h('9. Children')
-  + _p('The App is strictly for users aged 18 and over. We do not knowingly collect data from anyone under 18.')
+  + _h('12. Changes')
+  + _p('If we change this policy, we’ll update it here with a new date.')
 
-  + _h('10. Contact')
-  + _p('For privacy-related requests, contact us at <strong style="color:var(--txt);">privacy@theracingpuzzle.com</strong>.');
+  + _h('13. Contact')
+  + _p('For anything about your data, email <strong style="color:var(--txt);">privacy@theracingpuzzle.com</strong>.');
 }
 
 // ── Delete Account ────────────────────────────────────────────────────────────

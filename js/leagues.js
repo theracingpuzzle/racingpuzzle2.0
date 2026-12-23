@@ -237,7 +237,7 @@ function _nuLgPickToday(leagueId){
 }
 function _nuLgNeedsPick(l){
   if(_lgIsEnded(l))return false;
-  if(!_lgPickDayAllowed(l))return false;
+  if(!_lgPickDayAllowed(l)||_nuPkShut())return false;
   return !_nuLgPickToday(l.id);
 }
 function _nuLgChooseHero(){
@@ -283,7 +283,7 @@ function _nuLgOtherRow(l, dimmed){
   const isCommunity=!!l.is_community;
   const subParts=[isCommunity?'Community':(memberCount!==null?memberCount+' player'+(memberCount===1?'':'s'):''),_nuLgScoringWord(l)];
   let sub=subParts.filter(Boolean).join(', ');
-  sub+=_lgIsEnded(l)?' · Ended '+_nuLgFmtDateLong(l.end_date):(_nuLgPickToday(l.id)?'. Picked today':'. No pick yet');
+  sub+=_lgIsEnded(l)?' · Ended '+_nuLgFmtDateLong(l.end_date):(_nuLgPickToday(l.id)?'. Picked today':_nuPkShut()==='none'?'. No racing today':'. No pick yet');
   return '<div class="nu-lg-row'+(dimmed?' dimmed':'')+'" onclick="lgOpenLeague(\''+l.id+'\')">'
     +'<span class="nu-lg-row-pos">'+posTxt+'</span>'
     +'<span class="nu-lg-row-info">'
@@ -326,7 +326,9 @@ function _nuLgHeroTicket(l){
         +'<button class="nu-btn nu-btn-outline" onclick="lgOpenLeague(\''+l.id+'\')">See the table</button>'
       +'</div>';
   }else{
+    const shut=_lgPickDayAllowed(l)?_nuPkShutText():'';
     actionsHtml='<div class="nu-ticket-divider"></div>'
+      +(shut?'<div class="nu-lg-hero-msg">'+shut+'</div>':'')
       +'<div class="nu-lg-hero-actions">'
         +'<button class="nu-btn nu-btn-outline" onclick="lgOpenLeague(\''+l.id+'\')">See the table</button>'
       +'</div>';
@@ -505,13 +507,14 @@ function _nuLgTodayTab(l, members, allPicks, uid, isAdmin, isArchived){
   let h='';
   if(!isArchived){
     const st=_lgPickState(l);
+    if(st.shut)h+='<div class="nu-empty-txt">'+st.off+'</div>';
     if(!st.off)h+='<button class="nu-btn nu-btn-solid-accent" style="margin-bottom:10px;" onclick="lgShowPick()">'+(st.swap?'Change your pick':st.mine.length?'Add another pick':'Make your pick')+'</button>';
   }
   const rows=[];
   members.forEach(function(m){
     const mp=todayPicks.filter(function(p){return p.user_id===m.user_id;});
     if(!mp.length){
-      rows.push('<div class="nu-lg-row'+(m.user_id===uid?' me':'')+'"><span class="nu-lg-row-info"><span class="nu-lg-row-name">'+_lgEsc(m.display_name||'Member')+'</span><span class="nu-lg-row-sub">No pick yet</span></span></div>');
+      rows.push('<div class="nu-lg-row'+(m.user_id===uid?' me':'')+'"><span class="nu-lg-row-info"><span class="nu-lg-row-name">'+_lgEsc(m.display_name||'Member')+'</span><span class="nu-lg-row-sub">'+(_nuPkShut()==='none'?'No racing today':'No pick yet')+'</span></span></div>');
       return;
     }
     mp.forEach(function(p){ rows.push(_nuLgPickRow(l,p,m,uid,isAdmin,false)); });
@@ -2353,6 +2356,7 @@ function _lgPickState(l,horse){
     if(open.length)st.swap=open[0];
     else st.off='Your pick today has already run';
   }
+  else if(!horse&&_nuPkShut()){st.off=_nuPkShutText();st.shut=true;}
   return st;
 }
 function _lgNeedsPrice(l,p){return l.scoring!=='wins'&&!p.odds&&(p.result||'pending')==='pending';}
@@ -2379,8 +2383,20 @@ async function _lgSavePick(leagueId,pk,price,swap){
 
 // ── Choosing a horse ──
 let _nuPk={day:'',course:null,times:{},runners:[],asked:false,failed:false};
-function _nuPkMeetings(){
-  const c=window._todayMeetingsCache,by={};
+// Today's cards, or null if they aren't loaded (yesterday's don't count)
+function _nuPkCards(){
+  const c=window._todayMeetingsCache,d=window._todayMeetingsCacheDate;
+  return c&&(!d||d===_lgToday())?c:null;
+}
+// Why nobody can pick today: 'none' (no British or Irish racing), 'done' (it has all run) or ''
+function _nuPkShut(){
+  if(!_nuPkCards())return'';
+  const all=_nuPkAll();
+  return !all.length?'none':all.some(_nuPkMeetOpen)?'':'done';
+}
+function _nuPkShutText(){return{none:'No British or Irish racing today.',done:'No races left to pick from today.'}[_nuPkShut()]||'';}
+function _nuPkAll(){
+  const c=_nuPkCards(),by={};
   ((c&&(c.racecards||c.races))||[]).forEach(function(m){
     const course=m.course||m.venue||'',k=course.toLowerCase().trim();
     if(!k||!TKS.some(function(t){t=t.toLowerCase();return k===t||k.startsWith(t)||t.startsWith(k);}))return;
@@ -2388,13 +2404,15 @@ function _nuPkMeetings(){
   });
   return Object.keys(by).sort().map(function(course){
     return{course:course,races:by[course].slice().sort(function(a,b){return timeToMins(_rcRaceTime(a),course)-timeToMins(_rcRaceTime(b),course);})};
-  }).filter(function(m){return m.races.some(function(r){return _nuPkOpen(r,m.course);});});
+  });
 }
+function _nuPkMeetOpen(m){return m.races.some(function(r){return _nuPkOpen(r,m.course);});}
+function _nuPkMeetings(){return _nuPkAll().filter(_nuPkMeetOpen);}
 function _nuPkOpen(r,course){return !_rcIsAbandoned(r)&&!_lgIsOff(_rcRaceTime(r),course);}
 function _nuPkLoad(){
   _nuPk.asked=true;_nuPk.failed=false;
   loadTodayMeetings().catch(function(){}).then(function(){
-    _nuPk.failed=!window._todayMeetingsCache;
+    _nuPk.failed=!_nuPkCards();
     if(_lgView==='pick')lgRender();
   });
 }
@@ -2411,13 +2429,13 @@ function _nuLgRenderPick(el){
     +'<h1 class="nu-pk-title">Make your pick</h1>';
   const msg=function(t,btn){el.innerHTML=head+'<div class="nu-empty-txt">'+t+'</div>'+(btn||'');};
   if(!_lgPickDayAllowed(l)){msg('No picks today. This league has '+_nuLgPickDaysPhrase(l)+'.');return;}
-  if(!window._todayMeetingsCache){
+  if(!_nuPkCards()){
     if(_nuPk.failed){msg('Couldn\u2019t load today\u2019s races.','<button class="nu-btn nu-btn-solid-accent" onclick="_nuPkLoad();lgRender()">Try again</button>');return;}
     if(!_nuPk.asked)_nuPkLoad();
     msg('Loading today\u2019s races\u2026');return;
   }
   const meetings=_nuPkMeetings();
-  if(!meetings.length){msg('No races left to pick from today.');return;}
+  if(!meetings.length){msg(_nuPkShutText());return;}
   const flat=[];
   meetings.forEach(function(m){m.races.forEach(function(r){if(_nuPkOpen(r,m.course))flat.push({r:r,course:m.course});});});
   flat.sort(function(a,b){return timeToMins(_rcRaceTime(a.r),a.course)-timeToMins(_rcRaceTime(b.r),b.course);});

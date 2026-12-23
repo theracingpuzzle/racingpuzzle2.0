@@ -1312,8 +1312,8 @@ function rcSwRaceCardPreview(r, course, isNext, isPast){
     ].filter(Boolean).join('');
     return '<button class="nu-race-row nu-race-link" onclick="rcOpenFlatRace('+idx+')">'
       +'<span class="nu-race-time">'+time+'</span>'
-      +'<span class="nu-race-main"><span class="nu-race-course">'+_rcEsc(course)+'</span>'
-        +'<span class="nu-race-name">'+_rcEsc([name,_rcFactsText(r)].filter(Boolean).join(', '))+'</span></span>'
+      +'<span class="nu-race-main"><span class="nu-race-course">'+_rcEsc(course)+(_rcFactsText(r)?'<span class="nu-race-facts"> '+_rcEsc(_rcFactsText(r))+'</span>':'')+'</span>'
+        +'<span class="nu-race-name">'+_rcEsc(name)+'</span></span>'
       +(tags?'<span class="nu-race-tags">'+tags+'</span>':'')
       +'<svg class="nu-race-chev" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>'
     +'</button>';

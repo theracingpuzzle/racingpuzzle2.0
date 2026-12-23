@@ -37,11 +37,11 @@ function _vsFit(name,room,most){
   const longest=Math.max.apply(null,name.split(/\s+/).map(function(w){return w.length;}));
   return Math.max(18,Math.min(most,Math.floor(room/(longest*.42))));
 }
-function _vsPlate(f,tag){
+function _vsPlate(f,tag,priced){
   return '<div class="nu-vs-plate" style="background:'+f.bg+';color:'+f.fg+';">'
     +'<div class="nu-vs-tag">'+tag+'</div>'
     +'<div class="nu-vs-name" style="font-size:'+_vsNameSize(f.name)+'px;">'+_rcEsc(f.name)+'</div>'
-    +'<div class="nu-vs-price">'+_rcEsc(f.price||'—')+'</div>'
+    +(priced?'<div class="nu-vs-price">'+_rcEsc(f.price||'—')+'</div>':'')
   +'</div>';
 }
 // One ticket, two horses. A row is left out when neither horse has the figure.
@@ -55,7 +55,7 @@ function _vsTicket(a,b,tagA,tagB){
   };
   const best=function(x,y){return x==null||y==null||x===''||y===''||+x===+y?0:+x>+y?1:2;};
   const evWin=Math.max(A.ev==null?-1:A.ev,B.ev==null?-1:B.ev)>0?best(A.ev,B.ev):0;
-  return '<div class="nu-vs"><div class="nu-vs-plates">'+_vsPlate(A,tagA||'No. '+_rcEsc(A.no))+_vsPlate(B,tagB||'No. '+_rcEsc(B.no))+'</div>'
+  return '<div class="nu-vs"><div class="nu-vs-plates">'+_vsPlate(A,tagA||'No. '+_rcEsc(A.no),A.price||B.price)+_vsPlate(B,tagB||'No. '+_rcEsc(B.no),A.price||B.price)+'</div>'
     +'<div class="nu-vs-rows">'
       +row('My rating',A.mine,B.mine,best(A.mine,B.mine))+row('Official',A.or,B.or,0)
       +row('Value',ev(A.ev),ev(B.ev),evWin)+row('Form',A.form,B.form,0)

@@ -1,8 +1,10 @@
 // Decides which alerts are due. No network or database here, so it can be tested.
 //  - Morning, 8am to noon: your horses running today, and any league needing a pick.
 //  - Up to 30 minutes before a race: a horse you track, backed or picked is in it.
+//  - After the race, for up to 3 hours: how a horse you track, backed or picked got on.
 // The model's own bets never cause an alert.
 export type Race = { course: string; time: string; mins: number; horses: string[]; pickable: boolean };
+export type Result = { course: string; ran: { horse: string; pos: string; sp: string }[] };
 export type Alert = { id: string; user_id: string; title: string; body: string; tag: string; go: string; ttl: number };
 type Row = Record<string, any>;
 
@@ -36,9 +38,29 @@ export function tidyCards(list: Row[]): Race[] {
   return races.sort((a, b) => a.mins - b.mins);
 }
 
+// Races with a result in: at least one horse has a finishing position
+export function tidyResults(list: Row[]): Result[] {
+  return (list || []).map((r) => ({
+    course: String(r.course || "").trim(),
+    ran: (r.runners || r.horses || []).map((h: Row) => ({ horse: horseName(h.horse || h.name), pos: String(h.position ?? h.place ?? "").trim().toUpperCase(), sp: String(h.sp ?? h.starting_price ?? "").trim() })),
+  })).filter((r) => r.ran.some((h) => /^\d+$/.test(h.pos)));
+}
+// Matched on the horses, never the race name: a meeting can use one name twice
+function resultFor(r: Race, results: Result[]): Result | undefined {
+  const card = new Set(r.horses.map(horseKey)), course = (c: string) => c.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim();
+  return results.find((x) => course(x.course) === course(r.course) && x.ran.filter((h) => card.has(horseKey(h.horse))).length * 2 > x.ran.length);
+}
+const FATE: Record<string, string> = { PU: "was pulled up", P: "was pulled up", F: "fell", UR: "unseated its rider", U: "unseated its rider", BD: "was brought down", B: "was brought down", RO: "ran out", SU: "slipped up", S: "slipped up", CO: "was carried out", C: "was carried out", REF: "refused", R: "refused", RR: "refused to race", LFT: "was left at the start", L: "was left at the start", DSQ: "was disqualified", D: "was disqualified", DNF: "didn’t finish" };
+function fate(pos: string): string {
+  if (!/^\d+$/.test(pos)) return FATE[pos] || "";
+  const n = +pos, e = n % 100;
+  return n === 1 ? "won" : `was ${n}${e > 10 && e < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
+}
+const WAIT = 180; // minutes after the off to keep looking for a result
+
 const words = (a: string[]) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 
-export function plan(d: { now: Date; races: Race[]; users: string[]; horses: Row[]; bets: Row[]; members: Row[]; leagues: Row[]; picks: Row[] }): Alert[] {
+export function plan(d: { now: Date; races: Race[]; users: string[]; horses: Row[]; bets: Row[]; members: Row[]; leagues: Row[]; picks: Row[]; results?: Result[] }): Alert[] {
   const t = london(d.now), alerts: Alert[] = [], today = (x: Row, k: string) => String(x[k]).slice(0, 10) === t.date;
   for (const u of d.users) {
     const mine = (l: Row[]) => l.filter((x) => x.user_id === u);
@@ -70,6 +92,24 @@ export function plan(d: { now: Date; races: Race[]; users: string[]; horses: Row
       }
     }
 
+    // A bet the app has already settled still counts here
+    const bet = new Set(mine(d.bets).filter((b) => today(b, "bet_date") && !b.shortlister_race_id && !/^(void|nr)$/.test(b.result ?? "")).map((b) => horseKey(b.horse)));
+    for (const { key, r, h } of ranFor(d, u, t)) {
+      const res = d.results && resultFor(r, d.results);
+      if (!res) continue;
+      const did = h.map((x) => ({ x, f: res.ran.find((y) => horseKey(y.horse) === horseKey(x)) })).filter((y) => y.f && fate(y.f.pos))
+        .sort((a, b) => (+a.f!.pos || 99) - (+b.f!.pos || 99)).map(({ x, f }) => ({ x, k: horseKey(x), did: fate(f!.pos), sp: f!.sp }));
+      if (!did.length) continue; // not in the result: a non-runner, or it isn't complete yet
+      const one = did.length === 1 ? did[0] : null, mineToo = (s: Set<string>, what: string) => {
+        const l = did.filter((y) => s.has(y.k)).map((y) => y.x);
+        return !l.length ? "" : one ? `You’d ${what} it.` : `You’d ${what} ${words(l)}.`;
+      };
+      alerts.push({ id: `${id("ran")}-${key}`, user_id: u, tag: `rp-ran-${key}`,
+        go: `?go=race&d=${t.date}&course=${encodeURIComponent(r.course)}&time=${encodeURIComponent(r.time)}`, ttl: 4 * 3600,
+        title: one ? `${one.x} ${one.did}` : `${words(did.slice(0, 2).map((y) => `${y.x} ${y.did}`))}`,
+        body: [`${r.time} ${r.course}${one && /\d/.test(one.sp) ? `, at ${one.sp}` : ""}.`, did.length > 2 ? words(did.slice(2).map((y) => `${y.x} ${y.did}`)) + "." : "", mineToo(bet, "backed"), mineToo(picked, "picked")].filter(Boolean).join(" ") });
+    }
+
     for (const { r, h } of yours) {
       const left = r.mins - t.mins;
       if (left <= 0 || left > 30) continue;
@@ -82,4 +122,17 @@ export function plan(d: { now: Date; races: Race[]; users: string[]; horses: Row
     }
   }
   return alerts;
+}
+
+const raceKey = (r: Race) => (r.course + r.time).toLowerCase().replace(/[^a-z0-9]/g, "");
+// Races that have gone off in the last 3 hours with one of this person's horses in
+function ranFor(d: { races: Race[]; horses: Row[]; bets: Row[]; picks: Row[] }, u: string, t: { date: string; mins: number }) {
+  const own = (l: Row[], k: string) => l.filter((x) => x.user_id === u && (!k || String(x[k]).slice(0, 10) === t.date));
+  const keys = new Set([...own(d.horses, ""), ...own(d.bets, "bet_date").filter((b) => !b.shortlister_race_id && !/^(void|nr)$/.test(b.result ?? "")), ...own(d.picks, "pick_date")].map((x) => horseKey(x.horse)));
+  return d.races.filter((r) => r.mins < t.mins && t.mins - r.mins <= WAIT).map((r) => ({ r, key: raceKey(r), h: r.horses.filter((h) => keys.has(horseKey(h))) })).filter((x) => x.h.length);
+}
+// Whether anyone is still owed a result, so the feed is only read when it's needed
+export function owed(d: { now: Date; races: Race[]; users: string[]; horses: Row[]; bets: Row[]; picks: Row[] }, sent: Set<string>): boolean {
+  const t = london(d.now);
+  return d.users.some((u) => ranFor(d, u, t).some((x) => !sent.has(`a-ran-${t.date}-${u.slice(-12)}-${x.key}`)));
 }

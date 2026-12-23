@@ -170,8 +170,8 @@ async function _supaFlushSilent(){
 
 async function _supaFlush(showFeedback){
   const errors=await _supaFlushSilent();
-  if(errors.length){showSupaBanner('⚠️ Sync error: '+errors[0],'error');}
-  else{showSupaBanner('☁ Synced to Supabase','ok');}
+  if(errors.length){showSupaBanner('Couldn’t save online: '+errors[0],'error');}
+  else{showSupaBanner('Saved','ok');}
 }
 
 // ── Bank ──
@@ -770,7 +770,7 @@ function importDataPrompt(){
           if(!SUPA_URL||!SUPA_ANON||!SUPA_USER_ID){
             alert('Supabase not configured. Cannot import v3 backup without a connection.');return;
           }
-          showSupaBanner('⏳ Importing to Supabase...','info');
+          showSupaBanner('Importing…','info');
           const uid=SUPA_USER_ID;
           // Re-stamp all rows with current user_id (safe for migration between accounts)
           const stamp=function(rows){return(rows||[]).map(function(r){return Object.assign({},r,{user_id:uid});});};
@@ -838,13 +838,13 @@ function importDataPrompt(){
           if(p.settings)D.settings=p.settings;
           saveLocal();updHdr();
           if(SUPA_URL&&SUPA_ANON&&SUPA_USER_ID){
-            showSupaBanner('⏳ Syncing to Supabase...','info');
+            showSupaBanner('Saving…','info');
             _supaFlushSilent().then(function(errors){
-              if(errors.length){showSupaBanner('⚠️ Sync error: '+errors[0],'error');}
+              if(errors.length){showSupaBanner('Couldn’t save online: '+errors[0],'error');}
               else{showSupaBanner('✅ Imported — '+realCount+' bets, '+profileCount+' profiles','ok');}
               location.reload();
             }).catch(function(err){
-              showSupaBanner('❌ Sync failed: '+err.message,'error');
+              showSupaBanner('Couldn’t save online: '+err.message,'error');
               location.reload();
             });
           } else {

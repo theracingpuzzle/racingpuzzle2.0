@@ -1,7 +1,7 @@
 // ─── NOTIFICATIONS ─── alerts for Racing Puzzle
 // The server sends them (supabase/functions/push-alerts), so they arrive with the
-// app closed: a morning message, and one up to 30 minutes before a race. This file
-// signs the phone up. A phone that can't sign up falls back to alerts from the
+// app closed: a morning message, one up to 30 minutes before a race, and the result.
+// This file signs the phone up. A phone that can't sign up falls back to alerts from the
 // app itself, which only work while it's open (notifScheduleToday).
 
 const NOTIF_PERM_KEY   = 'rp-notif-permission';  // 'granted'|'denied'|'default'
@@ -311,7 +311,7 @@ function renderNotifSettings() {
       + '</div>'
       + '</div>'
       + '<div style="font-size:11px;color:var(--mut);margin-top:8px;line-height:1.6;">'
-      + (paused ? 'Alerts are paused — tap Resume to start receiving them again.' : 'Alerts enabled — you\'ll get a message in the morning when your horses are running, and one up to 30 minutes before each race.')
+      + (paused ? 'Alerts are paused — tap Resume to start receiving them again.' : 'Alerts enabled — you\'ll get a message in the morning when your horses are running, one up to 30 minutes before each race, and the result.')
       + '</div>';
   } else if (perm === 'denied') {
     el.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">'

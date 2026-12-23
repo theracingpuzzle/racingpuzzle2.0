@@ -453,15 +453,9 @@ function renderNextRace(){
   const allTimed=flat.map(function(item){
     const t=item.race.off||item.race.off_time||item.race.time||'';
     if(!t)return null;
-    // Parse to a full Date using local date + time string
-    const parts=t.split(':');
-    if(parts.length<2)return null;
-    let h=parseInt(parts[0],10),m=parseInt(parts[1],10);
-    // Apply same PM-bump logic as timeToMins for consistent date construction
-    const _course=item.course||'';
-    const _isEarlyVenue=typeof _EARLY_MORNING_COURSES!=='undefined'&&_EARLY_MORNING_COURSES.some(function(c){return _course.toLowerCase().includes(c);});
-    if(!_isEarlyVenue&&(h<9||(h===9&&m<30)))h+=12;
-    const dt=new Date(todayStr+'T'+(String(h).padStart(2,'0'))+':'+String(m).padStart(2,'0')+':00');
+    const mins=timeToMins(t,item.course);
+    if(mins===9999)return null;
+    const dt=new Date(todayStr+'T00:00:00');dt.setHours(0,mins,0,0);
     if(isNaN(dt.getTime()))return null;
     return{race:item.race,course:item.course,dt,diff:Math.round((dt-now)/60000)};
   }).filter(Boolean).filter(function(r){return typeof _rcIsAbandoned!=='function'||!_rcIsAbandoned(r.race);});
@@ -577,7 +571,7 @@ function _nuRenderLatestBet(){
   const openFn=b._isVirt?'openVEM':'openEM';
   el.innerHTML='<div class="nu-track-row" onclick="'+openFn+'(\''+b.id+'\')">'
     +'<div class="nu-track-row-info">'
-      +'<div class="nu-track-row-title">'+b.horse+' '+(won?'won':'lost')+(b.time?' the '+b.time:'')+'</div>'
+      +'<div class="nu-track-row-title">'+b.horse+' '+(won?'won':'lost')+(b.time?' the '+clock24(b.time,b.track):'')+'</div>'
       +'<div class="nu-track-row-meta">'+[b.track,(b.oddsDisplay||b.odds)].filter(Boolean).join(', ')+'. One of your bets</div>'
     +'</div>'
     +'<div class="nu-track-row-cta" onclick="event.stopPropagation();toggleTodayFeed();">All news</div>'
@@ -720,16 +714,8 @@ function _nuOpenTicket(horseKey){
 function _nuEscAttr(s){return(s+'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');}
 
 function _nuRaceMinsPast(time,course){
-  try{
-    const parts=(time||'').match(/(\d+):(\d+)/);
-    if(!parts)return false;
-    let rh=parseInt(parts[1]),rm=parseInt(parts[2]);
-    const earlyVenue=typeof _EARLY_MORNING_COURSES!=='undefined'&&_EARLY_MORNING_COURSES.some(function(c){return(course||'').toLowerCase().includes(c);});
-    if(!earlyVenue&&(rh<9||(rh===9&&rm<30)))rh+=12;
-    const now=new Date();const raceDate=new Date();
-    raceDate.setHours(rh,rm,0,0);
-    return now>raceDate;
-  }catch(e){return false;}
+  const m=timeToMins(time,course),d=new Date();
+  return m!==9999&&d.getHours()*60+d.getMinutes()>m;
 }
 
 // Which of the 4 states a ticket is in, from its own race/review data alone.
@@ -1098,7 +1084,7 @@ function _nuQuietLeagueTicketData(l){
   const leaderPick=(standing&&!standing.isLeader)?pickedToday.find(function(p){return p.user_id===standing.leaderUid;}):null;
 
   const subParts=[];
-  if(todayPick.race_time)subParts.push(todayPick.race_time);
+  if(todayPick.race_time)subParts.push(clock24(todayPick.race_time,todayPick.course));
   if(todayPick.course)subParts.push(todayPick.course);
   let sub=subParts.join(' ');
   const odds=todayPick.odds_display||todayPick.odds;
@@ -1154,7 +1140,7 @@ function _nuBetTicketHtml(b,opts){
     ?(opts.status?'<span style="color:var(--nu-accent);">'+opts.status+'</span>':'<span style="opacity:.6;">To run</span>')
     :'<span style="color:'+statusColor+';">'+fmt(p2)+'</span>';
   return'<div class="nu-bet-ticket'+(isV?' nu-bet-ticket-virt':'')+'" onclick="'+(isV?'openVEM':'openEM')+'(\''+b.id+'\')">'
-    +'<div class="nu-tcard-compact-time"><div class="nu-tcard-time">'+(b.time||'—')+'</div><div class="nu-tcard-course">'+esc(b.track||'—')+'</div></div>'
+    +'<div class="nu-tcard-compact-time"><div class="nu-tcard-time">'+(clock24(b.time,b.track)||'—')+'</div><div class="nu-tcard-course">'+esc(b.track||'—')+'</div></div>'
     +'<div class="nu-bet-ticket-sep"></div>'
     +'<div class="nu-bet-ticket-info">'
       +'<div class="nu-bet-ticket-name-row"><span class="nu-bet-ticket-name">'+esc(b.horse)+'</span>'+(isModel?'':'<span class="nu-bet-ticket-pill">'+(isV?'Virtual':'Real')+'</span>')+'</div>'
@@ -1688,16 +1674,7 @@ async function checkWatchlistRunners(races){
       // Don't show review button if the watchlist entry was created today (just added)
       const addedToday=a.wlEntry&&a.wlEntry.createdAt&&new Date(a.wlEntry.createdAt).toISOString().slice(0,10)===todayStr;
       // Only show review button once the race has a result or the time has passed
-      const raceMinsPast=(function(){
-        try{const t=a.time||'';const parts=t.match(/(\d+):(\d+)/);if(!parts)return false;
-          let rh=parseInt(parts[1]),rm=parseInt(parts[2]);
-          const _crs=a.course||'';
-          const _earlyVenue=typeof _EARLY_MORNING_COURSES!=='undefined'&&_EARLY_MORNING_COURSES.some(function(c){return _crs.toLowerCase().includes(c);});
-          if(!_earlyVenue&&(rh<9||(rh===9&&rm<30)))rh+=12;
-          const now=new Date();const raceDate=new Date();
-          raceDate.setHours(rh,rm,0,0);
-          return now>raceDate;}catch(e){return false;}
-      })();
+      const raceMinsPast=_nuRaceMinsPast(a.time,a.course);
       const reviewedInline=alreadyReviewed?'<span class="t-reviewed-inline">✓ Reviewed</span>':'';
       const reviewBtn=alreadyReviewed
         ?''
@@ -2923,13 +2900,9 @@ function _nuNextRaceOffTime(){
   raw.forEach(function(race){
     const t=race.off||race.off_time||race.time||'';
     if(!t)return;
-    const parts=t.split(':');
-    if(parts.length<2)return;
-    let h=parseInt(parts[0],10),m=parseInt(parts[1],10);
-    const course=race.course||race.venue||'';
-    const earlyVenue=typeof _EARLY_MORNING_COURSES!=='undefined'&&_EARLY_MORNING_COURSES.some(function(c){return course.toLowerCase().includes(c);});
-    if(!earlyVenue&&(h<9||(h===9&&m<30)))h+=12;
-    const dt=new Date(todayStr+'T'+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':00');
+    const mins=timeToMins(t,race.course||race.venue);
+    if(mins===9999)return;
+    const dt=new Date(todayStr+'T00:00:00');dt.setHours(0,mins,0,0);
     if(isNaN(dt.getTime()))return;
     const diff=(dt-now)/60000;
     if(diff>-5&&diff<bestDiff){bestDiff=diff;best=t;}
@@ -3875,7 +3848,7 @@ function _todayOpenRacecard(course,time,trackedHorse){
     else{(m.races||[]).forEach(function(r){flat.push({race:r,course:mc});});}
   });
   const found=flat.find(function(item){
-    return norm(item.course)==norm(course)&&(item.race.off||item.race.off_time||item.race.time||item.race.race_time||'')==time;
+    return norm(item.course)==norm(course)&&timeToMins(item.race.off||item.race.off_time||item.race.time||item.race.race_time||'',course)===timeToMins(time,course);
   });
   const race=found&&found.race;
   const runners=(race&&(race.runners||race.horses||[]))||[];

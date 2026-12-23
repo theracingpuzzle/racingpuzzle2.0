@@ -378,7 +378,7 @@ function _mdlRenderOnesToNote(list) {
       '">' + finish + '</span>' : '';
     return '<div style="background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:10px 12px;margin-bottom:8px;">' +
       '<div style="display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;font-size:13px;color:var(--txt);">' +
-      '<b>' + _mdlEsc(r.off_time) + '</b>&nbsp;' + _mdlEsc(r.venue) +
+      '<b>' + _mdlEsc(clock24(r.off_time, r.venue)) + '</b>&nbsp;' + _mdlEsc(r.venue) +
       '&nbsp;·&nbsp;<b>' + _mdlEsc(r.horse) + '</b>&nbsp;(' + r.cloth + ')' +
       '&nbsp;·&nbsp;' + _mdlEsc(r.price) +
       (r.is_live_price ? '&nbsp;<span style="font-size:9px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--pur);background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.3);border-radius:4px;padding:1px 5px;">live</span>' : '') +

@@ -45,7 +45,9 @@ async function callRacingAPI(endpoint, params={}){
     body:JSON.stringify({type:'racing',endpoint,params})
   });
   if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error||e.detail||'API error '+resp.status);}
-  return await resp.json();
+  const data=await resp.json();
+  [data.racecards,data.results,data.races].forEach(function(l){if(Array.isArray(l))l.forEach(raceTo24);});
+  return data;
 }
 
 // Fetches all pages from a paginated endpoint (API default limit=50, max=100).

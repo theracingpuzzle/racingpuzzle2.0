@@ -1051,6 +1051,127 @@ function _nuSetHeadline(n,mode){
   el.textContent=countWord+' OF YOURS '+(mode==='review'?'TO REVIEW':(n===1?'RUNS TODAY':'RUN TODAY'));
 }
 
+// ── The yellow ticket on a quiet day ──
+// Your own bets from earlier days with no result yet, oldest first. The model's
+// settle themselves on the server, so they're never asked about.
+function _nuToSettle(){
+  const t=td();
+  const real=(D.bets||[]).map(function(b){return{b:b,virt:false};});
+  const virt=(getVBank().bets||[]).filter(function(b){return !isModelPlacedBet(b,true);}).map(function(b){return{b:b,virt:true};});
+  return real.concat(virt).filter(function(x){return _nuBetIsPending(x.b)&&x.b.date&&x.b.date<t;})
+    .sort(function(x,y){return x.b.date.localeCompare(y.b.date)||cmpTime(x.b.time||'',y.b.time||'');});
+}
+function _nuDayShort(d){return new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});}
+function _nuBetTerms(b){
+  const odds=b.oddsDisplay||b.odds;
+  return fp(b.stake).replace(/\.00$/,'')+' '+({ew:'each way',place:'to place'}[b.betType]||'to win')+(odds?' at '+odds:'');
+}
+function _nuQuietSettleHtml(){
+  const list=_nuToSettle();
+  if(!list.length)return'';
+  const b=list[0].b,v=list[0].virt;
+  const opts=(b.betType==='place'?[]:[['win','Won']]).concat(b.betType==='ew'||b.betType==='place'?[['place','Placed']]:[],[['loss','Lost'],['nr','Didn’t run']]);
+  return'<div class="nu-tcard nu-tcard-hero nu-qt">'
+    +'<div class="nu-qt-lbl">'+(list.length===1?'One bet still needs a result':list.length+' bets still need a result')+'</div>'
+    +'<button class="nu-qt-bet" onclick="'+(v?'openVEM':'openEM')+'(\''+jsq(b.id)+'\')" aria-label="Edit your bet on '+esc(b.horse)+'"><span class="nu-qt-name">'+esc(b.horse)+'</span>'
+    +'<span class="nu-qt-sub">'+esc(_nuDayShort(b.date)+', '+[clock24(b.time,b.track),b.track].filter(Boolean).join(' '))+'<br>'+esc(_nuBetTerms(b))+(v?', virtual':'')+'</span></button>'
+    +'<div class="nu-ticket-divider"></div>'
+    +'<div class="nu-qt-ask" id="nu-qt-ask">How did it do?</div>'
+    +'<div class="nu-qt-btns'+(opts.length>3?' nu-qt-four':'')+'" role="group" aria-labelledby="nu-qt-ask">'+opts.map(function(o){
+      return'<button class="nu-btn '+(o[0]==='nr'?'nu-btn-outline':'nu-btn-dark')+'" onclick="_nuSettle(\''+jsq(b.id)+'\','+v+',\''+o[0]+'\')">'+o[1]+'</button>';
+    }).join('')+'</div>'
+  +'</div>';
+}
+// Settles a bet the way the edit form does, or puts it back to waiting
+function _nuSetBetResult(b,virt,res){
+  const was=b.result||'pending',old=parseFloat(b.returns)||0,stake=parseFloat(b.stake)||0;
+  b.result=res;
+  b.returns=res==='pending'?0:res==='nr'?stake:calcReturns(res,stake,b.odds,b.betType,'');
+  if(!virt)applyBankDelta(b,was,old);
+  // updHdr works both banks out again from the bets themselves
+  updHdr();save();renderToday();
+}
+let _nuLastSettled=null,_nuSettledTimer=null;
+function _nuFindBet(id,virt){return(virt?getVBank().bets:D.bets).find(function(x){return x.id===id;});}
+function _nuSettle(id,virt,res){
+  const b=_nuFindBet(id,virt);
+  if(!b)return;
+  // No price, no winnings: ask for it rather than record a win of nothing
+  if((res==='win'||res==='place')&&!(parseFloat(b.odds)>1)){
+    (virt?openVEM:openEM)(id);
+    _lgToast('Add the odds, then save the result');
+    return;
+  }
+  clearTimeout(_nuSettledTimer);
+  _nuLastSettled={id:id,virt:virt};
+  _nuSettledTimer=setTimeout(function(){
+    _nuLastSettled=null;
+    const el=document.getElementById('nu-qt-done');if(el)el.remove();
+  },15000);
+  _nuSetBetResult(b,virt,res);
+}
+function _nuUnsettle(){
+  const x=_nuLastSettled,b=x&&_nuFindBet(x.id,x.virt);
+  clearTimeout(_nuSettledTimer);_nuLastSettled=null;
+  if(b)_nuSetBetResult(b,x.virt,'pending');else renderToday();
+}
+function _nuSettledLineHtml(){
+  const x=_nuLastSettled,b=x&&_nuFindBet(x.id,x.virt);
+  if(!b||_nuBetIsPending(b))return'';
+  const word={win:'won',place:'placed',loss:'lost'}[b.result];
+  return'<div class="nu-qt-done" id="nu-qt-done" role="status"><span>'+esc(b.horse)+(word?' '+word+', '+fmt(_nuBetsProfit([b])):' didn’t run, stake back')+'</span><button onclick="_nuUnsettle()">Undo</button></div>';
+}
+// Countdown to the next big meeting (FIXTURES in js/virtual.js)
+function _nuFixtureName(f){return(/^(Royal|Glorious|British|Irish|Sprint|Cesarewitch)/.test(f.name)?'':'the ')+f.name;}
+function _nuQuietCountdownHtml(tracking){
+  const t=td(),noon=function(d){return new Date(d+'T12:00:00');};
+  const cap=function(x){return x.charAt(0).toUpperCase()+x.slice(1);};
+  const now=FIXTURES.find(function(f){return f.dates.includes(t);});
+  const next=FIXTURES.filter(function(f){return f.dates[0]>t;}).sort(function(a,b){return a.dates[0].localeCompare(b.dates[0]);});
+  const off=_nuNextRaceOffTime();
+  let main,sub,notes=[];
+  if(now){
+    const day=now.dates.indexOf(t)+1;
+    main='<div class="nu-qt-name">'+esc(now.name)+'</div>';
+    sub=now.dates.length>1?'Day '+day+' of '+now.dates.length+' at '+now.course:'Today at '+now.course;
+  }else if(next.length){
+    const f=next[0],n=Math.round((noon(f.dates[0])-noon(t))/86400000);
+    main='<div class="nu-qt-count"><span class="nu-qt-n">'+n+'</span><span class="nu-qt-to">'+(n===1?'Day':'Days')+' to '+esc(_nuFixtureName(f))+'</span></div>';
+    sub=f.course+', '+noon(f.dates[0]).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+    next.slice(1).filter(function(g){return(noon(g.dates[0])-noon(f.dates[0]))/86400000<=2;}).slice(0,2).forEach(function(g){
+      notes.push(cap(_nuFixtureName(g))+(g.dates[0]===f.dates[0]?' starts the same day.':' is on '+noon(g.dates[0]).toLocaleDateString('en-GB',{weekday:'long'})+'.'));
+    });
+  }else{
+    main='<div class="nu-qt-name">Nothing on yet</div>';sub='';
+  }
+  if(off)notes=['The next race today is at '+off+'.'];
+  return'<div class="nu-tcard nu-tcard-hero nu-qt">'
+    +'<div class="nu-qt-lbl">'+(_nuPkShut()==='none'?_nuPkShutText().slice(0,-1):tracking?'None of yours run today':'Nothing on for you today')+'</div>'+main
+    +(sub?'<div class="nu-qt-sub">'+esc(sub)+'</div>':'')
+    +(notes.length?'<div class="nu-ticket-divider"></div><div class="nu-qt-note">'+esc(notes.join(' '))+'</div>':'')
+    +(off?'<div class="nu-qt-btns"><button class="nu-btn nu-btn-dark" onclick="goTo(1)">Shortlist a race</button></div>':'')
+  +'</div>';
+}
+// The model's own overdue bets, if the server hasn't settled them yet
+function _nuModelOverdueHtml(){
+  const t=td();
+  const list=(getVBank().bets||[]).filter(function(b){return isModelPlacedBet(b,true)&&_nuBetIsPending(b)&&b.date<t;}).map(function(b){return Object.assign({},b,{_type:'virt'});});
+  return list.length?_nuBetsSectionHtml('The Model, no result yet',list,'','',{showDate:true,status:'Settle'}):'';
+}
+// Bets already placed for a later day, yours and the model's together by day
+function _nuQuietUpcomingHtml(){
+  const t=td(),noon=function(d){return new Date(d+'T12:00:00');};
+  const tag=function(type){return function(b){return Object.assign({},b,{_type:type});};};
+  const all=(D.bets||[]).map(tag('real')).concat((getVBank().bets||[]).map(tag('virt')))
+    .filter(function(b){return _nuBetIsPending(b)&&b.date>t;})
+    .sort(function(a,b){return a.date.localeCompare(b.date)||timeToMins(a.time,a.track)-timeToMins(b.time,b.track);});
+  return[...new Set(all.map(function(b){return b.date;}))].map(function(d){
+    const n=Math.round((noon(d)-noon(t))/86400000);
+    const title=n===1?'Tomorrow’s bets':n<7?noon(d).toLocaleDateString('en-GB',{weekday:'long'})+'’s bets':'Bets for '+noon(d).toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+    return _nuBetsSectionHtml(title,all.filter(function(b){return b.date===d;}),n===1?'':n+' days away','',{upcoming:true});
+  }).join('');
+}
+
 // ── Quiet day (design update 3) — shown instead of the tracked-horse
 // tickets when none of them run today. redesign/screenshots/today-quiet.png
 // (bets and a league pick) and today-quiet-empty.png (nothing on). ──
@@ -1154,7 +1275,8 @@ function _nuBetTicketHtml(b,opts){
   const p2=isPend?null:(isV?((b.result==='void'||b.result==='nr')?0:(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0)):pnl(b));
   const os=b.oddsDisplay||(b.odds||'—');
   let desc=(opts.showDate?fdate(b.date)+' · ':'')+fp(b.stake)+' '+(b.betType||'win')+' at '+os;
-  if(!isPend){
+  if(opts.upcoming)desc=_nuBetTerms(b)+(isModel?'. The Model':b.source?' · '+b.source:'');
+  else if(!isPend){
     const resWord=b.result==='win'?'Won.':b.result==='place'?'Placed.':b.result==='loss'?'Lost.':'';
     desc=(resWord?resWord+' ':'')+desc;
   } else if(b.source&&!isModel){
@@ -1171,7 +1293,7 @@ function _nuBetTicketHtml(b,opts){
       +'<div class="nu-bet-ticket-name-row"><span class="nu-bet-ticket-name">'+esc(b.horse)+'</span>'+(isModel?'':'<span class="nu-bet-ticket-pill">'+(isV?'Virtual':'Real')+'</span>')+'</div>'
       +'<div class="nu-bet-ticket-desc">'+esc(desc)+'</div>'
     +'</div>'
-    +'<div class="nu-bet-ticket-status">'+statusHtml+'</div>'
+    +(opts.upcoming?'':'<div class="nu-bet-ticket-status">'+statusHtml+'</div>')
   +'</div>';
 }
 
@@ -1298,7 +1420,7 @@ function _nuQuietUseTheDayHtml(races){
   }
 
   if(!lines.length)return'';
-  return'<div class="t-section-lbl" style="margin-top:16px;">Use the quiet day</div>'
+  return'<div class="t-section-lbl" style="margin-top:16px;">While it’s quiet</div>'
     +lines.map(function(l){
       return'<div class="nu-track-row" onclick="'+l.onclick+'">'
         +'<div class="nu-track-row-info"><div class="nu-track-row-title">'+esc(l.title)+'</div><div class="nu-track-row-meta">'+esc(l.meta)+'</div></div>'
@@ -1320,26 +1442,24 @@ function _nuQuietHorsesNextHtml(){
     if(hasRun&&(!nextTarget||e.raceDate<=nextTarget.date)){
       const d=new Date(e.raceDate+'T00:00:00');
       const diff=Math.round((d-new Date(todayStr+'T00:00:00'))/86400000);
-      const dayLbl=diff===1?'Tomorrow':d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
       const mr=parseFloat(e.myRating),or=parseFloat(e.currentRating);
       let edgeNote='';
       if(mr&&or){
         const diffR=Math.round(mr-or);
         if(diffR>0)edgeNote=' You rate them '+diffR+' higher.';
       }
-      rows.push({title:e.horse,meta:dayLbl+(e.track?', '+e.track:'')+'.'+edgeNote,onclick:'openWLProfile(\''+jsq(e.id)+'\')'});
+      rows.push({date:e.raceDate,title:e.horse,meta:(diff===1?'Runs tomorrow':'Runs')+(e.track?' at '+e.track:'')+'.'+edgeNote,onclick:'openWLProfile(\''+jsq(e.id)+'\')'});
     } else if(nextTarget){
-      const targetDateLbl=new Date(nextTarget.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long'});
-      rows.push({title:e.horse,meta:'Target: '+targetDateLbl+(nextTarget.track?', '+nextTarget.track:''),onclick:'openWLProfile(\''+jsq(e.id)+'\')'});
+      rows.push({date:nextTarget.date,title:e.horse,meta:'Your target: '+[nextTarget.race,nextTarget.track].filter(Boolean).join(', '),onclick:'openWLProfile(\''+jsq(e.id)+'\')'});
     }
   });
   if(!rows.length)return'';
+  rows.sort(function(a,b){return a.date.localeCompare(b.date);});
   return'<div class="t-section-lbl" style="margin-top:16px;">Your horses next</div>'
     +rows.map(function(r){
-      return'<div class="nu-track-row" onclick="'+r.onclick+'">'
-        +'<div class="nu-track-row-info"><div class="nu-track-row-title">'+esc(r.title)+'</div><div class="nu-track-row-meta">'+esc(r.meta)+'</div></div>'
-        +'<div class="nu-track-row-cta">Profile</div>'
-      +'</div>';
+      const d=new Date(r.date+'T12:00:00'),soon=(d-new Date(todayStr+'T12:00:00'))/86400000<7;
+      return'<button class="nu-qt-next" onclick="'+r.onclick+'"><span class="nu-qt-date"><b>'+d.getDate()+'</b>'+d.toLocaleDateString('en-GB',soon?{weekday:'short'}:{month:'short'})+'</span>'
+        +'<span class="nu-track-row-info"><span class="nu-track-row-title">'+esc(r.title)+'</span><span class="nu-track-row-meta">'+esc(r.meta)+'</span></span></button>';
     }).join('');
 }
 
@@ -1366,9 +1486,7 @@ function _nuRestoreNormalDayLayout(){
 // The normal-day sections a quiet day hides. With no horses tracked at all,
 // every day is quiet, so To Settle and Upcoming stay or they'd never be seen.
 function _nuHideForQuietDay(){
-  const tracking=getWL().some(function(e){return e.horse;});
-  ['t-league-reminder','t-todays-bets-wrap','t-pnl-tiles','tbetlimit','t-nu-going-heading','t-this-week']
-    .concat(tracking?['t-outstanding-wrap','t-upcoming-wrap']:[]).forEach(function(id){
+  ['t-league-reminder','t-todays-bets-wrap','t-pnl-tiles','tbetlimit','t-nu-going-heading','t-this-week','t-outstanding-wrap','t-upcoming-wrap'].forEach(function(id){
     const elx=document.getElementById(id);if(elx)elx.style.display='none';
   });
 }
@@ -1388,7 +1506,6 @@ function _nuTrackFirstHorseHtml(){
 function _nuRenderQuietDay(races){
   document.body.classList.add('nu-quiet-day');
   const tracking=getWL().some(function(e){return e.horse;});
-  _nuSetHeadline(null,tracking?'quiet':undefined);
 
   _nuHideForQuietDay();
   ['t-mode-toggle','t-today-headline'].forEach(function(id){
@@ -1407,25 +1524,14 @@ function _nuRenderQuietDay(races){
   // there's no pick.
   const leaguesLoading=typeof _lgLoaded!=='undefined'&&!_lgLoaded;
 
-  let topHtml;
-  if(!hasBets&&!hasLeaguePick&&!league&&!shut&&!tracking&&obListOpen()){
-    topHtml=''; // the setup list says enough on a brand-new account
-  } else if(!hasBets&&!hasLeaguePick){
-    const none=tracking?['No horses or bets today.','No horses, bets or league picks today.']:['No bets today.','No bets or league picks today.'];
-    const bodyParts=[leaguesLoading?none[0]+' Checking your league picks…':none[1]];
-    if(shut==='none')bodyParts.push(_nuPkShutText());
-    if(league)bodyParts.push(esc(league.name)+' still needs your pick'+(leagueData&&leagueData.nextOff?' by '+esc(leagueData.nextOff):'')+'.');
-    topHtml='<div class="nu-empty-card">'
-      +'<div class="nu-empty-card-title">Nothing on yet</div>'
-      +'<div class="nu-empty-card-body">'+bodyParts.join(' ')+'</div>'
-      +'<div class="nu-tcard-hero-actions">'
-        +(league?'<button class="nu-btn nu-btn-solid-accent" onclick="navTo(\'leagues\')">Make league pick</button>':'')
-        +'<button class="nu-btn nu-btn-outline-accent2" onclick="goTo(1,true)">Shortlist a race</button>'
-      +'</div>'
-    +'</div>';
-  } else {
-    topHtml=(leagueData?leagueData.html:(leaguesLoading?'<div class="nu-tcard-sub" style="padding:8px 0 12px;color:var(--nu-quiet);">Checking your league picks…</div>':''))+betsHtml;
-  }
+  // One yellow ticket leads: a bet that still needs a result, else your league
+  // pick, else a countdown to the next big meeting.
+  const settle=_nuQuietSettleHtml();
+  const newAccount=!hasBets&&!league&&!shut&&!tracking&&obListOpen(); // their setup list says enough
+  const countdown=(settle||league||hasBets||newAccount)?'':_nuQuietCountdownHtml(tracking);
+  _nuSetHeadline(null,tracking&&!settle&&!countdown?'quiet':undefined);
+  const checking=leaguesLoading&&!countdown&&!newAccount?'<div class="nu-tcard-sub" style="padding:8px 0 12px;color:var(--nu-quiet);">Checking your league picks…</div>':'';
+  const topHtml=_nuSettledLineHtml()+settle+countdown+(leagueData?leagueData.html:checking)+_nuModelOverdueHtml()+betsHtml+_nuQuietUpcomingHtml();
 
   const quietDayHtml=_nuQuietUseTheDayHtml(races);
   const horsesNextHtml=_nuQuietHorsesNextHtml();

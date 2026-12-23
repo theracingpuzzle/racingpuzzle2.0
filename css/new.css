@@ -145,8 +145,6 @@ body.ui-new {
 .ui-new #c0 > .cin > #t-league-reminder  { order: 3; }
 .ui-new #c0 > .cin > #t-outstanding-wrap { order: 4; }
 .ui-new #c0 > .cin > #t-todays-bets-wrap { order: 5; }
-/* Bets to settle come before the rest when no horses are tracked */
-.ui-new.nu-quiet-day #c0 > .cin > #t-outstanding-wrap { order: 0; }
 .ui-new #c0 > .cin > #t-nu-setup { order: 0; }
 .ui-new #c0 > .cin > #t-upcoming-wrap    { order: 6; }
 .ui-new #c0 > .cin > #t-nu-tracks-heading { order: 7; }
@@ -859,6 +857,36 @@ body.ui-new {
   color: var(--nu-accent);
   border: 1.5px solid var(--nu-accent);
 }
+
+/* Today's totals sit under your bets, so not here as well */
+.ui-new #t-pnl-tiles { display: none !important; }
+
+/* Quiet day: the yellow ticket that leads the page, and what follows it */
+.ui-new #c0 .t-section-lbl { color: #fff !important; }
+.ui-new .nu-qt { padding: 16px 18px; overflow: hidden; margin-bottom: 18px; }
+.ui-new .nu-qt .nu-ticket-divider { margin-left: -18px; margin-right: -18px; }
+.ui-new .nu-qt-lbl, .ui-new .nu-qt-ask { font-size: 15px; font-weight: 600; }
+.ui-new .nu-qt-ask { font-weight: 700; margin-bottom: 8px; }
+.ui-new .nu-qt-bet { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-qt-name { display: block; font-family: var(--font-display); font-size: 42px; line-height: .95; margin-top: 6px; overflow-wrap: anywhere; }
+.ui-new .nu-qt-sub { display: block; font-size: 15px; font-weight: 500; line-height: 1.4; margin-top: 4px; }
+.ui-new .nu-qt-note { font-size: 15px; font-weight: 500; line-height: 1.4; }
+.ui-new .nu-qt-count { display: flex; align-items: flex-end; gap: 14px; margin: 14px 0 12px; }
+.ui-new .nu-qt-n { font-family: var(--font-display); font-size: 108px; line-height: .8; }
+.ui-new .nu-qt-to { font-family: var(--font-display); font-size: 34px; line-height: .95; text-wrap: balance; }
+.ui-new .nu-qt-btns { display: flex; gap: 8px; margin-top: 10px; }
+.ui-new .nu-qt-ask + .nu-qt-btns { margin-top: 0; }
+.ui-new .nu-qt-four { display: grid; grid-template-columns: 1fr 1fr; }
+.ui-new .nu-qt-btns .nu-btn { flex: 1; width: auto; min-width: 0; min-height: 46px; padding: 0 4px; font-size: 15px; white-space: nowrap; }
+.ui-new .nu-qt-done { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 0 6px 2px; font-size: 15px; font-weight: 600; }
+.ui-new .nu-qt-done button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--nu-accent); font: 700 15px var(--font); cursor: pointer; }
+.ui-new #t-nu-quiet .nu-track-row { min-height: 58px; box-sizing: border-box; }
+.ui-new #t-nu-quiet .nu-track-row-title { display: block; font-size: 16px; color: #fff; }
+.ui-new #t-nu-quiet .nu-track-row-meta { display: block; font-size: 14px; }
+.ui-new #t-nu-quiet .nu-track-row-cta { font-size: 15px; }
+.ui-new .nu-qt-next { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 6px 2px; border: 0; border-bottom: 1px solid var(--nu-divider); background: none; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-qt-date { width: 46px; flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--nu-quiet); }
+.ui-new .nu-qt-date b { display: block; font: 400 26px/.95 var(--font-display); color: #fff; }
 
 /* League pick ticket (full card) — reuses the same orange .nu-tcard-hero
    look as the open tracked-horse ticket, just with its own content. */

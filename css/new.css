@@ -1641,6 +1641,7 @@ body.ui-new {
 .ui-new .nu-vs-b { min-height: 52px; border: 2px solid var(--nu-card-fg); border-radius: 10px; background: transparent; color: var(--nu-card-fg); font: 700 17px var(--font); cursor: pointer; }
 .ui-new .nu-vs-b.solid { background: var(--nu-card-fg); color: #fff; }
 .ui-new .nu-vs-b:disabled { border-style: dashed; cursor: default; }
+.ui-new .nu-vs-lg { width: 100%; margin-top: 8px; }
 .ui-new .nu-vs-missed { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding: 9px 0; border: solid var(--nu-divider); border-width: 1px 0; }
 .ui-new .nu-vs-quiet { font-size: 14px; color: var(--nu-quiet); }
 .ui-new .nu-vs-strong { display: block; font-size: 17px; font-weight: 700; }
@@ -2062,6 +2063,13 @@ body.ui-new {
 .ui-new .nu-wl-start-name { display: block; font-family: var(--font-display); font-size: 26px; line-height: .95; }
 .ui-new .nu-wl-start-sub { display: block; margin-top: 4px; font-size: 14px; line-height: 1.3; color: #c6d4e6; }
 .ui-new .nu-wl-start-go { width: 100%; }
+.ui-new .nu-st-start-btns { display: flex; flex-direction: column; gap: 8px; }
+/* Before the first league */
+.ui-new .nu-lg-eg { margin-bottom: 14px; padding: 12px; border: 2px dashed #8ba3c4; border-radius: 12px; }
+.ui-new .nu-lg-eg-hdr { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 15px; font-weight: 700; color: #fff; }
+.ui-new .nu-lg-eg .nu-wl-start-tag { background: var(--nu-raised); }
+.ui-new .nu-lg-eg-row { cursor: default; padding: 9px 10px; }
+.ui-new .nu-lg-eg-row.me + .nu-lg-eg-row { border-top: 0; }
 
 /* ── List view ────────────────────────────────────────────────────────────── */
 .ui-new .nu-wl-list-grid { margin-bottom: 8px; }

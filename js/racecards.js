@@ -4092,6 +4092,7 @@ async function _rcSlEnhanceSilks(course,race){
       const match=_rcSlAll.find(function(r){return stripCountrySuffix(r.horse||r.name||'').toLowerCase().trim()===hn;});
       if(!match)return;
       if(dr.silk_1){match.silk_1=dr.silk_1;match.silk_2=dr.silk_2;match.silk_3=dr.silk_3;}
+      match._slLive=dr.live_price||'';
       match._slPrice=dr.live_price||dr.forecast_price||'';
       match._slEv=dr.live_ev!=null?dr.live_ev:dr.ev;
     });

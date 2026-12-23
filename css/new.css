@@ -138,6 +138,9 @@ body.ui-new {
 .ui-new #c0 > .cin > #t-feed-panel        { order: -1; }
 .ui-new #c0 > .cin > .card-hdr           { order: 0; }
 .ui-new #c0 > .cin > #t-nu-quiet         { order: 1; }
+#t-nu-loading { display: none; }
+.ui-new.nu-today-wait #c0 > .cin > *:not(.card-hdr):not(#t-nu-loading) { display: none !important; }
+.ui-new.nu-today-wait #t-nu-loading { display: block; order: 1; margin-top: 18px; font-size: 15px; color: var(--nu-quiet); }
 .ui-new #c0 > .cin > #t-today-alerts     { order: 2; }
 .ui-new #c0 > .cin > #t-league-reminder  { order: 3; }
 .ui-new #c0 > .cin > #t-outstanding-wrap { order: 4; }

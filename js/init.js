@@ -62,6 +62,9 @@ async function bootApp() {
   const dot          = document.getElementById('supa-dot');
   const splashStatus = document.getElementById('splash-status');
 
+  // Fetch today's cards alongside your data: Today's layout depends on both
+  const cards = loadTodayCards().catch(function() {});
+
   if (SUPA_URL && SUPA_ANON && SUPA_USER_ID) {
     if (splashStatus) splashStatus.textContent = 'Syncing your data…';
     document.getElementById('splash').classList.add('signed-in');
@@ -95,6 +98,9 @@ async function bootApp() {
       btn.innerHTML = '<span style="font-family:var(--font);font-size:14px;font-weight:900;color:var(--gld2);">' + initial + '</span>';
     }
   }
+
+  // Give the cards a moment, so Today opens as it's going to stay
+  await Promise.race([cards, new Promise(function(r) { setTimeout(r, 2500); })]);
 
   // After the load above, which replaces the day log with the saved one
   recordVisit();

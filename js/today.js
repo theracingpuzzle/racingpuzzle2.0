@@ -371,14 +371,34 @@ function _showTodayDemo(){
   }
 }
 
-// cache shared via window._todayMeetingsCache
+// Today's cards, shared via window._todayMeetingsCache. Asked for once, however
+// many places want them while they're on their way.
+let _todayCardsLoading=null;
+function loadTodayCards(){
+  if(window._todayMeetingsCache&&window._todayMeetingsCacheDate===td())return Promise.resolve(window._todayMeetingsCache);
+  if(!_todayCardsLoading){
+    _todayCardsLoading=callRacingAPI('racecards/free',{}).then(function(data){
+      window._todayMeetingsCache=data;window._todayMeetingsCacheDate=td();
+      return data;
+    }).finally(function(){_todayCardsLoading=null;});
+  }
+  return _todayCardsLoading;
+}
+// Until the cards arrive nobody knows which Today to show, so say it's loading
+// rather than show one layout and swap it for another.
+// Only once per launch.
+let _nuTodayWaitTimer=null;
+function _nuTodayWait(on){
+  if(on&&_nuTodayWaitTimer)return;
+  document.body.classList.toggle('nu-today-wait',on);
+  if(on)_nuTodayWaitTimer=setTimeout(function(){_nuTodayWait(false);},6000);
+}
 async function loadTodayMeetings(){
   const stEl=document.getElementById('t-meetings-status');
   if(stEl)stEl.textContent='Loading…';
   // Credentials are server-side (Cloudflare Worker) — no client check needed
   try{
-    if(!window._todayMeetingsCache||window._todayMeetingsCacheDate!==td()){window._todayMeetingsCache=await callRacingAPI('racecards/free',{});window._todayMeetingsCacheDate=td();}
-    const data=window._todayMeetingsCache;
+    const data=await loadTodayCards();
     const races=data.racecards||data.races||[];
     if(typeof wlPatchSilksFromRunners==='function') wlPatchSilksFromRunners(races);
     const courses=[...new Set(races.map(r=>r.course||r.venue||'').filter(Boolean))].sort();
@@ -2676,7 +2696,8 @@ function renderToday(){
     renderNextRace();
   } else {
     // Cache not yet loaded — fetch now so alerts get race data (going, distance, class)
-    loadTodayMeetings();
+    _nuTodayWait(true);
+    loadTodayMeetings().then(function(){_nuTodayWait(false);});
   }
   _nuRenderLatestBet();
 

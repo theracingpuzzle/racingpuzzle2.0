@@ -1,16 +1,13 @@
-// ─── NOTIFICATIONS ─── local push notifications for Racing Puzzle
-// Strategy: we use the Notifications API + Service Worker to fire *local*
-// scheduled notifications — no push server needed.
-// Notifications fire when:
-//   1. A Profiler horse is declared to run today (fired after loadTodayMeetings)
-//   2. 30 minutes before a shortlisted horse's race time
+// ─── NOTIFICATIONS ─── alerts for Racing Puzzle
+// The server sends them (supabase/functions/push-alerts), so they arrive with the
+// app closed: a morning message, and one up to 30 minutes before a race. This file
+// signs the phone up. A phone that can't sign up falls back to alerts from the
+// app itself, which only work while it's open (notifScheduleToday).
 
 const NOTIF_PERM_KEY   = 'rp-notif-permission';  // 'granted'|'denied'|'default'
 const NOTIF_FIRED_KEY  = 'rp-notif-fired-';       // + date string, stores array of notif IDs fired
 
-// VAPID public key — must match VAPID_PUBLIC_KEY secret in the Cloudflare Worker
-// Generate once: see worker-cron.js instructions
-const VAPID_PUBLIC_KEY = typeof window._VAPID_PUBLIC_KEY !== 'undefined' ? window._VAPID_PUBLIC_KEY : '';
+const NOTIF_SERVER_KEY = 'rp-notif-server';       // user this phone is signed up for
 
 // ── Permission state ──────────────────────────────────────────────────────────
 function notifPermission() {
@@ -31,44 +28,108 @@ async function notifRequestPermission() {
   return result;
 }
 
-// ── Save Web Push subscription to Supabase (enables background alerts) ────────
-async function notifSavePushSubscription() {
-  console.log('[notif] notifSavePushSubscription called');
-  if (!VAPID_PUBLIC_KEY) { console.warn('[notif] No VAPID_PUBLIC_KEY'); return; }
+// ── Sign this phone up for alerts from the server ─────────────────────────────
+function _notifCall(path, method, body) {
+  return fetch(SUPA_URL + path, {
+    method: method,
+    headers: {
+      'apikey': SUPA_ANON,
+      'Authorization': 'Bearer ' + (window._rpAccessToken || SUPA_ANON),
+      'Content-Type': 'application/json',
+      'Prefer': 'return=minimal',
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+let _notifSaving = null;
+// Runs at every sign-in and token refresh. True once the server has this phone.
+function notifSavePushSubscription() {
+  if (!_notifSaving) _notifSaving = _notifSignUp().finally(function() { _notifSaving = null; });
+  return _notifSaving;
+}
+async function _notifSignUp() {
+  if (localStorage.getItem('rp-notif-disabled') === '1' || !SUPA_USER_ID || !window._rpAccessToken) return false;
+  const uid = SUPA_USER_ID;
   try {
+    const got = await _notifCall('/functions/v1/push-alerts', 'POST', { action: 'key' });
+    const key = got.ok ? (await got.json()).key : '';
+    if (!key) return false;
     const reg = await navigator.serviceWorker.ready;
-    console.log('[notif] SW ready');
-    const key = VAPID_PUBLIC_KEY.replace(/-/g,'+').replace(/_/g,'/');
-    const raw = Uint8Array.from(atob(key), c => c.charCodeAt(0));
-    const sub = await reg.pushManager.subscribe({
+    let sub = await reg.pushManager.getSubscription(), old = null;
+    // Signed up with a different key (the old Cloudflare job): the phone has to start again
+    if (sub && _notifKeyOf(sub) !== key) {
+      old = sub.endpoint;
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: raw,
+      applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), function(c) { return c.charCodeAt(0); }),
     });
-    console.log('[notif] Push subscribed:', sub.endpoint);
     const j = sub.toJSON();
-    const userId = typeof SUPA_USER_ID !== 'undefined' ? SUPA_USER_ID : null;
-    console.log('[notif] userId:', userId, '| token:', window._rpAccessToken ? 'set' : 'missing');
-    if (!userId || !j.endpoint) { console.warn('[notif] Missing userId or endpoint'); return; }
-    const resp = await fetch(SUPA_URL + '/rest/v1/push_subscriptions?on_conflict=user_id,endpoint', {
-      method: 'POST',
-      headers: {
-        'apikey': SUPA_ANON,
-        'Authorization': 'Bearer ' + (window._rpAccessToken || SUPA_ANON),
-        'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-duplicates,return=minimal',
-      },
-      body: JSON.stringify({
-        user_id: userId,
-        endpoint: j.endpoint,
-        p256dh: j.keys.p256dh,
-        auth: j.keys.auth,
-      }),
+    const resp = await _notifCall('/rest/v1/rpc/push_register', 'POST', {
+      p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth,
+      p_paused: localStorage.getItem('rp-notif-paused') === '1', p_old: old,
     });
-    console.log('[notif] Supabase response:', resp.status, await resp.text());
+    if (!resp.ok) throw new Error('sign-up ' + resp.status);
+    localStorage.setItem(NOTIF_SERVER_KEY, uid);
+    notifCancelAll();
+    return true;
   } catch(e) {
-    console.error('[notif] Push subscription failed:', e);
+    console.error('[notif] Sign-up failed:', e);
+    localStorage.removeItem(NOTIF_SERVER_KEY);
+    return false;
   }
 }
+function _notifKeyOf(sub) {
+  const k = sub.options && sub.options.applicationServerKey;
+  return k ? btoa(String.fromCharCode.apply(null, new Uint8Array(k))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '';
+}
+function notifFromServer() {
+  return !!SUPA_USER_ID && localStorage.getItem(NOTIF_SERVER_KEY) === SUPA_USER_ID;
+}
+// This phone's row on the server
+async function _notifDevice(method, body) {
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) return true;
+  return (await _notifCall('/rest/v1/push_devices?endpoint=eq.' + encodeURIComponent(sub.endpoint), method, body)).ok;
+}
+// Take this phone off the server. Used by Disable and when signing out.
+async function notifForgetPhone() {
+  try { await _notifDevice('DELETE'); } catch(e) {}
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+  } catch(e) {}
+  localStorage.removeItem(NOTIF_SERVER_KEY);
+}
+
+// ── Open the page an alert is about ───────────────────────────────────────────
+// ?go=today | leagues | race&course=&time=, with d= the day it was sent
+function notifOpen(search) {
+  const p = new URLSearchParams(search), go = p.get('go');
+  if (!go) return;
+  if (typeof _pfClose === 'function' && document.getElementById('nu-prof')) _pfClose();
+  const stale = p.get('d') && p.get('d') !== td();
+  if (go === 'race' && !stale) _rcGoToRace(p.get('course') || '', p.get('time') || '');
+  else if (go === 'leagues') navTo('leagues');
+  else navTo('today');
+}
+let _notifWaiting = ''; // tapped while the app was still loading
+// Called once the app has loaded, for an alert that opened it
+function notifOpenFromLink() {
+  const q = _notifWaiting || window.location.search;
+  _notifWaiting = '';
+  if (!new URLSearchParams(q).get('go')) return;
+  window.history.replaceState({}, '', window.location.pathname);
+  notifOpen(q);
+}
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function(e) {
+  if (!e.data || typeof e.data.go !== 'string') return;
+  if (window._rpBooted) notifOpen(e.data.go);
+  else _notifWaiting = e.data.go;
+});
 
 // ── Fire an immediate notification via the SW registration ───────────────────
 async function notifFire(title, body, tag, icon) {
@@ -136,6 +197,7 @@ function notifScheduleToday(races, watchlistAlerts) {
   if (localStorage.getItem('rp-notif-paused') === '1') return;
 
   notifCancelAll();
+  if (notifFromServer()) return; // the server sends these
 
   const todayKey = NOTIF_FIRED_KEY + (typeof td === 'function' ? td() : new Date().toISOString().slice(0, 10));
   const fired = JSON.parse(localStorage.getItem(todayKey) || '[]');
@@ -221,7 +283,7 @@ function renderNotifSettings() {
       + '</div>'
       + '</div>'
       + '<div style="font-size:11px;color:var(--mut);margin-top:8px;line-height:1.6;">'
-      + (paused ? 'Alerts are paused — tap Resume to start receiving them again.' : 'Alerts enabled — you\'ll get a notification when a Profiler horse is running today, and 30 mins before race time. The app needs to be open or running in a background tab.')
+      + (paused ? 'Alerts are paused — tap Resume to start receiving them again.' : 'Alerts enabled — you\'ll get a message in the morning when your horses are running, and one up to 30 minutes before each race.')
       + '</div>';
   } else if (perm === 'denied') {
     el.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">'
@@ -237,23 +299,19 @@ function renderNotifSettings() {
   }
 }
 
-// ── Pause / resume (client-side flag, Worker skips paused users) ──────────────
-function notifTogglePause() {
-  const paused = localStorage.getItem('rp-notif-paused') === '1';
-  localStorage.setItem('rp-notif-paused', paused ? '0' : '1');
-  // Update the paused flag on the subscription row so the Worker respects it
-  if (typeof SUPA_URL !== 'undefined' && typeof SUPA_USER_ID !== 'undefined' && SUPA_USER_ID) {
-    fetch(SUPA_URL + '/rest/v1/push_subscriptions?user_id=eq.' + encodeURIComponent(SUPA_USER_ID), {
-      method: 'PATCH',
-      headers: {
-        'apikey': SUPA_ANON,
-        'Authorization': 'Bearer ' + (window._rpAccessToken || SUPA_ANON),
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ paused: !paused }),
-    });
-  }
+// ── Pause / resume ────────────────────────────────────────────────────────────
+async function notifTogglePause() {
+  const paused = localStorage.getItem('rp-notif-paused') !== '1';
+  localStorage.setItem('rp-notif-paused', paused ? '1' : '0');
   renderNotifSettings();
+  let ok = false;
+  // Turning them back on signs the phone up again, in case it had dropped off
+  try { ok = paused ? await _notifDevice('PATCH', { paused: true }) : await notifSavePushSubscription(); } catch(e) {}
+  if (!paused || ok || !notifFromServer()) return;
+  localStorage.setItem('rp-notif-paused', '0');
+  renderNotifSettings();
+  if (typeof _pfPage !== 'undefined' && _pfPage === 'settings') _pfGo('settings', true);
+  _lgToast('Couldn’t turn alerts off. Check your connection and try again.');
 }
 
 // ── Disable — removes subscription from Supabase and unsubscribes SW ─────────
@@ -265,33 +323,23 @@ async function notifReEnable() {
 
 async function notifDisable() {
   if (!confirm('Disable background alerts? You can re-enable them here at any time.')) return;
-  // Remove from Supabase
-  if (typeof SUPA_URL !== 'undefined' && typeof SUPA_USER_ID !== 'undefined' && SUPA_USER_ID) {
-    await fetch(SUPA_URL + '/rest/v1/push_subscriptions?user_id=eq.' + encodeURIComponent(SUPA_USER_ID), {
-      method: 'DELETE',
-      headers: {
-        'apikey': SUPA_ANON,
-        'Authorization': 'Bearer ' + (window._rpAccessToken || SUPA_ANON),
-      },
-    });
-  }
-  // Unsubscribe the SW push subscription
-  try {
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
-    if (sub) await sub.unsubscribe();
-  } catch(e) {}
+  await notifForgetPhone();
   localStorage.removeItem('rp-notif-paused');
   localStorage.setItem('rp-notif-disabled', '1');
   renderNotifSettings();
 }
 
+// Asks the server for a test, sent 12 seconds later so there's time to close the app
 async function notifTest() {
-  await notifFire(
-    '🏇 Racing Puzzle',
-    'Notifications are working! You\'ll be alerted when your horses run.',
-    'rp-test-' + Date.now()
-  );
+  let msg = 'Couldn’t send a test. Check your connection and try again.';
+  try {
+    if (await notifSavePushSubscription()) {
+      const r = await _notifCall('/functions/v1/push-alerts', 'POST', { action: 'test' });
+      if (r.ok) msg = 'Close the app now. The test arrives in about 12 seconds.';
+      else if (r.status === 429) msg = 'You’ve just sent one. Try again in a minute.';
+    }
+  } catch(e) {}
+  _lgToast(msg);
 }
 
 // ── Header bell button ────────────────────────────────────────────────────────

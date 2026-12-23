@@ -93,6 +93,8 @@ async function authSignUp(email, password) {
 
 // ── Sign out ──────────────────────────────────────────────────────────────────
 async function authSignOut() {
+  // Alerts are for whoever is signed in on this phone
+  if (typeof notifForgetPhone === 'function' && localStorage.getItem('rp-notif-server')) await Promise.race([notifForgetPhone(), new Promise(function(r) { setTimeout(r, 3000); })]);
   await _rpAuthClient.auth.signOut();
   SUPA_USER_ID           = null;
   window._rpAccessToken  = null;

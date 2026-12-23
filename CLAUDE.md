@@ -175,6 +175,9 @@ Race targets attached to a profile. Synced by `_syncProfiles()`.
 | condition | text | YES |
 | created_at | timestamptz | YES |
 
+### `push_devices` / `push_cards` / `push_sent`
+Alerts sent by the server. `push_devices` has one row per phone (endpoint PK, user_id uuid, p256dh, auth, paused, created_at, seen_at); the app writes it only through the `push_register` RPC. `push_cards` keeps today's racecards for the job, `push_sent` stops an alert going twice. `push_subscriptions` is the old Cloudflare job's list; phones leave it as they move over.
+
 ### `rules` / `settings`
 Simple key/value and ordered text rows — no complex schema.
 
@@ -186,6 +189,9 @@ Simple key/value and ordered text rows — no complex schema.
 ### External APIs
 - **Racing API** — proxied through `https://racing-proxy.theracingpuzzle.workers.dev` (Cloudflare Worker). Credentials stored in `D.settings.racingCreds` (Supabase-synced) and cached in `localStorage` under `RACING_CREDS_KEY`. `callRacingAPI(endpoint, params)` in `racing-api.js` is the single call site.
 - **Claude API** (Coach card) — called directly from `coach.js` with the user's own API key stored in `D.settings.apiKey`.
+
+### Alerts
+`supabase/functions/push-alerts` runs every 5 minutes from pg_cron and sends alerts with the app closed: `plan.ts` decides what's due, `webpush.ts` encrypts and signs. The signing key is in Supabase Vault (`push_vapid_key`); never print or commit it. `js/notifications.js` signs the phone up, and `notifOpen` opens the page an alert links to.
 
 ### UI Modes
 Two parallel UI modes exist side by side:

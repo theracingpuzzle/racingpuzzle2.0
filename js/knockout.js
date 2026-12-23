@@ -78,7 +78,8 @@ function _vsPickTicket(r,label){
     +'<div class="nu-vs-pick-btns"><button class="nu-vs-b solid" onclick="vsBet()">Place bet</button>'
       +'<button class="nu-vs-b" '+(tracked?'disabled':'onclick="vsTrack(this)"')+'>'+(tracked?'Tracked':'Track')+'</button></div>'
     +'<div id="nu-vs-league">'+_vsLeagueHtml(r)+'</div>'
-  +'</div>';
+  +'</div>'
+  +(_lgIsOff(_rcRaceTime(_rcSlRace),_rcSlCourse)?'':'<div class="nu-sl-swipe-hint">Once it’s run, see how it did in Stats, My picks</div>');
 }
 // The league button: only while the race can still be picked in one of your
 // leagues. Leagues are for British and Irish racing.
@@ -184,6 +185,8 @@ function _rcKoSave(g){
   const s=_rcKoStore(),key=_rcSlRaceKey(_rcSlCourse,_rcSlRace);
   if(g)s.races[key]=g;else delete s.races[key];
   try{localStorage.setItem(_RC_KO_KEY,JSON.stringify(s));}catch(e){}
+  const st=g&&_rcKoPlay(g);
+  pkSet('knockout',st&&st.leader&&!st.next&&st.total?[st.by[st.leader]]:[],st?st.streak:0);
 }
 
 function rcKoOpen(course,raceIdx){

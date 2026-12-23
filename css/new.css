@@ -2072,6 +2072,27 @@ body.ui-new {
 .ui-new .nu-lg-eg-row { cursor: default; padding: 9px 10px; }
 .ui-new .nu-lg-eg-row.me + .nu-lg-eg-row { border-top: 0; }
 
+/* Stats, My picks (js/picks.js) */
+.ui-new .nu-pk-formlbl { margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
+.ui-new .nu-pk-form { display: flex; gap: 4px; }
+.ui-new .nu-pk-form span { flex: 1; max-width: 44px; box-sizing: border-box; height: 38px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--nu-card-fg); border-radius: 6px; font-family: var(--font-display); font-size: 23px; line-height: 1; padding-top: 1px; }
+.ui-new .nu-pk-form .won { background: var(--nu-card-fg); color: var(--nu-accent); }
+.ui-new .nu-pk-line { margin-top: 14px; font-size: 17px; line-height: 1.4; color: #fff; }
+.ui-new .nu-pk-line.quiet, .ui-new .nu-pk-note2 { font-size: 15px; color: var(--nu-quiet); }
+.ui-new .nu-pk-note2 { margin-top: 12px; }
+.ui-new .nu-pk-bar { display: grid; grid-template-columns: 124px minmax(0,1fr) 78px; align-items: center; gap: 10px; min-height: 38px; font-size: 15px; color: #fff; }
+.ui-new .nu-pk-bar > span:first-child { font-weight: 600; }
+.ui-new .nu-pk-bar > span:last-child { text-align: right; }
+.ui-new .nu-pk-track { height: 12px; border-radius: 6px; overflow: hidden; background: var(--nu-raised); }
+.ui-new .nu-pk-track span { display: block; height: 100%; background: var(--nu-accent); }
+.ui-new .nu-pk-row { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 0; box-sizing: border-box; border-bottom: 1px solid var(--nu-divider); color: #fff; }
+.ui-new .nu-pk-badge { flex-shrink: 0; min-width: 48px; height: 36px; box-sizing: border-box; padding: 2px 6px 0; display: flex; align-items: center; justify-content: center; border-radius: 7px; background: var(--nu-raised); font-family: var(--font-display); font-size: 22px; line-height: 1; text-transform: uppercase; }
+.ui-new .nu-pk-badge.won { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-pk-main { flex: 1; min-width: 0; }
+.ui-new .nu-pk-main strong { display: block; font-size: 16px; }
+.ui-new .nu-pk-main span { display: block; font-size: 14px; line-height: 1.3; color: var(--nu-quiet); }
+.ui-new .nu-pk-cash { flex-shrink: 0; font-family: var(--font-display); font-size: 25px; line-height: 1; }
+
 /* ── List view ────────────────────────────────────────────────────────────── */
 .ui-new .nu-wl-list-grid { margin-bottom: 8px; }
 .ui-new .nu-wl-list-row {

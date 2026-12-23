@@ -4,7 +4,7 @@
 //  - After the race, for up to 3 hours: how a horse you track, backed or picked got on.
 // The model's own bets never cause an alert.
 export type Race = { course: string; time: string; mins: number; horses: string[]; pickable: boolean };
-export type Result = { course: string; ran: { horse: string; pos: string; sp: string }[] };
+export type Result = { course: string; mins: number | null; ran: { horse: string; pos: string; sp: string }[] };
 export type Alert = { id: string; user_id: string; title: string; body: string; tag: string; go: string; ttl: number };
 type Row = Record<string, any>;
 
@@ -41,13 +41,14 @@ export function tidyCards(list: Row[]): Race[] {
 // Races with a result in: at least one horse has a finishing position
 export function tidyResults(list: Row[]): Result[] {
   return (list || []).map((r) => ({
-    course: String(r.course || "").trim(),
+    course: String(r.course || "").trim(), mins: offMins(r),
     ran: (r.runners || r.horses || []).map((h: Row) => ({ horse: horseName(h.horse || h.name), pos: String(h.position ?? h.place ?? "").trim().toUpperCase(), sp: String(h.sp ?? h.starting_price ?? "").trim() })),
   })).filter((r) => r.ran.some((h) => /^\d+$/.test(h.pos)));
 }
+const course = (c: string) => c.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim();
 // Matched on the horses, never the race name: a meeting can use one name twice
 function resultFor(r: Race, results: Result[]): Result | undefined {
-  const card = new Set(r.horses.map(horseKey)), course = (c: string) => c.toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim();
+  const card = new Set(r.horses.map(horseKey));
   return results.find((x) => course(x.course) === course(r.course) && x.ran.filter((h) => card.has(horseKey(h.horse))).length * 2 > x.ran.length);
 }
 const FATE: Record<string, string> = { PU: "was pulled up", P: "was pulled up", F: "fell", UR: "unseated its rider", U: "unseated its rider", BD: "was brought down", B: "was brought down", RO: "ran out", SU: "slipped up", S: "slipped up", CO: "was carried out", C: "was carried out", REF: "refused", R: "refused", RR: "refused to race", LFT: "was left at the start", L: "was left at the start", DSQ: "was disqualified", D: "was disqualified", DNF: "didn’t finish" };
@@ -135,4 +136,36 @@ function ranFor(d: { races: Race[]; horses: Row[]; bets: Row[]; picks: Row[] }, 
 export function owed(d: { now: Date; races: Race[]; users: string[]; horses: Row[]; bets: Row[]; picks: Row[] }, sent: Set<string>): boolean {
   const t = london(d.now);
   return d.users.some((u) => ranFor(d, u, t).some((x) => !sent.has(`a-ran-${t.date}-${u.slice(-12)}-${x.key}`)));
+}
+
+// ── Knockout and shortlist picks (table race_picks) ──
+// Starting price as decimal odds: "5/1F", "Evens", "11/4J", "6.0"
+export function decimal(sp: string): number | null {
+  const f = sp.match(/^(\d+)\/(\d+)/);
+  const n = f ? 1 + +f[1] / +f[2] : /^(evens|evs|evn)/i.test(sp) ? 2 : /^\d+(\.\d+)?$/.test(sp) ? +sp : 0;
+  return n > 1 && isFinite(n) ? Math.round(n * 100) / 100 : null;
+}
+// Which picks are waiting on a race that has gone off. After 3 hours, only try once an hour.
+export function picksDue(rows: Row[], now: Date): Row[] {
+  const t = london(now), mins = (r: Row) => +r.race_time.slice(0, 2) * 60 + +r.race_time.slice(3);
+  return rows.filter((r) => String(r.race_date).slice(0, 10) === t.date && mins(r) < t.mins && (t.mins - mins(r) <= WAIT || t.mins % 60 < 5));
+}
+// What to write for one pick, or null to keep waiting
+export function settlePick(p: Row, results: Result[]): Row | null {
+  const names = new Set<string>(p.horses.map(horseKey)), at = +p.race_time.slice(0, 2) * 60 + +p.race_time.slice(3);
+  const there = results.filter((x) => course(x.course) === course(p.course));
+  const res = there.find((x) => x.ran.some((h) => names.has(horseKey(h.horse)))) || there.find((x) => x.mins === at);
+  if (!res) return null;
+  const first = res.ran.filter((h) => h.pos === "1");
+  if (!first.length) return null;
+  const mine = res.ran.filter((h) => names.has(horseKey(h.horse)) && !/^NR$/.test(h.pos));
+  if (!mine.length) return { status: "void" }; // the race was run without it
+  const field = res.ran.filter((h) => h.pos && h.pos !== "NR").length;
+  const won = mine.some((h) => h.pos === "1"), out: Row = { status: "done", won, winner: first[0].horse.slice(0, 120), field };
+  if (p.horses.length > 1) return out;
+  if (!mine[0].pos) return null; // not complete yet
+  out.position = mine[0].pos.slice(0, 10);
+  const dec = p.odds == null ? decimal(mine[0].sp) : null;
+  if (dec) { out.odds = dec; out.odds_display = mine[0].sp.slice(0, 20); }
+  return out;
 }

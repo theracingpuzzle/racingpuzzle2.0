@@ -626,7 +626,7 @@ function _rcResults(){
   if(src&&src.length&&src!==k.src){
     const list=src.filter(function(r){return !r.date||String(r.date).slice(0,10)===today;});
     const index={};
-    list.filter(_rcHasResult).forEach(function(r){_rcResIndexKeys(r).forEach(function(key){index[key]=index[key]||r;});});
+    list.filter(_rcHasResult).forEach(function(r){_rcResIndexKeys(r).forEach(function(key){(index[key]=index[key]||[]).push(r);});});
     _rcResKept={src:src,day:today,list:list,index:index};
   }
   return _rcResKept.day===today?_rcResKept.list:[];
@@ -638,12 +638,26 @@ function _rcResIndexKeys(r,course){
   const t=timeToMins(r.off||r.off_time||r.time||'',course||r.course);
   return [t!==9999?c+'|'+t:'',name?c+'|'+name:''].filter(Boolean);
 }
+// A meeting can use one race name twice (Happy Valley often does), so a result
+// only belongs to a race if most of its horses were on that race's card
+function _rcSameField(race,res){
+  const names=function(r){return(r.runners||r.horses||[]).map(function(h){return stripCountrySuffix(h.horse||h.name||'').toLowerCase().trim();}).filter(Boolean);};
+  const card=new Set(names(race)),ran=names(res);
+  if(!card.size||!ran.length)return null; // can't tell
+  return ran.filter(function(n){return card.has(n);}).length*2>ran.length;
+}
 function _rcResultFor(race,course){
   _rcResults();
   if(_rcResKept.day!==td())return null;
   if(_rcHasResult(race)&&_rcResKept.list.includes(race))return race;
   const keys=_rcResIndexKeys(race,course);
-  for(let i=0;i<keys.length;i++)if(_rcResKept.index[keys[i]])return _rcResKept.index[keys[i]];
+  for(let i=0;i<keys.length;i++){
+    const hit=(_rcResKept.index[keys[i]]||[]).find(function(res){
+      const same=_rcSameField(race,res);
+      return same===null?/\|\d+$/.test(keys[i]):same; // without horses to go on, only the time will do
+    });
+    if(hit)return hit;
+  }
   return null;
 }
 // Fetches results if none are in yet; Today may already have loaded them

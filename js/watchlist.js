@@ -1798,6 +1798,31 @@ function _wlInferFromReview(profileId, review){
   }
 }
 
+// Puts rating histories in order, oldest first, without dashes or repeats of the
+// same rating, and brings back a rating that a dash had replaced. Runs once the
+// saved data is in; changes nothing when they're already tidy.
+function _wlTidyHistory(list,key){
+  const out=[];
+  (list||[]).map(function(p,i){return{p:p,i:i};}).filter(function(x){return parseFloat(x.p[key]);})
+    .sort(function(a,b){return(a.p.date||'').localeCompare(b.p.date||'')||(b.p.auto?1:0)-(a.p.auto?1:0)||a.i-b.i;})
+    .forEach(function(x){if(!out.length||String(out[out.length-1][key])!==String(x.p[key]))out.push(x.p);});
+  return out;
+}
+function wlTidyRatings(){
+  let changed=0;
+  getWL().forEach(function(e){
+    const was=JSON.stringify([e.currentRating||'',e.orHistory||[],e.mrHistory||[]]);
+    e.orHistory=_wlTidyHistory(e.orHistory,'or');
+    e.mrHistory=_wlTidyHistory(e.mrHistory,'mr');
+    if(e.currentRating&&!orNumber(e.currentRating))e.currentRating=e.orHistory.length?String(e.orHistory[e.orHistory.length-1].or):'';
+    // The chart needs somewhere to start from for ratings set before they were kept
+    if(parseFloat(e.myRating)&&!e.mrHistory.length)e.mrHistory=[{mr:String(e.myRating),date:td()}];
+    if(JSON.stringify([e.currentRating||'',e.orHistory,e.mrHistory])!==was)changed++;
+  });
+  if(changed)save();
+  return changed;
+}
+
 function wlBackfillInference(){
   const reviews=D.reviews||[];
   if(!reviews.length)return;
@@ -2835,7 +2860,7 @@ function _nuWlCreateSave(){
   const wl=getWL();
   const reason=(document.getElementById('wlf-reason')||{value:'eye-catcher'}).value||'eye-catcher';
   const myRating=(document.getElementById('wlf-myrating').value||'').trim();
-  const currentRating=(document.getElementById('wlf-rating').value||'').trim();
+  const currentRating=orNumber(document.getElementById('wlf-rating').value);
   const trainer=(document.getElementById('wlf-trainer').value||'').trim();
   const age=parseInt((document.getElementById('wlf-age')||{value:''}).value)||0;
   const reasonNote=(document.getElementById('wlf-reason-note').value||'').trim();

@@ -71,6 +71,7 @@ async function bootApp() {
       window._rpSynced = (await supaLoad()) === true;
       await access;
       if (dot) { dot.style.background = '#34d399'; dot.title = 'Supabase: synced ✅'; }
+      if(window._rpSynced)wlTidyRatings();
       if(typeof wlBackfillInference==='function')wlBackfillInference();
       if (D.settings && D.settings.racingCreds) {
         const rc = typeof D.settings.racingCreds === 'string' ? JSON.parse(D.settings.racingCreds) : D.settings.racingCreds;

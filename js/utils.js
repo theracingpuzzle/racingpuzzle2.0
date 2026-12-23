@@ -1,6 +1,9 @@
 // ─── UTILS ─── formatting, odds, returns
 
 function fmt(n){const v=parseFloat(n)||0;return(v>=0?'+':'-')+'£'+Math.abs(v).toFixed(2);}
+// An official rating as a number, or '' when there isn't one. Racecards show a
+// dash for horses with no rating in that race.
+function orNumber(v){const s=String(v==null?'':v).trim();return /^\d{1,3}$/.test(s)&&+s>0?String(+s):'';}
 // Adds ordinal suffix to a position number: 1→1st, 2→2nd, 3→3rd, 4→4th etc.
 // Handles numeric strings and passes through non-numeric values (e.g. "PU", "F", "—") unchanged.
 function ordinal(pos){

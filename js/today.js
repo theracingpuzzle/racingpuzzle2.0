@@ -1478,20 +1478,21 @@ async function checkWatchlistRunners(races){
       return true;
     }).forEach(function(r){
       const horseName=(typeof stripCountrySuffix==='function'?stripCountrySuffix(r.horse||r.name||''):(r.horse||r.name||'')).toLowerCase().trim();
-      const racecardOR=String(r.ofr||r['or']||r.official_rating||r.officialRating||r.rpr||(typeof rcGetOFR==='function'?rcGetOFR(r.horse||r.name||''):'')||'').trim();
+      const racecardOR=orNumber(r.ofr)||orNumber(r['or'])||orNumber(r.official_rating)||orNumber(r.officialRating);
       watching2.forEach(function(w){
         const wlName=(typeof stripCountrySuffix==='function'?stripCountrySuffix(w.horse||''):(w.horse||'')).toLowerCase().trim();
         if(horseName&&wlName&&horseName===wlName){
           // Auto-update OR if racecard has one and it differs from stored value — once per day only
           const storedOR=String(w.currentRating||'').trim();
           const alreadyUpdatedToday=w.orUpdatedDate===td();
-          const orChanged=racecardOR&&racecardOR!==storedOR&&!alreadyUpdatedToday;
+          // Flat and jumps ratings are separate scales, so a flat horse keeps
+          // its flat rating when it goes hurdling, and the other way round
+          const otherCode=!!orNumber(storedOR)&&!!w.surface&&(w.surface==='jumps')!==_rcIsJumps(race);
+          const orChanged=racecardOR&&racecardOR!==storedOR&&!alreadyUpdatedToday&&!otherCode;
           if(orChanged){
             w.currentRating=racecardOR;
             w.orUpdatedDate=td();
-            if(!w.orHistory)w.orHistory=[];
-            w.orHistory.unshift({or:racecardOR,prev:storedOR,date:td(),auto:true});
-            if(w.orHistory.length>20)w.orHistory=w.orHistory.slice(0,20);
+            w.orHistory=(w.orHistory||[]).concat({or:racecardOR,prev:storedOR,date:td(),auto:true}).slice(-20);
             save();
           }
           if(!alerts.find(function(a){return a.horse.toLowerCase()===horseName;})){

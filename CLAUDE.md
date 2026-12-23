@@ -108,7 +108,8 @@ DB-level view/aggregate — **read only, never written by JS**.
 | trainer | text | YES |
 | current_rating | text | YES |
 | my_rating | text | YES |
-| or_history | jsonb | YES (default []) |
+| or_history | jsonb | YES (default []), oldest first |
+| mr_history | jsonb | YES (default []), oldest first |
 | reason | text | YES (default 'eye-catcher') |
 | reason_note | text | YES |
 | trainer_intel | text | YES |

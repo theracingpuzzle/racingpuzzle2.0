@@ -2910,6 +2910,10 @@ function rcSwToggleResTime(idx){
   if(chev){ chev.style.transform = _rcResTimeOpen[idx] ? 'rotate(90deg)' : ''; }
 }
 
+function _rcIsJumps(race){
+  const type=String(race.type||race.race_type||'').trim();
+  return /\bhurdles?\b|chase\b|\bnh\b|national hunt|\bjumps?\b/i.test(type||race.race_name||race.name||'');
+}
 // Look up OR for a horse name from today's racecard data
 function rcGetOFR(horseName){
   const nl=(horseName||'').toLowerCase().trim();
@@ -3587,7 +3591,7 @@ function rcAddToWatchlist(horse, course, jockey, trainer, raceName, ofr, going, 
     horse:         horse,
     trainer:       trainer,
     age:           age||'',
-    currentRating: ofr||'',
+    currentRating: orNumber(ofr),
     silkUrl:       silkUrl||'',
     firstSighting: {
       date:    date||td(),
@@ -4528,9 +4532,9 @@ function rcSlAddToTracker(idx){
   }
   wl.push({
     id:gid(),horse:s.name,trainer:s.trainer,
-    currentRating:s.or,myRating:'',
+    currentRating:orNumber(s.or),myRating:'',
     reason:'eye-catcher',reasonNote:'Added from shortlist',
-    orHistory:[],observations:[],targets:[],
+    orHistory:orNumber(s.or)?[{or:orNumber(s.or),date:td()}]:[],observations:[],targets:[],
     createdAt:Date.now()
   });
   save();

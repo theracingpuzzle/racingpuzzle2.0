@@ -1575,11 +1575,7 @@ function lgRenderPick(el){
       }
     });
     // Filter to UK/IRE tracks only
-    const ukIreTracks=(typeof TKS!=='undefined'?TKS:[]).map(function(t){return t.toLowerCase();});
-    const filtered=flat.filter(function(item){
-      const c=(item.course||'').toLowerCase().trim();
-      return ukIreTracks.some(function(t){return c===t||c.startsWith(t)||t.startsWith(c);});
-    });
+    const filtered=flat.filter(function(item){return isHomeCourse(item.course);});
 
     filtered.sort(function(a,b){
       return(typeof timeToMins==='function'?timeToMins:function(t){return 0;})(a.race.off||a.race.time||'')
@@ -2406,10 +2402,7 @@ function _nuPkShut(){
 }
 function _nuPkShutText(){return{none:'No British or Irish racing today.',done:'No races left to pick from today.'}[_nuPkShut()]||'';}
 // A British or Irish course
-function _nuPkHome(course){
-  const k=(course||'').toLowerCase().trim();
-  return !!k&&TKS.some(function(t){t=t.toLowerCase();return k===t||k.startsWith(t)||t.startsWith(k);});
-}
+function _nuPkHome(course){return isHomeCourse(course);}
 function _nuPkAll(){
   const c=_nuPkCards(),by={};
   ((c&&(c.racecards||c.races))||[]).forEach(function(m){

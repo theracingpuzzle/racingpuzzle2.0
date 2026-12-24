@@ -40,7 +40,22 @@ const CARDS = [
 ];
 
 // ─── TRACKS ───
-const TKS = ['Eagle Farm','Greyville','Ascot','Aintree','Ayr','Bath','Brighton','Carlisle','Catterick','Chelmsford City','Cheltenham','Chester','Chepstow','Cork','Curragh','Doncaster','Down Royal','Dundalk','Epsom','Exeter','Fakenham','Ffos Las','Galway','Goodwood','Gowran Park','Hamilton','Haydock','Hereford','Hexham','Huntingdon','Kelso','Kempton','Leopardstown','Leicester','Limerick','Lingfield','Ludlow','Market Rasen','Musselburgh','Naas','Navan','Newbury','Newcastle','Newmarket','Newton Abbot','Nottingham','Perth','Plumpton','Pontefract','Punchestown','Redcar','Ripon','Salisbury','Sandown','Sedgefield','Sligo','Southwell','Stratford','Taunton','Thirsk','Tipperary','Towcester','Tramore','Uttoxeter','Warwick','Wincanton','Windsor','Wolverhampton','Worcester','Yarmouth','York'].sort();
+// Every British and Irish course. The course boxes also offer two overseas ones.
+const HOME_TKS = ['Aintree','Ascot','Ayr','Ballinrobe','Bangor-on-Dee','Bath','Bellewstown','Beverley','Brighton','Carlisle','Cartmel','Catterick','Chelmsford City','Cheltenham','Chepstow','Chester','Clonmel','Cork','Curragh','Doncaster','Down Royal','Downpatrick','Dundalk','Epsom','Exeter','Fairyhouse','Fakenham','Ffos Las','Fontwell','Galway','Goodwood','Gowran Park','Hamilton','Haydock','Hereford','Hexham','Huntingdon','Kelso','Kempton','Kilbeggan','Killarney','Laytown','Leicester','Leopardstown','Limerick','Lingfield','Listowel','Ludlow','Market Rasen','Musselburgh','Naas','Navan','Newbury','Newcastle','Newmarket','Newton Abbot','Nottingham','Perth','Plumpton','Pontefract','Punchestown','Redcar','Ripon','Roscommon','Salisbury','Sandown','Sedgefield','Sligo','Southwell','Stratford','Taunton','Thirsk','Thurles','Tipperary','Towcester','Tramore','Uttoxeter','Warwick','Wetherby','Wexford','Wincanton','Windsor','Wolverhampton','Worcester','Yarmouth','York'];
+const TKS = ['Eagle Farm','Greyville'].concat(HOME_TKS).sort();
+// "Kempton (AW)", "Epsom Downs" and "The Curragh" are home; "Ascot (AUS)" and "Bathurst" aren't.
+function isHomeCourse(course) {
+  let k = (course || '').toLowerCase().trim().replace(/^the /, '');
+  const m = k.match(/\s*\(([^)]*)\)\s*$/);
+  if (m) {
+    if (/^[a-z]{2,3}$/.test(m[1]) && !/^(aw|gb|ire|uk)$/.test(m[1])) return false;
+    k = k.slice(0, m.index);
+  }
+  return !!k && HOME_TKS.some(function(t) {
+    t = t.toLowerCase();
+    return k === t || k.startsWith(t + ' ') || k.startsWith(t + '-') || t.startsWith(k + ' ') || t.startsWith(k + '-');
+  });
+}
 
 // ─── PRE-BET CHECKLIST ───
 // ─── OWN SELECTION CHECKLIST ───

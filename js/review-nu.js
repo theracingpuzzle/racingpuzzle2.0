@@ -39,9 +39,16 @@ function _rvUi(){return document.body.classList.contains('ui-new');}
 function _rvEntry(id){return getWL().find(function(e){return e.id===id;});}
 function _rvDay(d){return d?new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'';}
 // The day over its month, with the year only when it isn't this one
-function _rvDateHTML(d){
-  if(!/^\d{4}-\d\d-\d\d$/.test(d||''))return'—';
-  return'<b>'+(+d.slice(8))+'</b>'+_wlpFmt(d).split(' ')[1]+(d.slice(0,4)===td().slice(0,4)?'':' '+d.slice(0,4));
+function _rvShortDay(d){
+  if(!/^\d{4}-\d\d-\d\d$/.test(d||''))return'No date';
+  return(+d.slice(8))+' '+_wlpFmt(d).split(' ')[1]+(d.slice(0,4)===td().slice(0,4)?'':' '+d.slice(0,4));
+}
+// Where it finished leads each run, with the day underneath
+function _rvPosHTML(r){
+  const it=_rvFromReview(r),n=parseInt(it.position)||0;
+  const won=r.result==='win'||n===1,placed=!won&&(r.result==='place'||(!r.result&&n>0&&n<=3));
+  const big=r.result==='nr'?'NR':r.result==='missed'?'':n?ordinal(n):it.position||({win:'Won',place:'Plcd',unplaced:'Unpl'})[r.result]||'';
+  return'<div class="nu-ev-date"><b class="'+(won?'won':placed?'placed':'')+(big?'':' none')+'">'+(big?esc(String(big)):'–')+'</b>'+_rvShortDay(r.date)+'</div>';
 }
 function _rvFinish(it){
   if(it.position)return parseInt(it.position)>0?ordinal(it.position):it.position;
@@ -380,15 +387,15 @@ function rvEvidenceHTML(e){
     +'<button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a run</button></div>';
   if(often.length)h+='<div class="nu-ev-often"><span>Seen more than once</span>'+often.map(function(w){return'<div>'+w+', '+n[w]+' runs</div>';}).join('')+'</div>';
   h+=runs.map(function(r){
-    const it=_rvFromReview(r),adj=r.mrAdjustment||0;
+    const adj=r.mrAdjustment||0;
     const off=r.result==='nr'?'Non-runner':r.result==='missed'?'Missed its target':'';
     const to=(e.mrHistory||[]).filter(function(p){return p.reviewId===r.id;}).pop();
     const verdict=(RV_VERDICTS.find(function(v){return v[0]===r.verdict;})||[])[1]||'';
     const first=r.source==='first-sighting'&&!r.verdict;
     const said=[first?'Started tracking':verdict,r.notes||(first?e.reasonNote:'')].filter(Boolean).join('. ');
     const open=off?'openWLEditReview(\''+r.id+'\',true)':'rvOpenReview(\''+r.id+'\')';
-    return'<div class="nu-ev-row"><div class="nu-ev-date">'+_rvDateHTML(r.date)+'</div>'
-      +'<div class="nu-ev-main"><div class="nu-ev-race">'+esc([r.course,off||_rvFinish(it)||(r.result==='watched'?'watched':'')].filter(Boolean).join(', ')||r.raceName||'A run')+'</div>'
+    return'<div class="nu-ev-row">'+_rvPosHTML(r)
+      +'<div class="nu-ev-main"><div class="nu-ev-race">'+esc([r.course,off||(r.result==='watched'?'watched':'')].filter(Boolean).join(', ')||r.raceName||'A run')+'</div>'
         +(said?'<div class="nu-ev-said">'+esc(said)+'</div>':'')
         +'<div class="nu-ev-meta">'+[r.distance,r.going].filter(Boolean).map(esc).join(', ')+'</div>'
         +(r.backNextTime==='yes'?'<div class="nu-wlp-note-back">Back next time</div>':'')
@@ -400,7 +407,7 @@ function rvEvidenceHTML(e){
   }).join('');
   if(e.reasonNote&&!runs.some(function(r){return r.source==='first-sighting';})){
     const day=e.createdAt?new Date(e.createdAt).toLocaleDateString('en-CA',{timeZone:'Europe/London'}):'';
-    h+='<div class="nu-ev-row"><div class="nu-ev-date">'+_rvDateHTML(day)+'</div><div class="nu-ev-main"><div class="nu-ev-race">Started tracking</div><div class="nu-ev-said">'+esc(e.reasonNote)+'</div></div></div>';
+    h+='<div class="nu-ev-row"><div class="nu-ev-date">'+_rvShortDay(day)+'</div><div class="nu-ev-main"><div class="nu-ev-race">Started tracking</div><div class="nu-ev-said">'+esc(e.reasonNote)+'</div></div></div>';
   }else if(!runs.length)h+='<div class="nu-wlp-note-empty">No runs yet. They show here once you review one.</div>';
   return h+'</section>';
 }

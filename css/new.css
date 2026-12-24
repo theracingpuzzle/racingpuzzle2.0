@@ -3161,8 +3161,11 @@ body.ui-new {
 .ui-new .nu-ev-often { margin: 8px 0 12px; padding: 13px 14px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); font-size: 17px; font-weight: 700; line-height: 1.4; }
 .ui-new .nu-ev-often span { display: block; font-size: 13px; font-weight: 600; color: #4a5a70; }
 .ui-new .nu-ev-row { display: flex; gap: 12px; padding: 13px 0 6px; border-top: 1px solid var(--nu-divider); }
-.ui-new .nu-ev-date { width: 46px; flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--nu-quiet); }
-.ui-new .nu-ev-date b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: .95; color: #fff; }
+.ui-new .nu-ev-date { width: 62px; flex-shrink: 0; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; color: var(--nu-quiet); }
+.ui-new .nu-ev-date b { display: flex; align-items: center; justify-content: center; height: 46px; box-sizing: border-box; margin-bottom: 5px; border: 2px solid #5f7da6; border-radius: 9px; font-family: var(--font-display); font-weight: 400; font-size: 32px; line-height: 1; color: #fff; }
+.ui-new .nu-ev-date b.placed { border-color: var(--nu-card); background: var(--nu-card); color: var(--nu-card-fg); }
+.ui-new .nu-ev-date b.won { border-color: var(--nu-accent); background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-ev-date b.none { border-style: dashed; }
 .ui-new .nu-ev-main { flex: 1; min-width: 0; }
 .ui-new .nu-ev-race { font-size: 16px; font-weight: 700; }
 .ui-new .nu-ev-said { margin-top: 2px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }

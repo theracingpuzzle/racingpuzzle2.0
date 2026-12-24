@@ -1966,10 +1966,13 @@ body.ui-new {
 .ui-new .nu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ui-new .nu-wl-sortbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0 12px; font-size: 16px; font-weight: 600; color: #fff; }
 .ui-new .nu-wl-sortbar button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: var(--nu-accent); color: var(--nu-card-fg); font: 700 15px var(--font); cursor: pointer; }
-.ui-new .nu-wl-band { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 18px 0 10px; padding-top: 12px; border-top: 2px dashed #8ba3c4; font-size: 15px; color: var(--nu-quiet); }
+.ui-new .nu-wl-band { margin: 16px 0 6px; border-top: 2px dashed #8ba3c4; font-weight: 400; }
 .ui-new .nu-wl-sortbar + .nu-wl-band { margin-top: 0; }
-.ui-new .nu-wl-band h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 34px; line-height: 1; color: #fff; }
+.ui-new .nu-wl-band button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 6px 0 0; border: 0; background: none; color: var(--nu-quiet); font: 400 15px var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-wl-band strong { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 400; font-size: 34px; line-height: 1; color: #fff; }
 .ui-new .nu-wl-band span { flex-shrink: 0; }
+.ui-new .nu-wl-band svg { flex-shrink: 0; color: var(--nu-accent); }
+.ui-new .nu-wl-band button[aria-expanded=false] svg { transform: rotate(180deg); }
 .ui-new .nu-wl-sort-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 0; border: 0; border-top: 1px solid #d5dae1; background: none; color: inherit; font-family: var(--font); font-size: 14px; text-align: left; cursor: pointer; }
 .ui-new .nu-wl-sort-opt strong { display: block; font-size: 17px; }
 .ui-new .nu-wl-sort-opt i { width: 22px; height: 22px; flex-shrink: 0; box-sizing: border-box; border: 2px solid #6b7889; border-radius: 50%; }
@@ -1980,22 +1983,6 @@ body.ui-new {
 .ui-new .nu-wl-sort-grps button { min-height: 44px; padding: 0 14px; border: 2px solid #6b7889; border-radius: 22px; background: none; color: inherit; font: 600 15px var(--font); cursor: pointer; }
 .ui-new .nu-wl-sort-grps button[aria-pressed=true] { border-color: var(--nu-card-fg); background: var(--nu-card-fg); color: #fff; }
 
-.ui-new .nu-wl-grp-hdr {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 14px;
-  border-radius: 10px;
-  margin: 10px 0 8px;
-  cursor: pointer;
-  color: #fff;
-  font-family: var(--font);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-}
 
 /* ── Album view ──────────────────────────────────────────────────────────── */
 .ui-new .nu-wl-album-grid {

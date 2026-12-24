@@ -496,18 +496,24 @@ function _nuLgPickRow(l, p, member, uid, isAdmin, isHistory){
   +'</div>';
 }
 // A player's last five results, oldest first like form figures
-function _nuLgFormHtml(picks){
-  const last=picks.filter(function(p){return p.result==='win'||p.result==='loss';})
+function _nuLgForm(picks){
+  return picks.filter(function(p){return p.result==='win'||p.result==='loss';})
     .sort(function(a,b){return a.pick_date<b.pick_date?1:a.pick_date>b.pick_date?-1:timeToMins(b.race_time,b.course)-timeToMins(a.race_time,a.course);}).slice(0,5).reverse();
+}
+function _nuLgFormHtml(last){
   if(!last.length)return'';
   return'<span class="nu-lg-form"><span class="nu-sr">Last '+(last.length>1?last.length+' picks':'pick')+', newest last: </span>'
     +last.map(function(p){const w=p.result==='win';return'<span class="'+(w?'w':'l')+'"><span aria-hidden="true">'+(w?'W':'L')+'</span><span class="nu-sr">'+(w?'won':'lost')+', </span></span>';}).join('')+'</span>';
 }
-function _nuLgBoardTab(l, members, allPicks, uid){
-  const board=members.map(function(m){
+// The table, best first
+function _nuLgRanked(l, members, allPicks, uid){
+  return members.map(function(m){
     const mp=allPicks.filter(function(p){return p.user_id===m.user_id;});
-    return{m:m,s:_lgCalcScore(mp,l.scoring),form:_nuLgFormHtml(mp),isMe:m.user_id===uid};
+    return{m:m,s:_lgCalcScore(mp,l.scoring),form:_nuLgForm(mp),isMe:m.user_id===uid};
   }).sort(function(a,b){return l.scoring==='wins'?(b.s.wins-a.s.wins):(b.s.score-a.s.score);});
+}
+function _nuLgBoardTab(l, members, allPicks, uid){
+  const board=_nuLgRanked(l,members,allPicks,uid);
   if(!board.length)return'<div class="nu-empty-txt">No members yet</div>';
   let h='<div>';
   board.forEach(function(entry,i){
@@ -516,7 +522,7 @@ function _nuLgBoardTab(l, members, allPicks, uid){
       +'<span class="nu-lg-row-info">'
         +'<span class="nu-lg-row-name">'+_lgEsc(entry.m.display_name||'Member')+(entry.isMe?' (you)':'')+'</span>'
         +'<span class="nu-lg-row-sub">'+entry.s.wins+' winner'+(entry.s.wins===1?'':'s')+' from '+entry.s.settled+'</span>'
-        +entry.form
+        +_nuLgFormHtml(entry.form)
       +'</span>'
       +'<span class="nu-lg-row-score">'+_nuLgFmtScore(l,entry.s)+'</span>'
     +'</div>';
@@ -524,6 +530,8 @@ function _nuLgBoardTab(l, members, allPicks, uid){
   h+='</div>';
   const would=_nuLgWouldDoIt(l);
   if(would)h+='<div class="nu-lg-would">'+would+'</div>';
+  // Your own leagues have this on the invite card below
+  if(l.is_community)h+='<button class="nu-btn nu-btn-outline" style="width:100%;margin-top:16px;" onclick="lgShareTable(\''+l.id+'\')">Share the table</button>';
   return h;
 }
 function _nuLgTodayTab(l, members, allPicks, uid, isAdmin, isArchived){
@@ -585,6 +593,74 @@ function _nuLgRenderFeedItems(items){
     +'</div>';
   }).join('');
 }
+// ── Share the table: a picture, so it works in any chat ──
+function _nuLgTablePicture(l){
+  const all=_nuLgRanked(l,_lgMembers[l.id]||[],_lgPicks[l.id]||[],_lgUid()),board=all.slice(0,10);
+  const NAVY='#12233d',YEL='#ffb938',WHITE='#fff',QUIET='#b4c4db',LINE='#2f4d78',W=1080,M=64,ROW=184;
+  const ended=_lgIsEnded(l),code=!ended&&!l.is_community&&l.invite_code;
+  const top=420,foot=code?250:130,H=top+board.length*ROW+(all.length>10?64:0)+foot;
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d');
+  const text=function(t,px,py,font,col,align,max){
+    x.fillStyle=col;x.textAlign=align||'left';x.font=font;
+    let s=String(t);
+    if(max&&x.measureText(s).width>max){while(s.length>1&&x.measureText(s+'\u2026').width>max)s=s.slice(0,-1);s=s.trim()+'\u2026';}
+    x.fillText(s,px,py);return x.measureText(s).width;
+  };
+  const box=function(bx,by,w,h,r,fill,stroke){
+    x.beginPath();x.moveTo(bx+r,by);x.arcTo(bx+w,by,bx+w,by+h,r);x.arcTo(bx+w,by+h,bx,by+h,r);x.arcTo(bx,by+h,bx,by,r);x.arcTo(bx,by,bx+w,by,r);x.closePath();
+    if(fill){x.fillStyle=fill;x.fill();}
+    if(stroke){x.strokeStyle=stroke;x.lineWidth=4;x.stroke();}
+  };
+  const big=function(n){return'400 '+n+'px "Bebas Neue", sans-serif';},body=function(n,w){return(w||500)+' '+n+'px Outfit, sans-serif';};
+  x.fillStyle=NAVY;x.fillRect(0,0,W,H);
+  const logo=document.querySelector('#hdr .logo img');
+  if(logo&&logo.complete&&logo.naturalWidth){x.save();box(M,56,72,72,17);x.clip();x.drawImage(logo,M,56,72,72);x.restore();}
+  const w1=text('RACING ',M+92,106,body(38,700),WHITE);
+  text('PUZZLE',M+92+w1,106,body(38,700),YEL);
+  // The name on one line, as big as fits
+  const name=(l.name||'League').toUpperCase();let size=132;
+  x.font=big(size);while(size>64&&x.measureText(name).width>W-M*2){size-=4;x.font=big(size);}
+  text(name,M,282,big(size),WHITE,'left',W-M*2);
+  text((ended?'Final table':'Table on '+_nuLgFmtDateLong(_lgToday()))+(l.scoring==='wins'?', most winners':', \u00a31 on every pick'),M,344,body(34),QUIET);
+  board.forEach(function(r,i){
+    const y=top+i*ROW,lead=i===0,fg=lead?NAVY:WHITE,sub=lead?NAVY:QUIET;
+    if(lead)box(M-24,y-8,W-(M-24)*2,ROW-8,20,YEL);
+    else if(i>1){x.fillStyle=LINE;x.fillRect(M,y-10,W-M*2,2);}
+    text(i+1,M+8,y+104,big(84),lead?NAVY:YEL);
+    const score=_nuLgFmtScore(l,r.s),sw=text(score,W-M-8,y+104,big(76),fg,'right');
+    text(r.m.display_name||'Member',M+110,y+54,body(42,700),fg,'left',W-M*2-150-sw);
+    text(r.s.wins+' winner'+(r.s.wins===1?'':'s')+' from '+r.s.settled,M+110,y+97,body(30),sub);
+    r.form.forEach(function(p,k){
+      const win=p.result==='win',bx=M+110+k*46;
+      box(bx+2,y+115,36,34,7,win?fg:null,win?fg:sub);
+      text(win?'W':'L',bx+20,y+140,body(23,700),win?(lead?WHITE:NAVY):fg,'center');
+    });
+  });
+  let y=top+board.length*ROW;
+  if(all.length>10){text('And '+(all.length-10)+' more',M+110,y+34,body(32),QUIET);y+=64;}
+  if(code){
+    x.strokeStyle=QUIET;x.lineWidth=3;x.setLineDash([12,10]);x.beginPath();x.moveTo(M,y+14);x.lineTo(W-M,y+14);x.stroke();x.setLineDash([]);
+    text('Think you can beat us?',M,y+84,body(36,700),WHITE);
+    text('Join with code',M,y+130,body(32),QUIET);
+    text(code,W-M,y+122,big(92),YEL,'right');
+    y+=120;
+  }
+  text(location.host+location.pathname.replace(/index\.html$/,'').replace(/\/$/,''),M,y+84,body(28),QUIET);
+  return c;
+}
+// Built in one go inside the tap: iPhones only open the share sheet from one
+function lgShareTable(leagueId){
+  const l=_lgMyLeagues.find(function(x){return x.id===leagueId;});if(!l)return;
+  if(!_lgMembers[l.id]||!_lgPicks[l.id]){_lgToast('The table is still loading. Try again in a moment.');return;}
+  const url=_nuLgTablePicture(l).toDataURL('image/png');
+  const bin=atob(url.split(',')[1]),bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  const file=new File([bytes],(l.name||'League').replace(/[^\w ]+/g,'').trim().replace(/ +/g,'-')+'-table.png',{type:'image/png'});
+  const save=function(){const a=document.createElement('a');a.href=url;a.download=file.name;a.click();_lgToast('Picture saved');};
+  if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file]}).catch(function(e){if(e.name!=='AbortError')save();});
+  else save();
+}
 function _nuLgInviteCard(l){
   return '<div class="nu-lg-invite">'
     +'<div class="nu-lg-invite-title">Get another friend in</div>'
@@ -594,7 +670,7 @@ function _nuLgInviteCard(l){
     +'</div>'
     +'<div class="nu-lg-invite-actions">'
       +'<button class="nu-btn nu-btn-dark" onclick="lgShareWhatsApp(\''+_lgEsc(l.name).replace(/'/g,"\\'")+'\',\''+l.invite_code+'\')">WhatsApp invite</button>'
-      +'<button class="nu-btn nu-btn-outline" onclick="_lgToast(\'Coming soon\')">Share the table</button>'
+      +'<button class="nu-btn nu-btn-outline" onclick="lgShareTable(\''+l.id+'\')">Share the table</button>'
     +'</div>'
   +'</div>';
 }

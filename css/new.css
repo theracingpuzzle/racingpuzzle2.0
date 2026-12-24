@@ -35,6 +35,11 @@ body.ui-new {
 .ui-new #hvbank-wrap {
   color: #fff !important;
 }
+/* iPhones soften what sits right against the status bar, so the header keeps
+   its text clear of that edge */
+@media (max-width: 767px) {
+  .ui-new .hdr { min-height: 44px; padding-top: calc(18px + env(safe-area-inset-top, 0px)); padding-bottom: 8px; }
+}
 .ui-new #hdr-bal-toggle {
   width: 44px;
   height: 44px;

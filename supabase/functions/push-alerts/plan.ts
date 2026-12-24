@@ -169,3 +169,27 @@ export function settlePick(p: Row, results: Result[]): Row | null {
   if (dec) { out.odds = dec; out.odds_display = mine[0].sp.slice(0, 20); }
   return out;
 }
+
+// ── League picks (table league_picks) ──
+// Their times come as "2:30", "6.30" or "14:30"
+function pickMins(p: Row): number | null { return offMins({ off: p.race_time, course: p.course }); }
+export function leagueDue(rows: Row[], now: Date): Row[] {
+  const t = london(now);
+  return rows.filter((p) => {
+    const m = pickMins(p);
+    return String(p.pick_date).slice(0, 10) === t.date && m !== null && m < t.mins && (t.mins - m <= WAIT || t.mins % 60 < 5);
+  });
+}
+// What to write, or null to keep waiting. A pick with no price gets the starting price.
+export function settleLeaguePick(p: Row, results: Result[]): Row | null {
+  const s = settlePick({ horses: [p.horse], course: String(p.course || ""), race_time: clock(pickMins(p)!), odds: p.odds }, results);
+  if (!s) return null;
+  if (s.status === "void") return { result: "void", returns: 0 };
+  const price = +(p.odds ?? s.odds ?? 0);
+  return { result: s.won ? "win" : "loss", returns: s.won ? price : 0, ...(s.odds ? { odds: s.odds, odds_display: s.odds_display } : {}) };
+}
+export function leagueNews(name: string, horse: string, change: Row, scoring: string): string {
+  const up = change.returns - 1;
+  return change.result === "void" ? `${name}'s pick ${horse} didn't run`
+    : change.result === "win" ? `${name}'s pick ${horse} WON${scoring !== "wins" && up > 0 ? ` · +£${up.toFixed(2)}` : ""}` : `${name}'s pick ${horse} lost`;
+}

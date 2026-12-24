@@ -129,10 +129,9 @@ ever replaces a row it created itself (`league_picks.source = 'model'`),
 never a pick a human made manually under the same account.
 
 Respects each community league's own `pick_days`/`end_date` the same way the
-manual "Pick for League" button does. Settlement of these picks still goes
-through the existing client-side `lgSyncResults()` (`js/today.js`) — same as
-every other league pick — so it resolves once any logged-in user's browser
-loads that day's results, not purely server-side.
+manual "Pick for League" button does. They're settled on the server, by
+`shortlister_settle_league_picks` or, like every other league pick, by
+`push-alerts`, whichever gets there first.
 
 Also writes a `public.league_activity` row (`type='pick_made'`, same message
 format the client's own `lgWriteActivity()` uses) whenever the picked horse

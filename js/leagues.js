@@ -463,19 +463,22 @@ function _nuLgPickSub(p){
   if(where)s+=', '+where;
   if(res==='win')s+='. Won';
   else if(res==='loss')s+='. Lost';
+  else if(res==='void')s+='. Didn\u2019t run';
+  else if(p.pick_date<_lgToday())s+='. No result found';
+  else if(!_lgPickOpen(p))s+='. Waiting for the result';
   return s;
 }
 function _nuLgPickValue(l,p){
   const res=p.result||'pending';
   if(res==='pending')return p.odds?(p.odds_display||p.odds):'';
-  if(l.scoring==='wins')return'';
+  if(l.scoring==='wins'||res==='void')return'';
   if(res==='win')return fmt(p.returns||0);
   return fmt(-1);
 }
 function _nuLgPickRow(l, p, member, uid, isAdmin, isHistory){
   const isMe=p.user_id===uid;
-  const canEditOdds=(isMe||isAdmin)&&!p.odds;
-  const canOverrideOdds=(isMe||isAdmin)&&p.odds;
+  const canEditOdds=((isMe&&_lgPickOpen(p))||isAdmin)&&!p.odds;
+  const canOverrideOdds=((isMe&&_lgPickOpen(p))||isAdmin)&&p.odds;
   const res=p.result||'pending';
   const name=_lgEsc(member?member.display_name:'Member');
   const showReact=isHistory?((Date.now()-new Date(p.pick_date).getTime())<2*24*60*60*1000):true;
@@ -487,16 +490,30 @@ function _nuLgPickRow(l, p, member, uid, isAdmin, isHistory){
       +'</span>'
       +(canEditOdds||canOverrideOdds?'<span id="lg-odds-edit-'+p.id+'"><button class="nu-lg-edit-odds-btn" onclick="lgShowOddsEdit(\''+p.id+'\',\''+_lgEsc(p.odds_display||p.odds||'')+'\')">'+(p.odds?'Edit price':'Add price')+'</button></span>':'')
       +'<span class="nu-lg-row-score">'+_nuLgPickValue(l,p)+'</span>'
-      +(isMe&&res==='pending'?'<button class="nu-lg-row-remove" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" title="Remove pick">\u2715</button>':'')
+      +(isMe&&_lgPickOpen(p)?'<button class="nu-lg-row-remove" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" title="Remove pick">\u2715</button>':'')
     +'</div>'
     +(showReact?'<div id="lg-react-'+p.id+'" style="padding-left:2px;margin-top:4px;">'+_lgReactionBar(p.id,l.id)+'</div>':'')
   +'</div>';
 }
-function _nuLgBoardTab(l, members, allPicks, uid){
-  const board=members.map(function(m){
+// A player's last five results, oldest first like form figures
+function _nuLgForm(picks){
+  return picks.filter(function(p){return p.result==='win'||p.result==='loss';})
+    .sort(function(a,b){return a.pick_date<b.pick_date?1:a.pick_date>b.pick_date?-1:timeToMins(b.race_time,b.course)-timeToMins(a.race_time,a.course);}).slice(0,5).reverse();
+}
+function _nuLgFormHtml(last){
+  if(!last.length)return'';
+  return'<span class="nu-lg-form"><span class="nu-sr">Last '+(last.length>1?last.length+' picks':'pick')+', newest last: </span>'
+    +last.map(function(p){const w=p.result==='win';return'<span class="'+(w?'w':'l')+'"><span aria-hidden="true">'+(w?'W':'L')+'</span><span class="nu-sr">'+(w?'won':'lost')+', </span></span>';}).join('')+'</span>';
+}
+// The table, best first
+function _nuLgRanked(l, members, allPicks, uid){
+  return members.map(function(m){
     const mp=allPicks.filter(function(p){return p.user_id===m.user_id;});
-    return{m:m,s:_lgCalcScore(mp,l.scoring),isMe:m.user_id===uid};
+    return{m:m,s:_lgCalcScore(mp,l.scoring),form:_nuLgForm(mp),isMe:m.user_id===uid};
   }).sort(function(a,b){return l.scoring==='wins'?(b.s.wins-a.s.wins):(b.s.score-a.s.score);});
+}
+function _nuLgBoardTab(l, members, allPicks, uid){
+  const board=_nuLgRanked(l,members,allPicks,uid);
   if(!board.length)return'<div class="nu-empty-txt">No members yet</div>';
   let h='<div>';
   board.forEach(function(entry,i){
@@ -505,6 +522,7 @@ function _nuLgBoardTab(l, members, allPicks, uid){
       +'<span class="nu-lg-row-info">'
         +'<span class="nu-lg-row-name">'+_lgEsc(entry.m.display_name||'Member')+(entry.isMe?' (you)':'')+'</span>'
         +'<span class="nu-lg-row-sub">'+entry.s.wins+' winner'+(entry.s.wins===1?'':'s')+' from '+entry.s.settled+'</span>'
+        +_nuLgFormHtml(entry.form)
       +'</span>'
       +'<span class="nu-lg-row-score">'+_nuLgFmtScore(l,entry.s)+'</span>'
     +'</div>';
@@ -512,6 +530,8 @@ function _nuLgBoardTab(l, members, allPicks, uid){
   h+='</div>';
   const would=_nuLgWouldDoIt(l);
   if(would)h+='<div class="nu-lg-would">'+would+'</div>';
+  // Your own leagues have this on the invite card below
+  if(l.is_community)h+='<button class="nu-btn nu-btn-outline" style="width:100%;margin-top:16px;" onclick="lgShareTable(\''+l.id+'\')">Share the table</button>';
   return h;
 }
 function _nuLgTodayTab(l, members, allPicks, uid, isAdmin, isArchived){
@@ -531,7 +551,7 @@ function _nuLgTodayTab(l, members, allPicks, uid, isAdmin, isArchived){
     }
     mp.forEach(function(p){ rows.push(_nuLgPickRow(l,p,m,uid,isAdmin,false)); });
   });
-  h+='<div>'+(rows.join('')||'<div class="nu-empty-txt">No picks yet today</div>')+'</div>';
+  h+='<div class="nu-lg-hist">'+(rows.join('')||'<div class="nu-empty-txt">No picks yet today</div>')+'</div>';
   return h;
 }
 function _nuLgHistoryTab(l, members, allPicks, uid, isAdmin){
@@ -573,6 +593,74 @@ function _nuLgRenderFeedItems(items){
     +'</div>';
   }).join('');
 }
+// ── Share the table: a picture, so it works in any chat ──
+function _nuLgTablePicture(l){
+  const all=_nuLgRanked(l,_lgMembers[l.id]||[],_lgPicks[l.id]||[],_lgUid()),board=all.slice(0,10);
+  const NAVY='#12233d',YEL='#ffb938',WHITE='#fff',QUIET='#b4c4db',LINE='#2f4d78',W=1080,M=64,ROW=184;
+  const ended=_lgIsEnded(l),code=!ended&&!l.is_community&&l.invite_code;
+  const top=420,foot=code?250:130,H=top+board.length*ROW+(all.length>10?64:0)+foot;
+  const c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d');
+  const text=function(t,px,py,font,col,align,max){
+    x.fillStyle=col;x.textAlign=align||'left';x.font=font;
+    let s=String(t);
+    if(max&&x.measureText(s).width>max){while(s.length>1&&x.measureText(s+'\u2026').width>max)s=s.slice(0,-1);s=s.trim()+'\u2026';}
+    x.fillText(s,px,py);return x.measureText(s).width;
+  };
+  const box=function(bx,by,w,h,r,fill,stroke){
+    x.beginPath();x.moveTo(bx+r,by);x.arcTo(bx+w,by,bx+w,by+h,r);x.arcTo(bx+w,by+h,bx,by+h,r);x.arcTo(bx,by+h,bx,by,r);x.arcTo(bx,by,bx+w,by,r);x.closePath();
+    if(fill){x.fillStyle=fill;x.fill();}
+    if(stroke){x.strokeStyle=stroke;x.lineWidth=4;x.stroke();}
+  };
+  const big=function(n){return'400 '+n+'px "Bebas Neue", sans-serif';},body=function(n,w){return(w||500)+' '+n+'px Outfit, sans-serif';};
+  x.fillStyle=NAVY;x.fillRect(0,0,W,H);
+  const logo=document.querySelector('#hdr .logo img');
+  if(logo&&logo.complete&&logo.naturalWidth){x.save();box(M,56,72,72,17);x.clip();x.drawImage(logo,M,56,72,72);x.restore();}
+  const w1=text('RACING ',M+92,106,body(38,700),WHITE);
+  text('PUZZLE',M+92+w1,106,body(38,700),YEL);
+  // The name on one line, as big as fits
+  const name=(l.name||'League').toUpperCase();let size=132;
+  x.font=big(size);while(size>64&&x.measureText(name).width>W-M*2){size-=4;x.font=big(size);}
+  text(name,M,282,big(size),WHITE,'left',W-M*2);
+  text((ended?'Final table':'Table on '+_nuLgFmtDateLong(_lgToday()))+(l.scoring==='wins'?', most winners':', \u00a31 on every pick'),M,344,body(34),QUIET);
+  board.forEach(function(r,i){
+    const y=top+i*ROW,lead=i===0,fg=lead?NAVY:WHITE,sub=lead?NAVY:QUIET;
+    if(lead)box(M-24,y-8,W-(M-24)*2,ROW-8,20,YEL);
+    else if(i>1){x.fillStyle=LINE;x.fillRect(M,y-10,W-M*2,2);}
+    text(i+1,M+8,y+104,big(84),lead?NAVY:YEL);
+    const score=_nuLgFmtScore(l,r.s),sw=text(score,W-M-8,y+104,big(76),fg,'right');
+    text(r.m.display_name||'Member',M+110,y+54,body(42,700),fg,'left',W-M*2-150-sw);
+    text(r.s.wins+' winner'+(r.s.wins===1?'':'s')+' from '+r.s.settled,M+110,y+97,body(30),sub);
+    r.form.forEach(function(p,k){
+      const win=p.result==='win',bx=M+110+k*46;
+      box(bx+2,y+115,36,34,7,win?fg:null,win?fg:sub);
+      text(win?'W':'L',bx+20,y+140,body(23,700),win?(lead?WHITE:NAVY):fg,'center');
+    });
+  });
+  let y=top+board.length*ROW;
+  if(all.length>10){text('And '+(all.length-10)+' more',M+110,y+34,body(32),QUIET);y+=64;}
+  if(code){
+    x.strokeStyle=QUIET;x.lineWidth=3;x.setLineDash([12,10]);x.beginPath();x.moveTo(M,y+14);x.lineTo(W-M,y+14);x.stroke();x.setLineDash([]);
+    text('Think you can beat us?',M,y+84,body(36,700),WHITE);
+    text('Join with code',M,y+130,body(32),QUIET);
+    text(code,W-M,y+122,big(92),YEL,'right');
+    y+=120;
+  }
+  text(location.host+location.pathname.replace(/index\.html$/,'').replace(/\/$/,''),M,y+84,body(28),QUIET);
+  return c;
+}
+// Built in one go inside the tap: iPhones only open the share sheet from one
+function lgShareTable(leagueId){
+  const l=_lgMyLeagues.find(function(x){return x.id===leagueId;});if(!l)return;
+  if(!_lgMembers[l.id]||!_lgPicks[l.id]){_lgToast('The table is still loading. Try again in a moment.');return;}
+  const url=_nuLgTablePicture(l).toDataURL('image/png');
+  const bin=atob(url.split(',')[1]),bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  const file=new File([bytes],(l.name||'League').replace(/[^\w ]+/g,'').trim().replace(/ +/g,'-')+'-table.png',{type:'image/png'});
+  const save=function(){const a=document.createElement('a');a.href=url;a.download=file.name;a.click();_lgToast('Picture saved');};
+  if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file]}).catch(function(e){if(e.name!=='AbortError')save();});
+  else save();
+}
 function _nuLgInviteCard(l){
   return '<div class="nu-lg-invite">'
     +'<div class="nu-lg-invite-title">Get another friend in</div>'
@@ -582,7 +670,7 @@ function _nuLgInviteCard(l){
     +'</div>'
     +'<div class="nu-lg-invite-actions">'
       +'<button class="nu-btn nu-btn-dark" onclick="lgShareWhatsApp(\''+_lgEsc(l.name).replace(/'/g,"\\'")+'\',\''+l.invite_code+'\')">WhatsApp invite</button>'
-      +'<button class="nu-btn nu-btn-outline" onclick="_lgToast(\'Coming soon\')">Share the table</button>'
+      +'<button class="nu-btn nu-btn-outline" onclick="lgShareTable(\''+l.id+'\')">Share the table</button>'
     +'</div>'
   +'</div>';
 }
@@ -987,8 +1075,8 @@ function lgRenderDetail(el){
         const res=p.result||'pending';
         const resCol=res==='win'?'var(--grn)':res==='loss'?'#f87171':'var(--mut)';
         const resBg=res==='win'?'rgba(30,58,95,.08)':res==='loss'?'rgba(248,113,113,.1)':'rgba(255,255,255,.04)';
-        const canEditOdds=(isMe||isAdmin)&&!p.odds;
-        const canOverrideOdds=(isMe||isAdmin)&&p.odds;
+        const canEditOdds=((isMe&&_lgPickOpen(p))||isAdmin)&&!p.odds;
+        const canOverrideOdds=((isMe&&_lgPickOpen(p))||isAdmin)&&p.odds;
         // Flat row, matching the Leaderboard/Feed tabs' style — a bordered
         // card per pick here was the odd one out and ate side padding that
         // matters more on narrow screens than the extra framing was worth.
@@ -1006,7 +1094,7 @@ function lgRenderDetail(el){
                 +'</button>'
               +'</div>':'')
               +'<span style="font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:'+resBg+';border:1px solid '+(res==='win'?'rgba(22,163,74,.25)':res==='loss'?'rgba(248,113,113,.25)':'var(--bdr)')+';color:'+resCol+';">'+res+'</span>'
-              +(isMe&&res==='pending'?'<button onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" style="background:none;border:none;color:var(--mut);font-size:13px;cursor:pointer;padding:0;line-height:1;" title="Remove pick">✕</button>':'')
+              +(isMe&&_lgPickOpen(p)?'<button onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" style="background:none;border:none;color:var(--mut);font-size:13px;cursor:pointer;padding:0;line-height:1;" title="Remove pick">✕</button>':'')
             +'</div>'
           +'</div>'
           +'<div id="lg-react-'+p.id+'" style="display:flex;gap:5px;padding:4px 0 2px 2px;">'+_lgReactionBar(p.id,l.id)+'</div>'
@@ -1077,7 +1165,7 @@ function lgRenderDetail(el){
           const res=p.result||'pending';
           const resCol=res==='win'?'var(--grn)':res==='loss'?'#f87171':'var(--mut)';
           const resBg=res==='win'?'rgba(30,58,95,.08)':res==='loss'?'rgba(248,113,113,.1)':'rgba(255,255,255,.04)';
-          const canEdit=(p.user_id===uid||isAdmin);
+          const canEdit=((p.user_id===uid&&_lgPickOpen(p))||isAdmin);
           // Find member display name for admin view
           const memberName=isAdmin?(function(){const mb=members.find(function(m){return m.user_id===p.user_id;});return mb?mb.display_name:'';})():'';
           h+='<div style="display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:8px;background:var(--bg);border:1px solid var(--bdr);">'
@@ -1904,7 +1992,11 @@ async function lgRemovePick(pickId, leagueId){
     if(_lgPicks[leagueId])_lgPicks[leagueId]=_lgPicks[leagueId].filter(function(p){return p.id!==pickId;});
     if(_lgMyPicks[leagueId])_lgMyPicks[leagueId]=_lgMyPicks[leagueId].filter(function(p){return p.id!==pickId;});
     lgRender();
-  }catch(e){alert('Error removing pick.');}
+  }catch(e){
+    if(!/gone off/.test(e.message)){alert('Error removing pick.');return;}
+    await lgLoadDetail(leagueId);lgRender();
+    _lgToast('That race has gone off, so the pick is locked');
+  }
 }
 
 // ─── Admin actions ────────────────────────────────────────────────────────────
@@ -2062,85 +2154,21 @@ function _lgIsEnded(l){if(!l||!l.end_date)return false;return _lgToday()>l.end_d
 // ─── Result sync (called from results fetch) ──────────────────────────────────
 // Pass in the results array (same format as window._todayResultsCache)
 // to auto-settle pending picks
-async function lgSyncResults(results){
-  if(!results||!results.length||!_lgMyLeagues.length)return;
-  const today=_lgToday();
-
-  // Strip country suffix e.g. "Arrest (GB)" → "arrest"
-  const normHorse=function(s){return(s||'').replace(/\s*\([^)]+\)\s*$/,'').toLowerCase().trim();};
-
-  // Build a flat lookup: horseName → {pos, going, race} from all results
-  const resultMap={};
-  results.forEach(function(race){
-    const raceRunners=race.runners||race.horses||[];
-    const raceHasResult=raceRunners.some(function(r){return !isNaN(parseInt(r.position||r.place));});
-    raceRunners.forEach(function(r){
-      const hn=normHorse(r.horse||r.name||'');
-      if(!hn)return;
-      const posRaw=r.position||r.place||'';
-      // Fell, pulled up etc. — a losing pick once the race has a result in
-      if(raceHasResult&&isNonFinisher(posRaw)){
-        if(!resultMap[hn])resultMap[hn]={pos:null,sp:r.sp||r.starting_price||''};
-        return;
-      }
-      const pos=parseInt(posRaw);
-      if(!posRaw||isNaN(pos))return; // no result yet
-      if(!resultMap[hn]){
-        resultMap[hn]={pos,sp:r.sp||r.starting_price||''};
-      }
-    });
+// The server settles picks (supabase/functions/push-alerts), whether or not
+// anyone has the app open. This fetches what it has settled since we loaded.
+async function lgSyncResults(){
+  const waiting=_lgMyLeagues.filter(function(l){
+    return(_lgPicks[l.id]||[]).some(function(p){return p.pick_date===_lgToday()&&(p.result||'pending')==='pending'&&_lgIsOff(p.race_time,p.course);});
   });
-
-  if(!Object.keys(resultMap).length)return; // no settled races yet
-
-  for(const l of _lgMyLeagues){
-    // Use _lgPicks (all members) not just _lgMyPicks so every member's pick gets settled
-    const allPending=(_lgPicks[l.id]||[]).filter(function(p){return p.pick_date===today&&p.result==='pending';});
-    for(const pick of allPending){
-      const hn=normHorse(pick.horse||'');
-      const res=resultMap[hn];
-      if(!res)continue;
-
-      const result=res.pos===1?'win':'loss';
-      // Use pick odds if set, otherwise fall back to SP from results
-      const oddsStr=pick.odds||res.sp||'';
-      const dec=_lgOddsToDecimal(oddsStr);
-      const returns=result==='win'&&dec>0?dec:0;
-
-      try{
-        await _lgFetch('league_picks?id=eq.'+encodeURIComponent(pick.id),{
-          method:'PATCH',
-          body:JSON.stringify(Object.assign({result,returns},!pick.odds&&dec>0?{odds:dec,odds_display:String(oddsStr)}:{})),
-        });
-        // Update local cache so UI reflects immediately without a reload
-        pick.result=result;pick.returns=returns;
-        if(!pick.odds&&dec>0){pick.odds=dec;pick.odds_display=String(oddsStr);}
-        // Mirror into _lgMyPicks if it's there too
-        Object.keys(_lgMyPicks).forEach(function(lid){
-          (_lgMyPicks[lid]||[]).forEach(function(p){
-            if(p.id===pick.id){p.result=result;p.returns=returns;if(!p.odds&&dec>0){p.odds=dec;p.odds_display=String(oddsStr);}}
-          });
-        });
-        // Write to activity feed
-        const _mem=(_lgMembers[l.id]||[]).find(function(m){return m.user_id===pick.user_id;});
-        const _mName=_mem?_mem.display_name:'Member';
-        const _actMsg=result==='win'
-          ?_mName+'\'s pick '+pick.horse+' WON'+(returns?' · +£'+Number(returns).toFixed(2):'')
-          :_mName+'\'s pick '+pick.horse+' lost';
-        lgWriteActivity(l.id,result==='win'?'pick_won':'pick_lost',_actMsg,pick.id,null);
-      }catch(e){console.warn('lgSyncResults patch',e);}
-    }
-  }
-
-  // Re-render leagues detail if it's open so standings update immediately
-  if(typeof lgRender==='function'&&typeof _lgView!=='undefined'&&_lgView==='detail'){
-    lgRender();
-  }
-  // Show a toast if any picks were settled
-  const settledCount=Object.keys(resultMap).length;
-  if(settledCount>0&&typeof _lgToast==='function'){
-    // Only toast if we actually patched something — check silently
-  }
+  if(!waiting.length)return;
+  const was=JSON.stringify(waiting.map(function(l){return _lgPicks[l.id];}));
+  await Promise.all(waiting.map(function(l){return lgLoadDetail(l.id);}));
+  if(JSON.stringify(waiting.map(function(l){return _lgPicks[l.id];}))===was)return;
+  waiting.forEach(function(l){
+    _lgMyPicks[l.id]=(_lgMyPicks[l.id]||[]).map(function(p){return _lgPicks[l.id].find(function(x){return x.id===p.id;})||p;});
+  });
+  if(_lgView==='list'||_lgView==='detail')lgRender();
+  if(CARDS[cur]&&CARDS[cur].id==='today')renderToday();
 }
 
 // ─── Activity feed ────────────────────────────────────────────────────────────
@@ -2311,7 +2339,7 @@ function _lgReactionBar(pickId, leagueId){
         +(count?'<span style="font-size:11px;font-weight:700;color:'+(iMine?'var(--navy)':'var(--txt)')+';">'+count+'</span>':'')
       +'</button>';
     }).join('')
-    +'<button onclick="_lgToggleReactPicker(\''+pickId+'\',\''+leagueId+'\')" title="'+(open?'Hide':'Add a reaction')+'" '
+    +'<button onclick="_lgToggleReactPicker(\''+pickId+'\',\''+leagueId+'\')" class="nu-lg-plus" aria-label="'+(open?'Hide reactions':'Add a reaction')+'" title="'+(open?'Hide':'Add a reaction')+'" '
       +'style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:transparent;color:var(--mut);cursor:pointer;font-size:13px;line-height:1;opacity:.6;">'
       +(open?'×':'+')
     +'</button>'
@@ -2350,7 +2378,8 @@ function _lgMineToday(leagueId){
   const uid=_lgUid(),t=_lgToday();
   return(_lgPicks[leagueId]||_lgMyPicks[leagueId]||[]).filter(function(p){return p.user_id===uid&&p.pick_date===t;});
 }
-function _lgPickOpen(p){return(p.result||'pending')==='pending'&&!_lgIsOff(p.race_time,p.course);}
+// Locked once the race goes off. The database enforces it too (league_pick_guard).
+function _lgPickOpen(p){return p.pick_date===_lgToday()&&(p.result||'pending')==='pending'&&!_lgIsOff(p.race_time,p.course);}
 // Where someone stands in a league today. off = why they can't pick this horse;
 // swap = the pick it would replace in a one-a-day league.
 function _lgPickState(l,horse){
@@ -2365,7 +2394,7 @@ function _lgPickState(l,horse){
   else if(!horse&&_nuPkShut()){st.off=_nuPkShutText();st.shut=true;}
   return st;
 }
-function _lgNeedsPrice(l,p){return l.scoring!=='wins'&&!p.odds&&(p.result||'pending')==='pending';}
+function _lgNeedsPrice(l,p){return l.scoring!=='wins'&&!p.odds&&_lgPickOpen(p);}
 
 // Saves a new pick, or changes an existing one in place. Throws if it fails.
 async function _lgSavePick(leagueId,pk,price,swap){

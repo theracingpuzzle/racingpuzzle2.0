@@ -1,9 +1,9 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { type Device, newKey, publicKey, send } from "./webpush.ts";
-import { type Alert, london, owed, picksDue, plan, type Race, type Result, settlePick, tidyCards, tidyResults } from "./plan.ts";
+import { type Alert, leagueDue, leagueNews, london, owed, picksDue, plan, type Race, type Result, settleLeaguePick, settlePick, tidyCards, tidyResults } from "./plan.ts";
 
-// Sends alerts to phones with the app closed, and marks Knockout and shortlist
-// picks (table race_picks). Run every 5 minutes by pg_cron.
+// Sends alerts to phones with the app closed, marks Knockout and shortlist picks
+// (table race_picks) and settles league picks. Run every 5 minutes by pg_cron.
 //   (cron key)          work out what's due and send it
 //   {action:"key"}      signed in: the public key a phone needs to sign up, or null
 //                       if this account isn't in push_allowed
@@ -105,13 +105,40 @@ async function markPicks(now: Date, results: () => Promise<Result[]>) {
   return marked;
 }
 
+// Every league pick, the model's too: its own job skips one that didn't finish
+async function settleLeagues(now: Date, results: () => Promise<Result[]>) {
+  const waiting = leagueDue(await all((a, b) => db.from("league_picks").select("id,league_id,user_id,pick_date,horse,course,race_time,odds").eq("result", "pending").eq("pick_date", london(now).date).order("id").range(a, b)), now);
+  if (!waiting.length) return 0;
+  const res = await results();
+  let settled = 0;
+  for (const p of waiting) {
+    const change = settleLeaguePick(p, res);
+    if (!change) continue;
+    const done: any = await must(db.from("league_picks").update(change).eq("id", p.id).eq("result", "pending").select("id"));
+    if (!done?.length) continue; // settled a moment ago by something else
+    settled++;
+    const [who, l]: any[] = await Promise.all([
+      must(db.from("league_members").select("display_name").eq("league_id", p.league_id).eq("user_id", p.user_id).limit(1).maybeSingle()),
+      must(db.from("leagues").select("scoring").eq("id", p.league_id).maybeSingle()),
+    ]);
+    const name = who?.display_name || "Member";
+    const { error } = await db.from("league_activity").upsert({
+      id: `res_${p.id}`, league_id: p.league_id, user_id: p.user_id, display_name: name, pick_id: p.id, created_at: new Date().toISOString(),
+      type: change.result === "win" ? "pick_won" : "pick_lost", message: leagueNews(name, p.horse, change, l?.scoring),
+    }, { onConflict: "id", ignoreDuplicates: true });
+    if (error) console.error("league news", error.message);
+  }
+  return settled;
+}
+
 async function run() {
   const now = new Date(), date = london(now).date;
   let got: Promise<Result[]> | undefined;
   const results = () => got ??= todaysResults(date); // the feed is read once a run at most
-  let marked = 0;
+  let marked = 0, settled = 0;
   try { marked = await markPicks(now, results); } catch (e) { console.error("picks", String(e)); }
-  return { marked, ...await alerts(now, date, results) };
+  try { settled = await settleLeagues(now, results); } catch (e) { console.error("leagues", String(e)); }
+  return { marked, settled, ...await alerts(now, date, results) };
 }
 
 async function alerts(now: Date, date: string, getResults: () => Promise<Result[]>) {

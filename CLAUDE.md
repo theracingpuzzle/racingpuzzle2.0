@@ -181,6 +181,9 @@ Alerts sent by the server. `push_devices` has one row per phone (endpoint PK, us
 ### `race_picks`
 The horse landed on in Knockout or a shortlist, one row per user, race and kind (PK user_id uuid + id text). The app (`js/picks.js`) writes it before the off; `functions/push-alerts` fills in status, position, won, winner and field. `horses` holds more than one name when a shortlist stopped early.
 
+### `league_picks`
+Settled by `functions/push-alerts` (`result` win/loss/void), never by the app. The `league_pick_guard` trigger locks a pick when its race goes off; only the league's creator can change its price or result after that.
+
 ### `rules` / `settings`
 Simple key/value and ordered text rows — no complex schema.
 

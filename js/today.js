@@ -3723,7 +3723,7 @@ async function initTrackPulse(){
         setTimeout(_doLgSync,3000);
         return;
       }
-      lgSyncResults(window._todayResultsCache);
+      lgSyncResults();
     }
   }
   _doLgSync();
@@ -3756,7 +3756,7 @@ async function _tpRefreshResults(){
     if(merged.length)checkWatchlistRunners(merged);
   }
   if(typeof lgSyncResults==='function'&&window._todayResultsCache&&window._todayResultsCache.length){
-    lgSyncResults(window._todayResultsCache);
+    lgSyncResults();
   }
   if(window._todayResultsCache&&window._todayResultsCache.length){
     syncBetResults(window._todayResultsCache);

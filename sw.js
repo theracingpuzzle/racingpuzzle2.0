@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v763-signup';
+const CACHE_VERSION = 'rp-v764-checks';
 
 const APP_SHELL = [
   './',
@@ -39,6 +39,7 @@ const APP_SHELL = [
   './js/virtual.js',
   './js/watchlist.js',
   './js/review-nu.js',
+  './js/checks-nu.js',
   './js/coach.js',
   './js/leagues.js',
   './js/auth-nu.js',

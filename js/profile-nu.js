@@ -127,7 +127,7 @@ const _PF_PAGES = {
       + _pfGroup('Money', _pfRow('Real bank', "_pfGo('real')", _pfCash(_pfBankNow(false))) + _pfRow('Virtual bank', "_pfGo('virt')", _pfCash(_pfBankNow(true)))
         + _pfRow('One point', "_pfGo('point')", _pfCash(getPointValue())))
       + _pfGroup('Betting', _pfRow('Bet sources', "_pfGo('sources')", _pfVal(n ? n + ' added' : 'None yet'))
-        + _pfTog('Checklist before a bet', '_pfChecklist()', ck) + (ck ? _pfRow('Checklist questions', "_pfGo('checklist')") : ''))
+        + _pfTog('Checks on the bet form', '_pfChecklist()', ck) + (ck ? _pfRow('Change your checks', "_pfGo('checklist')") : ''))
       + _pfGroup('App', _pfRow('Name in leagues', "_pfGo('name')", _pfVal(esc((s.displayName || '').trim() || 'Not set'))) + _pfAlertsRow()
         + _pfRow('Add to Home Screen', 'igShow()') + _pfRow('Your data', "_pfGo('data')", _pfVal('Export, import, clear'))
         + (MODEL_OWNER_IDS.includes(SUPA_USER_ID) ? _pfRow('Model', "_pfGo('model')") + _pfRow('Tools', "_pfGo('tools')", _pfVal('Racing feed, recording')) : ''));
@@ -153,7 +153,7 @@ const _PF_PAGES = {
     return _pfHead('Name in leagues') + '<p class="nu-pf-txt">What friends see next to your picks.</p>'
       + _pfField('nu-pf-nick', 'Your name', (D.settings || {}).displayName || '', 'type="text" maxlength="24" autocomplete="nickname"') + _pfSaveBtn('_pfSaveName()');
   },
-  checklist: function() { return _pfHead('Questions') + '<p class="nu-pf-txt">What you’re asked before you log a bet.</p><div id="nu-pf-lent"></div>'; },
+  checklist: function() { return _pfHead('Checks') + '<div id="nu-pf-lent"></div>'; },
   data: function() {
     return _pfHead('Your data')
       + _pfGroup('Keep a copy', '<div class="nu-pf-btns"><button class="nu-btn nu-pf-line" onclick="exportData()">Export everything</button>'
@@ -250,25 +250,3 @@ async function _pfAlerts() {
   if (_pfPage === 'settings') _pfGo('settings', true);
 }
 
-// ── Checklist questions (rules.js reads and saves them by these ids) ──
-function _pfChecksHTML() {
-  const kinds = { scale: 'Scored 1 to 5', multi: 'Pick one', auto: 'Filled in for you' };
-  const icon = function(act, label, path) { return '<button class="nu-pf-ic" aria-label="' + label + '" onclick="' + act + '">' + _obSvg(path, 18, 2.4) + '</button>'; };
-  const list = function(type, title, items) {
-    return '<section class="nu-pf-group"><h2>' + title + '</h2>' + items.map(function(c, i) {
-      const k = type + '-' + i, n = ' question ' + (i + 1);
-      return '<div class="nu-pf-q"><div class="nu-pf-q-top"><span class="nu-pf-hint">' + (kinds[c.type] || 'Yes or no') + '</span>'
-        + (i ? icon("_cksMoveItem('" + type + "'," + i + ',-1)', 'Move up' + n, '<path d="M5 15l7-7 7 7"/>') : '')
-        + (i < items.length - 1 ? icon("_cksMoveItem('" + type + "'," + i + ',1)', 'Move down' + n, '<path d="M5 9l7 7 7-7"/>') : '')
-        + icon("_cksDelItem('" + type + "'," + i + ')', 'Remove' + n, '<path d="M6 6l12 12M18 6L6 18"/>') + '</div>'
-        + '<input class="nu-auth-input" id="cks-t-' + k + '" aria-label="Question ' + (i + 1) + '" value="' + esc(c.t) + '">'
-        + '<input class="nu-auth-input nu-pf-q-help" id="cks-s-' + k + '" aria-label="Help for' + n + '" value="' + esc(c.s) + '">'
-        + (c.type === 'multi' ? (c.options || []).map(function(o, j) {
-            return '<div class="nu-pf-q-opt"><input class="nu-auth-input" id="cks-opt-lbl-' + k + '-' + j + '" aria-label="Answer ' + (j + 1) + '" value="' + esc(o.label) + '">'
-              + '<input class="nu-auth-input" id="cks-opt-scr-' + k + '-' + j + '" type="number" min="0" max="100" aria-label="Score for answer ' + (j + 1) + '" value="' + esc(o.score) + '"></div>';
-          }).join('') : '') + '</div>';
-    }).join('') + '<div class="nu-pf-btns"><button class="nu-btn nu-pf-line" onclick="_cksAddItem(\'' + type + '\')">Add a question</button>'
-      + '<button class="nu-btn nu-btn-solid-accent" onclick="_cksSave(\'' + type + '\');_lgToast(\'Questions saved\')">Save</button></div></section>';
-  };
-  return list('own', 'Your own picks', D.cksOwn) + list('tip', 'Everyone else’s tips', D.cksTip);
-}

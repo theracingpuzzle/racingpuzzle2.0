@@ -704,7 +704,7 @@ function _wlFindResult(horseName, course){
       const posNum=parseInt(pos)||0;
       const result=posNum===1?'win':(posNum>=2&&posNum<=3?'place':(posNum>3?'unplaced':''));
       return{
-        position:String(pos),result:result,
+        position:String(pos),result:result,field:runners.length,
         going:race.going||race.going_description||'',
         sp:r.sp||'',
         beatenDistance:posNum>1?(r.ovr_btn||r.btn||r.distance_beaten||r.beaten||''):''

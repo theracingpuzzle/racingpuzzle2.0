@@ -538,12 +538,12 @@ function wlPatchSilksFromRunners(races){
   let changed=false;
   races.forEach(function(race){
     (race.runners||[]).forEach(function(r){
-      const silk=r.silk_url||r.silk||'';
+      const silk=realSilk(r.silk_url||r.silk);
       if(!silk)return;
       const name=stripCountrySuffix(r.horse||r.name||'').toLowerCase();
       if(!name)return;
       const entry=wl.find(function(e){return stripCountrySuffix(e.horse||'').toLowerCase()===name;});
-      if(entry&&!entry.silkUrl){entry.silkUrl=silk;changed=true;}
+      if(entry&&!realSilk(entry.silkUrl)){entry.silkUrl=silk;changed=true;}
     });
   });
   if(changed){D.watchlist=wl;save();}

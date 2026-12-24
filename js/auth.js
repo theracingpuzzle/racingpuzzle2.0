@@ -81,6 +81,7 @@ async function authSignUp(email, password) {
   const { data, error } = await _rpAuthClient.auth.signUp({ email, password });
   if (error) throw new Error(error.message);
   // If email confirmation is disabled in Supabase, session is available immediately
+  window._rpNewAccount = true; // bootApp() starts it empty
   if (data.session) {
     SUPA_USER_ID           = data.session.user.id;
     window._rpAccessToken  = data.session.access_token;
@@ -95,6 +96,7 @@ async function authSignUp(email, password) {
 async function authSignOut() {
   // Alerts are for whoever is signed in on this phone
   if (typeof notifForgetPhone === 'function' && typeof Notification !== 'undefined' && Notification.permission === 'granted') await Promise.race([notifForgetPhone(), new Promise(function(r) { setTimeout(r, 3000); })]);
+  if (SUPA_USER_ID) localStorage.setItem(OWNER_KEY, SUPA_USER_ID);
   await _rpAuthClient.auth.signOut();
   SUPA_USER_ID           = null;
   window._rpAccessToken  = null;

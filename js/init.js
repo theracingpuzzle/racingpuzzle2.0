@@ -66,6 +66,8 @@ async function bootApp() {
   const cards = loadTodayCards().catch(function() {});
 
   if (SUPA_URL && SUPA_ANON && SUPA_USER_ID) {
+    claimPhone(SUPA_USER_ID, window._rpNewAccount);
+    window._rpNewAccount = false;
     if (splashStatus) splashStatus.textContent = 'Syncing your data…';
     document.getElementById('splash').classList.add('signed-in');
     if (dot) { dot.style.background = '#f59e0b'; dot.title = 'Supabase: syncing...'; }
@@ -169,7 +171,7 @@ async function bootApp() {
       // screens; already signed in, it goes straight to the join page
       if (typeof _nuAuthInviteCode !== 'undefined' && _nuAuthInviteCode) {
         const invite = _nuAuthInviteCode;
-        _nuAuthInviteCode = null;
+        _nuInviteForget();
         lgOpenInvite(invite);
       }
     } else {

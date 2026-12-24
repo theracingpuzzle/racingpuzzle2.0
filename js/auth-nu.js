@@ -18,9 +18,9 @@
 //
 // Invite links (?join=CODE): lg_join_by_code requires auth and joins in the
 // same call (RLS blocks a preview-only lookup), so there's no league name to
-// show before sign-up. We capture the code early and show a generic banner
-// through the sign-up steps, then actually join right at the end — see
-// _nuAuthJoinPendingLeague().
+// show before sign-up. The code is kept on the phone, and they join as soon as
+// they've given a name. If the app is closed before that, the next time it
+// opens signed in it goes to the join page (js/init.js).
 
 let _nuAuth = {
   screen: 'welcome',   // 'welcome' | 'signin' | 'forgot' | 'sent' | 'signup'
@@ -35,8 +35,11 @@ let _nuAuth = {
   suResent: false,
   suName: '', suNameDefaulted: false,
   suRealBank: '', suVirtBank: '',
-  suSources: [], suCustomSource: '',
-  suDoneLeagueName: '',
+  suSources: [], suOwn: [], suCustomSource: '',
+  suDoneLeagueName: '', suLeagueErr: '',
+  suCheck: false,       // asking if the email is right
+  suEmailStep: false,   // only when Supabase asks for a confirmation email
+  errSignIn: false,     // the error is that they already have an account
 };
 
 const _NU_SOURCE_CHIPS = ['Own form study', 'Racing Post', 'Racing TV', 'Tipster', 'Trainer intel', 'Paddock watch', 'A friend', 'The model'];
@@ -45,14 +48,61 @@ const _NU_RESERVED_NAMES = ['the racing puzzle', 'racing puzzle', 'racing puzzle
 // ── Invite link capture — read ?join=CODE before the auth screen even
 // shows, and strip it so the old post-boot lgHandleJoinLink() never sees it
 // (it would otherwise also try to open the join modal once bootApp() runs).
+const _NU_INVITE_KEY = 'rp-invite';
 let _nuAuthInviteCode = null;
 (function _nuAuthCaptureInvite() {
   const params = new URLSearchParams(window.location.search);
   const code = params.get('join');
-  if (!code) return;
-  _nuAuthInviteCode = code.toUpperCase();
-  window.history.replaceState({}, '', window.location.pathname);
+  if (code) {
+    _nuAuthInviteCode = code.trim().toUpperCase();
+    try { localStorage.setItem(_NU_INVITE_KEY, JSON.stringify({ code: _nuAuthInviteCode, at: Date.now() })); } catch (e) {}
+    window.history.replaceState({}, '', window.location.pathname);
+    return;
+  }
+  // One from a visit in the last fortnight that never got as far as joining
+  try {
+    const kept = JSON.parse(localStorage.getItem(_NU_INVITE_KEY) || 'null');
+    if (kept && kept.code && Date.now() - kept.at < 14 * 86400000) _nuAuthInviteCode = kept.code;
+    else localStorage.removeItem(_NU_INVITE_KEY);
+  } catch (e) {}
 })();
+function _nuInviteForget() { _nuAuthInviteCode = null; try { localStorage.removeItem(_NU_INVITE_KEY); } catch (e) {} }
+
+// Joins the league they were invited to. Gives back { league } or { err }.
+async function _nuInviteJoin(name) {
+  const code = _nuAuthInviteCode;
+  try {
+    let id = null;
+    try {
+      id = await _lgFetch('rpc/lg_join_by_code', { method: 'POST', body: JSON.stringify({ p_code: code, p_display_name: name || 'Member' }) });
+    } catch (e) { if (!/already_member/.test(e.message)) throw e; }
+    _nuInviteForget();
+    await lgLoad();
+    const l = (_lgMyLeagues || []).find(function(x) { return x.id === id || (x.invite_code || '').toUpperCase() === code; });
+    return { league: l ? l.name : 'your league' };
+  } catch (e) {
+    // A wrong code never works; anything else is kept for next time
+    if (!/no league found/i.test(e.message)) return { err: 'We couldn\u2019t join your league just now. We\u2019ll ask again next time you open the app.' };
+    _nuInviteForget();
+    return { err: 'That league invite didn\u2019t work. Ask your friend for a new one, or join with their code from Leagues.' };
+  }
+}
+
+// What to tell someone when signing in or up fails
+function _nuAuthFail(e) {
+  const m = (e && e.message) || '';
+  _nuAuth.busy = false;
+  _nuAuth.suCheck = false;
+  _nuAuth.errSignIn = /already (been )?registered|already exists/i.test(m);
+  _nuAuth.err = _nuAuth.errSignIn ? 'You already have an account with that email.'
+    : /invalid login/i.test(m) ? 'That email and password don\u2019t match. Check them and try again.'
+    : /not confirmed/i.test(m) ? 'Your email isn\u2019t confirmed yet. Tap the link we sent you, then try again.'
+    : /failed to fetch|load failed|network|timed? ?out/i.test(m) ? 'We can\u2019t reach the server. Check your signal and try again.'
+    : /rate limit|too many|security purposes/i.test(m) ? 'Too many tries. Wait a few minutes, then try again.'
+    : /valid(ate)? email|email.*invalid/i.test(m) ? 'That email address doesn\u2019t look right. Check it and try again.'
+    : m || 'Something went wrong. Try again.';
+  _nuAuthRender();
+}
 
 // ── Entry points called from auth.js ──────────────────────────────────────
 function _nuAuthShowRoot() {
@@ -91,6 +141,12 @@ function _nuAuthShowReset() {
   _nuRpRender();
 }
 
+// They already have an account: take what they typed to the sign-in page
+function _nuSuToSignIn() {
+  _nuAuth.siEmail = _nuAuth.suEmail; _nuAuth.siPw = _nuAuth.suPw;
+  _nuToSignin();
+}
+
 // ── Shared render helpers ─────────────────────────────────────────────────
 function _nuBackIcon() {
   return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -100,16 +156,20 @@ function _nuLogoSmall() {
 }
 function _nuErrBox(msg) {
   if (!msg) return '<div id="nu-auth-err" style="display:none;"></div>';
-  return '<div id="nu-auth-err" class="nu-auth-err" role="alert"><span class="nu-auth-err-mark">!</span><span>' + esc(msg) + '</span></div>';
+  return '<div id="nu-auth-err" class="nu-auth-err" role="alert"><span class="nu-auth-err-mark">!</span><span>' + esc(msg)
+    + (_nuAuth.errSignIn ? ' <button class="nu-auth-link" style="display:inline;text-decoration:underline;" onclick="_nuSuToSignIn()">Sign in instead</button>' : '') + '</span></div>';
 }
 function _nuLegalFooter() {
   return '<div class="nu-auth-legal">18+ only. Please gamble responsibly.<br>'
     + '<a href="#" onclick="showToS();return false;">Terms</a> and <a href="#" onclick="showToS(\'privacy\');return false;">Privacy</a></div>';
 }
-function _nuDots(step) {
+// Four steps, or five when there's an email to confirm
+function _nuSuPlace(step) { return _nuAuth.suEmailStep || step < 2 ? step : step - 1; }
+function _nuDots(at) {
+  const step = _nuSuPlace(at), of = _nuAuth.suEmailStep ? 5 : 4;
   let html = '<div class="nu-auth-dots" aria-hidden="true">';
-  for (let i = 0; i < 5; i++) {
-    const past = i < Math.min(step, 5);
+  for (let i = 0; i < of; i++) {
+    const past = i < step;
     const cur  = i === step;
     html += '<span class="nu-auth-dot" style="background:' + (past ? 'var(--nu-accent)' : cur ? '#fff' : 'var(--nu-divider)') + ';"></span>';
   }
@@ -118,7 +178,7 @@ function _nuDots(step) {
 function _nuInviteBanner() {
   if (!_nuAuthInviteCode) return '';
   return '<div class="nu-auth-banner"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v5M8 20h8"/></svg>'
-    + '<span>You’ve been invited to join a league. You’ll join it as soon as you’re signed in.</span></div>';
+    + '<span>You’ve been invited to join a league. You’ll join it when you’ve signed up or signed in.</span></div>';
 }
 
 // ── Master render ──────────────────────────────────────────────────────────
@@ -203,6 +263,7 @@ function _nuAuthSigninHTML() {
 
 function _nuClearErr() {
   _nuAuth.err = '';
+  _nuAuth.errSignIn = false;
   const e = document.getElementById('nu-auth-err');
   if (e) { e.style.display = 'none'; e.textContent = ''; }
 }
@@ -215,9 +276,10 @@ function _nuSiToggleShow() {
   if (btn) btn.textContent = _nuAuth.siShow ? 'Hide' : 'Show';
 }
 function _nuToForgot() { _nuAuth.screen = 'forgot'; _nuAuth.err = ''; _nuAuth.fpEmail = _nuAuth.fpEmail || _nuAuth.siEmail; _nuAuthRender(); }
-function _nuToSignin() { _nuAuth.screen = 'signin'; _nuAuth.err = ''; _nuAuthRender(); }
+function _nuToSignin() { _nuAuth.screen = 'signin'; _nuAuth.err = ''; _nuAuth.errSignIn = false; _nuAuthRender(); }
 
 async function _nuSiSubmit() {
+  if (_nuAuth.busy) return;
   const email = _nuAuth.siEmail.trim();
   const pw = _nuAuth.siPw;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { _nuAuth.err = 'Enter your email address, like name@example.com.'; _nuAuthRender(); return; }
@@ -227,15 +289,13 @@ async function _nuSiSubmit() {
     await authSignIn(email, pw);
     authHideLogin();
     await bootApp();
-    if (_nuAuthInviteCode) await _nuAuthJoinPendingLeague();
-  } catch (e) {
     _nuAuth.busy = false;
-    _nuAuth.err = e.message;
-    _nuAuthRender();
-  }
+    if (_nuAuthInviteCode) await _nuAuthJoinPendingLeague();
+  } catch (e) { _nuAuthFail(e); }
 }
 
 async function _nuSendReset() {
+  if (_nuAuth.busy) return;
   const email = _nuAuth.fpEmail.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { _nuAuth.err = 'Enter your email address, like name@example.com.'; _nuAuthRender(); return; }
   _nuAuth.busy = true; _nuAuth.err = ''; _nuAuthRender();
@@ -244,30 +304,16 @@ async function _nuSendReset() {
     _nuAuth.busy = false;
     _nuAuth.screen = 'sent';
     _nuAuthRender();
-  } catch (e) {
-    _nuAuth.busy = false;
-    _nuAuth.err = e.message;
-    _nuAuthRender();
-  }
+  } catch (e) { _nuAuthFail(e); }
 }
 
 // After a sign-in with a pending invite code, join silently and toast it —
 // the sign-up wizard has its own done screen for this, but sign-in has no
 // extra step to show it on.
 async function _nuAuthJoinPendingLeague() {
-  const code = _nuAuthInviteCode;
-  _nuAuthInviteCode = null;
-  try {
-    const dname = typeof _lgDefaultDisplayName === 'function' ? _lgDefaultDisplayName() : 'Member';
-    const leagueId = await _lgFetch('rpc/lg_join_by_code', { method: 'POST', body: JSON.stringify({ p_code: code, p_display_name: dname }) });
-    await lgLoad();
-    const joined = (_lgMyLeagues || []).find(function(x) { return x.id === leagueId; });
-    if (typeof _lgToast === 'function') _lgToast(joined ? 'Joined ' + joined.name + '!' : 'Joined the league!');
-    if (typeof navTo === 'function') navTo('leagues');
-  } catch (e) {
-    // Bad/expired code — the account/sign-in itself already succeeded, so
-    // don't block on it, just drop it silently.
-  }
+  const r = await _nuInviteJoin(_lgDefaultDisplayName());
+  _lgToast(r.league ? 'You\u2019re in ' + r.league : r.err);
+  if (r.league) navTo('leagues');
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -275,16 +321,19 @@ async function _nuAuthJoinPendingLeague() {
 // ═══════════════════════════════════════════════════════════
 function _nuAuthSignupHTML() {
   const step = _nuAuth.suStep;
-  const showBack = step > 1 && step < 5;
+  // No way back from the name: the account is made by then
+  const showBack = step > 2 && step < 5;
   let top = '';
-  if (step === 0) {
+  if (step === 0 && _nuAuth.suCheck) {
+    top = '<button class="nu-auth-back accent" onclick="_nuSuChange()">' + _nuBackIcon() + 'Back</button>';
+  } else if (step === 0) {
     top = '<button class="nu-auth-back" onclick="authGoHome()">' + _nuBackIcon() + 'Back</button>';
   } else if (showBack) {
     top = '<button class="nu-auth-back accent" onclick="_nuSuPrev()">' + _nuBackIcon() + 'Back</button>';
   } else {
     top = '<span></span>';
   }
-  const stepText = step === 0 ? 'Step 1 of 5' : step < 5 ? 'Step ' + (step + 1) + ' of 5' : 'All done';
+  const stepText = step < 5 ? 'Step ' + (_nuSuPlace(step) + 1) + ' of ' + (_nuAuth.suEmailStep ? 5 : 4) : 'All done';
 
   let body;
   if (step === 0) body = _nuSuStep0();
@@ -297,13 +346,30 @@ function _nuAuthSignupHTML() {
   return '<div class="nu-auth-screen"><div class="nu-auth-wrap">'
     + '<div class="nu-auth-topbar">' + top + '<span class="nu-auth-steplbl">' + stepText + '</span></div>'
     + (step < 5 ? _nuDots(step) : '')
-    + (step < 5 ? _nuInviteBanner() : '')
+    + (step < 3 ? _nuInviteBanner() : '')
     + body
     + (step === 0 ? _nuLegalFooter() : '')
     + '</div></div>';
 }
 
+// Emails aren't checked by Supabase, and a mistyped one can never reset its
+// password, so they see it once more before the account is made
+function _nuSuCheckHTML() {
+  return '<h1 class="nu-auth-title">Is this<br>right?</h1>'
+    + '<div class="nu-auth-ticket"><div style="font-size:14px;">Your email</div>'
+      + '<div style="margin-top:4px;font-size:22px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;">' + esc(_nuAuth.suEmail) + '</div>'
+      + '<div class="nu-auth-ticket-divider"></div>'
+      + '<div style="font-size:15px;line-height:1.45;">You’ll sign in with it, and need it if you forget your password.</div></div>'
+    + '<button class="nu-btn nu-btn-solid-accent" ' + (_nuAuth.busy ? 'disabled ' : '') + 'onclick="_nuSuCreate()">' + (_nuAuth.busy ? 'Creating account…' : 'Yes, create my account') + '</button>'
+    + '<div style="text-align:center;"><button class="nu-auth-link" onclick="_nuSuChange()">Change it</button></div>';
+}
+function _nuSuChange() {
+  if (_nuAuth.busy) return;
+  _nuAuth.suCheck = false; _nuAuthRender();
+  document.getElementById('nu-su-email').focus();
+}
 function _nuSuStep0() {
+  if (_nuAuth.suCheck) return _nuSuCheckHTML();
   const pwOk = _nuAuth.suPw.length >= 6;
   return '<h1 class="nu-auth-title">Create your<br>account</h1>'
     + _nuErrBox(_nuAuth.err)
@@ -313,10 +379,10 @@ function _nuSuStep0() {
     + '<div class="nu-auth-field"><div class="nu-auth-label-row"><label class="nu-auth-label" for="nu-su-pw">Choose a password</label>'
     + '<button class="nu-auth-showbtn" onclick="_nuSuToggleShow()">' + (_nuAuth.suShow ? 'Hide' : 'Show') + '</button></div>'
     + '<input id="nu-su-pw" class="nu-auth-input" type="' + (_nuAuth.suShow ? 'text' : 'password') + '" autocomplete="new-password" value="' + esc(_nuAuth.suPw) + '" '
-    +   'oninput="_nuAuth.suPw=this.value;_nuClearErr();_nuSuUpdatePwRule();" onkeydown="if(event.key===\'Enter\')_nuSuCreate()"></div>'
+    +   'oninput="_nuAuth.suPw=this.value;_nuClearErr();_nuSuUpdatePwRule();" onkeydown="if(event.key===\'Enter\')_nuSuAsk()">'
     + '<div id="nu-su-pwrule" class="nu-auth-rule' + (pwOk ? ' ok' : '') + '"><span class="nu-auth-rule-mark">' + (pwOk ? '✓' : '') + '</span>At least 6 characters</div>'
     + '</div>'
-    + '<button class="nu-btn nu-btn-solid-accent" onclick="_nuSuCreate()">' + (_nuAuth.busy ? 'Creating account…' : 'Create account') + '</button>'
+    + '<button class="nu-btn nu-btn-solid-accent" onclick="_nuSuAsk()">' + 'Create account' + '</button>'
     + '<div class="nu-auth-foot">Got an account? <a href="#" class="nu-auth-link" style="display:inline" onclick="authGoForm(\'signin\');return false;">Sign in</a></div>';
 }
 function _nuSuToggleShow() {
@@ -336,26 +402,30 @@ function _nuSuUpdatePwRule() {
   if (mark) mark.textContent = ok ? '✓' : '';
 }
 
-async function _nuSuCreate() {
+function _nuSuAsk() {
   const email = _nuAuth.suEmail.trim();
   const pw = _nuAuth.suPw;
+  _nuAuth.errSignIn = false;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { _nuAuth.err = 'Enter your email address, like name@example.com.'; _nuAuthRender(); return; }
   if (pw.length < 6) { _nuAuth.err = 'Your password needs at least 6 characters.'; _nuAuthRender(); return; }
+  _nuAuth.err = ''; _nuAuth.suCheck = true;
+  _nuAuthRender();
+}
+async function _nuSuCreate() {
+  if (_nuAuth.busy) return;
+  const email = _nuAuth.suEmail.trim(), pw = _nuAuth.suPw;
   _nuAuth.busy = true; _nuAuth.err = ''; _nuAuthRender();
   try {
     const result = await authSignUp(email, pw);
-    _nuAuth.busy = false;
     if (result.needsConfirmation) {
+      _nuAuth.busy = false; _nuAuth.suCheck = false;
+      _nuAuth.suEmailStep = true;
       _nuAuth.suStep = 1;
       _nuAuthRender();
     } else {
       await _nuSuEnterApp();
     }
-  } catch (e) {
-    _nuAuth.busy = false;
-    _nuAuth.err = e.message;
-    _nuAuthRender();
-  }
+  } catch (e) { _nuAuthFail(e); }
 }
 
 function _nuSuStep1() {
@@ -371,25 +441,19 @@ function _nuSuStep1() {
     + '</div>';
 }
 async function _nuSuConfirmed() {
+  if (_nuAuth.busy) return;
   _nuAuth.busy = true; _nuAuth.err = ''; _nuAuthRender();
   try {
     await authSignIn(_nuAuth.suEmail.trim(), _nuAuth.suPw);
     await _nuSuEnterApp();
-  } catch (e) {
-    _nuAuth.busy = false;
-    _nuAuth.err = 'Not confirmed yet — tap the link in the email, then try again.';
-    _nuAuthRender();
-  }
+  } catch (e) { _nuAuthFail(e); }
 }
 async function _nuSuResend() {
   try {
     await authResendConfirmation(_nuAuth.suEmail.trim());
     _nuAuth.suResent = true;
     _nuAuthRender();
-  } catch (e) {
-    _nuAuth.err = e.message;
-    _nuAuthRender();
-  }
+  } catch (e) { _nuAuthFail(e); }
 }
 function _nuSuPrev() {
   _nuAuth.suStep = Math.max(0, _nuAuth.suStep - 1);
@@ -401,9 +465,9 @@ function _nuSuPrev() {
 // name/bank/sources steps write to D, since supaLoad() resets those fields
 // unconditionally for a new user (see header comment).
 async function _nuSuEnterApp() {
-  _nuAuth.busy = false;
   window._nuSignupWizardActive = true;
   await bootApp();
+  _nuAuth.busy = false; _nuAuth.suCheck = false;
   if (!_nuAuth.suNameDefaulted) {
     _nuAuth.suName = _nuSuSuggestName();
     _nuAuth.suNameDefaulted = true;
@@ -434,7 +498,7 @@ function _nuSuStep2() {
     + '<span id="nu-su-name-preview" style="flex:1;font-size:16px;font-weight:700;">' + shown + '</span>'
     + '<span style="font-family:var(--font-display);font-size:24px;">£0.00</span></div>'
     + '<button class="nu-btn nu-btn-solid-accent" onclick="_nuSuNameNext()">Carry on</button>'
-    + '<div style="text-align:center;"><button class="nu-auth-link" onclick="_nuSuSkip(3)">Skip for now</button></div>';
+    + '<div style="text-align:center;"><button class="nu-auth-link" onclick="_nuSuNamed()">Skip for now</button></div>';
 }
 function _nuSuUpdateNamePreview() {
   const el = document.getElementById('nu-su-name-preview');
@@ -453,8 +517,17 @@ function _nuSuNameNext() {
     if (err) { err.style.display = 'block'; err.textContent = 'Must be at least 2 characters.'; }
     return;
   }
+  _nuSuNamed();
+}
+// They have a name now, so join the league that invited them straight away
+function _nuSuNamed() {
   _nuAuth.suStep = 3;
   _nuAuthRender();
+  if (_nuAuthInviteCode && !_nuAuth.joining) _nuAuth.joining = _nuInviteJoin(_nuAuth.suName.trim() || _nuSuSuggestName()).then(function(r) {
+    _nuAuth.suDoneLeagueName = r.league || '';
+    _nuAuth.suLeagueErr = r.err || '';
+    _nuAuth.joining = null;
+  });
 }
 function _nuSuSkip(toStep) { _nuAuth.suStep = toStep; _nuAuthRender(); }
 
@@ -477,13 +550,13 @@ function _nuSuStep4() {
   return '<h1 class="nu-auth-title">Where do your<br>bets come from?</h1>'
     + '<div class="nu-auth-sub">Pick any. Stats will show which one makes you money.</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:8px;">'
-    + _NU_SOURCE_CHIPS.map(function(label) {
+    + _NU_SOURCE_CHIPS.concat(_nuAuth.suOwn).map(function(label) {
         const on = _nuAuth.suSources.indexOf(label) !== -1;
-        return '<button class="nu-auth-chip' + (on ? ' on' : '') + '" onclick="_nuSuToggleSource(\'' + label.replace(/'/g, "\\'") + '\')">' + esc(label) + '</button>';
+        return '<button class="nu-auth-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-src="' + esc(label) + '" onclick="_nuSuToggleSource(this.dataset.src)">' + esc(label) + '</button>';
       }).join('')
     + '</div>'
     + '<div class="nu-auth-field"><label class="nu-auth-label" for="nu-su-src">Add your own</label>'
-    + '<input id="nu-su-src" class="nu-auth-input" type="text" autocomplete="off" maxlength="40" '
+    + '<input id="nu-su-src" class="nu-auth-input" type="text" autocomplete="off" maxlength="40" value="' + esc(_nuAuth.suCustomSource) + '" '
     +   'oninput="_nuAuth.suCustomSource=this.value;" onkeydown="if(event.key===\'Enter\'){event.preventDefault();_nuSuAddCustomSource();}"></div>'
     + '<button class="nu-btn nu-btn-solid-accent" onclick="_nuSuFinish()">' + (_nuAuth.busy ? 'Finishing…' : 'Finish') + '</button>'
     + '<div style="text-align:center;"><button class="nu-auth-link" onclick="_nuSuFinish()">Skip for now</button></div>';
@@ -493,15 +566,21 @@ function _nuSuToggleSource(label) {
   if (i === -1) _nuAuth.suSources.push(label); else _nuAuth.suSources.splice(i, 1);
   _nuAuthRender();
 }
-function _nuSuAddCustomSource() {
+function _nuSuAddCustomSource(quiet) {
   const val = (_nuAuth.suCustomSource || '').trim();
   if (!val) return;
-  if (_nuAuth.suSources.indexOf(val) === -1) _nuAuth.suSources.push(val);
+  const same = function(x) { return x.toLowerCase() === val.toLowerCase(); };
+  const label = _NU_SOURCE_CHIPS.concat(_nuAuth.suOwn).find(same) || val;
+  if (label === val && !_NU_SOURCE_CHIPS.concat(_nuAuth.suOwn).includes(val)) _nuAuth.suOwn.push(val);
+  if (!_nuAuth.suSources.includes(label)) _nuAuth.suSources.push(label);
   _nuAuth.suCustomSource = '';
   _nuAuthRender();
+  const box = document.getElementById('nu-su-src'); if (box && !quiet) box.focus();
 }
 
 async function _nuSuFinish() {
+  if (_nuAuth.busy) return;
+  _nuSuAddCustomSource(true); // typed but not added yet
   const name = _nuAuth.suName.trim();
   if (name) {
     if (!D.settings) D.settings = {};
@@ -529,21 +608,7 @@ async function _nuSuFinish() {
   if (typeof renderSetSources === 'function') renderSetSources();
   if (typeof renderToday === 'function') renderToday();
 
-  if (_nuAuthInviteCode) {
-    _nuAuth.busy = true; _nuAuthRender();
-    const code = _nuAuthInviteCode;
-    _nuAuthInviteCode = null;
-    try {
-      const dname = name || _nuSuSuggestName() || 'Member';
-      const leagueId = await _lgFetch('rpc/lg_join_by_code', { method: 'POST', body: JSON.stringify({ p_code: code, p_display_name: dname }) });
-      await lgLoad();
-      const joined = (_lgMyLeagues || []).find(function(x) { return x.id === leagueId; });
-      _nuAuth.suDoneLeagueName = joined ? joined.name : '';
-    } catch (e) {
-      _nuAuth.suDoneLeagueName = '';
-    }
-    _nuAuth.busy = false;
-  }
+  if (_nuAuth.joining) { _nuAuth.busy = true; _nuAuthRender(); await _nuAuth.joining; _nuAuth.busy = false; }
   window._nuSignupWizardActive = false;
   _nuAuth.suStep = 5;
   _nuAuthRender();
@@ -553,13 +618,14 @@ function _nuSuStep5() {
   const name = esc(_nuAuth.suName.trim() || 'You');
   const joined = !!_nuAuth.suDoneLeagueName;
   const doneText = joined
-    ? 'You’re in ' + esc(_nuAuth.suDoneLeagueName) + '. Your first pick is waiting.'
+    ? 'You’re in ' + esc(_nuAuth.suDoneLeagueName) + '. Make a pick on any race day.'
     : 'Start by tracking a horse you rate. You’ll see it on Today whenever it runs.';
-  const btnText = joined ? 'Make your first pick' : 'Track your first horse';
+  const btnText = joined ? 'Go to your league' : 'Track your first horse';
   return '<div class="nu-auth-ticket-accent"><div style="font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">You’re in</div>'
     + '<div class="nu-auth-ticket-title" style="font-size:48px;margin-top:8px;">Welcome,<br>' + name + '</div>'
     + '<div class="nu-auth-ticket-divider"></div>'
     + '<div style="font-size:15px;line-height:1.45;font-weight:500;">' + doneText + '</div></div>'
+    + (_nuAuth.suLeagueErr ? '<div class="nu-auth-err" role="alert"><span class="nu-auth-err-mark">!</span><span>' + _nuAuth.suLeagueErr + '</span></div>' : '')
     + '<button class="nu-btn nu-btn-outline-white" onclick="_nuSuDone(' + (joined ? "'leagues'" : "'watch'") + ')">' + btnText + '</button>';
 }
 function _nuSuDone(destCard) {
@@ -590,7 +656,7 @@ function _nuRpEditHTML() {
     + '<div class="nu-auth-field"><div class="nu-auth-label-row"><label class="nu-auth-label" for="nu-rp-pw">New password</label>'
     + '<button class="nu-auth-showbtn" onclick="_nuRpToggleShow()">' + (_nuRp.show ? 'Hide' : 'Show') + '</button></div>'
     + '<input id="nu-rp-pw" class="nu-auth-input" type="' + (_nuRp.show ? 'text' : 'password') + '" autocomplete="new-password" '
-    +   'oninput="_nuRp.pw=this.value;_nuRpClearErr();_nuRpUpdateRule();" onkeydown="if(event.key===\'Enter\')_nuRpSave()"></div>'
+    +   'oninput="_nuRp.pw=this.value;_nuRpClearErr();_nuRpUpdateRule();" onkeydown="if(event.key===\'Enter\')_nuRpSave()">'
     + '<div id="nu-rp-rule" class="nu-auth-rule' + (ok ? ' ok' : '') + '"><span class="nu-auth-rule-mark">' + (ok ? '✓' : '') + '</span>At least 6 characters</div>'
     + '</div>'
     + '<button class="nu-btn nu-btn-solid-accent" onclick="_nuRpSave()">' + (_nuRp.busy ? 'Updating…' : 'Save new password') + '</button>';

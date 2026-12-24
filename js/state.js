@@ -1,10 +1,24 @@
 // ─── STATE ───
 // Central data object — single source of truth
-let D = {
+function emptyState() { return {
   bets: [], bank: {start:0, current:0}, rules: [], dailyLog: [],
   impulse: [], vBank: {start:0, current:0, bets:[]}, watchlist: [], reviews: [], pendingReviews: [],
   ratings: {}  // quick MR ratings — keyed by lowercase horse name
-};
+}; }
+let D = emptyState();
+
+// Whose data this phone holds. A different person, or a brand new account,
+// starts empty: otherwise the last person's settings, name and saved logins
+// would be sent to theirs. Call before supaLoad().
+const OWNER_KEY = 'rp-owner';
+function claimPhone(uid, isNew) {
+  const was = localStorage.getItem(OWNER_KEY);
+  if (was !== uid && (was || isNew)) {
+    D = emptyState();
+    [SK, 'racing-puzzle-api', 'racing-edge-api-key', 'rp-lg-last-opened', 'rc-knockout-v1', 'rc-shortlists-v2'].forEach(function(k) { localStorage.removeItem(k); });
+  }
+  try { localStorage.setItem(OWNER_KEY, uid); } catch(e) {}
+}
 
 function load() {
   try {

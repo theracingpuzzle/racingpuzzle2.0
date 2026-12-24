@@ -23,6 +23,7 @@ coach-nu.js → guide-nu.js → init.js
 - `authInit()` in `auth.js` — checks for existing session on startup, sets `SUPA_USER_ID` and `window._rpAccessToken`
 - `window._rpAccessToken` — the user's JWT, used by `_rpToken()` in `supabase.js` as the Bearer token in all REST calls
 - Sessions persist in `localStorage` under key `rp-auth-session` and auto-refresh — users stay logged in indefinitely
+- `claimPhone(uid, isNew)` in `state.js` runs before `supaLoad()` and empties the phone when a different person signs in, so nothing of the last person's syncs to them
 - Login screen overlay (`#auth-overlay`) shown only when no session exists
 
 ### Global State

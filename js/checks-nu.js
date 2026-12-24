@@ -67,10 +67,10 @@ function ckFacts(s){
     const ok=likes.some(function(f){return Math.abs(f-today)<=1;});
     out.push({id:'trip',ok:ok,v:ok?'suits':'against',t:ok?'Trip suits':'Not its usual trip',sub:'Likes '+e.distancePref+', today '+dist});
   }
-  const ground=_ckGoing(race.going),wants=((e&&e.goingPrefs)||[]).map(_ckGoing).filter(Boolean);
+  const ground=_ckGoing(race.going),wants=[...new Set(((e&&e.goingPrefs)||[]).join('/').split('/').map(_ckGoing).filter(function(g){return g&&!_WLE_GOING_JUNK.includes(g);}))];
   if(ground&&wants.length){
     const ok=wants.includes(ground);
-    out.push({id:'ground',ok:ok,v:ok?'yes':'no',t:ok?'Ground suits':'Not its usual ground',sub:'Likes '+e.goingPrefs.map(_ckGoing).join(', ')+'. Today '+ground});
+    out.push({id:'ground',ok:ok,v:ok?'yes':'no',t:ok?'Ground suits':'Not its usual ground',sub:'Likes '+wants.join(', ')+'. Today '+ground});
   }
   if(!after&&off!==null){
     const mins=Math.max(0,Math.floor((off-now)/60000)),h=Math.floor(mins/60);

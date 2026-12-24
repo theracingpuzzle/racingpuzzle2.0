@@ -323,6 +323,8 @@ function _wlGroupKey(e){
     return e.raceType||'unclassified';
   }
 
+  if(_wlGroupBy==='stage')return 'stage-'+_brStage(e).id;
+
   if(_wlGroupBy==='surface'){
     return e.surface||'unknown-surface';
   }
@@ -361,6 +363,12 @@ const _WL_GROUP_META={
   '3yo':          {label:'3-Year-Olds',   col:'#3b82f6'},
   '4yo+':         {label:'4yo & Older',   col:'#14b8a6'},
   'unknown':      {label:'Age Unknown',   col:'#94a3b8'},
+  // readiness groups
+  'stage-ready':      {label:'Ready to Back',col:'#047857'},
+  'stage-on-radar':   {label:'On Radar',     col:'#b45309'},
+  'stage-interesting':{label:'Interesting',  col:'#2563eb'},
+  'stage-watching':   {label:'Watching',     col:'#475569'},
+  'stage-cold':       {label:'Cold',         col:'#6d28d9'},
 };
 
 const _WL_GROUPBY_ORDER={
@@ -368,6 +376,7 @@ const _WL_GROUPBY_ORDER={
   'race-type': ['handicap','group','maiden','claimer','unclassified'],
   surface:     ['flat','jumps','aw','unknown-surface'],
   age:         ['2yo','3yo','4yo+','unknown'],
+  stage:       ['stage-ready','stage-on-radar','stage-interesting','stage-watching','stage-cold'],
 };
 
 // Insight filters only — admin tasks handled by the "Needs Attention" button
@@ -4635,7 +4644,6 @@ function _nuWlCloseProfile(){
 function _nuWlFlip(){_nuWlProfileBack=!_nuWlProfileBack;_nuRenderWatchlist();}
 function _nuWlSetReadiness(id,stage){wlSetReadiness(id,stage);_nuRenderWatchlist();}
 function _nuWlSetView(v){_nuWlView=v;_nuRenderWatchlist();}
-function _nuWlSetFilter(id){_wlFilter=id;_nuRenderWatchlist();}
 function _nuWlSearch(v){
   _nuWlSearchTerm=v;
   const old=document.getElementById('nu-wl-search');
@@ -4647,15 +4655,9 @@ function _nuWlSearch(v){
     if(sel)try{inp.setSelectionRange(sel[0],sel[1]);}catch(e){}
   }
 }
-function _nuWlCycleGroup(){
-  const order=['reason','race-type','surface','age'];
-  _wlGroupBy=order[(order.indexOf(_wlGroupBy)+1)%order.length];
-  Object.keys(_wlGroupOpen).forEach(function(k){delete _wlGroupOpen[k];});
-  _nuRenderWatchlist();
-}
-function _nuWlToggleGroup(key){_wlGroupOpen[key]=!_wlGroupOpen[key];_nuRenderWatchlist();}
+function _nuWlToggleGroup(key){_wlGroupOpen[key]=_wlGroupOpen[key]===false;_nuRenderWatchlist();}
 
-// ── Shared entry list: search + existing filter/cold-exclude logic ──────
+// ── Shared entry list: search, and Cold horses only when grouped by readiness ──
 function _nuWlEntries(){
   const wl=getWL();
   let entries=[...wl].sort(function(a,b){return(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0);});
@@ -4663,7 +4665,7 @@ function _nuWlEntries(){
     const q=_nuWlSearchTerm.toLowerCase();
     entries=entries.filter(function(e){return(e.horse||'').toLowerCase().includes(q)||(e.trainer||'').toLowerCase().includes(q)||(e.reasonNote||'').toLowerCase().includes(q);});
   }
-  return _applyWLFilter(entries); // excludes 'cold' + applies _wlFilter
+  return _nuWlSort==='stage'?entries:entries.filter(function(e){return(e.betReadiness||'watching')!=='cold';});
 }
 
 function _nuWlRunningTodayMap(){
@@ -4762,29 +4764,116 @@ function _nuWlHeaderHTML(){
   return h;
 }
 
-const _NU_WL_FILTER_OPTS=[
-  {id:null,              label:'All'},
-  {id:'running-today',   label:'Running Today'},
-  {id:'edge',            label:'Edge'},
-  {id:'ready',           label:'Ready to Back'},
-  {id:'needs-attention', label:'To Review'},
-];
-const _NU_WL_GB_LABELS={reason:'Type', 'race-type':'Race Type', surface:'Surface', age:'Age'};
+// ── Sorting: one button, which opens a sheet. The three number sorts split
+// into bands with a position on each card; the groups keep their headings. ──
+const _NU_WL_SORTS={
+  mr:         {label:'My rating',      sub:'Your highest first',                      dir:'Highest first'},
+  gap:        {label:'Gap',            sub:'Furthest above the official mark first',  dir:'Biggest gap first'},
+  or:         {label:'Official rating',sub:'Highest first',                           dir:'Highest first'},
+  name:       {label:'Name',           sub:'A to Z',                                  dir:'A to Z'},
+  stage:      {label:'Readiness', group:true},
+  reason:     {label:'Type',      group:true},
+  'race-type':{label:'Race type', group:true},
+  surface:    {label:'Surface',   group:true},
+  age:        {label:'Age',       group:true},
+};
+const _NU_WL_SORT_KEY='rp-tracker-sort';
+let _nuWlSort=(function(){
+  try{const v=localStorage.getItem(_NU_WL_SORT_KEY);return _NU_WL_SORTS[v]?v:'mr';}catch(e){return'mr';}
+})();
 
-function _nuWlFilterGroupBarHTML(){
-  let h='<div class="nu-fpill-row">';
-  h+=_NU_WL_FILTER_OPTS.map(function(f){
-    const on=_wlFilter===f.id;
-    return'<button class="nu-fpill'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_nuWlSetFilter('+(f.id?"'"+f.id+"'":'null')+')">'+f.label+'</button>';
-  }).join('')+'</div>';
+function _nuWlSortVal(e,by){
+  const mr=parseFloat(e.myRating)||null,or=parseFloat(e.currentRating)||null;
+  return by==='or'?or:by==='gap'?(mr&&or?mr-or:null):mr;
+}
+// Highest first, horses without a number last, then by name
+function _nuWlSorted(entries,by){
+  return entries.slice().sort(function(a,b){
+    if(by!=='name'){
+      const x=_nuWlSortVal(a,by),y=_nuWlSortVal(b,by);
+      if(x!==y)return x===null?1:y===null?-1:y-x;
+    }
+    return(a.horse||'').localeCompare(b.horse||'');
+  });
+}
+function _nuWlBand(v,by){
+  if(v===null)return by==='gap'?'No gap yet':'Not rated yet';
+  if(by==='gap')return v>=5?'5 or more above':v>0?'Up to 4 above':v===0?'Level':'Below the official mark';
+  if(v>=110)return'110 and over';
+  if(v<60)return'Under 60';
+  const t=Math.floor(v/10)*10;
+  return t+' to '+(t+9);
+}
+// Position among all your horses, so a search doesn't change it: {id:'3='}
+function _nuWlRanks(by){
+  const vals=getWL().filter(function(e){return(e.betReadiness||'watching')!=='cold';})
+    .map(function(e){return{id:e.id,v:_nuWlSortVal(e,by)};}).filter(function(x){return x.v!==null;});
+  const out={};
+  vals.forEach(function(x){
+    const above=vals.filter(function(y){return y.v>x.v;}).length;
+    out[x.id]=(above+1)+(vals.filter(function(y){return y.v===x.v;}).length>1?'=':'');
+  });
+  return out;
+}
 
-  const order=['reason','race-type','surface','age'];
-  const next=order[(order.indexOf(_wlGroupBy)+1)%order.length];
-  h+='<div class="nu-wl-grpbar">'
-    +'<h2 class="nu-list-title" style="font-size:28px;">By '+_NU_WL_GB_LABELS[_wlGroupBy]+'</h2>'
-    +'<button class="nu-wl-groupby-btn" onclick="_nuWlCycleGroup()">Group by '+_NU_WL_GB_LABELS[next]+'</button>'
+function _nuWlSortBarHTML(){
+  const s=_NU_WL_SORTS[_nuWlSort];
+  return'<div class="nu-wl-sortbar"><span>'+(s.group?'In groups':s.dir)+'</span>'
+    +'<button type="button" id="nu-wl-sort-btn" aria-haspopup="dialog" aria-label="Sort your horses. Now: '+s.label+'" onclick="_nuWlSortOpen()">'
+      +'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>'
+      +s.label+'</button></div>';
+}
+function _nuWlSortOpen(){
+  _nuWlSortClose();
+  const keys=Object.keys(_NU_WL_SORTS),m=document.createElement('div');
+  m.id='nu-wl-sort';m.className='nu-qr';
+  m.innerHTML='<div class="nu-qr-sheet" role="dialog" aria-modal="true" aria-labelledby="nu-wl-sort-h">'
+    +'<div class="nu-qr-hdr"><h2 id="nu-wl-sort-h">Sort your horses</h2>'
+      +'<button type="button" class="nu-qr-x" aria-label="Close" onclick="_nuWlSortClose()"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
+    +'<div>'+keys.filter(function(k){return!_NU_WL_SORTS[k].group;}).map(function(k){
+      const s=_NU_WL_SORTS[k];
+      return'<button type="button" class="nu-wl-sort-opt" aria-pressed="'+(k===_nuWlSort)+'" onclick="_nuWlSortBy(\''+k+'\')"><i aria-hidden="true"></i><span><strong>'+s.label+'</strong>'+s.sub+'</span></button>';
+    }).join('')+'</div>'
+    +'<div><div class="nu-wl-sort-lbl">Or put them in groups</div><div class="nu-wl-sort-grps">'
+      +keys.filter(function(k){return _NU_WL_SORTS[k].group;}).map(function(k){
+        return'<button type="button" aria-pressed="'+(k===_nuWlSort)+'" onclick="_nuWlSortBy(\''+k+'\')">'+_NU_WL_SORTS[k].label+'</button>';
+      }).join('')+'</div></div>'
   +'</div>';
-  return h;
+  m.addEventListener('click',function(e){if(e.target===m)_nuWlSortClose();});
+  m.addEventListener('keydown',function(e){if(e.key==='Escape')_nuWlSortClose();});
+  document.body.appendChild(m);
+  m.querySelector('.nu-qr-x').focus({preventScroll:true});
+}
+function _nuWlSortClose(){
+  const m=document.getElementById('nu-wl-sort');if(!m)return;
+  m.remove();
+  const b=document.getElementById('nu-wl-sort-btn');if(b)b.focus({preventScroll:true});
+}
+function _nuWlSortBy(k){
+  _nuWlSort=k;
+  try{localStorage.setItem(_NU_WL_SORT_KEY,k);}catch(e){}
+  Object.keys(_wlGroupOpen).forEach(function(g){delete _wlGroupOpen[g];});
+  _nuRenderWatchlist();
+  _nuWlSortClose();
+}
+
+// The horses in their order: bands, one plain list by name, or groups
+function _nuWlSections(entries,renderBody){
+  if(_NU_WL_SORTS[_nuWlSort].group){
+    _wlGroupBy=_nuWlSort;
+    return _nuWlGroupedSections(_nuWlSorted(entries,'mr'),renderBody);
+  }
+  const list=_nuWlSorted(entries,_nuWlSort);
+  if(_nuWlSort==='name')return renderBody(list,{});
+  const ranks=_nuWlRanks(_nuWlSort),bands=[];
+  list.forEach(function(e){
+    const t=_nuWlBand(_nuWlSortVal(e,_nuWlSort),_nuWlSort);
+    if(!bands.length||bands[bands.length-1].t!==t)bands.push({t:t,l:[]});
+    bands[bands.length-1].l.push(e);
+  });
+  return bands.map(function(b){
+    return'<div class="nu-wl-band"><h2>'+b.t+'</h2><span>'+b.l.length+' horse'+(b.l.length===1?'':'s')+'</span></div>'+renderBody(b.l,ranks);
+  }).join('');
 }
 
 function _nuWlGroupedSections(entries,renderGroupBody){
@@ -4800,7 +4889,7 @@ function _nuWlGroupedSections(entries,renderGroupBody){
     h+='<div class="nu-wl-grp-hdr" style="background:'+meta.col+';" onclick="_nuWlToggleGroup(\''+k+'\')">'
       +'<span>'+(meta.labelPlural||meta.label)+'</span><span>'+groups[k].length+' '+(isOpen?'▴':'▾')+'</span>'
     +'</div>';
-    if(isOpen)h+=renderGroupBody(groups[k]);
+    if(isOpen)h+=renderGroupBody(groups[k],{});
   });
   return h;
 }
@@ -4831,7 +4920,7 @@ function _nuWlSilkPanelStyle(e){
   return' style="background:'+main+';color:'+(white>=4.5||white>=navy?'#fff':'#0c1a30')+';border-top-color:'+second+';"';
 }
 
-function _nuWlAlbumCardHTML(e,runningNames){
+function _nuWlAlbumCardHTML(e,runningNames,rank){
   const or=parseFloat(e.currentRating)||null;
   const mr=parseFloat(e.myRating)||null;
   const gap=(or&&mr)?(mr-or):null;
@@ -4840,7 +4929,9 @@ function _nuWlAlbumCardHTML(e,runningNames){
   return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-album-card">'
     +'<span class="nu-wl-album-ticket">'
       +'<span class="nu-wl-album-top">'
-        +'<span><span class="nu-wl-album-mr">'+(mr||'—')+'</span><span class="nu-wl-album-mr-lbl">My rating</span></span>'
+        +(_nuWlSort==='or'
+          ?'<span><span class="nu-wl-album-mr">'+(or||'—')+'</span><span class="nu-wl-album-mr-lbl">Official rating</span></span>'
+          :'<span><span class="nu-wl-album-mr">'+(mr||'—')+'</span><span class="nu-wl-album-mr-lbl">My rating</span></span>')
         +'<span style="text-align:right;"><span class="nu-wl-album-gap">'+(gap!==null?(gap>0?'+':'')+gap:'—')+'</span><span class="nu-wl-album-mr-lbl">Gap</span></span>'
       +'</span>'
       +'<span class="nu-wl-album-foot"'+_nuWlSilkPanelStyle(e)+'>'
@@ -4848,7 +4939,7 @@ function _nuWlAlbumCardHTML(e,runningNames){
         +(when?'<span class="nu-wl-album-when">'+esc(when)+'</span>':'')
       +'</span>'
     +'</span>'
-    +'<span class="nu-wl-album-stage">'+br.label+'</span>'
+    +'<span class="nu-wl-album-stage">'+br.label+(rank?'<b><span class="nu-sr">Position </span>'+rank+'</b>':'')+'</span>'
   +'</a>';
 }
 
@@ -4977,24 +5068,21 @@ function _nuWlListScreenHTML(){
   }
 
   const entries=_nuWlEntries();
-  h+=_nuWlFilterGroupBarHTML();
+  h+=_nuWlSortBarHTML();
 
   if(!entries.length){
-    h+='<div class="nu-empty-card"><div class="nu-empty-card-body">No horses match. Try another filter.</div></div>';
+    h+='<div class="nu-empty-card"><div class="nu-empty-card-body">'+(_nuWlSearchTerm?'No horses match that.':'All your horses are marked Cold. Sort by Readiness to see them.')+'</div></div>';
     h+='</div>';
     return h;
   }
 
   const runningNames=_nuWlRunningTodayMap();
-  if(_nuWlView==='album'){
-    h+=_nuWlGroupedSections(entries,function(group){
-      return'<div class="nu-wl-album-grid">'+group.map(function(e){return _nuWlAlbumCardHTML(e,runningNames);}).join('')+'</div>';
-    });
-  } else {
-    h+=_nuWlGroupedSections(entries,function(group){
-      return'<div class="nu-wl-list-grid">'+group.map(function(e){return _nuWlListRowHTML(e,runningNames);}).join('')+'</div>';
-    });
-  }
+  const album=_nuWlView==='album';
+  h+=_nuWlSections(entries,function(group,ranks){
+    return'<div class="'+(album?'nu-wl-album-grid':'nu-wl-list-grid')+'">'+group.map(function(e){
+      return album?_nuWlAlbumCardHTML(e,runningNames,ranks[e.id]):_nuWlListRowHTML(e,runningNames);
+    }).join('')+'</div>';
+  });
   h+='</div>';
   return h;
 }

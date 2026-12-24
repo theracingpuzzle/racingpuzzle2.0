@@ -1164,6 +1164,11 @@ let _rcSwFlatRaces = [];
 function stripCountrySuffix(name){
   return (name||'').replace(/\s*\([A-Z]{2,3}\)\s*$/,'').replace(/[\u2018\u2019\u02BC`\u00B4]/g,"'").replace(/\s+/g,' ').trim();
 }
+// The feed's silk address, or '' for the all-grey one it sends when it has no
+// colours for a horse.
+function realSilk(url){
+  return /body=solid:e0e0e0&sleeves=solid:e0e0e0&cap=solid:e0e0e0/i.test(url||'')?'':(url||'');
+}
 // Horse names as they arrive from the racing feed
 function tidyRaceNames(race){
   (race.races||[]).forEach(tidyRaceNames);
@@ -3634,7 +3639,7 @@ function rcAddToWatchlist(horse, course, jockey, trainer, raceName, ofr, going, 
     trainer:       trainer,
     age:           age||'',
     currentRating: orNumber(ofr),
-    silkUrl:       silkUrl||'',
+    silkUrl:       realSilk(silkUrl),
     firstSighting: {
       date:    date||td(),
       course:  course||'',

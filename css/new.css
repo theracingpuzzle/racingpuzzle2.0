@@ -1963,23 +1963,22 @@ body.ui-new {
   margin-bottom: 16px;
 }
 
-.ui-new .nu-wl-grpbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 16px 0 8px;
-}
-.ui-new .nu-wl-groupby-btn {
-  min-height: 44px;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--nu-accent);
-  font-family: var(--font);
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-}
+.ui-new .nu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ui-new .nu-wl-sortbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0 12px; font-size: 16px; font-weight: 600; color: #fff; }
+.ui-new .nu-wl-sortbar button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: var(--nu-accent); color: var(--nu-card-fg); font: 700 15px var(--font); cursor: pointer; }
+.ui-new .nu-wl-band { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 18px 0 10px; padding-top: 12px; border-top: 2px dashed #8ba3c4; font-size: 15px; color: var(--nu-quiet); }
+.ui-new .nu-wl-sortbar + .nu-wl-band { margin-top: 0; }
+.ui-new .nu-wl-band h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 34px; line-height: 1; color: #fff; }
+.ui-new .nu-wl-band span { flex-shrink: 0; }
+.ui-new .nu-wl-sort-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 0; border: 0; border-top: 1px solid #d5dae1; background: none; color: inherit; font-family: var(--font); font-size: 14px; text-align: left; cursor: pointer; }
+.ui-new .nu-wl-sort-opt strong { display: block; font-size: 17px; }
+.ui-new .nu-wl-sort-opt i { width: 22px; height: 22px; flex-shrink: 0; box-sizing: border-box; border: 2px solid #6b7889; border-radius: 50%; }
+.ui-new .nu-wl-sort-opt[aria-pressed=true] i { border: 7px solid var(--nu-card-fg); }
+.ui-new .nu-wl-sort-lbl { padding-top: 14px; border-top: 1px solid #d5dae1; font-size: 17px; font-weight: 700; }
+.ui-new #nu-wl-sort .nu-qr-sheet > div:last-child { margin-top: -16px; }
+.ui-new .nu-wl-sort-grps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ui-new .nu-wl-sort-grps button { min-height: 44px; padding: 0 14px; border: 2px solid #6b7889; border-radius: 22px; background: none; color: inherit; font: 600 15px var(--font); cursor: pointer; }
+.ui-new .nu-wl-sort-grps button[aria-pressed=true] { border-color: var(--nu-card-fg); background: var(--nu-card-fg); color: #fff; }
 
 .ui-new .nu-wl-grp-hdr {
   display: flex;
@@ -2049,7 +2048,8 @@ body.ui-new {
   text-overflow: ellipsis;
 }
 .ui-new .nu-wl-album-when { display: block; font-size: 13px; margin-top: 2px; }
-.ui-new .nu-wl-album-stage { display: block; font-size: 13px; font-weight: 600; padding: 7px 4px 2px; }
+.ui-new .nu-wl-album-stage { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 7px 4px 2px; }
+.ui-new .nu-wl-album-stage b { font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: 1; }
 
 /* Before the first horse is tracked */
 .ui-new .nu-wl-start-h { margin: 8px 0 0; font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: .95; color: #fff; }

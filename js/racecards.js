@@ -155,7 +155,9 @@ async function rcSwLoadMeetings(){
     await rcSwLoadValueRunners();
     if(stEl) stEl.style.display='none';
     if(!rcSwCurrentRaces.length){
-      if(uiEl) uiEl.innerHTML='<div class="rc-empty">No racecards available.</div>';
+      // The day tabs stay, so a day with no racing still leads to the next one's cards
+      const isNew=document.body.classList.contains('ui-new');
+      if(uiEl) uiEl.innerHTML=(isNew?_rcDayToggleHtml('today'):'')+'<div class="'+(isNew?'nu-empty-txt':'rc-empty')+'">'+(isNew?'No races today.':'No racecards available.')+'</div>';
       _rcCardsFailed=true;_rcRedrawRaces();
       return;
     }
@@ -164,6 +166,7 @@ async function rcSwLoadMeetings(){
     rcSwRenderUI();
   }catch(e){
     if(stEl){ stEl.style.display='block'; stEl.textContent='⚠️ '+e.message; }
+    if(uiEl&&document.body.classList.contains('ui-new'))uiEl.innerHTML=_rcDayToggleHtml('today');
     _rcCardsFailed=true;_rcRedrawRaces();
   }
 }
@@ -181,16 +184,36 @@ let _rcDay='today';
 let _rcTomorrowOpenVenue='';
 let _rcTomorrowOpenRace='';
 
+// Usually that's tomorrow, but cards can go in early over a gap in the racing
+// (Boxing Day's on Christmas Eve), so look up to three days ahead.
+const RC_LOOK_AHEAD=3;
+let _rcNextChecked=0;
+function _rcDayPlus(n){const d=new Date(td()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+// Worked out each time it's drawn: at midnight "Boxing Day" becomes "Tomorrow"
+function _rcNextDayLbl(){
+  const d=_rcTomorrowData&&_rcTomorrowData.race_date;
+  if(!d||d<=_rcDayPlus(1))return 'Tomorrow';
+  if(d.slice(5)==='12-26')return 'Boxing Day';
+  return new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'long',timeZone:'UTC'});
+}
+async function _rcFetchDayPreview(day){
+  const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
+  const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-day-preview',{method:'POST',headers:hdrs,body:JSON.stringify({race_date:day})});
+  const data=await resp.json().catch(function(){return null;});
+  return data&&data.matched&&data.races&&data.races.length?Object.assign({race_date:day},data):null;
+}
 async function _rcCheckTomorrowPreview(){
+  _rcNextChecked=Date.now();
   try{
-    const tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
-    const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
-    const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-day-preview',{method:'POST',headers:hdrs,body:JSON.stringify({race_date:tomorrow})});
-    const data=await resp.json().catch(function(){return{matched:false};});
+    let data=null;
+    for(let n=1;n<=RC_LOOK_AHEAD&&!data;n++)data=await _rcFetchDayPreview(_rcDayPlus(n));
     const btn=document.getElementById('rc-day-btn');
-    if(data&&data.matched&&data.races&&data.races.length){
+    if(data){
       data.races.forEach(raceTo24);
       _rcTomorrowData=data;
+      const seg=document.querySelector('#sw-rc-ui [onclick="_rcGoDay(\'tomorrow\')"]');
+      if(seg)seg.textContent=_rcNextDayLbl();
+      if(btn&&_rcDay!=='tomorrow')btn.textContent=_rcNextDayLbl()+' →';
       if(btn)btn.style.display='inline-block';
       if(_rcDay==='tomorrow')_rcRenderTomorrow(); // replace the "nothing yet" placeholder now it's arrived
     } else {
@@ -212,12 +235,14 @@ function rcSwToggleDay(){ rcSwSetDay(_rcDay==='tomorrow'?'today':'tomorrow'); }
 function rcSwSetDay(day){
   _rcDay=day;
   const btn=document.getElementById('rc-day-btn');
-  if(btn)btn.textContent=day==='tomorrow'?'← Today':'Tomorrow →';
+  if(btn)btn.textContent=day==='tomorrow'?'← Today':_rcNextDayLbl()+' →';
   const uiEl=document.getElementById('sw-rc-ui'),tomEl=document.getElementById('sw-rc-tomorrow'),statusEl=document.getElementById('sw-rc-status');
   if(day==='tomorrow'){
     if(uiEl)uiEl.style.display='none';
     if(statusEl)statusEl.style.display='none';
     if(tomEl){tomEl.style.display='block';_rcRenderTomorrow();}
+    // More meetings may have gone in since; leave it alone while a race is open
+    if(!_rcTomorrowOpenRace&&Date.now()-_rcNextChecked>30000)_rcCheckTomorrowPreview();
   } else {
     if(tomEl)tomEl.style.display='none';
     if(uiEl)uiEl.style.display='block';
@@ -228,6 +253,7 @@ function _rcRenderTomorrow(){
   const el=document.getElementById('sw-rc-tomorrow');
   if(!el)return;
   const isNewUI=document.body.classList.contains('ui-new');
+  if(_rcTomorrowData&&_rcTomorrowData.race_date<=td())_rcTomorrowData=null; // that day has come
   if(!_rcTomorrowData){
     // ui-new always shows the Tomorrow tab (even before the shortlister has
     // built a day) — old UI keeps its existing behaviour of just not
@@ -249,7 +275,7 @@ function _rcRenderTomorrow(){
     byVenue[v].push(r);
   });
   let html=isNewUI?_rcDayToggleHtml('tomorrow'):'';
-  html+='<div style="font-size:12px;color:var(--mut);margin-bottom:10px;">'+(_rcTomorrowData.title||'Tomorrow')+(_rcTomorrowData.venues?' · '+_rcTomorrowData.venues:'')+'</div>';
+  html+='<div style="'+(isNewUI?'font-size:14px;line-height:1.4;color:var(--nu-quiet);margin:12px 0 6px;':'font-size:12px;color:var(--mut);margin-bottom:10px;')+'">'+(_rcTomorrowData.title||_rcNextDayLbl())+(_rcTomorrowData.venues?' · '+_rcTomorrowData.venues:'')+'</div>';
   html+=order.map(function(v){
     const vRaces=byVenue[v];
     const open=_rcTomorrowOpenVenue===v;
@@ -520,10 +546,10 @@ function _rcSegHtml(segs,extraClass){
 
 // Day switch — Today / Tomorrow. Results live inside Today.
 function _rcDayToggleHtml(activeKey){
-  // Tomorrow always shows as a tab, even with nothing built for it yet —
+  // The next day with cards, or Tomorrow with nothing built for it yet —
   // _rcRenderTomorrow renders its own "nothing yet" state rather than this
   // hiding the tab entirely.
-  const segs=[{k:'today',lbl:'Today'},{k:'tomorrow',lbl:'Tomorrow'}];
+  const segs=[{k:'today',lbl:'Today'},{k:'tomorrow',lbl:_rcNextDayLbl()}];
   return _rcSegHtml(segs.map(function(s){return{lbl:s.lbl,on:activeKey===s.k,onclick:'_rcGoDay(\''+s.k+'\')'};}),'nu-seg-sm');
 }
 function _rcGoDay(key){

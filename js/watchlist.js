@@ -1044,14 +1044,15 @@ function renderWLEntry(e){
 
 
 // ── POST-RACE REVIEW SHEET ──
-function wlCompletePendingReview(pendingId){
+function wlCompletePendingReview(pendingId,full){
   const p=(D.pendingReviews||[]).find(function(x){return x.id===pendingId;});
   if(!p)return;
+  if(_rvUi()&&!full){rvOpenRun(_rvFromPending(p,_rvEntry(p.profileId)||{}));return;}
   const wl=getWL();
   const entry=wl.find(function(x){return x.id===p.profileId;})||{};
   // Open the review modal pre-filled with all saved race data
-  openWLPostRaceReview(p.profileId, entry.horse||p.horse||'', p.course||'', p.result||'', p.raceName||'', p.raceDist||'', p.raceGoing||'', p.raceClass||'');
-  const _m=document.getElementById('wl-review-modal');if(_m)_m._rvwWait=true;
+  openWLPostRaceReview(p.profileId, entry.horse||p.horse||'', p.course||'', p.time||'', p.raceName||'', p.raceDist||'', p.raceGoing||'', p.raceClass||'');
+  const _m=document.getElementById('wl-review-modal');if(_m){_m._rvwWait=true;_m._rvwTicket=false;}
   setTimeout(function(){
     const d=document.getElementById('rvw-date');if(d)d.value=p.date||'';
     const c=document.getElementById('rvw-course');if(c)c.value=p.course||'';
@@ -1123,13 +1124,15 @@ function _wlRefreshOpenProfile(profileId){
   if(document.getElementById('wlp-modal')){window._wlpActiveTab='history';openWLProfile(profileId);}
 }
 
-function openWLEditReview(reviewId){
+// In the new design a note opens on the quick review; full is its race details
+function openWLEditReview(reviewId,full){
   const r=(D.reviews||[]).find(function(x){return x.id===reviewId;});
   if(!r)return;
+  if(_rvUi()&&!full){rvOpenReview(reviewId);return;}
   const wl=getWL();
   const entry=wl.find(function(x){return x.id===r.profileId;})||{};
-  openWLPostRaceReview(r.profileId,entry.horse||'',r.course||'','',r.raceName||'',r.distance||'',r.going||'','');
-  const _m=document.getElementById('wl-review-modal');if(_m){_m._rvwWait=true;_m._rvwEditing=true;_m._rvwOldAdj=r.mrAdjustment||0;}
+  openWLPostRaceReview(r.profileId,entry.horse||'',r.course||'','',r.raceName||'',r.distance||'',r.going||'','','','','','',true);
+  const _m=document.getElementById('wl-review-modal');if(_m){_m._rvwWait=true;_m._rvwEditing=true;_m._rvwTicket=false;_m._rvwOldAdj=r.mrAdjustment||0;}
   // After modal opens, populate all fields from existing review
   setTimeout(function(){
     const d=document.getElementById('rvw-date');if(d)d.value=r.date||'';
@@ -1151,7 +1154,7 @@ function openWLEditReview(reviewId){
       if(btn)wlRvwToggle(btn);
     });
     if(pos)pos.value=r.position||''; // choosing a result above can overwrite it
-    const title=document.querySelector('#wl-review-modal .wlr-title');if(title)title.textContent='Edit race note';
+    const title=document.querySelector('#wl-review-modal .wlr-title');if(title&&!_rvUi())title.textContent='Edit race note';
     // Result UX (hide beaten if win)
     if(r.result==='win'||r.result==='nr'||r.result==='missed'){
       const beatenRow=document.getElementById('rvw-beaten-row');
@@ -1199,10 +1202,11 @@ function openWLEditReview(reviewId){
         if(typeof _supaUpsertNow==='function')_supaUpsertNow();else save();
         document.getElementById('wl-review-modal').remove();
         _wlRefreshOpenProfile(r.profileId);
+        if(_rvUi())rvAfterDetails(r);
       });
       const del=document.getElementById('nu-rvw-delete');
       if(del){
-        saveBtn.textContent='Save changes';
+        saveBtn.textContent='Save race details';
         _nuRvwSetBack(r.backNextTime==='yes');
         del.style.display='';
         del.addEventListener('click',function(){
@@ -1210,6 +1214,7 @@ function openWLEditReview(reviewId){
           document.getElementById('wl-review-modal').remove();
           _wlRefreshOpenProfile(r.profileId);
           if(typeof checkWatchlistRunners==='function'&&(window._lastCheckedRaces||[]).length)checkWatchlistRunners(window._lastCheckedRaces);
+          rvAfterDetails(null);
         });
       }
     }
@@ -1247,7 +1252,7 @@ function _nuRvwHTML(entry,horse,o){
       +opts.map(function(v){return'<option value="'+v+'">'+v+'</option>';}).join('')+'</select></div>';
   };
   const label=function(txt,hint){return'<div class="nu-auth-label" style="margin-bottom:8px;">'+txt+(hint?' <span style="font-weight:400;color:var(--nu-quiet);">'+hint+'</span>':'')+'</div>';};
-  const close="document.getElementById('wl-review-modal').remove()";
+  const close='rvDetailsCancel()';
   const mr=parseFloat(entry.myRating)||0;
   const where=[clock24(o.time,o.course),o.course].filter(Boolean).join(' ');
   return'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
@@ -1255,7 +1260,7 @@ function _nuRvwHTML(entry,horse,o){
       +'<button class="nu-auth-back accent" type="button" onclick="'+close+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back</button>'
       +(where?'<span class="nu-wle-hint">'+esc(where)+'</span>':'')
     +'</div>'
-    +'<h1 class="nu-lbo-title"><span class="wlr-title">Review</span><br>'+esc(horse||'')+'</h1>'
+    +'<h1 class="nu-lbo-title"><span class="wlr-title">Race details</span><br>'+esc(horse||'')+'</h1>'
     +'<div id="nu-rvw-ticket" class="nu-rvw-ticket" style="display:none;"></div>'
     +'<input type="hidden" id="rvw-going-prefill" value="'+esc(o.going||'')+'">'
     +'<div id="nu-rvw-fields" class="nu-rvw-fields">'
@@ -1270,6 +1275,7 @@ function _nuRvwHTML(entry,horse,o){
       +'<div class="nu-lbo-grid2">'+select('rvw-dist','Trip',_RVW_DISTS)+select('rvw-class','Class',_RVW_CLASSES)+'</div>'
       +select('rvw-ground','Going',_RVW_GROUNDS)
     +'</div>'
+    +'<div style="display:none;">'
     +'<div class="nu-auth-field"><label class="nu-auth-label" for="rvw-notes">What did you see?</label><textarea id="rvw-notes" class="nu-auth-textarea" rows="4"></textarea></div>'
     +'<div>'+label('Your verdict')
       +'<div class="nu-lbo-chiprow"><div id="rvw-verdict-row" class="nu-lbo-chiprow">'+[['upgrade','Upgrade'],['hold','Hold'],['downgrade','Downgrade']].map(function(v){return chip('verdict',v[0],v[1]);}).join('')+'</div>'
@@ -1282,7 +1288,8 @@ function _nuRvwHTML(entry,horse,o){
       :'')
     +'<input type="hidden" id="rvw-mr-adj" value="0">'
     +'<div>'+label('How ready is it now?')+'<div id="rvw-readiness-row">'+row(_RVW_READY.map(function(r){return chip('readiness',r[0],r[1],(entry.betReadiness||'watching')===r[0]);}).join(''))+'</div></div>'
-    +'<button type="button" id="rvw-save-btn" class="nu-btn nu-btn-solid-accent">Save review</button>'
+    +'</div>'
+    +'<button type="button" id="rvw-save-btn" class="nu-btn nu-btn-solid-accent">Next: what you saw</button>'
     +'<button type="button" class="nu-rvw-later" onclick="'+close+'">Not now</button>'
     +'<button type="button" id="nu-rvw-delete" class="nu-wle-delete" style="display:none;">Delete this note</button>'
   +'</div></div>';
@@ -1344,7 +1351,12 @@ function _nuRvwToggleFields(){
   _nuRvwSync();
 }
 
-function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,raceGoing,raceClass,prefillResult,prefillPos,prefillBeaten,prefillSP){
+function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,raceGoing,raceClass,prefillResult,prefillPos,prefillBeaten,prefillSP,full){
+  if(_rvUi()&&prefillResult&&!full){
+    rvOpenRun({profileId:profileId,horse:horse,date:td(),course:course||'',time:time||'',raceName:raceName||'',distance:raceDist||'',going:raceGoing||'',
+      raceClass:_rvwClassFrom(raceName,raceClass),result:prefillResult,position:prefillPos||'',beaten:prefillBeaten||'',odds:prefillSP||''});
+    return;
+  }
   const existing=document.getElementById('wl-review-modal');if(existing)existing.remove();
   const wl=getWL();
   const entry=wl.find(function(x){return x.id===profileId;});
@@ -1361,6 +1373,7 @@ function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,race
     _rvwSetSelect('rvw-class',_rvwClassFrom(raceName,raceClass));
     _rvwSetSelect('rvw-ground',raceGoing);
     document.getElementById('rvw-save-btn').addEventListener('click',function(){saveWLReview(profileId,horse,course);});
+    if(full)modal._rvwTicket=false;
     if(prefillResult){
       const rbtn=modal.querySelector('.rvw-btn[data-grp="result"][data-result="'+prefillResult+'"]');
       if(rbtn)wlRvwToggle(rbtn);
@@ -1723,6 +1736,7 @@ function saveWLReview(profileId,horse,course){
     if(_rr.length)checkWatchlistRunners(_rr);
   }
   _wlRefreshOpenProfile(profileId);
+  if(_rvUi())rvAfterDetails(review);
 }
 
 function _wlInferFromReview(profileId, review){
@@ -2625,9 +2639,10 @@ function _nuWlCreateModalHTML(p){
       +'<div><label class="nu-auth-label" for="wlf-rating">Official rating</label><input id="wlf-rating" class="nu-wlc-rating" type="number" placeholder="—" value="'+esc(p.currentRating||'')+'" oninput="_nuWlCreateDelta()"></div>'
     +'</div>'
     +'<div id="wlf-rating-delta" style="font-size:14px;color:var(--nu-quiet);"></div>'
-    +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Why are you watching?</div><div class="nu-lbo-chiprow">'+reasonChips+'</div></div>'
-    +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-reason-note">In one sentence</label>'
-      +'<textarea id="wlf-reason-note" class="nu-auth-textarea" placeholder="What caught your eye?"></textarea></div>'
+    +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Group</div><div class="nu-lbo-chiprow">'+reasonChips+'</div></div>'
+    +rvReasonChipsHTML('wlf-reason-note',p.reasonNote)
+    +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-reason-note">Your reason</label>'
+      +'<textarea id="wlf-reason-note" class="nu-auth-textarea" placeholder="Tap any above, or write your own">'+esc(p.reasonNote||'')+'</textarea></div>'
     +'<label style="display:flex;gap:12px;align-items:center;min-height:44px;font-size:15px;color:#fff;cursor:pointer;">'
       +'<input type="checkbox" id="wlf-unraced" style="width:22px;height:22px;margin:0;accent-color:var(--nu-accent);">Unraced, so no form to go on yet</label>'
     +'<button type="button" class="nu-lg-finished-row" onclick="_nuWlToggleDetail()" aria-expanded="false" id="wlf-detail-toggle">'
@@ -2714,9 +2729,10 @@ function _nuWlEditHTML(e){
       +'<div><label class="nu-auth-label" for="wlf-rating">Official rating</label><input id="wlf-rating" class="nu-wlc-rating" type="number" inputmode="numeric" placeholder="—" value="'+esc(e.currentRating||'')+'" oninput="_nuWlCreateDelta()"></div>'
     +'</div>'
     +'<div id="wlf-rating-delta" style="font-size:14px;color:var(--nu-quiet);margin-top:-10px;"></div>'
-    +block('Why are you watching?',row(single('reason',_WLC_REASONS.map(function(r){return[r.value,r.label];}),reason)))
+    +block('Group',row(single('reason',_WLC_REASONS.map(function(r){return[r.value,r.label];}),reason)))
     +'<input type="hidden" id="wlf-reason" value="'+esc(reason)+'">'
-    +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-reason-note">In one sentence</label><textarea id="wlf-reason-note" class="nu-auth-textarea" placeholder="What caught your eye?">'+esc(e.reasonNote||'')+'</textarea></div>'
+    +rvReasonChipsHTML('wlf-reason-note',e.reasonNote)
+    +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-reason-note">Your reason</label><textarea id="wlf-reason-note" class="nu-auth-textarea" placeholder="Tap any above, or write your own">'+esc(e.reasonNote||'')+'</textarea></div>'
     +'<label style="display:flex;gap:12px;align-items:center;min-height:44px;font-size:15px;color:#fff;cursor:pointer;"><input type="checkbox" id="wlf-unraced"'+(e.unraced?' checked':'')+' style="width:22px;height:22px;margin:0;accent-color:var(--nu-accent);">Unraced, so no form to go on yet</label>'
     +'<div class="nu-lbo-grid2">'+field('wlf-trainer','Trainer',e.trainer)+field('wlf-age','Age',e.age||'','type="number" inputmode="numeric" min="2" max="20" placeholder="e.g. 3"')+'</div>'
     +block('Surface',row(single('surface',_WLC_SURFACES,e.surface)))
@@ -2867,7 +2883,6 @@ function _nuWlCancelCreate(){
 function _nuWlCreateSave(){
   const horse=(document.getElementById('wlf-horse').value||'').trim();
   if(!horse){alert('Enter a horse name.');return;}
-  const wl=getWL();
   const reason=(document.getElementById('wlf-reason')||{value:'eye-catcher'}).value||'eye-catcher';
   const myRating=(document.getElementById('wlf-myrating').value||'').trim();
   const currentRating=orNumber(document.getElementById('wlf-rating').value);
@@ -2879,37 +2894,41 @@ function _nuWlCreateSave(){
   const styleBtn=document.querySelector('[data-wlc-group="style"].on');
   const surface=surfaceBtn?surfaceBtn.getAttribute('data-value'):'';
   const runStyle=styleBtn?styleBtn.getAttribute('data-value'):'';
+  wlAddHorse({horse:horse,currentRating:currentRating,myRating:myRating,trainer:trainer,age:age,surface:surface,reason:reason,reasonNote:reasonNote,unraced:unraced,
+    goingPrefs:_wlcGoing.slice(),distancePref:_wlcDist.join(', '),runStyle:runStyle,silkUrl:_wlcPrefill.silkUrl||''},_wlcPrefill.firstSighting);
+  const m=document.getElementById('wl-modal');if(m)m.remove();
+  renderWatchlist();
+}
+// Adds a new horse, with the race it was seen in if it came from one
+function wlAddHorse(o,fs){
+  const wl=getWL();
   const now=Date.now();
-  const entry={
-    id:gid(),horse,
-    currentRating,myRating,
-    orHistory:currentRating?[{or:currentRating,date:td()}]:[],
-    mrHistory:myRating?[{mr:myRating,date:td()}]:[],
-    trainer,age,surface,raceType:'',
-    reason,reasonNote,unraced,
+  const entry=Object.assign({
+    id:gid(),
+    orHistory:o.currentRating?[{or:o.currentRating,date:td()}]:[],
+    mrHistory:o.myRating?[{mr:o.myRating,date:td()}]:[],
+    trainer:'',age:0,surface:'',raceType:'',unraced:false,
     intelEntries:[],trainerIntel:'',
     observations:[],targets:[],
-    goingPrefs:_wlcGoing.slice(),
-    distancePref:_wlcDist.join(', '),
+    goingPrefs:[],distancePref:'',
     distanceWins:[],_goingPoor:{},_goingPoorCounted:[],
-    trackPref:'',classPref:'',fieldSizePref:'',runStyle,
-    silkUrl:_wlcPrefill.silkUrl||'',
+    trackPref:'',classPref:'',fieldSizePref:'',runStyle:'',
+    silkUrl:'',
     conditionsNotes:'',notes:'',
     betReadiness:'watching',needsReview:false,
     aiAssessment:null,aiAssessedAt:null,
     raceDate:'',
     createdAt:now,updatedAt:now,
-  };
+  },o);
   wl.push(entry);
   D.watchlist=wl;
   if(D.ratings){
-    const rKey=horse.toLowerCase().trim();
+    const rKey=o.horse.toLowerCase().trim();
     if(D.ratings[rKey])delete D.ratings[rKey];
   }
   // Prefilled from a racecard row ("add to watchlist") — the sighting was
   // already confirmed by that click, so fold it straight into a review
   // instead of asking the user to re-enter what's already known.
-  const fs=_wlcPrefill.firstSighting;
   if(fs&&(fs.date||fs.course||fs.race||fs.dist||fs.going||fs.result)){
     const rev={
       id:gid(),profileId:entry.id,
@@ -2919,7 +2938,8 @@ function _nuWlCreateSave(){
       raceGoing:fs.going||'',going:fs.going||'',groundConditions:fs.going||'',
       result:fs.result||'watched',
       position:fs.position||'',
-      notes:'',
+      // Why you're tracking it is what you saw, when it has just run
+      notes:fs.position?entry.reasonNote:'',
       source:'first-sighting',
       createdAt:Date.now()
     };
@@ -2928,8 +2948,7 @@ function _nuWlCreateSave(){
     _wlInferFromReview(entry.id,rev);
   }
   save();
-  const m=document.getElementById('wl-modal');if(m)m.remove();
-  renderWatchlist();
+  return entry;
 }
 
 function _renderObsList(){
@@ -4700,26 +4719,6 @@ function _nuWlWhenText(e,runningNames){
   return'';
 }
 
-function _nuWlDueReviews(){
-  const wl=getWL();
-  const today=td();
-  const items=[];
-  (D.pendingReviews||[]).forEach(function(p){
-    const e=wl.find(function(x){return x.id===p.profileId;});
-    if(!e)return;
-    if((D.reviews||[]).some(function(r){return r.profileId===p.profileId&&r.date===p.date;}))return;
-    if(!items.some(function(i){return i.id===e.id;}))items.push({id:e.id,horse:e.horse});
-  });
-  wl.forEach(function(e){
-    (e.targets||[]).forEach(function(t){
-      if(t.date&&t.date<today&&!_targetReviewed(e.id,t.date,t.race)){
-        if(!items.some(function(i){return i.id===e.id;}))items.push({id:e.id,horse:e.horse});
-      }
-    });
-  });
-  return items;
-}
-
 // ── Header: title, add button, stats line, review ticket, search, view seg ──
 function _nuWlHeaderHTML(){
   const wl=getWL();
@@ -4730,7 +4729,7 @@ function _nuWlHeaderHTML(){
   const profileHorseNames=new Set(wl.map(function(e){return(e.horse||'').toLowerCase().trim();}));
   const quickOnly=Object.keys(D.ratings||{}).filter(function(k){return!profileHorseNames.has(k);}).length;
   const ratedCount=profilesWithMR+quickOnly;
-  const due=_nuWlDueReviews();
+  const due=rvDue();
 
   let h='<div class="nu-wl-top">'
     +'<h1 class="nu-wl-page-title">Tracker</h1>'
@@ -4743,8 +4742,8 @@ function _nuWlHeaderHTML(){
 
   if(due.length){
     const names=due.slice(0,2).map(function(d){return esc(d.horse||'');}).join(' and ')+(due.length>2?' and '+(due.length-2)+' more':'');
-    h+='<button class="nu-wl-review-ticket" onclick="_nuWlOpenProfile(\''+due[0].id+'\')">'
-      +'<span><span class="nu-wl-review-ticket-n">'+due.length+' '+(due.length===1?'horse':'horses')+' to review</span>'
+    h+='<button class="nu-wl-review-ticket" onclick="rvOpenDue()">'
+      +'<span><span class="nu-wl-review-ticket-n">'+due.length+(due.length===1?' run':' runs')+' to review</span>'
       +'<span class="nu-wl-review-ticket-sub">'+names+'</span></span>'
       +'<span class="nu-wl-review-ticket-action">Review</span>'
     +'</button>';
@@ -5241,30 +5240,7 @@ function _nuWlProfileHTML(e){
 
   h+=_nuWlRatingsChartHTML(e);
 
-  h+='<div class="nu-wlp-notes">'
-    +'<div class="nu-wlp-notes-hdr">'
-      +'<h2 class="nu-list-title" style="font-size:30px;">Your race notes</h2>'
-      +'<button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a note</button>'
-    +'</div>';
-  if(horseReviews.length){
-    h+=horseReviews.map(function(r){
-      return'<div class="nu-wlp-note-row">'
-        +'<div class="nu-wlp-note-pos"><div class="nu-wlp-note-pos-n">'+esc(r.position?ordinal(r.position):'—')+'</div><div class="nu-wlp-note-date">'+_wlpFmt(r.date)+'</div></div>'
-        +'<div class="nu-wlp-note-body">'
-          +(r.notes?'<div class="nu-wlp-note-text">'+esc(r.notes)+'</div>':'')
-          +'<div class="nu-wlp-note-meta">'+[r.course,r.distance,r.going].filter(Boolean).map(function(s){return esc(s);}).join(', ')+'</div>'
-          +(r.backNextTime==='yes'?'<div class="nu-wlp-note-back">Back next time</div>':'')
-          +'<div class="nu-wlp-note-actions">'
-            +'<button onclick="openWLEditReview(\''+r.id+'\')" aria-label="Edit note from '+_wlpFmt(r.date)+'">Edit</button>'
-            +'<button class="nu-wlp-note-del" onclick="wlDeleteReview(\''+r.id+'\',\''+e.id+'\')" aria-label="Delete note from '+_wlpFmt(r.date)+'">Delete</button>'
-          +'</div>'
-        +'</div>'
-      +'</div>';
-    }).join('');
-  } else {
-    h+='<div class="nu-wlp-note-empty">No race notes yet.</div>';
-  }
-  h+='</div>';
+  h+=rvEvidenceHTML(e);
 
   h+='</div>'; // nu-wlp
   return h;

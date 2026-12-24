@@ -1382,22 +1382,14 @@ function _nuQuietUseTheDayHtml(races){
     }
   }
 
-  const pendingReviews=(D.pendingReviews||[]).filter(function(p){
-    return!(D.reviews||[]).some(function(r){return r.profileId===p.profileId&&r.date===p.date;});
-  }).sort(function(a,b){return(a.date||'').localeCompare(b.date||'');});
-  if(pendingReviews.length){
-    const p=pendingReviews[0];
-    const dayName=p.date?new Date(p.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'long'}):'';
+  // The last week's runs have their own card at the top (rvTodayCard)
+  const due=rvDue();
+  if(due.length&&!rvRecent().length){
     lines.push({
-      title:'Review '+p.horse,
-      meta:'Ran at '+(p.course||'—')+(dayName?' on '+dayName:'')+'. Review due',
+      title:due.length+(due.length===1?' run':' runs')+' to review',
+      meta:due.slice(0,3).map(function(d){return d.horse;}).join(', ')+(due.length>3?' and '+(due.length-3)+' more':''),
       cta:'Review',
-      // wlCompletePendingReview (not openWLPostRaceReview directly) — it
-      // prefills the review's Date field from p.date (the race day), not
-      // today. openWLPostRaceReview alone always defaults that field to
-      // today, so a review completed on any later day never matches this
-      // entry's p.date in the filter above and the card never clears.
-      onclick:'wlCompletePendingReview(\''+jsq(p.id)+'\')'
+      onclick:'rvOpenDue()'
     });
   }
 
@@ -1542,6 +1534,7 @@ function _nuRenderQuietDay(races){
     el.style.display='block';
     el.innerHTML=topHtml+(tracking?'':_nuTrackFirstHorseHtml())+quietDayHtml+horsesNextHtml+rg;
   }
+  rvTodayCard();
 }
 
 async function checkWatchlistRunners(races){
@@ -1762,6 +1755,7 @@ async function checkWatchlistRunners(races){
 
   if(document.body.classList.contains('ui-new')){
     _nuRenderAlerts(alertEl,alerts,todayStr,races);
+    rvTodayCard();
     return;
   }
 

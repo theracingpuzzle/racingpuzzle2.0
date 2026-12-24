@@ -1,0 +1,482 @@
+// ── Quick reviews (new design) ─────────────────────────────────────────────
+// One page for every tracked horse with a run to review, new or old: how it
+// ran, what you saw, your rating, what next. A review can't be saved without
+// something you saw. The tapped words lead the note itself ("Hampered, needs
+// further. My own words"), so the old design and the sync read them as text.
+
+const RV_SEEN={
+  upgrade:  ['Finished strongly','Travelled well','Suited by trip','Suited by ground','Unlucky','Won easily'],
+  hold:     ['Ran its race','One pace','Slowly away','Needs further','Needs shorter','Unlucky'],
+  downgrade:['Hampered','Pulled hard','Weakened','Wrong trip','Wrong ground','No excuse'],
+};
+const RV_VERDICTS=[['upgrade','Better'],['hold','As expected'],['downgrade','Worse']];
+const RV_NEXT=[['back','Back it'],['watch','Watch it'],['drop','Drop it']];
+// Reasons to track a horse. The first group only makes sense once it has run.
+const RV_WHY=[
+  ['How it ran',['Hampered','Finished strongly','Travelled well','Slowly away','Easy race']],
+  ['What it wants',['Needs further','Needs shorter','Better ground','Softer ground','Lower mark','Stiffer track']],
+  ['What you know',['Stable confident','Well bred','Well handicapped']],
+];
+const _RV_WORDS={};
+Object.values(RV_SEEN).concat(RV_WHY.map(function(g){return g[1];})).forEach(function(l){l.forEach(function(w){_RV_WORDS[w.toLowerCase()]=w;});});
+
+// A note split into the tapped words it starts with and the rest
+function rvSplit(note){
+  const s=String(note||'').trim();
+  const m=s.match(/^([^.]+)(?:\.\s+([\s\S]*)|\.)?$/);
+  const tags=m?m[1].split(',').map(function(p){return _RV_WORDS[p.trim().toLowerCase()];}):[];
+  return tags.length&&tags.every(Boolean)?{tags:tags,words:(m[2]||'').trim()}:{tags:[],words:s};
+}
+function rvJoin(tags,words){
+  const t=tags.map(function(w,i){return i?w.charAt(0).toLowerCase()+w.slice(1):w;}).join(', ');
+  const rest=String(words||'').trim();
+  return t&&rest?t+'. '+rest:t||rest;
+}
+// Lower-cases the start so a saved note can follow "You said:"
+function _rvLower(s){return s.charAt(0).toLowerCase()+s.slice(1);}
+
+function _rvUi(){return document.body.classList.contains('ui-new');}
+function _rvEntry(id){return getWL().find(function(e){return e.id===id;});}
+function _rvDay(d){return d?new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'';}
+// The day over its month, with the year only when it isn't this one
+function _rvDateHTML(d){
+  if(!/^\d{4}-\d\d-\d\d$/.test(d||''))return'—';
+  return'<b>'+(+d.slice(8))+'</b>'+_wlpFmt(d).split(' ')[1]+(d.slice(0,4)===td().slice(0,4)?'':' '+d.slice(0,4));
+}
+function _rvFinish(it){
+  if(it.position)return parseInt(it.position)>0?ordinal(it.position):it.position;
+  return({win:'Won',place:'Placed',unplaced:'Unplaced'})[it.result]||'';
+}
+
+// ── What's waiting ─────────────────────────────────────────────────────────
+// Runs you haven't reviewed, newest first. Today's only count once there's a
+// result; non-runners never do.
+function rvDue(){
+  const out=[],today=td();
+  const add=function(it){if(!out.some(function(o){return o.profileId===it.profileId&&o.date===it.date;}))out.push(it);};
+  (D.pendingReviews||[]).forEach(function(p){
+    const e=_rvEntry(p.profileId);
+    if(!e||p.result==='nr'||!p.date||(p.date===today&&!p.result)||p.date>today)return;
+    if((D.reviews||[]).some(function(r){return r.profileId===p.profileId&&r.date===p.date;}))return;
+    add(_rvFromPending(p,e));
+  });
+  getWL().forEach(function(e){
+    (e.targets||[]).forEach(function(t){
+      if(t.date&&t.date<today&&!_targetReviewed(e.id,t.date,t.race))
+        add({profileId:e.id,horse:e.horse,date:t.date,course:t.track||'',raceName:t.race||'',target:true});
+    });
+  });
+  return out.sort(function(a,b){return b.date.localeCompare(a.date)||timeToMins(a.time||'',a.course)-timeToMins(b.time||'',b.course);});
+}
+function _rvFromPending(p,e){
+  return{pendingId:p.id,profileId:p.profileId,horse:e.horse||p.horse,date:p.date,course:p.course||'',time:p.time||'',raceName:p.raceName||'',
+    distance:p.raceDist||'',going:p.raceGoing||'',raceClass:_rvwClassFrom(p.raceName,p.raceClass),result:p.result||'',position:p.position||'',beaten:p.beatenDistance||'',odds:p.sp||''};
+}
+function _rvFromReview(r){
+  const e=_rvEntry(r.profileId)||{};
+  return{reviewId:r.id,profileId:r.profileId,horse:e.horse||'',date:r.date,course:r.course||'',raceName:r.raceName||'',
+    distance:r.distance||'',going:r.going||r.groundConditions||'',raceClass:r.raceClass||'',result:r.result||'',position:r.position||'',beaten:r.beatenDistance||'',odds:r.odds||''};
+}
+
+// ── The page ───────────────────────────────────────────────────────────────
+let _rv=null;          // {items, open, n}
+const _rvDrafts={};    // answers not saved yet, so closing the page doesn't lose them
+
+function rvOpenDue(){const due=rvDue();if(due.length)rvOpen(due);}
+function rvOpenReview(id){
+  const r=(D.reviews||[]).find(function(x){return x.id===id;});
+  if(r)rvOpen([_rvFromReview(r)]);
+}
+// One horse's run, from a result. A note already there for that day is opened,
+// never doubled up.
+function rvOpenRun(it){
+  const had=_wlReviewFor(it.profileId,it.date);
+  rvOpen([had?Object.assign(_rvFromReview(had),{time:it.time}):it]);
+}
+function rvOpen(items){
+  rvClose(true);
+  _rv={items:items,open:0,n:12};
+  items.forEach(function(it){it.key=it.reviewId||it.profileId+'|'+it.date;});
+  const modal=document.createElement('div');
+  modal.id='rv-modal';modal.className='wlf-modal nu-wlc-modal nu-wle-modal nu-rv-modal';
+  modal.setAttribute('role','dialog');modal.setAttribute('aria-label','Review');
+  document.body.appendChild(modal);
+  _rvRender();
+}
+function rvClose(quiet){
+  const m=document.getElementById('rv-modal');if(m)m.remove();
+  if(quiet||!_rv)return;
+  _rv=null;
+  if(!_rvUi())return;
+  _nuRenderWatchlist();
+  _rcRedrawRaces();
+  if((window._lastCheckedRaces||[]).length)checkWatchlistRunners(window._lastCheckedRaces);
+  else rvTodayCard();
+}
+
+function _rvState(it){
+  if(_rvDrafts[it.key])return _rvDrafts[it.key];
+  const e=_rvEntry(it.profileId)||{},r=it.reviewId&&(D.reviews||[]).find(function(x){return x.id===it.reviewId;});
+  const note=rvSplit(r&&r.notes);
+  const base=parseFloat(e.myRating)||0;
+  return _rvDrafts[it.key]={verdict:RV_SEEN[r&&r.verdict]?r.verdict:'',tags:note.tags,words:note.words,own:!!note.words,base:base,mr:base,next:r&&r.backNextTime==='yes'?'back':''};
+}
+// Only a horse's latest run says what to do with it now
+function _rvLatest(it){return!(D.reviews||[]).some(function(r){return r.profileId===it.profileId&&(r.date||'')>it.date;});}
+function _rvReady(s){return!!s.verdict&&(s.tags.length>0||!!s.words.trim());}
+
+function _rvBtns(group,list,cur){
+  return'<div class="nu-rv-3">'+list.map(function(o){
+    return'<button type="button" aria-pressed="'+(o[0]===cur)+'" data-f="'+group+o[0]+'" onclick="_rvPick(\''+group+'\',\''+o[0]+'\')">'+o[1]+'</button>';
+  }).join('')+'</div>';
+}
+function _rvRateText(s,or){return!s.base?(s.mr?'New rating':or?'Starts at '+or:'Not rated'):s.mr!==s.base?'Was '+s.base:'No change';}
+function _rvRateHTML(s,or,fn){
+  const step=function(n){return'<button type="button" data-f="step'+n+'" aria-label="'+(n>0?'Raise':'Lower')+' my rating by '+Math.abs(n)+'" onclick="'+fn+'(this,'+n+')">'+(n>0?'+':'−')+Math.abs(n)+'</button>';};
+  return'<div class="nu-rv-rate">'+step(-3)+step(-1)
+    +'<span><input type="number" inputmode="numeric" min="1" max="200" aria-label="My rating" data-f="mr" placeholder="—" value="'+(s.mr||'')+'" onchange="'+fn+'(this,0,this.value)">'
+      +'<small aria-live="polite">'+_rvRateText(s,or)+'</small></span>'
+    +step(1)+step(3)+'</div>';
+}
+// Changes the numbers in place: a redraw here would swallow a tap on Save
+function _rvStep(el,s,or,n,typed){
+  if(n)s.mr=Math.min(200,Math.max(1,(s.mr||parseFloat(or)||0)+n));
+  else{const v=parseInt(typed);s.mr=v>0&&v<=200?v:s.base;}
+  const box=el.closest('.nu-rv-rate');
+  box.querySelector('input').value=s.mr||'';
+  box.querySelector('small').textContent=_rvRateText(s,or);
+}
+function _rvLbl(t,hint){return'<div class="nu-rv-lbl"><span>'+t+'</span>'+(hint?'<small>'+hint+'</small>':'')+'</div>';}
+function _rvChips(words,on,fn){
+  return'<div class="nu-rv-chips">'+words.map(function(w){
+    return'<button type="button" aria-pressed="'+on.includes(w)+'" data-f="t'+w+'" onclick="'+fn+'(\''+w+'\')">'+w+'</button>';
+  }).join('');
+}
+
+function _rvCardHTML(it,i){
+  const s=_rvState(it),e=_rvEntry(it.profileId)||{},open=_rv.open===i;
+  const finish=_rvFinish(it);
+  const many=_rv.items.some(function(x){return x.date!==it.date;});
+  const line=[(it.time?clock24(it.time,it.course)+' ':'')+it.course,many||_rv.items.length===1?_rvDay(it.date):'',
+    it.beaten&&it.result!=='win'&&parseInt(it.position)!==1?'beaten '+formatBeatenDistance(normBeatenDistance(it.beaten)):''].filter(Boolean).join(', ');
+  const head='<span class="nu-rv-top"><span>'+esc(it.horse)+'</span>'+(finish?'<span>'+esc(finish)+'</span>':'')+'</span>';
+  const band='<div class="nu-rv-card'+(it.done?' done':'')+'" data-i="'+i+'" style="--rv-silk:'+_nuWlAccentColor(e)+'">';
+  if(!open){
+    return band+'<button type="button" class="nu-rv-open" data-f="open" onclick="_rvShow('+i+')">'+head
+      +'<span class="nu-rv-line">'+esc(it.done||line)+'</span>'+(it.done?'':'<span class="nu-rv-line"><u>Review</u></span>')+'</button></div>';
+  }
+  const or=orNumber(e.currentRating);
+  let h=band+'<div class="nu-rv-open">'+head+'<div class="nu-rv-line">'+esc(line)+'</div>'
+    +(e.reasonNote?'<div class="nu-rv-said">You said: '+esc(_rvLower(e.reasonNote))+'</div>':'')+'</div>'
+    +(!finish?'<button type="button" class="nu-rv-link" onclick="_rvDetails()">Add where it finished</button>':'')
+    +_rvLbl('How did it run?')+_rvBtns('verdict',RV_VERDICTS,s.verdict);
+  if(s.verdict){
+    const words=RV_SEEN[s.verdict].filter(function(w){return w!=='Won easily'||it.result==='win'||parseInt(it.position)===1;});
+    h+=_rvLbl('What did you see?','Pick at least one')
+      +_rvChips(words.concat(s.tags.filter(function(w){return!words.includes(w);})),s.tags,'_rvTag')
+        +'<button type="button" aria-expanded="'+s.own+'" class="own" data-f="own" onclick="_rvOwn()">Your own words</button></div>'
+      +(s.own?'<textarea class="nu-rv-words" rows="3" aria-label="Your own words" data-f="words" oninput="_rvWords(this.value)">'+esc(s.words)+'</textarea>':'')
+      +_rvLbl('Your rating',or?'Official '+or:'')+_rvRateHTML(s,or,'_rvRate')
+      +(_rvLatest(it)?_rvLbl('What next?')+_rvBtns('next',RV_NEXT,s.next):'');
+  }
+  h+='<div class="nu-rv-links">'
+    +(finish?'<button type="button" class="nu-rv-link" onclick="_rvDetails()">Change race details</button>':'')
+    +(!it.reviewId&&finish?'<button type="button" class="nu-rv-link" onclick="_rvUnseen()">I didn’t see it</button>':'')
+  +'</div>';
+  return h+'</div>';
+}
+
+function _rvSaveText(it,s){
+  if(!it)return'Done';
+  if(!s.verdict)return'Pick how it ran';
+  return _rvReady(s)?'Save '+it.horse:'Pick something you saw';
+}
+function _rvRender(focus){
+  const modal=document.getElementById('rv-modal');if(!modal)return;
+  const n=_rv.items.length,done=_rv.items.filter(function(it){return it.done;}).length;
+  const it=_rv.items[_rv.open],s=it&&_rvState(it);
+  const ran=_rv.items.every(function(x){return _rvFinish(x);});
+  const old=modal.querySelector('.nu-lbo-screen'),top=old?old.scrollTop:0;
+  modal.innerHTML='<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
+    +'<div class="nu-lbo-topbar"><button class="nu-auth-back accent" type="button" onclick="rvClose()"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>'+(it?'Not now':'Back')+'</button>'
+      +(n>1?'<span class="nu-wle-hint">'+done+' of '+n+' done</span>':'')+'</div>'
+    +'<h1 class="nu-lbo-title">'+(n===1?'Your review':ran?n+' of yours ran':n+' to review')+'</h1>'
+    +_rv.items.slice(0,_rv.n).map(_rvCardHTML).join('')
+    +(n>_rv.n?'<button type="button" class="nu-btn nu-btn-outline" onclick="_rv.n+=12;_rvRender()">Show older runs</button>':'')
+  +'</div>'
+  +'<div class="nu-wle-save"><button type="button" id="rv-save" class="nu-btn nu-btn-solid-accent" aria-disabled="'+!!(it&&!_rvReady(s))+'" onclick="'+(it?'_rvSave()':'rvClose()')+'">'+esc(_rvSaveText(it,s))+'</button></div></div>';
+  modal.querySelector('.nu-lbo-screen').scrollTop=top;
+  if(focus){
+    const el=modal.querySelector('.nu-rv-card[data-i="'+_rv.open+'"] [data-f="'+focus+'"]');
+    if(el)el.focus({preventScroll:true});
+  }
+}
+function _rvCur(){const it=_rv.items[_rv.open];return{it:it,s:_rvState(it)};}
+function _rvPick(group,v){
+  const s=_rvCur().s;
+  s[group]=s[group]===v&&group==='next'?'':v;
+  _rvRender(group+v);
+}
+function _rvTag(w){
+  const s=_rvCur().s,i=s.tags.indexOf(w);
+  if(i>-1)s.tags.splice(i,1);else s.tags.push(w);
+  _rvRender('t'+w);
+}
+function _rvOwn(){
+  const s=_rvCur().s;
+  s.own=!s.own||!!s.words.trim();
+  _rvRender(s.own?'words':'own');
+}
+// Typing only updates the button, so the keyboard stays up
+function _rvWords(v){
+  const c=_rvCur(),b=document.getElementById('rv-save');
+  c.s.words=v;
+  b.textContent=_rvSaveText(c.it,c.s);b.setAttribute('aria-disabled',String(!_rvReady(c.s)));
+}
+function _rvRate(el,n,typed){
+  const c=_rvCur();
+  _rvStep(el,c.s,orNumber((_rvEntry(c.it.profileId)||{}).currentRating),n,typed);
+}
+function _rvShow(i){
+  _rv.open=i;_rvRender();
+  const c=document.querySelector('.nu-rv-card[data-i="'+i+'"]');
+  if(c)c.scrollIntoView({block:'start'});
+}
+
+// The race facts have their own form: position, course, trip and so on. It
+// comes back here, saved or not.
+let _rvBack=null; // {items, i}
+function _rvDetails(){
+  const it=_rvCur().it;
+  _rvBack={items:_rv.items,i:_rv.open};
+  rvClose(true);_rv=null;
+  if(it.reviewId){openWLEditReview(it.reviewId,true);return;}
+  if(it.pendingId){wlCompletePendingReview(it.pendingId,true);return;}
+  openWLPostRaceReview(it.profileId,it.horse,it.course,it.time,it.raceName,it.distance,it.going,it.raceClass,it.result,it.position,it.beaten,it.odds,true);
+  document.getElementById('rvw-date').value=it.date;
+}
+function _rvReturn(items,i){
+  if(!items.length){rvClose();if(_rvUi())_nuRenderWatchlist();return;}
+  rvOpen(items);
+  let at=Math.min(i,items.length-1);
+  if(items[at].done)at=items.findIndex(function(x){return!x.done;});
+  _rvShow(at);
+}
+function rvDetailsCancel(){
+  const m=document.getElementById('wl-review-modal');if(m)m.remove();
+  const b=_rvBack;_rvBack=null;
+  if(b)_rvReturn(b.items,b.i);
+}
+// After the details are saved, straight on to what you saw. Called with
+// nothing when the run was deleted.
+function rvAfterDetails(r){
+  const b=_rvBack||{items:[{}],i:0};_rvBack=null;
+  const items=b.items.slice();
+  if(!r||r.result==='nr'||r.result==='missed')items.splice(b.i,1);
+  else{
+    const was=items[b.i];
+    if(was.key&&_rvDrafts[was.key]&&was.key!==r.id){_rvDrafts[r.id]=_rvDrafts[was.key];delete _rvDrafts[was.key];}
+    items[b.i]=Object.assign(_rvFromReview(r),{time:was.time});
+  }
+  _rvReturn(items,b.i);
+}
+
+function _rvNewReview(it){
+  const r={id:gid(),profileId:it.profileId,date:it.date||td(),raceName:it.raceName||it.distance||'',course:it.course,distance:it.distance||'',
+    going:it.going||'',groundConditions:it.going||'',raceClass:it.raceClass||'',result:it.result||'',position:String(it.position||''),
+    beatenDistance:normBeatenDistance(it.beaten||''),odds:String(it.odds||'').replace(/[A-Za-z]+$/,'').trim(),
+    mrAdjustment:0,verdict:'',backNextTime:'',notes:'',source:'manual',createdAt:Date.now()};
+  if(!D.reviews)D.reviews=[];
+  D.reviews.push(r);
+  D.pendingReviews=(D.pendingReviews||[]).filter(function(p){return!(p.profileId===it.profileId&&p.date===it.date);});
+  it.reviewId=r.id;
+  return r;
+}
+function _rvUnseen(){
+  const it=_rvCur().it;
+  const r=_rvNewReview(it);
+  _wlInferFromReview(it.profileId,r);
+  it.done='Result saved. You can add what you saw later.';
+  delete _rvDrafts[it.key];
+  save();_rvNextUp();
+}
+function _rvSave(){
+  const c=_rvCur(),it=c.it,s=c.s,e=_rvEntry(it.profileId);
+  if(!e)return;
+  if(!_rvReady(s)){
+    const card=document.querySelector('.nu-rv-card[data-i="'+_rv.open+'"]');
+    const el=card.querySelector(s.verdict?'.nu-rv-chips button':'.nu-rv-3 button');
+    el.scrollIntoView({block:'center'});el.focus({preventScroll:true});
+    return;
+  }
+  const latest=_rvLatest(it);
+  const r=(it.reviewId&&(D.reviews||[]).find(function(x){return x.id===it.reviewId;}))||_rvNewReview(it);
+  r.notes=rvJoin(s.tags,s.words);
+  r.verdict=s.verdict;
+  r.needsReview=false;
+  if(latest){
+    if(s.next==='back')r.backNextTime='yes';
+    else if(r.backNextTime==='yes')r.backNextTime='';
+    const now=e.betReadiness||'watching';
+    if(s.next==='back')e.betReadiness='ready';
+    else if(s.next==='drop')e.betReadiness='cold';
+    else if(s.next==='watch'&&(now==='ready'||now==='cold'))e.betReadiness='watching';
+  }
+  const move=s.base?s.mr-s.base:0;
+  if(s.mr!==s.base){
+    if(!e.mrHistory)e.mrHistory=[];
+    const last=e.mrHistory.length?e.mrHistory[e.mrHistory.length-1].date||'':'';
+    r.mrAdjustment=(r.mrAdjustment||0)+move;
+    e.myRating=String(s.mr);
+    // An old run re-rated now is a change you made today
+    e.mrHistory.push({mr:e.myRating,date:latest?(r.date>last?r.date:last):td(),source:'review-adj',adj:move,race:r.raceName||'',reviewId:r.id});
+  }
+  e.needsReview=false;e.updatedAt=Date.now();
+  _wlInferFromReview(e.id,r);
+  it.done=RV_VERDICTS.find(function(v){return v[0]===s.verdict;})[1]+'. '+r.notes.replace(/\.$/,'')+'.'
+    +(s.mr!==s.base?' Rating '+s.mr+(move?', '+(move>0?'up ':'down ')+Math.abs(move):''):'');
+  delete _rvDrafts[it.key];
+  save();
+  _rvNextUp();
+}
+// Opens the next one waiting; a single review just closes
+function _rvNextUp(){
+  if(_rv.items.length===1){const h=_rv.items[0].horse;rvClose();_lgToast(h+' saved');return;}
+  const i=_rv.items.findIndex(function(x){return!x.done;});
+  if(i<0||i>=_rv.n){_rv.open=-1;_rvRender();document.querySelector('#rv-modal .nu-lbo-screen').scrollTop=0;return;}
+  _rvShow(i);
+}
+
+// ── Today: the prompt ──────────────────────────────────────────────────────
+// Runs from the last week. Older ones wait in the Tracker.
+function rvRecent(){
+  const from=new Date(td()+'T12:00:00');from.setDate(from.getDate()-7);
+  const since=from.toISOString().slice(0,10);
+  return rvDue().filter(function(d){return d.date>=since&&!d.target;});
+}
+function rvTodayCard(){
+  const el=document.getElementById('t-nu-review');if(!el)return;
+  const due=_rvUi()?rvRecent():[];
+  el.style.display=due.length?'block':'none';
+  if(!due.length){el.innerHTML='';return;}
+  const known=due.every(function(d){return _rvFinish(d);});
+  const say=due.slice(0,3).map(function(d,i){
+    const n=parseInt(d.position);
+    if(!known)return d.horse;
+    return d.horse+(d.result==='win'||n===1?' won':n>0?' was '+ordinal(n):d.position?' ('+d.position+')':' '+_rvFinish(d).toLowerCase());
+  });
+  const text=(say.length>1?say.slice(0,-1).join(', ')+(due.length>3?', ':' and ')+say[say.length-1]:say[0])+(due.length>3?' and '+(due.length-3)+' more':'')+'.';
+  el.innerHTML='<div class="nu-rv-today"><h2>'+(known?due.length+' of yours ran':due.length+' to review')+'</h2><p>'+esc(text)+'</p>'
+    +'<button type="button" class="nu-btn" onclick="rvOpenDue()">Review '+(due.length>1?'them':'it')+'</button></div>';
+}
+
+// ── The horse's page: what the reviews add up to ───────────────────────────
+function rvEvidenceHTML(e){
+  const runs=(D.reviews||[]).filter(function(r){return r.profileId===e.id;}).sort(function(a,b){return(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0);});
+  const n={};
+  runs.forEach(function(r){new Set(rvSplit(r.notes).tags).forEach(function(w){n[w]=(n[w]||0)+1;});});
+  const often=Object.keys(n).filter(function(w){return n[w]>1;}).sort(function(a,b){return n[b]-n[a];}).slice(0,3);
+  let h='<section class="nu-wlp-notes nu-ev"><div class="nu-wlp-notes-hdr"><h2 class="nu-list-title" style="font-size:30px;">Your evidence</h2>'
+    +'<button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a run</button></div>';
+  if(often.length)h+='<div class="nu-ev-often"><span>Seen more than once</span>'+often.map(function(w){return'<div>'+w+', '+n[w]+' runs</div>';}).join('')+'</div>';
+  h+=runs.map(function(r){
+    const it=_rvFromReview(r),adj=r.mrAdjustment||0;
+    const off=r.result==='nr'?'Non-runner':r.result==='missed'?'Missed its target':'';
+    const to=(e.mrHistory||[]).filter(function(p){return p.reviewId===r.id;}).pop();
+    const verdict=(RV_VERDICTS.find(function(v){return v[0]===r.verdict;})||[])[1]||'';
+    const first=r.source==='first-sighting'&&!r.verdict;
+    const said=[first?'Started tracking':verdict,r.notes||(first?e.reasonNote:'')].filter(Boolean).join('. ');
+    const open=off?'openWLEditReview(\''+r.id+'\',true)':'rvOpenReview(\''+r.id+'\')';
+    return'<div class="nu-ev-row"><div class="nu-ev-date">'+_rvDateHTML(r.date)+'</div>'
+      +'<div class="nu-ev-main"><div class="nu-ev-race">'+esc([r.course,off||_rvFinish(it)||(r.result==='watched'?'watched':'')].filter(Boolean).join(', ')||r.raceName||'A run')+'</div>'
+        +(said?'<div class="nu-ev-said">'+esc(said)+'</div>':'')
+        +'<div class="nu-ev-meta">'+[r.distance,r.going].filter(Boolean).map(esc).join(', ')+'</div>'
+        +(r.backNextTime==='yes'?'<div class="nu-wlp-note-back">Back next time</div>':'')
+        +'<div class="nu-wlp-note-actions"><button onclick="'+open+'" aria-label="'+(r.notes||off?'Edit':'Add what you saw in')+' the run on '+_wlpFmt(r.date)+'">'+(r.notes||off?'Edit':'Add what you saw')+'</button>'
+          +'<button class="nu-wlp-note-del" onclick="wlDeleteReview(\''+r.id+'\',\''+e.id+'\')" aria-label="Delete the run on '+_wlpFmt(r.date)+'">Delete</button></div>'
+      +'</div>'
+      +(adj?'<div class="nu-ev-adj'+(adj>0?' up':'')+'"><b>'+(adj>0?'+':'−')+Math.abs(adj)+'</b>'+(to?'to '+esc(to.mr):'rating')+'</div>':'')
+    +'</div>';
+  }).join('');
+  if(e.reasonNote&&!runs.some(function(r){return r.source==='first-sighting';})){
+    const day=e.createdAt?new Date(e.createdAt).toLocaleDateString('en-CA',{timeZone:'Europe/London'}):'';
+    h+='<div class="nu-ev-row"><div class="nu-ev-date">'+_rvDateHTML(day)+'</div><div class="nu-ev-main"><div class="nu-ev-race">Started tracking</div><div class="nu-ev-said">'+esc(e.reasonNote)+'</div></div></div>';
+  }else if(!runs.length)h+='<div class="nu-wlp-note-empty">No runs yet. They show here once you review one.</div>';
+  return h+'</section>';
+}
+
+// ── Reasons, as buttons above a note box (Add and Edit a horse) ─────────────
+function rvReasonChipsHTML(id,note){
+  const on=rvSplit(note).tags;
+  return'<div class="nu-rv-why" data-for="'+id+'">'+RV_WHY.map(function(g){
+    return'<div><div class="nu-auth-label" style="margin-bottom:8px;">'+g[0]+'</div><div class="nu-lbo-chiprow">'+g[1].map(function(w){
+      return'<button type="button" class="nu-auth-chip'+(on.includes(w)?' on':'')+'" aria-pressed="'+on.includes(w)+'" data-w="'+w+'" onclick="_rvReasonTap(this)">'+w+'</button>';
+    }).join('')+'</div></div>';
+  }).join('')+'</div>';
+}
+function _rvReasonTap(b){
+  const box=document.getElementById(b.closest('[data-for]').dataset.for),n=rvSplit(box.value),i=n.tags.indexOf(b.dataset.w);
+  if(i>-1)n.tags.splice(i,1);else n.tags.push(b.dataset.w);
+  box.value=rvJoin(n.tags,n.words);
+  b.classList.toggle('on',i<0);b.setAttribute('aria-pressed',String(i<0));
+}
+
+// ── Track a horse without leaving the race ─────────────────────────────────
+let _rvT=null;
+function rvTrack(p,onDone){
+  const had=_rcTracked(p.horse);
+  if(had){_lgToast(had.horse+' is already in your Tracker');return;}
+  rvTrackClose();
+  const fs=p.firstSighting||{},quick=parseFloat((D.ratings||{})[p.horse.toLowerCase().trim()]&&D.ratings[p.horse.toLowerCase().trim()].mr)||0;
+  _rvT={p:p,tags:[],words:'',reason:'eye-catcher',base:0,mr:quick,ran:!!fs.position,done:onDone};
+  const el=document.createElement('div');
+  el.id='rv-track';el.className='nu-qr';
+  el.addEventListener('click',function(ev){if(ev.target===el)rvTrackClose();});
+  el.addEventListener('keydown',function(ev){if(ev.key==='Escape')rvTrackClose();});
+  _rvT.from=document.activeElement;
+  document.body.appendChild(el);
+  _rvTrackRender('close');
+}
+function rvTrackClose(){
+  const el=document.getElementById('rv-track');if(!el)return;
+  el.remove();
+  const f=_rvT&&_rvT.from;
+  if(f&&f.isConnected)f.focus({preventScroll:true});
+}
+function _rvTrackRender(focus){
+  const t=_rvT,el=document.getElementById('rv-track'),or=orNumber(t.p.currentRating);
+  const words=RV_WHY.slice(t.ran?0:1).reduce(function(a,g){return a.concat(g[1]);},[]);
+  const old=el.firstElementChild,top=old?old.scrollTop:0;
+  el.innerHTML='<div class="nu-qr-sheet nu-rv-sheet" role="dialog" aria-modal="true" aria-label="Track '+esc(t.p.horse)+'">'
+    +'<div class="nu-qr-hdr"><h2>Track '+esc(t.p.horse)+'</h2><button type="button" class="nu-qr-x" data-f="close" aria-label="Close" onclick="rvTrackClose()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>'
+    +'<div>'+_rvLbl(t.ran?'What caught your eye?':'Why this one?','Pick any')+_rvChips(words,t.tags,'_rvTrackTag')+'</div>'
+      +'<textarea class="nu-rv-words" rows="1" data-f="words" aria-label="Your own words" placeholder="Or in your own words" oninput="_rvT.words=this.value">'+esc(t.words)+'</textarea></div>'
+    +'<div>'+_rvLbl('Your rating',or?'Official '+or:'')+_rvRateHTML(t,or,'_rvTrackRate')+'</div>'
+    +'<label class="nu-rv-group"><span>Group</span><select data-f="group" onchange="_rvT.reason=this.value">'+_WLC_REASONS.map(function(r){return'<option value="'+r.value+'"'+(r.value===t.reason?' selected':'')+'>'+r.label+'</option>';}).join('')+'</select></label>'
+    +'<button type="button" class="nu-btn nu-btn-solid-accent" onclick="_rvTrackSave()">Track this horse</button>'
+    +'<button type="button" class="nu-rv-link" onclick="_rvTrackMore()">Add more detail</button>'
+  +'</div>';
+  el.firstElementChild.scrollTop=top;
+  const f=focus&&el.querySelector('[data-f="'+focus+'"]');
+  if(f)f.focus({preventScroll:true});
+}
+function _rvTrackTag(w){
+  const i=_rvT.tags.indexOf(w);
+  if(i>-1)_rvT.tags.splice(i,1);else _rvT.tags.push(w);
+  _rvTrackRender('t'+w);
+}
+function _rvTrackRate(el,n,typed){_rvStep(el,_rvT,orNumber(_rvT.p.currentRating),n,typed);}
+function _rvTrackSave(){
+  const t=_rvT,p=t.p;
+  wlAddHorse({horse:p.horse,trainer:p.trainer,age:parseInt(p.age)||0,currentRating:orNumber(p.currentRating),myRating:t.mr?String(t.mr):'',
+    reason:t.reason,reasonNote:rvJoin(t.tags,t.words),silkUrl:p.silkUrl||''},p.firstSighting);
+  rvTrackClose();
+  if(t.done)t.done();
+  renderWatchlist();_rcRedrawRaces();
+  _lgToast(p.horse+' is in your Tracker');
+}
+function _rvTrackMore(){
+  const t=_rvT;
+  rvTrackClose();
+  openWLForm(null,Object.assign({},t.p,{myRating:t.mr||'',reason:t.reason,reasonNote:rvJoin(t.tags,t.words)}));
+}

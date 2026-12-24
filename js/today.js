@@ -1514,7 +1514,7 @@ function _nuRenderQuietDay(races){
   const hasLeaguePick=!!(leagueData&&leagueData.hasPick);
   // Leagues load in the background just after boot — until then, don't claim
   // there's no pick.
-  const leaguesLoading=typeof _lgLoaded!=='undefined'&&!_lgLoaded;
+  const leaguesLoading=typeof _lgLoaded!=='undefined'&&!_lgLoaded&&!_lgFailed;
 
   // One yellow ticket leads: a bet that still needs a result, else your league
   // pick, else a countdown to the next big meeting.
@@ -3718,7 +3718,7 @@ async function initTrackPulse(){
   // Settle league picks — wait for leagues to finish loading if needed
   function _doLgSync(){
     if(typeof lgSyncResults==='function'&&window._todayResultsCache&&window._todayResultsCache.length){
-      if(typeof _lgLoaded!=='undefined'&&!_lgLoaded){
+      if(typeof _lgLoaded!=='undefined'&&!_lgLoaded&&!_lgFailed){
         // Leagues not loaded yet — retry in 3 seconds
         setTimeout(_doLgSync,3000);
         return;

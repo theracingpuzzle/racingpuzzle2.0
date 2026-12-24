@@ -50,6 +50,7 @@ let _lgMembers     = {};   // { leagueId: member[] }
 let _lgPicks       = {};   // { leagueId: pick[] }
 let _lgMyPicks     = {};   // { leagueId: pick[] } — own picks only (quick lookup)
 let _lgLoaded      = false;
+let _lgFailed      = false; // the last load didn't get through; tried again on the next open
 let _lgView        = 'list'; // 'list' | 'detail' | 'create' | 'join' | 'pick'
 let _lgPickRaces   = [];   // races available to pick from (shared cache)
 
@@ -77,7 +78,7 @@ async function _lgFetch(path, opts){
   const mergedOpts=Object.assign({},opts||{});
   if(opts&&opts.headers)mergedOpts.headers=Object.assign({},headers,opts.headers);
   else mergedOpts.headers=headers;
-  const res=await fetch(SUPA_URL+'/rest/v1/'+path,mergedOpts);
+  const res=await _rpFetch(SUPA_URL+'/rest/v1/'+path,mergedOpts);
   if(!res.ok){const e=await res.text();throw new Error(e);}
   const txt=await res.text();
   return txt?JSON.parse(txt):[];
@@ -108,6 +109,7 @@ function _lgDefaultDisplayName(){
 
 async function lgLoad(){
   const uid=_lgUid();
+  _lgFailed=false;
   try{
     // ── Fetch all community leagues (for the "join" discovery section) ──────
     try{
@@ -138,8 +140,9 @@ async function lgLoad(){
       if(typeof renderToday==='function'&&typeof cur!=='undefined'&&CARDS[cur]&&CARDS[cur].id==='today')renderToday();
     }).catch(function(){});
   }catch(e){
-    _lgLoaded=true;
-    lgRenderError('Could not load leagues. Make sure the Supabase tables are set up — see leagues.js header for SQL.');
+    // Leagues already on screen stay there; otherwise say so and offer another go
+    console.warn('[Leagues]',e.message);
+    if(!_lgLoaded){_lgFailed=true;lgRender();}
   }
 }
 
@@ -747,6 +750,7 @@ function _nuLgRenderDetail(el){
 function lgRender(){
   const el=document.getElementById('lg-inner');
   if(!el)return;
+  if(_lgFailed){lgRenderError('Your leagues are safe, they just didn’t load this time.');return;}
   if(!_lgLoaded){
     el.innerHTML='<div style="padding:40px;text-align:center;color:var(--mut);font-size:13px;">Loading…</div>';
     return;
@@ -763,7 +767,8 @@ function lgRenderError(msg){
   if(!el)return;
   el.innerHTML='<div class="blk" style="text-align:center;">'
     +'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:10px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
-    +'<div style="font-size:12px;color:var(--mut);line-height:1.6;">'+msg+'</div>'
+    +'<div style="font-size:12px;color:var(--mut);line-height:1.6;'+(document.body.classList.contains('ui-new')?'font-size:16px;color:#fff;':'')+'">'+msg+'</div>'
+    +'<button type="button" class="'+(document.body.classList.contains('ui-new')?'nu-btn nu-btn-solid-accent':'btn-refresh')+'" style="margin-top:14px;" onclick="lgRetry()">Try again</button>'
     +'</div>';
 }
 
@@ -2348,10 +2353,21 @@ function _lgReactionBar(pickId, leagueId){
 
 // ─── Boot ─────────────────────────────────────────────────────────────────────
 function lgInit(){
-  lgRender();
   // Only hit Supabase on first open — avoids re-fetching on every swipe
-  if(!_lgLoaded) lgLoad();
+  if(!_lgLoaded){lgRetry();return;}
+  lgRender();
 }
+function lgRetry(){
+  _lgFailed=false;
+  lgRender();
+  return lgLoad().then(function(){
+    if(typeof renderToday==='function'&&CARDS[cur]&&CARDS[cur].id==='today')renderToday();
+  });
+}
+// Back from the background after a load that failed
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible'&&_lgFailed&&window._rpBooted)lgRetry();
+});
 
 // ─── New design: making a pick ───────────────────────────────────────────────
 // A page laid out like Races (course, then race time, then runners), and one

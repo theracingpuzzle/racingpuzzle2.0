@@ -65,9 +65,10 @@ function _pfGo(page, keep) {
 
 // ── Pieces ──
 function _pfMoney(n) {
+  if ((D.settings || {}).balancesHidden) return '<span aria-label="hidden">£••••</span>';
   n = +n || 0;
   const s = (n < 0 ? '-' : '') + '£' + Math.abs(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return '<span' + ((D.settings || {}).balancesHidden ? ' class="nu-pf-blur"' : '') + '>' + s + '</span>';
+  return '<span>' + s + '</span>';
 }
 // The same figures as the app header
 function _pfBankNow(virt) {

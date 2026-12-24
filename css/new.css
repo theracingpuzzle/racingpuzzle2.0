@@ -36,8 +36,30 @@ body.ui-new {
   color: #fff !important;
 }
 .ui-new #hdr-bal-toggle {
-  color: var(--nu-quiet);
+  width: 44px;
+  height: 44px;
+  margin: -8px 0 -8px -8px !important;
+  padding: 0 !important;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fff !important;
 }
+.ui-new #hdr-bal-eye { width: 20px; height: 20px; }
+.ui-new .hdr-bal { margin: 0; }
+@media (max-width: 385px) { .ui-new .logo-text { font-size: 14px; } }
+@media (max-width: 365px) { .ui-new .logo-text { font-size: 12.5px; } }
+@media (max-width: 350px) { .ui-new .logo-text { display: none; } }
+/* Hidden balances: dots, so they look put away rather than out of focus */
+.ui-new.bal-hidden .hdr-bal-val > span { display: none; }
+.ui-new.bal-hidden .hdr-bal-val::after { content: '••••'; }
+.ui-new.bal-hidden #tpnl,
+.ui-new.bal-hidden #t-virt-pnl,
+.ui-new.bal-hidden #t-real-bank-sub,
+.ui-new.bal-hidden #t-virt-bank-sub { font-size: 0; }
+.ui-new.bal-hidden #tpnl::after,
+.ui-new.bal-hidden #t-virt-pnl::after { content: '£••••'; font-size: 26px; }
+.ui-new.bal-hidden #t-real-bank-sub::after,
+.ui-new.bal-hidden #t-virt-bank-sub::after { content: '£••••'; font-size: 13px; }
 .ui-new .hdr-profile-btn {
   background: var(--nu-raised);
   color: var(--nu-accent);
@@ -683,7 +705,7 @@ body.ui-new {
 .ui-new .hdr-bal-lbl {
   display: inline;
   font-family: var(--font);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   text-transform: lowercase;
   color: var(--nu-quiet);
@@ -694,8 +716,8 @@ body.ui-new {
   font-weight: 700;
 }
 .ui-new #hvbank-wrap {
-  color: var(--nu-quiet) !important;
-  font-size: 12px;
+  color: #fff !important;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -3048,7 +3070,6 @@ body.ui-new {
 .ui-new .nu-pf-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
 .ui-new .nu-pf-stats div > span { display: block; font-size: 14px; font-weight: 600; }
 .ui-new .nu-pf-stats strong { display: block; font-family: var(--font-display); font-weight: 400; font-size: 38px; line-height: 1; }
-.ui-new .nu-pf-blur { filter: blur(7px); user-select: none; -webkit-user-select: none; }
 .ui-new .nu-pf-group { margin-top: 24px; }
 .ui-new .nu-pf-group h2 { margin: 0 0 6px; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1; color: #fff; }
 .ui-new .nu-pf-rows { border-top: 1px solid var(--nu-divider); }

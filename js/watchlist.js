@@ -4655,7 +4655,6 @@ function _nuWlSearch(v){
     if(sel)try{inp.setSelectionRange(sel[0],sel[1]);}catch(e){}
   }
 }
-function _nuWlToggleGroup(key){_wlGroupOpen[key]=_wlGroupOpen[key]===false;_nuRenderWatchlist();}
 
 // ── Shared entry list: search, and Cold horses only when grouped by readiness ──
 function _nuWlEntries(){
@@ -4772,7 +4771,7 @@ const _NU_WL_SORTS={
   or:         {label:'Official rating',sub:'Highest first',                           dir:'Highest first'},
   name:       {label:'Name',           sub:'A to Z',                                  dir:'A to Z'},
   stage:      {label:'Readiness', group:true},
-  reason:     {label:'Type',      group:true},
+  reason:     {label:'Why I track them', group:true},
   'race-type':{label:'Race type', group:true},
   surface:    {label:'Surface',   group:true},
   age:        {label:'Age',       group:true},
@@ -4852,9 +4851,27 @@ function _nuWlSortClose(){
 function _nuWlSortBy(k){
   _nuWlSort=k;
   try{localStorage.setItem(_NU_WL_SORT_KEY,k);}catch(e){}
-  Object.keys(_wlGroupOpen).forEach(function(g){delete _wlGroupOpen[g];});
   _nuRenderWatchlist();
   _nuWlSortClose();
+}
+
+// Sections you've closed, kept on this phone: {'reason:eye-catcher':1}
+const _NU_WL_SHUT_KEY='rp-tracker-closed';
+let _nuWlShut=(function(){try{return JSON.parse(localStorage.getItem(_NU_WL_SHUT_KEY))||{};}catch(e){return{};}})();
+// A heading that opens and closes the horses under it. A search shows every match.
+function _nuWlBandHTML(key,title,n,body){
+  const k=_nuWlSort+':'+key,shut=!!_nuWlShut[k]&&!_nuWlSearchTerm;
+  return'<h2 class="nu-wl-band"><button type="button" aria-expanded="'+!shut+'" data-k="'+esc(k)+'" onclick="_nuWlToggleGroup(this)">'
+      +'<strong>'+esc(title)+'</strong><span>'+n+' horse'+(n===1?'':'s')+'</span>'
+      +'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>'
+    +'</button></h2><div'+(shut?' hidden':'')+'>'+body+'</div>';
+}
+function _nuWlToggleGroup(btn){
+  const body=btn.parentNode.nextElementSibling,shut=!body.hidden;
+  body.hidden=shut;
+  btn.setAttribute('aria-expanded',String(!shut));
+  if(shut)_nuWlShut[btn.dataset.k]=1;else delete _nuWlShut[btn.dataset.k];
+  try{localStorage.setItem(_NU_WL_SHUT_KEY,JSON.stringify(_nuWlShut));}catch(e){}
 }
 
 // The horses in their order: bands, one plain list by name, or groups
@@ -4872,7 +4889,7 @@ function _nuWlSections(entries,renderBody){
     bands[bands.length-1].l.push(e);
   });
   return bands.map(function(b){
-    return'<div class="nu-wl-band"><h2>'+b.t+'</h2><span>'+b.l.length+' horse'+(b.l.length===1?'':'s')+'</span></div>'+renderBody(b.l,ranks);
+    return _nuWlBandHTML(b.t,b.t,b.l.length,renderBody(b.l,ranks));
   }).join('');
 }
 
@@ -4884,12 +4901,7 @@ function _nuWlGroupedSections(entries,renderGroupBody){
   let h='';
   order.forEach(function(k){
     if(!groups[k]||!groups[k].length)return;
-    const meta=_WL_GROUP_META[k]||{label:k,col:'#94a3b8'};
-    const isOpen=_wlGroupOpen[k]!==false; // default open in the new UI
-    h+='<div class="nu-wl-grp-hdr" style="background:'+meta.col+';" onclick="_nuWlToggleGroup(\''+k+'\')">'
-      +'<span>'+(meta.labelPlural||meta.label)+'</span><span>'+groups[k].length+' '+(isOpen?'▴':'▾')+'</span>'
-    +'</div>';
-    if(isOpen)h+=renderGroupBody(groups[k],{});
+    h+=_nuWlBandHTML(k,(_WL_GROUP_META[k]||{label:k}).label,groups[k].length,renderGroupBody(groups[k],{}));
   });
   return h;
 }

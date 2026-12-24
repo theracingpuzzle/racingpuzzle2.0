@@ -3203,25 +3203,12 @@ async function fetchTodayResults(){
   return raw;
 }
 
-// GB + Irish racecourses — excludes international (Sha Tin, Eagle Farm etc.)
-var _TP_GB_TRACKS=new Set(['Ascot','Aintree','Ayr','Bath','Brighton','Carlisle','Catterick',
-  'Chelmsford City','Cheltenham','Chester','Chepstow','Doncaster','Epsom','Exeter',
-  'Fakenham','Ffos Las','Goodwood','Hamilton','Haydock','Hereford','Hexham','Huntingdon',
-  'Kelso','Kempton','Leicester','Lingfield','Ludlow','Market Rasen','Musselburgh',
-  'Newbury','Newcastle','Newmarket','Newton Abbot','Nottingham','Perth','Plumpton',
-  'Pontefract','Redcar','Ripon','Salisbury','Sandown','Sedgefield','Southwell',
-  'Stratford','Taunton','Thirsk','Towcester','Uttoxeter','Warwick','Wincanton',
-  'Windsor','Wolverhampton','Worcester','Yarmouth','York',
-  'Cork','Curragh','Down Royal','Dundalk','Galway','Gowran Park','Leopardstown',
-  'Limerick','Naas','Navan','Punchestown','Sligo','Tipperary','Tramore']);
-
-function _tpIsGB(course){
-  if(!course)return false;
-  // Exact match first, then check if any GB track name is contained in the course string
-  if(_TP_GB_TRACKS.has(course))return true;
-  var c=course.toLowerCase();
-  for(var t of _TP_GB_TRACKS){if(c.indexOf(t.toLowerCase())>-1)return true;}
-  return false;
+function _tpIsGB(course){return isHomeCourse(course);}
+// The line shown before anything has finished, or none if there's no British or
+// Irish racing. The feed lists races, so count the courses.
+function _tpWaitItems(races){
+  var n=new Set((races||[]).map(function(m){return m.course||m.venue||'';}).filter(_tpIsGB)).size;
+  return n?['Awaiting results — '+n+' meeting'+(n!==1?'s':'')+' today','Results update every 10 minutes']:[];
 }
 
 function _tpBuildItems(races){
@@ -3340,7 +3327,7 @@ function _tpBuildItems(races){
     if(!allRaces.length)return items;
 
     // Total races and meetings
-    items.push(allRaces.length+' races across '+courses.length+' meetings today');
+    items.push(allRaces.length+' races across '+courses.length+' meeting'+(courses.length!==1?'s':'')+' today');
 
     // Going — per course, concise
     var goingParts=Object.entries(courseGoings).slice(0,6).map(function(e){return e[0]+': '+e[1];});
@@ -3547,11 +3534,8 @@ function _nuRenderTicker(){
   var items=_tpNewsItems(races).concat(_tpBuildItems(races));
   if(!items.length){
     var rcRaces=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
-    if(rcRaces.length){
-      items=['Awaiting results — '+rcRaces.length+' meeting'+(rcRaces.length!==1?'s':'')+' today','Results update every 10 minutes'];
-    }else{
-      wrap.style.display='none';return;
-    }
+    items=_tpWaitItems(rcRaces);
+    if(!items.length){wrap.style.display='none';return;}
   }
 
   wrap.style.display='flex';
@@ -3628,11 +3612,8 @@ function renderTrackPulse(){
   // No results processed yet — show a standing-by message rather than hiding
   if(!items.length){
     var rcRaces=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
-    if(rcRaces.length){
-      items=['Awaiting results — '+rcRaces.length+' meeting'+(rcRaces.length!==1?'s':'')+' today','Results update every 10 minutes'];
-    }else{
-      el.style.display='none';return;
-    }
+    items=_tpWaitItems(rcRaces);
+    if(!items.length){el.style.display='none';return;}
   }
 
   // Double items so the CSS scroll loop is perfectly seamless

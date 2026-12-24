@@ -543,7 +543,7 @@ function _nuLgTodayTab(l, members, allPicks, uid, isAdmin, isArchived){
     }
     mp.forEach(function(p){ rows.push(_nuLgPickRow(l,p,m,uid,isAdmin,false)); });
   });
-  h+='<div>'+(rows.join('')||'<div class="nu-empty-txt">No picks yet today</div>')+'</div>';
+  h+='<div class="nu-lg-hist">'+(rows.join('')||'<div class="nu-empty-txt">No picks yet today</div>')+'</div>';
   return h;
 }
 function _nuLgHistoryTab(l, members, allPicks, uid, isAdmin){
@@ -2263,7 +2263,7 @@ function _lgReactionBar(pickId, leagueId){
         +(count?'<span style="font-size:11px;font-weight:700;color:'+(iMine?'var(--navy)':'var(--txt)')+';">'+count+'</span>':'')
       +'</button>';
     }).join('')
-    +'<button onclick="_lgToggleReactPicker(\''+pickId+'\',\''+leagueId+'\')" title="'+(open?'Hide':'Add a reaction')+'" '
+    +'<button onclick="_lgToggleReactPicker(\''+pickId+'\',\''+leagueId+'\')" class="nu-lg-plus" aria-label="'+(open?'Hide reactions':'Add a reaction')+'" title="'+(open?'Hide':'Add a reaction')+'" '
       +'style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:transparent;color:var(--mut);cursor:pointer;font-size:13px;line-height:1;opacity:.6;">'
       +(open?'×':'+')
     +'</button>'

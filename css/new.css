@@ -1802,6 +1802,9 @@ body.ui-new {
 .ui-new .nu-lg-hist-day:first-child { margin-top: 4px; }
 .ui-new .nu-lg-hist .nu-lg-row { border: 0; border-radius: 8px; padding: 12px; }
 .ui-new .nu-lg-hist .nu-lg-row:not(.me) { background: var(--nu-raised); }
+.ui-new .nu-lg-row-pick .nu-lg-plus { position: relative; width: 28px !important; height: 28px !important; border: 2px solid currentColor !important; color: #fff !important; font-size: 16px !important; opacity: 1 !important; }
+.ui-new .nu-lg-row-pick .nu-lg-plus::after { content: ''; position: absolute; inset: -10px; }
+.ui-new .nu-lg-row-pick.me .nu-lg-plus { color: var(--nu-card-fg) !important; }
 
 .ui-new .nu-lg-avail-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--nu-divider); min-height: 60px; box-sizing: border-box; }
 .ui-new .nu-lg-avail-row:first-child { border-top: none; }

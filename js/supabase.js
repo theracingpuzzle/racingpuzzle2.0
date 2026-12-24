@@ -23,12 +23,46 @@ function supaSync(){
 // Returns the best available auth token — user JWT when logged in, anon key as fallback
 function _rpToken(){ return window._rpAccessToken || SUPA_ANON; }
 
+// A phone that's been asleep wakes up with a sign-in that has run out. Renew it
+// before asking, and once more if the server still says no, so a save or a load
+// isn't lost to it.
+function _rpTokenLeft(){
+  try{return JSON.parse(atob(window._rpAccessToken.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000-Date.now();}
+  catch(e){return Infinity;}
+}
+let _rpRenewing=null;
+function _rpRenew(force){
+  if(!_rpAuthClient)return Promise.resolve();
+  if(!_rpRenewing){
+    _rpRenewing=Promise.race([
+      force?_rpAuthClient.auth.refreshSession():_rpAuthClient.auth.getSession(),
+      new Promise(function(r){setTimeout(r,10000);})
+    ]).then(function(res){
+      const s=res&&res.data&&res.data.session;
+      if(s&&s.user.id===SUPA_USER_ID)window._rpAccessToken=s.access_token;
+    }).catch(function(){}).then(function(){_rpRenewing=null;});
+  }
+  return _rpRenewing;
+}
+async function _rpFetch(url,opts){
+  const uid=SUPA_USER_ID;
+  if(!window._rpAccessToken||_rpTokenLeft()<30000)await _rpRenew();
+  const go=function(){
+    // Never carry on as somebody else, or as nobody: that reads back as empty
+    if(SUPA_USER_ID!==uid||(_rpAuthClient&&!window._rpAccessToken))throw new Error('Your sign-in has run out. Close the app and open it again');
+    return fetch(url,Object.assign({},opts,{headers:Object.assign({},opts.headers,{Authorization:'Bearer '+_rpToken()})}));
+  };
+  let resp=await go();
+  if(resp.status===401&&_rpAuthClient){await _rpRenew(true);resp=await go();}
+  return resp;
+}
+
 // Helper: Supabase REST fetch
 async function _supaUpsert(table,rows){
   // Upsert using POST with Prefer: resolution=merge-duplicates
   if(!rows||!rows.length)return;
   const url=SUPA_URL+'/rest/v1/'+table;
-  const resp=await fetch(url,{
+  const resp=await _rpFetch(url,{
     method:'POST',
     headers:{
       'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),
@@ -51,7 +85,7 @@ async function _supa(method,table,body,params){
   if(method==='DELETE')headers['Prefer']='return=minimal';
   const opts={method,headers};
   if(body)opts.body=JSON.stringify(body);
-  const resp=await fetch(url,opts);
+  const resp=await _rpFetch(url,opts);
   if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error('Supabase '+table+': '+(e.message||resp.status));}
   return resp;
 }

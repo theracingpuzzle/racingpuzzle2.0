@@ -1159,8 +1159,33 @@ function _rcCourseStats(course){
 // Store flattened races for index-based onclick access
 let _rcSwFlatRaces = [];
 // Strip country suffix from horse names e.g. "Horse Name (IRE)" -> "Horse Name"
+// Phones type a curly apostrophe and the feed sends a straight one, so every
+// name is kept with a straight one, without the feed's "(IRE)".
 function stripCountrySuffix(name){
-  return (name||'').replace(/\s*\([A-Z]{2,3}\)\s*$/,'').trim();
+  return (name||'').replace(/\s*\([A-Z]{2,3}\)\s*$/,'').replace(/[\u2018\u2019\u02BC`\u00B4]/g,"'").replace(/\s+/g,' ').trim();
+}
+// Horse names as they arrive from the racing feed
+function tidyRaceNames(race){
+  (race.races||[]).forEach(tidyRaceNames);
+  [].concat(race.runners||[],race.horses||[]).forEach(function(h){
+    if(h&&h.horse)h.horse=stripCountrySuffix(h.horse);
+    else if(h&&h.name)h.name=stripCountrySuffix(h.name);
+  });
+  return race;
+}
+// Horse names in your own data, on loading and before each save
+function tidySavedNames(){
+  [D.watchlist,D.bets,D.vBank&&D.vBank.bets].forEach(function(list){
+    (list||[]).forEach(function(x){if(x&&x.horse)x.horse=stripCountrySuffix(x.horse);});
+  });
+  const old=D.ratings||{};
+  Object.keys(old).forEach(function(k){
+    const key=stripCountrySuffix(old[k].horse||k).toLowerCase();
+    if(old[k].horse)old[k].horse=stripCountrySuffix(old[k].horse);
+    if(key===k)return;
+    if(!old[key])old[key]=old[k];
+    delete old[k];
+  });
 }
 
 // The Racing API's silk_url (only present once the account is on a plan

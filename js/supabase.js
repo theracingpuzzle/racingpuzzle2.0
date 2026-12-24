@@ -1,6 +1,7 @@
 const COACH_KEY_STORE='racing-edge-api-key';
 function save(){
   D._updatedAt=Date.now();
+  tidySavedNames();
   saveLocal();
   if(SUPA_URL&&SUPA_ANON&&SUPA_USER_ID) supaSync();
 }
@@ -602,6 +603,7 @@ async function supaLoad(){
       D._obsMigrated=true;
     }
 
+    tidySavedNames();
     saveLocal();
     return true;
   }catch(e){console.warn('[Supabase] load error:',e.message);return false;}

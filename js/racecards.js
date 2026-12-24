@@ -3634,7 +3634,7 @@ function rcAddToWatchlist(horse, course, jockey, trainer, raceName, ofr, going, 
   var resultVal=posNum===1?'win':posNum>=2&&posNum<=3?'place':posNum>3?'unplaced':'watched';
   var cleanClass=String(raceClass||'').trim().replace(/^class\s*/i,'');
   var cleanGoing=(going||'').replace(/ To /g,' to ').replace(/ to firm/i,' to Firm').replace(/ to soft/i,' to Soft').replace(/ to slow/i,' to Slow');
-  openWLForm(null, {
+  (_rvUi()?rvTrack:openWLForm.bind(null,null))({
     horse:         horse,
     trainer:       trainer,
     age:           age||'',
@@ -4600,7 +4600,7 @@ function rcSlRenderSummary(){
           +'<div class="nu-sl-summary-spot">'+((s._raw&&(s._raw.comment||s._raw.spotlight))||'').trim()+'</div>'
           +'<div class="nu-sl-summary-actions">'
             +'<button class="nu-btn nu-btn-dark" onclick="rcSlBet('+idx+')">Place bet</button>'
-            +'<button class="nu-btn nu-btn-outline" onclick="rcSlAddToTracker('+idx+');this.textContent=\'Tracked\';this.classList.add(\'nu-added\');">Track</button>'
+            +'<button class="nu-btn nu-btn-outline" onclick="rcSlAddToTracker('+idx+',this)">Track</button>'
           +'</div>'
         +'</div>';
       }).join('')
@@ -4670,9 +4670,13 @@ function _rcSlTrack(s){
   save();
 }
 
-function rcSlAddToTracker(idx){
+function rcSlAddToTracker(idx,nuBtn){
   const s=_rcSlShortlist[idx];
   if(!s)return;
+  if(nuBtn){
+    rvTrack({horse:s.name,trainer:s.trainer,currentRating:s.or,silkUrl:realSilk(s._raw&&(s._raw.silk_url||s._raw.silk))},function(){nuBtn.textContent='Tracked';nuBtn.classList.add('nu-added');});
+    return;
+  }
   const wl=getWL();
   const existing=wl.find(function(w){return(w.horse||'').toLowerCase().trim()===s.name.toLowerCase().trim();});
   if(existing){

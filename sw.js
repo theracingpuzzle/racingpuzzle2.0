@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v758-reason-bands';
+const CACHE_VERSION = 'rp-v759-quick-reviews';
 
 const APP_SHELL = [
   './',
@@ -38,6 +38,7 @@ const APP_SHELL = [
   './js/dashboard.js',
   './js/virtual.js',
   './js/watchlist.js',
+  './js/review-nu.js',
   './js/coach.js',
   './js/leagues.js',
   './js/auth-nu.js',

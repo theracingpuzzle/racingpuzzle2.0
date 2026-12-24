@@ -3138,3 +3138,62 @@ body.ui-new {
 .ui-new .nu-gd-steps span { display: block; margin-top: 2px; font-size: 16px; line-height: 1.45; color: var(--nu-quiet); }
 .ui-new .nu-gd-turn { display: flex; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 16px; }
 .ui-new .nu-gd-turn .nu-pf-link { padding: 0; }
+
+/* ── Quick reviews and tracking (js/review-nu.js) ─────────────────────────── */
+.ui-new #t-nu-review { margin-top: 14px; }
+.ui-new .nu-rv-today { padding: 14px; border-radius: 12px; background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-rv-today h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 34px; line-height: .95; letter-spacing: 0; text-transform: uppercase; color: inherit; }
+.ui-new .nu-rv-today p { margin: 6px 0 12px; font-size: 15px; line-height: 1.4; }
+.ui-new .nu-rv-today .nu-btn { width: 100%; min-height: 50px; background: var(--nu-card-fg); color: #fff; font-size: 16px; }
+.ui-new .nu-rv-modal { z-index: 600; }
+.ui-new .nu-rv-modal .nu-lbo-screen { padding-left: 17px; padding-right: 17px; display: flex; flex-direction: column; }
+.ui-new .nu-rv-modal .nu-lbo-wrap { flex: 1 0 auto; gap: 12px; }
+.ui-new .nu-rv-modal .nu-wle-save { margin: 0 -17px; }
+.ui-new .nu-rv-modal .nu-wle-save .nu-btn { min-height: 52px; font-size: 17px; }
+.ui-new .nu-wle-save .nu-btn[aria-disabled="true"] { background: var(--nu-raised, #1f3a5f); color: #fff; }
+.ui-new .nu-rv-card { padding: 13px 13px 13px 23px; border-radius: 12px; background: linear-gradient(90deg, var(--rv-silk) 10px, var(--nu-card) 10px); color: var(--nu-card-fg); scroll-margin-top: 14px; }
+.ui-new .nu-rv-card button, .ui-new .nu-rv-sheet button { font-family: var(--font); cursor: pointer; touch-action: manipulation; }
+.ui-new .nu-rv-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; font-family: var(--font); }
+.ui-new .nu-rv-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-family: var(--font-display); font-size: 30px; line-height: .95; text-transform: uppercase; }
+.ui-new .nu-rv-top span:last-child:not(:first-child) { flex-shrink: 0; }
+.ui-new .nu-rv-line { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; }
+.ui-new .nu-rv-said { margin-top: 6px; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.ui-new .nu-rv-lbl { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 15px 0 8px; font-size: 15px; font-weight: 700; }
+.ui-new .nu-rv-sheet .nu-rv-lbl { margin-top: 0; }
+.ui-new .nu-rv-lbl small { font-size: 13px; font-weight: 400; color: #4a5a70; }
+.ui-new .nu-rv-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ui-new .nu-rv-3 button { min-height: 46px; padding: 4px 2px; border: 2px solid #8a95a5; border-radius: 9px; background: none; color: inherit; font-size: 15px; font-weight: 700; }
+.ui-new .nu-rv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ui-new .nu-rv-chips button { min-height: 44px; padding: 0 12px; border: 2px solid #8a95a5; border-radius: 22px; background: none; color: inherit; font-size: 15px; font-weight: 600; }
+.ui-new .nu-rv-3 button[aria-pressed="true"], .ui-new .nu-rv-chips button[aria-pressed="true"] { background: var(--nu-card-fg); border-color: var(--nu-card-fg); color: #fff; }
+.ui-new .nu-rv-chips .own { border-style: dashed; }
+.ui-new textarea.nu-rv-words { display: block; width: 100%; box-sizing: border-box; min-height: 48px; margin-top: 10px; padding: 11px 12px; border: 2px solid #8a95a5; border-radius: 9px; background: #fff; color: var(--nu-card-fg); font-family: var(--font); font-size: 16px; line-height: 1.4; resize: vertical; }
+.ui-new textarea.nu-rv-words::placeholder { color: #4a5a70; opacity: 1; }
+.ui-new .nu-rv-rate { display: grid; grid-template-columns: 1fr 1fr minmax(76px, 1.4fr) 1fr 1fr; gap: 8px; align-items: center; }
+.ui-new .nu-rv-rate button { height: 52px; padding: 0; border: 2px solid #8a95a5; border-radius: 9px; background: none; color: inherit; font-size: 18px; font-weight: 700; }
+.ui-new .nu-rv-rate span { text-align: center; }
+.ui-new .nu-rv-rate input { width: 100%; height: 44px; box-sizing: border-box; padding: 0; border: 0 !important; border-bottom: 2px dashed #8a95a5 !important; border-radius: 0; background: none !important; color: var(--nu-card-fg) !important; font-family: var(--font-display); font-size: 42px; line-height: 1; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.ui-new .nu-rv-rate input::-webkit-inner-spin-button { display: none; }
+.ui-new .nu-rv-rate small { display: block; margin-top: 3px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.ui-new .nu-rv-links { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 -8px; }
+.ui-new .nu-rv-link { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; }
+.ui-new .nu-rv-sheet { gap: 18px; }
+.ui-new .nu-rv-sheet .nu-rv-link { margin: -10px 0 -12px; font-size: 15px; }
+.ui-new .nu-rv-sheet .nu-btn { min-height: 54px; font-size: 17px; }
+.ui-new .nu-rv-group { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 0; font-family: var(--font); font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: inherit; }
+.ui-new .nu-rv-group select { width: 62%; height: 48px; padding: 0 10px; border: 2px solid #8a95a5; border-radius: 9px; background: #fff; color: var(--nu-card-fg); font-family: var(--font); font-size: 16px; font-weight: 600; }
+.ui-new .nu-rv-why { display: flex; flex-direction: column; gap: 16px; }
+.ui-new .nu-rv-why .nu-auth-chip { min-height: 44px; font-size: 14px; }
+.ui-new .nu-rv-card :focus-visible, .ui-new .nu-rv-sheet :focus-visible { outline: 3px solid #1457b6; outline-offset: 2px; }
+.ui-new .nu-ev-often { margin: 8px 0 12px; padding: 13px 14px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); font-size: 17px; font-weight: 700; line-height: 1.4; }
+.ui-new .nu-ev-often span { display: block; font-size: 13px; font-weight: 600; color: #4a5a70; }
+.ui-new .nu-ev-row { display: flex; gap: 12px; padding: 13px 0 6px; border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-ev-date { width: 46px; flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--nu-quiet); }
+.ui-new .nu-ev-date b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: .95; color: #fff; }
+.ui-new .nu-ev-main { flex: 1; min-width: 0; }
+.ui-new .nu-ev-race { font-size: 16px; font-weight: 700; }
+.ui-new .nu-ev-said { margin-top: 2px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.ui-new .nu-ev-meta { margin-top: 2px; font-size: 13px; color: var(--nu-quiet); }
+.ui-new .nu-ev-adj { flex-shrink: 0; text-align: right; font-size: 13px; color: var(--nu-quiet); }
+.ui-new .nu-ev-adj b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: .95; color: #fff; }
+.ui-new .nu-ev-adj.up b { color: var(--nu-accent); }

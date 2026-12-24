@@ -46,7 +46,7 @@ async function callRacingAPI(endpoint, params={}){
   });
   if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error||e.detail||'API error '+resp.status);}
   const data=await resp.json();
-  [data.racecards,data.results,data.races].forEach(function(l){if(Array.isArray(l))l.forEach(raceTo24);});
+  [data.racecards,data.results,data.races].forEach(function(l){if(Array.isArray(l))l.forEach(function(r){tidyRaceNames(raceTo24(r));});});
   return data;
 }
 

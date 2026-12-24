@@ -1,7 +1,7 @@
 // ─── UI-NEW: STATS ───
 // Real money or Virtual, then a strip of months. "All" is the overview: the
 // running profit, where it comes from, and rows that open for Coach, reviews
-// and the checklist. A month (or "See all bets") lists the bets day by day.
+// and which checks pay. A month (or "See all bets") lists the bets day by day.
 // All drawn into #st-nu-root. renderStats()/renderHist() in dashboard.js call
 // _nuRenderStats() whenever document.body has 'ui-new'.
 
@@ -18,8 +18,6 @@ function _nuPill(label,on,handler){
 // ═══════════════════════════════════════════════════════════
 
 window._nuStCut = 'source';
-window._nuStSig = 'price';
-window._nuStQOpen = null; // 'own' | 'tip' | null
 let _nuStScopePick='';    // 'real' | 'virt' | 'picks' (js/picks.js), '' until chosen
 let _nuStMonth='all';     // 'all' or YYYY-MM
 let _nuStTab='bets';      // which list: bets | win | place | loss | gaps | from
@@ -30,8 +28,6 @@ let _nuStAllRows=false;
 let _nuStOpen='';         // which row is open: coach | eye | prep
 
 function _nuSetStCut(c){ window._nuStCut=c; _nuStAllRows=false; _nuRenderStats(); }
-function _nuSetStSig(s){ window._nuStSig=s; _nuRenderStats(); }
-function _nuToggleStQ(which){ window._nuStQOpen = window._nuStQOpen===which?null:which; _nuRenderStats(); }
 function _nuStPickScope(s){ _nuStScopePick=s; _nuStMonth='all'; _nuStShowBets(false); }
 function _nuStPickMonth(m){ _nuStMonth=m; _nuStShowBets(false); }
 function _nuStShowBets(on,tab){ _nuStAllBets=on; _nuStTab=tab||'bets'; _nuStQuery=''; _nuStShown=30; _nuRenderStats(true); }
@@ -152,8 +148,7 @@ function _nuStOverviewHTML(all){
   }
   if((D.reviews||[]).some(function(r){return r.result&&!['nr','missed','pending'].includes(r.result);}))
     html+=_nuStRowHTML('eye','How good is your eye?','From your race reviews',_nuStEyeHTML);
-  if(!(D.settings&&D.settings.checklistEnabled===false)&&settled.some(function(b){return b.checklistAnswers&&Object.keys(b.checklistAnswers).length;}))
-    html+=_nuStRowHTML('prep','Does preparation pay?','From your checklists',function(){return _nuStDisciplineHTML(settled);});
+  if(_ckEnabled()&&settled.length>=5)html+=_nuStRowHTML('prep','What pays for you','Your record with each check',function(){return ckPaysHTML(settled);});
   html+='<button class="nu-st-row" onclick="_nuStShowBets(true)"><span class="nu-st-row-main"><strong>See all '+all.length+' bets</strong><span>Search and edit</span></span>'+_RC_CHEV+'</button></div>';
   return html;
 }
@@ -338,175 +333,6 @@ function _nuStEyeHTML(){
   html+='<div class="nu-st-eye-row"><div><div class="nu-st-eye-row-lbl">Win or place</div><div class="nu-st-eye-row-sub">'+(wins.length+places.length)+' from '+total+'</div></div><div class="nu-st-eye-row-val">'+placeRate.toFixed(0)+'%</div></div>';
   if(lsStaked>0){
     html+='<div class="nu-st-eye-row"><div><div class="nu-st-eye-row-lbl">To £1 level stakes</div><div class="nu-st-eye-row-sub">'+lsROI.toFixed(0)+'% return at starting price</div></div><div class="nu-st-eye-row-val">'+fmt(lsPnL)+'</div></div>';
-  }
-  return html;
-}
-
-// ── Discipline ──
-const _NU_ST_BANDS=[
-  {label:'High Discipline',min:75,max:100},
-  {label:'Solid Process',min:50,max:74},
-  {label:'Below Par',min:25,max:49},
-  {label:'Rushed / Low',min:0,max:24}
-];
-function _nuStDisciplineHTML(disciplineSet){
-  const ckOn=!(D.settings&&D.settings.checklistEnabled===false);
-  const ckBets=ckOn?disciplineSet.filter(function(b){return b.checklistAnswers&&Object.keys(b.checklistAnswers).length>0;}):[];
-  if(!ckOn||!ckBets.length){
-    return '<div class="nu-st-sub">No checklist bets yet.</div>';
-  }
-  let html='<div class="nu-st-sub">Return by checklist score</div>';
-  const bandData=_NU_ST_BANDS.map(function(band){
-    const bb=ckBets.filter(function(b){const s=b.checklistScore||0;return s>=band.min&&s<=band.max;});
-    const staked=bb.reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
-    const p=bb.reduce(function(a,b){return a+(pnl(b)||0);},0);
-    return Object.assign({},band,{n:bb.length,p,roi:staked>0?p/staked*100:0});
-  });
-  if(ckBets.length<3){
-    html+='<div class="nu-st-sub">Log more checklist bets to unlock score-band analysis.</div>';
-  } else {
-    const best=bandData.filter(function(b){return b.n;}).sort(function(a,b){return b.roi-a.roi;})[0];
-    html+='<div class="nu-st-band-grid">'+bandData.filter(function(b){return b.n;}).map(function(b){
-      return '<div class="nu-st-band-card'+(best&&b.label===best.label?' top':'')+'">'
-        +'<div class="nu-st-band-val">'+(b.roi>=0?'+':'')+Math.round(b.roi)+'%</div>'
-        +'<div class="nu-st-band-lbl">'+b.min+'–'+b.max+'</div>'
-        +'<div class="nu-st-band-sub">'+b.n+' bet'+(b.n!==1?'s':'')+'</div>'
-      +'</div>';
-    }).join('')+'</div>';
-  }
-
-  // Average score trend
-  const monthScores={};
-  ckBets.forEach(function(b){
-    const m=b.date?b.date.slice(0,7):'?';
-    if(!monthScores[m])monthScores[m]={total:0,n:0};
-    monthScores[m].total+=(b.checklistScore||0);monthScores[m].n++;
-  });
-  const mArr=Object.entries(monthScores).sort(function(a,b){return a[0].localeCompare(b[0]);}).slice(-6);
-  if(mArr.length>=2){
-    html+='<div class="nu-st-h" style="margin-top:22px;">Average score</div>';
-    html+='<div class="nu-st-trend-row">'+mArr.map(function(e){
-      const avg=Math.round(e[1].total/e[1].n);
-      const h=Math.max(4,avg/100*58);
-      const lbl=e[0]==='?'?'?':new Date(parseInt(e[0].slice(0,4),10),parseInt(e[0].slice(5,7),10)-1,1).toLocaleDateString('en-GB',{month:'short'});
-      return '<div class="nu-st-trend-col"><div class="nu-st-trend-val">'+avg+'</div><div class="nu-st-trend-bar" style="height:'+h+'px;"></div><div class="nu-st-trend-lbl">'+lbl+'</div></div>';
-    }).join('')+'</div>';
-  }
-
-  html+='<div class="nu-st-h" style="margin-top:26px;">What makes the difference</div>'+_nuStSignalsHTML(ckBets);
-  html+='<div class="nu-st-h" style="margin-top:26px;">Every checklist question</div>'+_nuStQuestionsHTML(disciplineSet);
-  return html;
-}
-
-const _NU_ST_SIGNALS={
-  price:{label:'Price',bands:[['Value',function(b){return b.checklistAnswers.price==='Value';}],['Fair',function(b){return b.checklistAnswers.price==='Fair';}],['Marginal',function(b){return b.checklistAnswers.price==='Marginal';}],['Forced',function(b){return b.checklistAnswers.price==='Forced';}]]},
-  reason:{label:'Reason',bands:[['Planned',function(b){return b.checklistAnswers.why==='Planned';}],['Spotted it',function(b){return b.checklistAnswers.why==='Spotted it';}],['Tipster',function(b){return b.checklistAnswers.why==='Tipster';}],['Impulse',function(b){return b.checklistAnswers.why==='Impulse';}]]},
-  timing:{label:'Timing',bands:[['2h+ before',function(b){return b.checklistAnswers['time-of-day']==='2h+ before';}],['1–2h before',function(b){return b.checklistAnswers['time-of-day']==='1–2h before';}],['20–60 mins',function(b){return b.checklistAnswers['time-of-day']==='20–60 mins';}],['Under 20 mins',function(b){return b.checklistAnswers['time-of-day']==='Under 20 mins / race starting';}]]},
-  replay:{label:'Replay',bands:[['Watched a replay',function(b){return b.checklistAnswers.video==='yes';}],['Didn’t watch',function(b){return b.checklistAnswers.video==='no';}]]},
-  research:{label:'Research',bands:[['Deep study',function(b){return b.checklistAnswers['research-time']==='Deep study';}],['30+ mins',function(b){return b.checklistAnswers['research-time']==='30+ mins';}],['10–15 mins',function(b){return b.checklistAnswers['research-time']==='10–15 mins';}],['Quick glance',function(b){return b.checklistAnswers['research-time']==='Quick glance';}]]}
-};
-function _nuStSignalsHTML(ckBets){
-  const keys=Object.keys(_NU_ST_SIGNALS);
-  const cur=_NU_ST_SIGNALS[window._nuStSig]?window._nuStSig:keys[0];
-  let html='<div class="nu-fpill-row">'+keys.map(function(k){return _nuPill(_NU_ST_SIGNALS[k].label,cur===k,"_nuSetStSig('"+k+"')");}).join('')+'</div>';
-  const bands=_NU_ST_SIGNALS[cur].bands.map(function(b){
-    const bb=ckBets.filter(b[1]);
-    if(!bb.length)return null;
-    const staked=bb.reduce(function(a,x){return a+(parseFloat(x.stake)||0);},0);
-    const p=bb.reduce(function(a,x){return a+(pnl(x)||0);},0);
-    const w=bb.filter(function(x){return _statInFrame(x);}).length;
-    return{label:b[0],n:bb.length,sr:w/bb.length*100,p,roi:staked>0?p/staked*100:0};
-  }).filter(Boolean);
-  if(!bands.length){html+='<div class="nu-st-sub">Not enough data for this check yet.</div>';return html;}
-  const maxAbs=Math.max.apply(null,bands.map(function(b){return Math.abs(b.roi);}).concat([1]));
-  html+=bands.map(function(b){
-    const neg=b.roi<0;
-    const w=Math.min(50,Math.abs(b.roi)/maxAbs*50);
-    return '<div class="nu-st-signal-row">'
-      +'<div class="nu-st-signal-top"><span>'+b.label+'</span><span>'+(b.roi>=0?'+':'')+Math.round(b.roi)+'%</span></div>'
-      +'<div class="nu-st-signal-track"><div class="nu-st-signal-fill" style="left:'+(neg?(50-w):50)+'%;width:'+w+'%;background:'+(neg?'var(--nu-neg)':'var(--nu-accent)')+';"></div><div class="nu-st-signal-mid"></div></div>'
-    +'</div>';
-  }).join('');
-  if(bands.length>=2){
-    const sorted=bands.slice().sort(function(a,b){return b.roi-a.roi;});
-    const best=sorted[0],worst=sorted[sorted.length-1];
-    if(best.label!==worst.label&&(best.roi-worst.roi)>=5){
-      html+='<div class="nu-st-signal-note"><strong>'+best.label+'</strong> outperforms <strong>'+worst.label+'</strong> by <strong>'+Math.round(best.roi-worst.roi)+'% ROI</strong></div>';
-    }
-  }
-  return html;
-}
-
-function _nuStQTableHTML(rows){
-  if(!rows.length)return '<div class="nu-st-sub">Not enough data yet.</div>';
-  return '<table class="nu-st-cut-table"><thead><tr><th>Answer</th><th>Bets</th><th>Strike</th><th>Return</th></tr></thead><tbody>'
-    +rows.map(function(r){
-      const col=r.roi>=0?'var(--nu-accent)':'var(--nu-neg)';
-      return '<tr><td>'+r.label+'</td><td>'+r.n+'</td><td>'+r.sr.toFixed(0)+'%</td><td style="color:'+col+';font-weight:700;">'+(r.roi>=0?'+':'')+Math.round(r.roi)+'%</td></tr>';
-    }).join('')
-  +'</tbody></table>';
-}
-function _nuQStat(bb){
-  if(!bb.length)return null;
-  const staked=bb.reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
-  const p=bb.reduce(function(a,b){return a+(pnl(b)||0);},0);
-  const w=bb.filter(function(b){return _statInFrame(b);}).length;
-  return{n:bb.length,sr:w/bb.length*100,roi:staked>0?p/staked*100:0};
-}
-function _nuStQuestionsHTML(disciplineSet){
-  const ckBets=disciplineSet.filter(function(b){return b.checklistAnswers&&Object.keys(b.checklistAnswers).length>0;});
-  const tipBets=disciplineSet.filter(function(b){return b.checklistAnswers&&Object.keys(b.checklistAnswers).some(function(k){return k.indexOf('tip-')===0;});});
-  let html='';
-  html+='<button class="nu-st-q-toggle" onclick="_nuToggleStQ(\'own\')"><span><span class="nu-st-q-toggle-name">Own study</span><span class="nu-st-q-toggle-sub">Return for each answer you gave</span></span><span class="nu-st-q-toggle-act">'+(window._nuStQOpen==='own'?'Close':'Open')+'</span></button>';
-  if(window._nuStQOpen==='own'){
-    html+='<div class="nu-st-q-panel">';
-    if(ckBets.length<3){html+='<div class="nu-st-sub">Log more bets via the checklist to unlock this.</div>';}
-    else{
-      const qs=[
-        {key:'research-time',opts:['Quick glance','10–15 mins','30+ mins','Deep study']},
-        {key:'form-distance',opts:['yes','no'],labels:{yes:'Checked form & distance',no:'Didn’t check'}},
-        {key:'video',opts:['yes','no'],labels:{yes:'Watched replay',no:'No replay'}},
-        {key:'price',opts:['Value','Fair','Marginal','Forced']},
-        {key:'why',opts:['Planned','Spotted it','Tipster','Impulse']},
-        {key:'time-of-day',opts:['2h+ before','1–2h before','20–60 mins','Under 20 mins / race starting']}
-      ];
-      qs.forEach(function(q){
-        const rows=q.opts.map(function(opt){
-          const bb=ckBets.filter(function(b){return b.checklistAnswers[q.key]===opt;});
-          const s=_nuQStat(bb);
-          if(!s)return null;
-          return{label:(q.labels&&q.labels[opt])||opt,n:s.n,sr:s.sr,roi:s.roi};
-        }).filter(Boolean);
-        if(!rows.length)return;
-        html+='<div class="nu-st-sub" style="margin-top:12px;font-weight:600;">'+q.key.replace(/-/g,' ').replace(/\b\w/g,function(c){return c.toUpperCase();})+'</div>'+_nuStQTableHTML(rows);
-      });
-    }
-    html+='</div>';
-  }
-  html+='<button class="nu-st-q-toggle" onclick="_nuToggleStQ(\'tip\')"><span><span class="nu-st-q-toggle-name">Tips</span><span class="nu-st-q-toggle-sub">Return for each answer you gave</span></span><span class="nu-st-q-toggle-act">'+(window._nuStQOpen==='tip'?'Close':'Open')+'</span></button>';
-  if(window._nuStQOpen==='tip'){
-    html+='<div class="nu-st-q-panel">';
-    if(tipBets.length<3){html+='<div class="nu-st-sub">Log tip bets via the Tip checklist to unlock this.</div>';}
-    else{
-      const tipQs=[
-        {id:'tip-source-record',label:'Respected source record'},
-        {id:'tip-form-check',label:'Checked form independently'},
-        {id:'tip-reason',label:'Understood the angle'},
-        {id:'tip-price',label:'Price was acceptable'},
-        {id:'tip-field',label:'Checked the whole field'},
-        {id:'tip-conviction',label:'Had own conviction'},
-        {id:'tip-chasing',label:'Not chasing a loss'},
-        {id:'tip-stake',label:'Same stake as own picks'}
-      ];
-      const rows=tipQs.map(function(q){
-        const yes=tipBets.filter(function(b){return b.checklistAnswers[q.id]==='yes';});
-        const s=_nuQStat(yes);
-        if(!s)return null;
-        return{label:q.label,n:s.n,sr:s.sr,roi:s.roi};
-      }).filter(Boolean);
-      html+=_nuStQTableHTML(rows);
-    }
-    html+='</div>';
   }
   return html;
 }

@@ -1757,6 +1757,11 @@ body.ui-new {
 .ui-new .nu-lg-row-name { display: block; font-size: 17px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-new .nu-lg-row-sub { display: block; font-size: 14px; color: var(--nu-quiet); margin-top: 2px; }
 .ui-new .nu-lg-row-score { font-family: var(--font-display); font-size: 28px; color: #fff; flex-shrink: 0; text-align: right; white-space: nowrap; }
+.ui-new .nu-lg-form { display: flex; gap: 4px; margin-top: 7px; }
+.ui-new .nu-lg-form > span:not(.nu-sr) { width: 22px; height: 22px; box-sizing: border-box; border-radius: 5px; border: 2px solid var(--nu-quiet); color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+.ui-new .nu-lg-form > .w { background: #fff; border-color: #fff !important; color: var(--nu-card-fg) !important; }
+.ui-new .nu-lg-row.me .nu-lg-form > span:not(.nu-sr) { border-color: var(--nu-card-fg); color: var(--nu-card-fg); }
+.ui-new .nu-lg-row.me .nu-lg-form > .w { background: var(--nu-card-fg); border-color: var(--nu-card-fg) !important; color: #fff !important; }
 .ui-new .nu-lg-row.me {
   background: var(--nu-accent);
   border-radius: 8px;

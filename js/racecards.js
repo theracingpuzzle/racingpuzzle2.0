@@ -2912,7 +2912,7 @@ function _lboSave(as){
   const _saveBtn=document.getElementById('lbo-save-btn');
   const mode=as||(_saveBtn&&_saveBtn.getAttribute('data-mode'))||window._lboMode||'real';
   const _limit=D.settings&&D.settings.dailyLimit?D.settings.dailyLimit:5;
-  if(mode==='real'){
+  if(mode==='real'&&D.settings.betWarn!==false){
     const _today=D.bets.filter(function(b){return b.date===td();}).length;
     if(_today>=_limit&&!confirm('⚠️ You\'ve reached your daily limit of '+_limit+' bets. Log anyway?'))return;
   }

@@ -2138,13 +2138,30 @@ function _rcNuAnalysisChart(runners){
     if(r.model_chance==null||r.market_chance==null)return;
     const val=!!r.value_flag;
     const cx=X(r.market_chance),cy=Y(r.model_chance);
-    g+='<g><title>'+_rcEsc(r.horse)+': model '+Math.round(r.model_chance*100)+'%, market '+Math.round(r.market_chance*100)+'%</title>'
+    g+='<g class="nu-dot" tabindex="0" role="button" aria-label="'+_rcEsc(r.horse)+', model '+_nuPct(r.model_chance)+', market '+_nuPct(r.market_chance)+'" data-x="'+cx+'" data-y="'+cy+'" data-no="'+_rcEsc(r.cloth)+'" data-horse="'+_rcEsc(r.horse)+'" data-model="'+_nuPct(r.model_chance)+'" data-market="'+_nuPct(r.market_chance)+'">'
       +'<circle cx="'+cx+'" cy="'+cy+'" r="'+(val?8:5)+'" fill="'+(val?'var(--nu-accent)':'var(--nu-quiet)')+'"/>'
       +(val?'<text x="'+cx+'" y="'+(cy-11)+'" text-anchor="middle" font-size="11" font-weight="700" fill="var(--nu-accent)">'+_rcEsc(r.horse)+'</text>':'')
       +'</g>';
   });
-  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="200" role="img" aria-label="Model chance against market chance for each runner.">'+g+'</svg>'
-    +'<div style="font-size:14px;color:var(--nu-quiet);margin-top:4px;">Above the line, the model thinks the price is too big.</div>';
+  return '<svg class="nu-dots" viewBox="0 0 '+W+' '+H+'" width="100%" height="200" role="group" aria-label="Model chance against market chance for each runner." onclick="_rcDotTap(event,this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();_rcDotTap(event,this)}">'+g+'</svg>'
+    +'<div class="nu-dot-out" role="status">Tap a dot to see the horse.</div>'
+    +'<div style="font-size:14px;color:var(--nu-quiet);margin-top:6px;">Above the line, the model thinks the price is too big.</div>';
+}
+// Dots are small for a thumb, so a tap picks the nearest one. Horses whose dots
+// sit on top of each other are all named together.
+function _rcDotTap(ev,svg){
+  const dots=[...svg.querySelectorAll('.nu-dot')];
+  let near=ev.type==='keydown'?ev.target.closest('.nu-dot'):null;
+  const gap=function(d,x,y){return Math.hypot(d.dataset.x-x,d.dataset.y-y);};
+  if(!near){
+    const p=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    near=dots.slice().sort(function(a,b){return gap(a,p.x,p.y)-gap(b,p.x,p.y);})[0];
+    if(!near||gap(near,p.x,p.y)>32)return;
+  }
+  const on=dots.filter(function(d){return d===near||gap(d,near.dataset.x,near.dataset.y)<7;}).sort(function(a,b){return(a===near?-1:0)-(b===near?-1:0);});
+  dots.forEach(function(d){d.classList.toggle('on',on.includes(d));});
+  svg.parentNode.querySelector('.nu-dot-out').innerHTML='<table><thead><tr><th scope="col">'+(on.length>1?on.length+' horses here':'')+'</th><th scope="col">Model</th><th scope="col">Market</th></tr></thead><tbody>'
+    +on.map(function(d){return'<tr><th scope="row">'+_rcEsc((d.dataset.no?d.dataset.no+'. ':'')+d.dataset.horse)+'</th><td>'+d.dataset.model+'</td><td>'+d.dataset.market+'</td></tr>';}).join('')+'</tbody></table>';
 }
 
 function rcSwAnalysisChart(runners,opts){
@@ -2252,7 +2269,7 @@ function _rcOpenChartOverlay(runners,label){
   const ov=document.createElement('div');
   ov.id='_rc-chart-overlay';
   ov.style.cssText='position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.7);display:flex;flex-direction:column;justify-content:flex-end;opacity:0;transition:opacity .2s;';
-  const chartHtml=rcSwAnalysisChart(runners,{w:600,h:460,cssHeight:380,showNames:true});
+  const chartHtml=document.body.classList.contains('ui-new')?_rcNuAnalysisChart(runners):rcSwAnalysisChart(runners,{w:600,h:460,cssHeight:380,showNames:true});
   ov.innerHTML='<div id="_rc-chart-sheet" style="background:var(--sur);border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow-y:auto;box-sizing:border-box;transform:translateY(50px);transition:transform .28s cubic-bezier(.2,.8,.4,1),opacity .28s;opacity:0;">'
     +'<div style="display:flex;justify-content:center;padding:0 0 10px;"><div style="width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);"></div></div>'
     +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">'

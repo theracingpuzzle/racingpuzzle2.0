@@ -3223,3 +3223,13 @@ body.ui-new {
 .ui-new .nu-ck-edit { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
 .ui-new .nu-ck-edit .nu-auth-input { flex: 1; min-width: 0; }
 .ui-new .nu-ck-edit .nu-btn { width: 84px; flex-shrink: 0; margin-left: 6px; }
+
+/* Tap a dot on the model graph to see the horse (_rcDotTap) */
+.ui-new .nu-dots { display: block; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.ui-new .nu-dot { outline: none; }
+.ui-new .nu-dot.on circle, .ui-new .nu-dot:focus-visible circle { fill: #fff; stroke: var(--nu-accent); stroke-width: 3; }
+.ui-new .nu-dot-out { min-height: 62px; box-sizing: border-box; margin-top: 6px; padding: 10px 14px; border-radius: 10px; background: var(--nu-card); color: var(--nu-card-fg); font-size: 16px; line-height: 1.4; display: flex; align-items: center; }
+.ui-new .nu-dot-out table { width: 100%; border-collapse: collapse; }
+.ui-new .nu-dot-out th, .ui-new .nu-dot-out td { padding: 1px 0; border: 0; background: none; color: var(--nu-card-fg); font-family: var(--font); font-size: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.ui-new .nu-dot-out thead th { font-size: 13px; font-weight: 600; color: #4a5a70; }
+.ui-new .nu-dot-out th + th, .ui-new .nu-dot-out td { width: 62px; text-align: right; }

@@ -288,10 +288,60 @@ function rvAfterDetails(r){
   _rvReturn(items,b.i);
 }
 
+// ── The price on a review ──
+// The starting price when the result has one. Otherwise the price you typed on
+// the card, the price you bet at, or the forecast, in that order.
+function _rvOdds(s){
+  s=String(s||'').trim();
+  return /^ev/i.test(s)?'1/1':s.replace(/[A-Za-z]+$/,'').trim();
+}
+const _rvDayCards={}; // past days only: today's prices can still change
+async function _rvPriceFor(horse,date){
+  const name=function(n){return stripCountrySuffix(n||'').toLowerCase();},hn=name(horse);
+  if(!hn||!date)return '';
+  let run=null;
+  if(canSeeModel()){
+    try{
+      const day=_rvDayCards[date]||await _rcFetchDayPreview(date);
+      if(day&&date<td())_rvDayCards[date]=day;
+      ((day&&day.races)||[]).forEach(function(race){
+        (race.runners||[]).forEach(function(x){if(!x.non_runner&&name(x.horse)===hn)run=x;});
+      });
+    }catch(e){/* no signal: the box stays blank to type in */}
+  }
+  const bet=(D.bets||[]).find(function(b){return b.date===date&&name(b.horse)===hn&&(b.oddsDisplay||b.odds);});
+  return _rvOdds((run&&run.live_price)||(bet&&(bet.oddsDisplay||bet.odds))||(run&&run.forecast));
+}
+// A review saved from the quick page never shows its price, so fill it after
+async function _rvKeepOdds(r){
+  if(r.odds||r.result==='nr'||r.result==='missed')return;
+  const p=await _rvPriceFor((_rvEntry(r.profileId)||{}).horse,r.date);
+  const now=(D.reviews||[]).find(function(x){return x.id===r.id;});
+  if(p&&now&&!now.odds){now.odds=p;save();}
+}
+// The full form: fills the box while it's empty, and again if the date changes
+async function _rvwFillOdds(modal,horse){
+  const box=modal.querySelector('#rvw-odds'),date=modal.querySelector('#rvw-date');
+  if(!box||!date)return;
+  if(!modal._rvwOddsOn){
+    modal._rvwOddsOn=true;
+    box.addEventListener('input',function(){modal._rvwOddsAuto='';modal._rvwOddsTyped=true;});
+    date.addEventListener('change',function(){
+      if(modal._rvwOddsAuto&&box.value===modal._rvwOddsAuto)box.value='';
+      _rvwFillOdds(modal,horse);
+    });
+  }
+  if(box.value.trim()||modal._rvwOddsTyped)return;
+  const on=date.value,p=await _rvPriceFor(horse,on);
+  if(!p||!modal.isConnected||date.value!==on||box.value.trim()||modal._rvwOddsTyped)return;
+  box.value=modal._rvwOddsAuto=p;
+  _nuRvwSync();
+}
+
 function _rvNewReview(it){
   const r={id:gid(),profileId:it.profileId,date:it.date||td(),raceName:it.raceName||it.distance||'',course:it.course,distance:it.distance||'',
     going:it.going||'',groundConditions:it.going||'',raceClass:it.raceClass||'',result:it.result||'',position:String(it.position||''),
-    beatenDistance:normBeatenDistance(it.beaten||''),odds:String(it.odds||'').replace(/[A-Za-z]+$/,'').trim(),
+    beatenDistance:normBeatenDistance(it.beaten||''),odds:_rvOdds(it.odds),
     mrAdjustment:0,verdict:'',backNextTime:'',notes:'',source:'manual',createdAt:Date.now()};
   if(!D.reviews)D.reviews=[];
   D.reviews.push(r);
@@ -305,7 +355,7 @@ function _rvUnseen(){
   _wlInferFromReview(it.profileId,r);
   it.done='Result saved. You can add what you saw later.';
   delete _rvDrafts[it.key];
-  save();_rvNextUp();
+  save();_rvKeepOdds(r);_rvNextUp();
 }
 function _rvSave(){
   const c=_rvCur(),it=c.it,s=c.s,e=_rvEntry(it.profileId);
@@ -343,7 +393,7 @@ function _rvSave(){
   it.done=RV_VERDICTS.find(function(v){return v[0]===s.verdict;})[1]+'. '+r.notes.replace(/\.$/,'')+'.'
     +(s.mr!==s.base?' Rating '+s.mr+(move?', '+(move>0?'up ':'down ')+Math.abs(move):''):'');
   delete _rvDrafts[it.key];
-  save();
+  save();_rvKeepOdds(r);
   _rvNextUp();
 }
 // Opens the next one waiting; a single review just closes

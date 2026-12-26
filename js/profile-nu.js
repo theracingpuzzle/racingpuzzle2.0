@@ -127,7 +127,8 @@ const _PF_PAGES = {
       + _pfGroup('Money', _pfRow('Real bank', "_pfGo('real')", _pfCash(_pfBankNow(false))) + _pfRow('Virtual bank', "_pfGo('virt')", _pfCash(_pfBankNow(true)))
         + _pfRow('One point', "_pfGo('point')", _pfCash(getPointValue())))
       + _pfGroup('Betting', _pfRow('Bet sources', "_pfGo('sources')", _pfVal(n ? n + ' added' : 'None yet'))
-        + _pfTog('Checks on the bet form', '_pfChecklist()', ck) + (ck ? _pfRow('Change your checks', "_pfGo('checklist')") : ''))
+        + _pfTog('Checks on the bet form', '_pfChecklist()', ck) + (ck ? _pfRow('Change your checks', "_pfGo('checklist')") : '')
+        + _pfTog('Warn me after ' + (s.dailyLimit || 5) + ' bets in a day', '_pfBetWarn()', s.betWarn !== false))
       + _pfGroup('App', _pfRow('Name in leagues', "_pfGo('name')", _pfVal(esc((s.displayName || '').trim() || 'Not set'))) + _pfAlertsRow()
         + _pfRow('Add to Home Screen', 'igShow()') + _pfRow('Your data', "_pfGo('data')", _pfVal('Export, import, clear'))
         + (MODEL_OWNER_IDS.includes(SUPA_USER_ID) ? _pfRow('Model', "_pfGo('model')") + _pfRow('Tools', "_pfGo('tools')", _pfVal('Racing feed, recording')) : ''));
@@ -226,6 +227,11 @@ function _pfSaveName() {
 }
 function _pfChecklist() {
   D.settings.checklistEnabled = D.settings.checklistEnabled === false;
+  save(); _pfDirty = true;
+  _pfGo('settings', true);
+}
+function _pfBetWarn() {
+  D.settings.betWarn = D.settings.betWarn === false;
   save(); _pfDirty = true;
   _pfGo('settings', true);
 }

@@ -298,7 +298,8 @@ function renderLogBetCard(){
   const todayCount=D.bets.filter(b=>b.date===td()).length;
   const el=document.getElementById('lb-limit-warn');
   if(el){
-    if(todayCount>=limit){el.style.display='block';el.style.background='rgba(196,58,58,.08)';el.style.borderColor='rgba(196,58,58,.2)';el.style.color='var(--red)';el.textContent='⚠️ Daily limit reached ('+todayCount+'/'+limit+' bets).';}
+    if(D.settings&&D.settings.betWarn===false)el.style.display='none';
+    else if(todayCount>=limit){el.style.display='block';el.style.background='rgba(196,58,58,.08)';el.style.borderColor='rgba(196,58,58,.2)';el.style.color='var(--red)';el.textContent='⚠️ Daily limit reached ('+todayCount+'/'+limit+' bets).';}
     else if(todayCount===limit-1){el.style.display='block';el.style.background='rgba(232,228,220,.08)';el.style.borderColor='rgba(232,228,220,.25)';el.style.color='var(--gld)';el.textContent='Last bet of the day — make it count.';}
     else el.style.display='none';
   }

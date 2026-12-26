@@ -1074,7 +1074,7 @@ function wlCompletePendingReview(pendingId,full){
     }
     // Fill SP/odds if we have it
     if(p.sp){
-      const oddsEl=document.getElementById('rvw-odds');if(oddsEl)oddsEl.value=p.sp;
+      const oddsEl=document.getElementById('rvw-odds');if(oddsEl)oddsEl.value=_rvOdds(p.sp);
     }
     // Override save to also clear the pending entry when saved
     const saveBtn=document.getElementById('rvw-save-btn');
@@ -1379,9 +1379,10 @@ function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,race
       if(rbtn)wlRvwToggle(rbtn);
       if(prefillPos)document.getElementById('rvw-pos').value=prefillPos;
       if(prefillBeaten)document.getElementById('rvw-beaten').value=prefillBeaten;
-      if(prefillSP)document.getElementById('rvw-odds').value=prefillSP.replace(/[A-Za-z]+$/,'').trim();
+      if(prefillSP)document.getElementById('rvw-odds').value=_rvOdds(prefillSP);
     }
     // Editing and pending reviews fill the rest in after 50ms, then draw it themselves
+    setTimeout(function(){_rvwFillOdds(modal,horse);},80);
     if(!modal._rvwWait)setTimeout(function(){if(modal.isConnected&&!modal._rvwWait)_nuRvwSync();},0);
     return;
   }
@@ -1466,6 +1467,7 @@ function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,race
   modal.addEventListener('click',function(ev){if(ev.target===modal)modal.remove();});
   document.getElementById('rvw-save-btn').addEventListener('click',function(){saveWLReview(profileId,horse,course);});
 
+  setTimeout(function(){_rvwFillOdds(modal,horse);},80);
   // Auto-populate from a known race result (already fetched for Track Pulse / results tab).
   // Basic plan: results/today now returns sp and btn (beaten distance).
   if(prefillResult){
@@ -1477,7 +1479,7 @@ function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,race
       const beatenEl=document.getElementById('rvw-beaten');
       if(beatenEl&&prefillBeaten)beatenEl.value=prefillBeaten;
       const oddsEl=document.getElementById('rvw-odds');
-      if(oddsEl&&prefillSP)oddsEl.value=prefillSP.replace(/[A-Za-z]+$/,'').trim();
+      if(oddsEl&&prefillSP)oddsEl.value=_rvOdds(prefillSP);
       const sub=modal.querySelector('.wlr-sub');
       if(sub)sub.innerHTML+=' <span style="color:var(--grn);font-weight:700;">· Auto-filled from result ⚡</span>';
     },0);
@@ -2346,7 +2348,7 @@ function openWLForm(id,prefill){
                   {lbl:'Class',  val:r.raceClass||'—'},
                   {lbl:'Ground', val:r.going||r.groundConditions||'—'},
                   ...(r.result==='win'&&!r.beatenDistance?[]:[{lbl:'Beaten',val:r.beatenDistance?formatBeatenDistance(r.beatenDistance):'—'}]),
-                  {lbl:'SP',     val:r.odds||'—', color:r.odds?'var(--gld)':undefined},
+                  {lbl:'Odds',   val:r.odds||'—', color:r.odds?'var(--gld)':undefined},
                 ];
                 const statsRow=stats.length
                   ?'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;">'
@@ -4511,7 +4513,7 @@ function _wlpBuildHTML(e){
         if(r.distance)chipParts.push(esc(r.distance));
         if(r.raceClass)chipParts.push('Cls '+esc(r.raceClass));
         if(r.beatenDistance&&r.result!=='win')chipParts.push(esc(formatBeatenDistance(r.beatenDistance)));
-        if(r.odds)chipParts.push(esc(r.odds)+' SP');
+        if(r.odds)chipParts.push('Odds '+esc(r.odds));
         if(r.mrAdjustment)chipParts.push('MR '+(r.mrAdjustment>0?'+':'')+r.mrAdjustment);
         if(chipParts.length)h+='<div style="font-size:10px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+chipParts.join(' · ')+'</div>';
 

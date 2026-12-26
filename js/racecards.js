@@ -2045,7 +2045,7 @@ async function rcSwRefreshRaceChances(raceId){
   // _rcResolveLiveChanceRunners) current too, same re-blend the strips above
   // just got, so opening it later reflects this price move.
   const cached=window._rcChanceRunnersCache[raceId];
-  if(cached)rcSwMergeChances(cached,chances);
+  if(cached){rcSwMergeChances(cached,chances);_rcRedrawDots(raceId);}
   // A price move can reorder who's best value, so re-sort if that's the
   // active view — same container every strip in this race shares.
   const listEl=strips[0].closest('.rc-runners-inline');
@@ -2158,10 +2158,25 @@ function _rcDotTap(ev,svg){
     near=dots.slice().sort(function(a,b){return gap(a,p.x,p.y)-gap(b,p.x,p.y);})[0];
     if(!near||gap(near,p.x,p.y)>32)return;
   }
+  _rcDotShow(svg,near);
+}
+function _rcDotShow(svg,near){
+  const dots=[...svg.querySelectorAll('.nu-dot')];
+  const gap=function(d,x,y){return Math.hypot(d.dataset.x-x,d.dataset.y-y);};
   const on=dots.filter(function(d){return d===near||gap(d,near.dataset.x,near.dataset.y)<7;}).sort(function(a,b){return(a===near?-1:0)-(b===near?-1:0);});
   dots.forEach(function(d){d.classList.toggle('on',on.includes(d));});
   svg.parentNode.querySelector('.nu-dot-out').innerHTML='<table><thead><tr><th scope="col">'+(on.length>1?on.length+' horses here':'')+'</th><th scope="col">Model</th><th scope="col">Market</th></tr></thead><tbody>'
     +on.map(function(d){return'<tr><th scope="row">'+_rcEsc((d.dataset.no?d.dataset.no+'. ':'')+d.dataset.horse)+'</th><td>'+d.dataset.model+'</td><td>'+d.dataset.market+'</td></tr>';}).join('')+'</tbody></table>';
+  svg.dataset.picked=near.dataset.no;
+}
+// A price typed in moves every dot, so draw them again and keep the picked horse
+function _rcRedrawDots(raceId){
+  document.querySelectorAll('.nu-chart-body[data-race-id="'+CSS.escape(raceId)+'"]').forEach(function(box){
+    const old=box.querySelector('.nu-dots'),no=old&&old.dataset.picked;
+    box.innerHTML=_rcNuAnalysisChart(_rcResolveLiveChanceRunners(raceId));
+    const svg=box.querySelector('.nu-dots'),d=no&&[...svg.querySelectorAll('.nu-dot')].find(function(x){return x.dataset.no===no;});
+    if(d)_rcDotShow(svg,d);
+  });
 }
 
 function rcSwAnalysisChart(runners,opts){
@@ -2377,7 +2392,8 @@ function rcSwInjectAnalysis(el,data,raceLabel){
         ev:r.live_ev!=null?r.live_ev:r.ev,live:r.live_price,forecast:r.forecast_price}));
       _nuSetRowPrice(card,r.live_price,r.forecast_price);
     });
-    const plottable=data.runners.filter(function(r){return r.model_chance!=null&&r.market_chance!=null;});
+    // The same live figures as the opened runner, not the ones from when the card went in
+    const plottable=_rcResolveLiveChanceRunners(data.race_id).filter(function(r){return r.model_chance!=null&&r.market_chance!=null;});
     if(!plottable.length)return;
     const valueCount=data.runners.filter(function(r){return r.value_flag;}).length;
     const wrap=document.createElement('div');
@@ -2386,7 +2402,7 @@ function rcSwInjectAnalysis(el,data,raceLabel){
       +'<span>Model against market'+(valueCount?': '+valueCount+' value runner'+(valueCount!==1?'s':''):'')+'</span>'
       +'<span class="nu-chart-toggle-lbl" style="font-weight:700;color:var(--nu-accent);flex-shrink:0;margin-left:8px;">Hide chart</span>'
     +'</button>'
-    +'<div class="nu-chart-body">'+_rcNuAnalysisChart(plottable)+'</div>';
+    +'<div class="nu-chart-body" data-race-id="'+_rcEsc(data.race_id)+'">'+_rcNuAnalysisChart(plottable)+'</div>';
     // Sits below the Going/Trip/Class/Prize info bar when there is one
     // (redesign/screenshots/racecard.png), else at the very top.
     const infoBar=el.querySelector('.nu-info-bar');

@@ -173,7 +173,7 @@ async function rcSwLoadMeetings(){
 
 // ─── TOMORROW PREVIEW ─── browses whatever's already built in the
 // shortlister schema (fed from Racing Post PDFs the night before) for the
-// day after today — the free Racing API only ever returns today's date, so
+// day after today — the app only loads today's cards from the racing feed, so
 // without this there's no way to see tomorrow's card until it becomes
 // "today" itself. A separate, simpler view from the main Today racecard
 // engine above on purpose: that engine's upcoming/past split is built
@@ -211,10 +211,12 @@ async function _rcCheckTomorrowPreview(){
     if(data){
       data.races.forEach(raceTo24);
       _rcTomorrowData=data;
+      _rcTmwAddForm();
       const seg=document.querySelector('#sw-rc-ui [onclick="_rcGoDay(\'tomorrow\')"]');
       if(seg)seg.textContent=_rcNextDayLbl();
       if(btn&&_rcDay!=='tomorrow')btn.textContent=_rcNextDayLbl()+' →';
       if(btn)btn.style.display='inline-block';
+      if(_rcDay==='tomorrow')_rcTmwLoadForm();
       if(_rcDay==='tomorrow')_rcRenderTomorrow(); // replace the "nothing yet" placeholder now it's arrived
     } else {
       _rcTomorrowData=null;
@@ -242,6 +244,7 @@ function rcSwSetDay(day){
     if(uiEl)uiEl.style.display='none';
     if(statusEl)statusEl.style.display='none';
     if(tomEl){tomEl.style.display='block';_rcRenderTomorrow();}
+    _rcTmwLoadForm();
     // More meetings may have gone in since; leave it alone while a race is open
     if(!_rcTomorrowOpenRace&&Date.now()-_rcNextChecked>30000)_rcCheckTomorrowPreview();
   } else {
@@ -298,14 +301,48 @@ function _rcRenderTomorrow(){
   el.innerHTML=html||'<div class="rc-empty">No races.</div>';
 }
 
+// Form, age and weight aren't in the cards the model is built from, so they come
+// from the racing feed, which has tomorrow's declared runners (no further ahead).
+// Matched on the horse, which only runs once a day.
+let _rcTmwForm={day:'',by:{},at:0,busy:false};
+function _rcTmwKey(n){return stripCountrySuffix(n||'').replace(/[’‘`]/g,"'").toLowerCase().trim();}
+async function _rcTmwLoadForm(){
+  const day=_rcTomorrowData&&_rcTomorrowData.race_date,f=_rcTmwForm;
+  if(!day||day!==_rcDayPlus(1)||f.busy||(f.day===day&&Date.now()-f.at<(Object.keys(f.by).length?1800000:30000)))return;
+  f.busy=true;
+  try{
+    const data=await callRacingAPI('racecards/free',{day:'tomorrow'}),by={};
+    (data.racecards||data.races||[]).forEach(function(race){
+      if(String(race.date||race.off_dt||'').slice(0,10)!==day)return; // never today's by mistake
+      (race.runners||[]).forEach(function(h){by[_rcTmwKey(h.horse||h.name)]={form:String(h.form||'').trim(),age:h.age||'',lbs:h.weight||h.lbs||h.weight_lbs||'',draw:+h.draw||''};});
+    });
+    if(Object.keys(by).length||f.day!==day)f.by=by;
+    f.day=day;
+  }catch(e){if(f.day!==day){f.day=day;f.by={};}}
+  f.at=Date.now();f.busy=false;
+  _rcTmwAddForm();
+  if(!Object.keys(f.by).length)return;
+  if(_rcTmwOn)_rcTmwRefresh();
+  else if(!(document.activeElement&&document.activeElement.closest('#sw-rc-tomorrow input')))_rcRenderTomorrow(); // a price is being typed
+}
+function _rcTmwAddForm(){
+  if(!_rcTomorrowData||_rcTmwForm.day!==_rcTomorrowData.race_date)return;
+  (_rcTomorrowData.races||[]).forEach(function(race){
+    (race.runners||[]).forEach(function(x){
+      const h=_rcTmwForm.by[_rcTmwKey(x.horse)];
+      if(h){x.form=h.form;x.age=h.age;x.lbs=h.lbs;x.draw=x.draw||h.draw;}
+    });
+  });
+}
+
 // ── Knockout and shortlist on tomorrow's races ──
 // The same screens as Today, fed with the race the model already has. Saved
 // under the day it's run, so they're waiting on Today's card in the morning.
-let _rcTmwOn=false,_rcTmwY=0;
+let _rcTmwOn=false,_rcTmwY=0,_rcTmwId='';
 function _rcTmwRunner(x,to){
-  return Object.assign(to||{horse:x.horse,number:x.cloth,jockey:x.jockey,trainer:x.trainer,draw:x.draw,ofr:x.official_rating,
+  return Object.assign(to||{horse:x.horse,number:x.cloth,jockey:x.jockey,trainer:x.trainer,ofr:x.official_rating,
     silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:x.note||'',_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth},
-    {_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
+    {form:x.form||'',age:x.age||'',lbs:x.lbs||'',draw:x.draw,_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
 }
 function _rcTmwPlay(raceId,how){
   const race=((_rcTomorrowData&&_rcTomorrowData.races)||[]).find(function(r){return r.race_id===raceId;});
@@ -318,14 +355,21 @@ function _rcTmwPlay(raceId,how){
   _rcSlRunners=(race.runners||[]).filter(function(x){return !x.non_runner;}).map(function(x){return _rcTmwRunner(x);});
   _rcSlLoad();
   _rcKoOn=how==='ko';_rcKoFrom='all';
-  const draw=function(){if(_rcKoOn)rcKoRender();else rcSlRenderCard();},mine=_rcSlRace;
-  draw();
+  _rcTmwId=raceId;
+  const mine=_rcSlRace;
+  if(_rcKoOn)rcKoRender();else rcSlRenderCard();
   _rcScroller().scrollTop=0;
+  _rcTmwLoadForm();
   _rcFetchTomorrowChances(raceId).then(function(){
-    if(!_rcTmwOn||_rcSlRace!==mine)return;
-    _rcSlAll.forEach(function(r){const x=race.runners.find(function(y){return y.cloth===r._cloth;});if(x)_rcTmwRunner(x,r);});
-    draw();
+    if(_rcTmwOn&&_rcSlRace===mine)_rcTmwRefresh();
   }).catch(function(){});
+}
+// Prices or form have come in: put them on the horses on screen
+function _rcTmwRefresh(){
+  const race=((_rcTomorrowData&&_rcTomorrowData.races)||[]).find(function(r){return r.race_id===_rcTmwId;});
+  if(!race)return;
+  _rcSlAll.forEach(function(r){const x=race.runners.find(function(y){return y.cloth===r._cloth;});if(x)_rcTmwRunner(x,r);});
+  if(_rcKoOn)rcKoRender();else rcSlRenderCard();
 }
 // Back to tomorrow's list, or to Today if midnight has passed since
 function _rcTmwBack(another){
@@ -532,7 +576,7 @@ function _nuTomorrowRunnerRow(x,raceId){
     +'<button class="nu-runner-row"'+(nr?' disabled':' onclick="_nuToggleTomorrowRunner(\''+id+'\',\''+_rcEsc(key)+'\')" aria-expanded="'+open+'"')+'>'
       +(nr?'<span class="nu-runner-plate" style="background:#fff;color:var(--nu-card-fg);">'+(x.cloth||'')+'</span><span class="nu-runner-body"><span class="nu-runner-name">'+name+'</span><span class="nu-runner-sub">Non-runner</span></span>'
         :_nuRowInner({no:x.cloth||'',plate:'background:#fff;color:var(--nu-card-fg);',name:name,jockey:_rcEsc(x.jockey||''),trainer:_rcEsc(x.trainer||''),draw:_rcEsc(x.draw||''),
-          price:_rcEsc(live||fc||'—'),base:'—',forecast:!live&&!!fc,off:_rcEsc(x.official_rating||''),extra:x.value_flag?'<span class="nu-runner-value">Value</span>':''}))
+          price:_rcEsc(live||fc||'—'),base:'—',forecast:!live&&!!fc,off:_rcEsc(x.official_rating||''),form:x.form===undefined?undefined:_rcEsc(x.form),extra:x.value_flag?'<span class="nu-runner-value">Value</span>':''}))
     +'</button>'
     +(nr?'':'<div class="nu-runner-panel-wrap" id="'+id+'-panel" style="display:'+(open?'block':'none')+';"><div class="nu-runner-panel">'
       +_nuPriceStripHtml({raceId:raceId,cloth:x.cloth,model:x.live_model_chance,market:x.live_market_chance,ev:x.live_ev,live:live,forecast:fc})
@@ -4371,8 +4415,9 @@ function rcSlRenderCard(){
           +'<div class="nu-ticket-divider" style="margin:0 -16px;"></div>'
           +(_rcSlRace._day&&!(r.comment||'').trim()?'':'<div style="font-size:17px;line-height:1.4;min-height:60px;">'+((r.comment||r.spotlight||'').trim()||'—')+'</div>')
           +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">'
-            +'<div><div style="font-size:12px;opacity:.75;">'+(_rcSlRace._day?'RPR':'Form')+'</div><div style="font-size:15px;font-weight:600;">'+((_rcSlRace._day?r._rpr:form)||'—')+'</div></div>'
-            +'<div><div style="font-size:12px;opacity:.75;">'+(_rcSlRace._day?'Topspeed':'Age and weight')+'</div><div style="font-size:15px;font-weight:600;">'+((_rcSlRace._day?r._ts:[age,wt].filter(Boolean).join(', '))||'—')+'</div></div>'
+            +'<div><div style="font-size:12px;opacity:.75;">'+'Form'+'</div><div style="font-size:15px;font-weight:600;">'+(form||'—')+'</div></div>'
+            +'<div><div style="font-size:12px;opacity:.75;">'+'Age and weight'+'</div><div style="font-size:15px;font-weight:600;">'+([age,wt].filter(Boolean).join(', ')||'—')+'</div></div>'
+            +(_rcSlRace._day?[['RPR',r._rpr],['Topspeed',r._ts]].map(function(c){return'<div><div style="font-size:12px;opacity:.75;">'+c[0]+'</div><div style="font-size:15px;font-weight:600;">'+(c[1]||'—')+'</div></div>';}).join(''):'')
             +'<div><div style="font-size:12px;opacity:.75;">Jockey</div><div style="font-size:15px;font-weight:600;">'+(jock||'—')+'</div></div>'
             +'<div><div style="font-size:12px;opacity:.75;">Trainer</div><div style="font-size:15px;font-weight:600;">'+(trainer||'—')+'</div></div>'
           +'</div>'
@@ -4718,6 +4763,7 @@ function rcSlRenderSummary(){
       +_rcSlShortlist.map(function(s,idx){
         return '<div class="nu-sl-summary-card">'
           +'<div class="nu-sl-summary-hdr"><span class="nu-sl-summary-name">'+s.name+'</span><span class="nu-sl-summary-odds">'+(s.odds||'—')+'</span></div>'
+          +(s._raw&&s._raw.form?'<div class="nu-sl-summary-spot">Form <b>'+_rcEsc(s._raw.form)+'</b></div>':'')
           +'<div class="nu-sl-summary-spot">'+((s._raw&&(s._raw.comment||s._raw.spotlight))||'').trim()+'</div>'
           +'<div class="nu-sl-summary-actions">'
             +(_rcSlAhead(_rcSlRace)?'':'<button class="nu-btn nu-btn-dark" onclick="rcSlBet('+idx+')">Place bet</button>')

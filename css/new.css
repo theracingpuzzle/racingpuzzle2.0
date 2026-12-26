@@ -1325,6 +1325,7 @@ body.ui-new {
 .ui-new .nu-race-head-btn.quiet { background: transparent; color: var(--nu-accent); }
 
 /* Shortlist and Knockout, under the race name */
+.ui-new .nu-tmw-pick { margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--nu-accent); }
 .ui-new .nu-race-tools { display: flex; gap: 8px; margin: 0 0 12px; }
 .ui-new .nu-race-tools .nu-race-head-btn { flex: 1; }
 

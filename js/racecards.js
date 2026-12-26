@@ -233,6 +233,7 @@ async function _rcCheckTomorrowPreview(){
 function rcSwToggleDay(){ rcSwSetDay(_rcDay==='tomorrow'?'today':'tomorrow'); }
 
 function rcSwSetDay(day){
+  _rcTmwOn=false;
   _rcDay=day;
   const btn=document.getElementById('rc-day-btn');
   if(btn)btn.textContent=day==='tomorrow'?'← Today':_rcNextDayLbl()+' →';
@@ -251,7 +252,7 @@ function rcSwSetDay(day){
 
 function _rcRenderTomorrow(){
   const el=document.getElementById('sw-rc-tomorrow');
-  if(!el)return;
+  if(!el||_rcTmwOn)return; // a Knockout or shortlist is on the page
   const isNewUI=document.body.classList.contains('ui-new');
   if(_rcTomorrowData&&_rcTomorrowData.race_date<=td())_rcTomorrowData=null; // that day has come
   if(!_rcTomorrowData){
@@ -297,6 +298,53 @@ function _rcRenderTomorrow(){
   el.innerHTML=html||'<div class="rc-empty">No races.</div>';
 }
 
+// ── Knockout and shortlist on tomorrow's races ──
+// The same screens as Today, fed with the race the model already has. Saved
+// under the day it's run, so they're waiting on Today's card in the morning.
+let _rcTmwOn=false,_rcTmwY=0;
+function _rcTmwRunner(x,to){
+  return Object.assign(to||{horse:x.horse,number:x.cloth,jockey:x.jockey,trainer:x.trainer,draw:x.draw,ofr:x.official_rating,
+    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:x.note||'',_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth},
+    {_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
+}
+function _rcTmwPlay(raceId,how){
+  const race=((_rcTomorrowData&&_rcTomorrowData.races)||[]).find(function(r){return r.race_id===raceId;});
+  if(!race)return;
+  _rcTmwY=_rcScroller().scrollTop;
+  document.getElementById('sw-rc-ui').innerHTML=''; // drawn again on the way back to Today
+  _rcTmwOn=true;
+  _rcSlReturnCourse=_rcSlCourse=race.venue;
+  _rcSlRace={_day:_rcTomorrowData.race_date,course:race.venue,off:race.off_time,off_dt:race.off_at||null,race_name:race.race_name||''};
+  _rcSlRunners=(race.runners||[]).filter(function(x){return !x.non_runner;}).map(function(x){return _rcTmwRunner(x);});
+  _rcSlLoad();
+  _rcKoOn=how==='ko';_rcKoFrom='all';
+  const draw=function(){if(_rcKoOn)rcKoRender();else rcSlRenderCard();},mine=_rcSlRace;
+  draw();
+  _rcScroller().scrollTop=0;
+  _rcFetchTomorrowChances(raceId).then(function(){
+    if(!_rcTmwOn||_rcSlRace!==mine)return;
+    _rcSlAll.forEach(function(r){const x=race.runners.find(function(y){return y.cloth===r._cloth;});if(x)_rcTmwRunner(x,r);});
+    draw();
+  }).catch(function(){});
+}
+// Back to tomorrow's list, or to Today if midnight has passed since
+function _rcTmwBack(another){
+  if(!_rcTmwOn)return false;
+  const ahead=_rcSlAhead(_rcSlRace);
+  _rcTmwOn=false;
+  if(!ahead){_rcGoDay('today');return true;}
+  if(another)_rcTomorrowOpenRace='';
+  _rcRenderTomorrow();
+  _rcScroller().scrollTop=_rcTmwY;
+  return true;
+}
+function _rcTmwToolsHtml(r){
+  if(!document.body.classList.contains('ui-new'))return'';
+  const n=_rcSlActiveRunners(r).length;
+  if(!n)return'';
+  const sl=_rcSlCount(r.venue,Object.assign({_day:_rcTomorrowData.race_date},r)),b=function(how,cls,txt){return '<button class="nu-race-head-btn'+cls+'" onclick="_rcTmwPlay(\''+_rcEsc(jsq(String(r.race_id)))+'\',\''+how+'\')">'+txt+'</button>';};
+  return '<div class="nu-race-tools">'+b('sl','','Shortlist'+(sl?' ('+sl+')':''))+(n>1?b('ko',' quiet','Knockout'):'')+'</div>';
+}
 function _rcToggleTomorrowVenue(v){ _rcTomorrowOpenVenue=_rcTomorrowOpenVenue===v?'':v; _rcRenderTomorrow(); }
 function _rcToggleTomorrowRace(raceId){
   const opening=_rcTomorrowOpenRace!==raceId;
@@ -381,6 +429,7 @@ function _rcTomorrowRaceRow(r){
   const open=_rcTomorrowOpenRace===r.race_id;
   const runners=r.runners||[];
   const nrCount=runners.filter(function(x){return x.non_runner;}).length;
+  const mine=document.body.classList.contains('ui-new')?pkFor(_rcTomorrowData.race_date,r.venue,r.off_time):'';
   const goingLbl={s:'Soft',g:'Good',aw:'AW'}[r.going_class]||r.going_class||'';
   return '<div style="border-top:1px solid var(--bdr);">'
     +'<div onclick="_rcToggleTomorrowRace(\''+String(r.race_id).replace(/'/g,"\\'")+'\')" style="padding:10px 12px;cursor:pointer;">'
@@ -390,8 +439,9 @@ function _rcTomorrowRaceRow(r){
       +'</div>'
       +'<div style="font-size:12px;color:var(--mut);margin-top:2px;">'+(r.race_name||'')+(goingLbl?' · '+goingLbl:'')+'</div>'
       +(r.spotlight_pick?'<div style="font-size:11px;color:var(--mut);margin-top:2px;">Spotlight: '+r.spotlight_pick+'</div>':'')
+      +(mine?'<div class="nu-tmw-pick">Your pick: '+_rcEsc(mine)+'</div>':'')
     +'</div>'
-    +(open?'<div style="padding:0 12px 10px;">'+_rcTomorrowSortToggleHtml()+_rcTomorrowChart(runners,r.race_id)+_rcSortTomorrowRunners(runners).map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+(document.body.classList.contains('ui-new')?_NU_FC_NOTE:'')+'</div>':'')
+    +(open?'<div style="padding:0 12px 10px;">'+_rcTmwToolsHtml(r)+_rcTomorrowSortToggleHtml()+_rcTomorrowChart(runners,r.race_id)+_rcSortTomorrowRunners(runners).map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+(document.body.classList.contains('ui-new')?_NU_FC_NOTE:'')+'</div>':'')
   +'</div>';
 }
 
@@ -3919,31 +3969,43 @@ function rcSetStatus(msg){
 // ─── SHORTLIST MODE ─── Tinder-style runner cards
 // ═══════════════════════════════════════════════════════════════════
 
-// One shortlist per race, kept on this device until the end of the day:
-// {date, races:{key:{keep:[horse...], seen:[names decided on, kept or passed],
+// One shortlist per race, kept on this device until the end of its day:
+// {days:{date:{key:{keep:[horse...], seen:[names decided on, kept or passed],
 //   rounds:[[names each extra round started with]...], both:kept the last two}}}
 var _RC_SL_KEY = 'rc-shortlists-v2';
-function _rcSlStore(){
+// The day a race is run: a race opened from Tomorrow carries its own date
+function _rcSlDay(race){return(race&&race._day)||td();}
+function _rcSlAhead(race){return _rcSlDay(race)>td();}
+// What's saved for one day's races, today's or ahead: {days:{date:races}, races}
+function _rcDayStore(key,day){
+  let days={};
   try{
-    const s=JSON.parse(localStorage.getItem(_RC_SL_KEY)||'null');
-    if(s&&s.date===td()&&s.races)return s;
+    const s=JSON.parse(localStorage.getItem(key)||'null');
+    if(s&&s.days)days=s.days;
+    else if(s&&s.date&&s.races){ // how it was kept before v770: today only, course and time as the feed wrote them
+      const now=days[s.date]={};
+      Object.keys(s.races).forEach(function(k){const p=k.split('|');now[_rcSlKey(p[0],p[1])]=s.races[k];});
+    }
   }catch(e){}
-  return{date:td(),races:{}};
+  Object.keys(days).forEach(function(d){if(d<td())delete days[d];});
+  return{days:days,races:days[day]||(days[day]={})};
 }
-function _rcSlRaceKey(course,race){
-  return (course||'').toLowerCase().trim()+'|'+(race._rawOff||race.off||race.off_time||race.time||'');
-}
+function _rcDayStoreSave(key,s){try{localStorage.setItem(key,JSON.stringify({days:s.days}));}catch(e){}}
+function _rcSlStore(race){return _rcDayStore(_RC_SL_KEY,_rcSlDay(race));}
+// The same race has the same key on Tomorrow and, next day, on Today
+function _rcSlKey(course,time){return _rcValNormCourse(course)+'|'+clock24(time,course);}
+function _rcSlRaceKey(course,race){return _rcSlKey(course,_rcRaceTime(race));}
 function _rcSlName(r){return stripCountrySuffix(r.horse||r.name||'—');}
 function _rcSlActiveRunners(race){
   return (race.runners||race.horses||[]).filter(function(r){return !_rcIsRunnerNR(r);});
 }
 function _rcSlSave(){
   if(!_rcSlRace)return;
-  const s=_rcSlStore(), key=_rcSlRaceKey(_rcSlCourse,_rcSlRace);
+  const s=_rcSlStore(_rcSlRace), key=_rcSlRaceKey(_rcSlCourse,_rcSlRace);
   const seen=_rcSlRunners.slice(0,_rcSlIdx).map(_rcSlName);
   if(seen.length||_rcSlShortlist.length||_rcSlRounds.length)s.races[key]={keep:_rcSlShortlist,seen:seen,rounds:_rcSlRounds,both:_rcSlBoth};
   else delete s.races[key];
-  try{localStorage.setItem(_RC_SL_KEY,JSON.stringify(s));}catch(e){}
+  _rcDayStoreSave(_RC_SL_KEY,s);
   // Half way through the first round there's no list yet; after that there always is
   const listed=_rcSlRounds.length||_rcSlIdx>=_rcSlRunners.length;
   pkSet('shortlist',listed?_rcSlShortlist.map(function(k){return k._raw;}):[]);
@@ -3951,7 +4013,7 @@ function _rcSlSave(){
 // How many horses are shortlisted in a race — ignores any that have since
 // become non-runners.
 function _rcSlCount(course,race){
-  const saved=_rcSlStore().races[_rcSlRaceKey(course,race)];
+  const saved=_rcSlStore(race).races[_rcSlRaceKey(course,race)];
   if(!saved||!saved.keep||!saved.keep.length)return 0;
   const names=new Set(_rcSlActiveRunners(race).map(_rcSlName));
   return saved.keep.filter(function(k){return names.has(k.name);}).length;
@@ -3964,7 +4026,7 @@ function _rcSlResume(){
   rcSlRenderCard();
 }
 function _rcSlLoad(){
-  const saved=_rcSlStore().races[_rcSlRaceKey(_rcSlCourse,_rcSlRace)]||{keep:[],seen:[]};
+  const saved=_rcSlStore(_rcSlRace).races[_rcSlRaceKey(_rcSlCourse,_rcSlRace)]||{keep:[],seen:[]};
   const byName={};
   _rcSlAll=_rcSlRunners;
   _rcSlAll.forEach(function(r){byName[_rcSlName(r)]=r;});
@@ -4013,6 +4075,8 @@ let _rcSlBoth      = false;       // down to two and happy with both
 let _rcSlIdx       = 0;           // current runner index
 let _rcSlRace      = null;        // current race object
 let _rcSlCourse    = '';          // current course name
+// Where it's drawn: Tomorrow has a page of its own
+function _rcSlEl(){return document.getElementById(_rcSlRace&&_rcSlRace._day?'sw-rc-tomorrow':'sw-rc-ui');}
 
 // Reason map (shared with profile panel)
 const _RC_SL_REASONS = {
@@ -4191,9 +4255,10 @@ async function _rcSlEnhanceSilks(course,race){
 }
 
 // "Another race" goes to the list of every race
-function rcSlAnotherRace(){_rcMeet='';rcSwRenderUI();_rcScroller().scrollTop=0;}
+function rcSlAnotherRace(){if(_rcTmwBack(true))return;_rcMeet='';rcSwRenderUI();_rcScroller().scrollTop=0;}
 
 function rcSlBackToRace(){
+  if(_rcTmwBack())return;
   if(document.body.classList.contains('ui-new')){
     if(!rcOpenRaceAt(_rcSlReturnCourse,_rcSlRace?_rcRaceTime(_rcSlRace):''))rcSwRenderUI();
     return;
@@ -4233,7 +4298,7 @@ function rcSlStartRace(idx){
 
 // ── Step 3: Render the current runner card ─────────────────────────
 function rcSlRenderCard(){
-  const uiEl=document.getElementById('sw-rc-ui');
+  const uiEl=_rcSlEl();
   if(!uiEl)return;
 
   if(_rcSlIdx>=_rcSlRunners.length){ rcSlRenderSummary(); return; }
@@ -4304,10 +4369,10 @@ function rcSlRenderCard(){
             +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+evText+'</div><div class="nu-tcard-rating-lbl">Value</div></div>'
           +'</div>'
           +'<div class="nu-ticket-divider" style="margin:0 -16px;"></div>'
-          +'<div style="font-size:17px;line-height:1.4;min-height:60px;">'+((r.comment||r.spotlight||'').trim()||'—')+'</div>'
+          +(_rcSlRace._day&&!(r.comment||'').trim()?'':'<div style="font-size:17px;line-height:1.4;min-height:60px;">'+((r.comment||r.spotlight||'').trim()||'—')+'</div>')
           +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">'
-            +'<div><div style="font-size:12px;opacity:.75;">Form</div><div style="font-size:15px;font-weight:600;">'+(form||'—')+'</div></div>'
-            +'<div><div style="font-size:12px;opacity:.75;">Age and weight</div><div style="font-size:15px;font-weight:600;">'+([age,wt].filter(Boolean).join(', ')||'—')+'</div></div>'
+            +'<div><div style="font-size:12px;opacity:.75;">'+(_rcSlRace._day?'RPR':'Form')+'</div><div style="font-size:15px;font-weight:600;">'+((_rcSlRace._day?r._rpr:form)||'—')+'</div></div>'
+            +'<div><div style="font-size:12px;opacity:.75;">'+(_rcSlRace._day?'Topspeed':'Age and weight')+'</div><div style="font-size:15px;font-weight:600;">'+((_rcSlRace._day?r._ts:[age,wt].filter(Boolean).join(', '))||'—')+'</div></div>'
             +'<div><div style="font-size:12px;opacity:.75;">Jockey</div><div style="font-size:15px;font-weight:600;">'+(jock||'—')+'</div></div>'
             +'<div><div style="font-size:12px;opacity:.75;">Trainer</div><div style="font-size:15px;font-weight:600;">'+(trainer||'—')+'</div></div>'
           +'</div>'
@@ -4521,6 +4586,7 @@ function _rcSlBindSwipe(el){
 function _rcSlPrice(r){return String(r.sp||r.price||r.odds||r._slPrice||'');}
 function _rcSlEv(r){
   if(r._slEv!=null)return +r._slEv;
+  if(_rcSlRace._day)return null;
   const v=_rcFindValueRunner(_rcSlCourse,_rcSlRace.off_dt,_rcSlName(r));
   return v&&v.ev!=null?+v.ev:null;
 }
@@ -4608,7 +4674,7 @@ function rcSlStartAgain(){
 }
 
 function rcSlRenderSummary(){
-  const uiEl=document.getElementById('sw-rc-ui');
+  const uiEl=_rcSlEl();
   if(!uiEl)return;
 
   if(document.body.classList.contains('ui-new')){
@@ -4654,7 +4720,7 @@ function rcSlRenderSummary(){
           +'<div class="nu-sl-summary-hdr"><span class="nu-sl-summary-name">'+s.name+'</span><span class="nu-sl-summary-odds">'+(s.odds||'—')+'</span></div>'
           +'<div class="nu-sl-summary-spot">'+((s._raw&&(s._raw.comment||s._raw.spotlight))||'').trim()+'</div>'
           +'<div class="nu-sl-summary-actions">'
-            +'<button class="nu-btn nu-btn-dark" onclick="rcSlBet('+idx+')">Place bet</button>'
+            +(_rcSlAhead(_rcSlRace)?'':'<button class="nu-btn nu-btn-dark" onclick="rcSlBet('+idx+')">Place bet</button>')
             +'<button class="nu-btn nu-btn-outline" onclick="rcSlAddToTracker('+idx+',this)">Track</button>'
           +'</div>'
         +'</div>';

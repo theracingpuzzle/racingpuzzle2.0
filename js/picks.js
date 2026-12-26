@@ -21,22 +21,28 @@ function _pkStore(){
 function _pkKeep(){
   try{localStorage.setItem('rp-picks-'+_pk.uid,JSON.stringify({rows:_pk.rows,dirty:_pk.dirty}));}catch(e){}
 }
-function _pkId(kind){return [td(),_rcSlCourse,_rcRaceTime(_rcSlRace),kind].join('|');}
+function _pkId(kind){return [_rcSlDay(_rcSlRace),_rcSlCourse,_rcRaceTime(_rcSlRace),kind].join('|');}
 
 // Called on every change. horses: the raw runners picked, or none to forget it
 function pkSet(kind,horses,beat){
   if(!_rcSlRace||!SUPA_USER_ID)return;
   const time=_rcRaceTime(_rcSlRace),s=_pkStore(),id=_pkId(kind);
-  if(!/^\d{2}:\d{2}$/.test(time)||_lgIsOff(time,_rcSlCourse))return; // what stood at the off is what counts
-  const old=s.rows.find(function(r){return r.id===id;});
+  if(!/^\d{2}:\d{2}$/.test(time)||(!_rcSlAhead(_rcSlRace)&&_lgIsOff(time,_rcSlCourse)))return; // what stood at the off is what counts
+  // Made the night before, the course can be written another way ("Lingfield"
+  // for "Lingfield (AW)") or the time can move: it's the same race if the horse is in it
+  const day=_rcSlDay(_rcSlRace),field=_rcSlAll.map(_rcSlName),same=function(r){
+    return r.id===id||(r.race_date===day&&r.kind===kind&&_rcValNormCourse(r.course)===_rcValNormCourse(_rcSlCourse)&&r.horses.some(function(h){return field.includes(h);}));
+  };
+  const old=s.rows.find(same);
   if(!horses.length&&!old)return;
-  s.rows=s.rows.filter(function(r){return r.id!==id;});
+  s.rows.filter(same).forEach(function(r){if(r.id!==id)s.dirty[r.id]=true;});
+  s.rows=s.rows.filter(function(r){return !same(r);});
   if(horses.length){
     const names=horses.map(_rcSlName),r=horses[0];
     if(old&&old.horses.join('|')===names.join('|')&&old.beat===(beat||null)){s.rows.push(old);return;}
     // Only a price you could have taken, not a forecast
     const p=names.length===1?_lgParseOdds(String(r.sp||r.price||r.odds||r._slLive||'')):null;
-    s.rows.push({id:id,race_date:td(),course:_rcSlCourse,race_time:time,race_name:_rcSlRace.race_name||_rcSlRace.name||'',
+    s.rows.push({id:id,race_date:day,course:_rcSlCourse,race_time:time,race_name:_rcSlRace.race_name||_rcSlRace.name||'',
       kind:kind,horses:names,beat:beat||null,odds:p&&p.dec>1?p.dec:null,odds_display:p&&p.dec>1?p.text:null,
       picked_at:new Date().toISOString(),status:'pending',position:null,won:null,winner:null,field:null});
   }
@@ -44,6 +50,11 @@ function pkSet(kind,horses,beat){
   _pkKeep();
   clearTimeout(_pkTimer);
   _pkTimer=setTimeout(_pkSend,1200);
+}
+// The one horse you landed on in a race, from Knockout or a shortlist
+function pkFor(day,course,time){
+  const r=_pkStats(_pkStore().rows.filter(function(x){return x.race_date===day&&x.race_time===time&&_rcValNormCourse(x.course)===_rcValNormCourse(course);})).picks[0];
+  return r?r.horses[0]:'';
 }
 async function _pkSend(){
   const s=_pkStore(),ids=Object.keys(s.dirty);
@@ -97,7 +108,7 @@ function _pkStats(rows){
   // One horse a race: if a Knockout and a shortlist both ended in a pick, the later one
   const by={};
   rows.filter(function(r){return r.horses.length===1;}).forEach(function(r){
-    const k=_pkWhen(r)+r.course;
+    const k=_pkWhen(r)+_rcValNormCourse(r.course);
     if(!by[k]||String(by[k].picked_at)<String(r.picked_at))by[k]=r;
   });
   const picks=Object.keys(by).map(function(k){return by[k];}).sort(function(a,b){return _pkWhen(a)<_pkWhen(b)?1:-1;});

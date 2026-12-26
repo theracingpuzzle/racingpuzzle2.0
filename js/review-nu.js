@@ -189,6 +189,7 @@ function _rvCardHTML(it,i){
   h+='<div class="nu-rv-links">'
     +(finish?'<button type="button" class="nu-rv-link" onclick="_rvDetails()">Change race details</button>':'')
     +(!it.reviewId&&finish?'<button type="button" class="nu-rv-link" onclick="_rvUnseen()">I didn’t see it</button>':'')
+    +(it.reviewId?'<button type="button" class="nu-rv-link" onclick="_rvDelete()">Delete this run</button>':'')
   +'</div>';
   return h+'</div>';
 }
@@ -228,6 +229,13 @@ function _rvTag(w){
   const s=_rvCur().s,i=s.tags.indexOf(w);
   if(i>-1)s.tags.splice(i,1);else s.tags.push(w);
   _rvRender('t'+w);
+}
+function _rvDelete(){
+  const it=_rvCur().it;
+  if(!wlDeleteReview(it.reviewId,it.profileId,true))return;
+  delete _rvDrafts[it.key];
+  _rv.items.splice(_rv.items.indexOf(it),1);
+  if(_rv.items.length)_rvNextUp();else rvClose();
 }
 function _rvOwn(){
   const s=_rvCur().s;
@@ -428,6 +436,15 @@ function rvTodayCard(){
 }
 
 // ── The horse's page: what the reviews add up to ───────────────────────────
+// Runs you wrote about show in full, the rest on one line each. Five of those
+// show to start with.
+const RV_BARE=5;
+let _rvAllFor='';
+function rvShowAll(id){
+  _rvAllFor=id;_nuRenderWatchlist();
+  const b=document.querySelectorAll('.nu-ev-bare')[RV_BARE];
+  if(b)b.focus({preventScroll:true});
+}
 function rvEvidenceHTML(e){
   const runs=(D.reviews||[]).filter(function(r){return r.profileId===e.id;}).sort(function(a,b){return(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0);});
   const n={};
@@ -436,6 +453,9 @@ function rvEvidenceHTML(e){
   let h='<section class="nu-wlp-notes nu-ev"><div class="nu-wlp-notes-hdr"><h2 class="nu-list-title" style="font-size:30px;">Your evidence</h2>'
     +'<button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a run</button></div>';
   if(often.length)h+='<div class="nu-ev-often"><span>Seen more than once</span>'+often.map(function(w){return'<div>'+w+', '+n[w]+' runs</div>';}).join('')+'</div>';
+  let bare=0,held=0;
+  const isBare=function(r){return!r.notes&&!r.verdict&&!r.mrAdjustment&&!(r.source==='first-sighting'&&e.reasonNote);};
+  const over=_rvAllFor===e.id?0:runs.filter(isBare).length-RV_BARE;
   h+=runs.map(function(r){
     const adj=r.mrAdjustment||0;
     const off=r.result==='nr'?'Non-runner':r.result==='missed'?'Missed its target':'';
@@ -444,13 +464,20 @@ function rvEvidenceHTML(e){
     const first=r.source==='first-sighting'&&!r.verdict;
     const said=[first?'Started tracking':verdict,r.notes||(first?e.reasonNote:'')].filter(Boolean).join('. ');
     const open=off?'openWLEditReview(\''+r.id+'\',true)':'rvOpenReview(\''+r.id+'\')';
+    const more=[r.distance,r.going].filter(Boolean).map(esc).join(', ');
+    if(isBare(r)){
+      if(over>1&&++bare>RV_BARE)return held++?'':'<button class="nu-ev-more" onclick="rvShowAll(\''+e.id+'\')">Show '+over+' more</button>';
+      const where=r.course||r.raceName||'A run';
+      return'<button class="nu-ev-row nu-ev-bare" onclick="'+open+'">'+_rvPosHTML(r)
+        +'<span class="nu-ev-main"><span class="nu-ev-race">'+esc(where)+'</span><span class="nu-ev-meta">'+(off||[r.result==='watched'?'Watched':'',more].filter(Boolean).join(', '))+'</span></span>'
+        +'<span class="nu-ev-go">'+(off?'Edit':'Add note')+'</span></button>';
+    }
     return'<div class="nu-ev-row">'+_rvPosHTML(r)
       +'<div class="nu-ev-main"><div class="nu-ev-race">'+esc([r.course,off||(r.result==='watched'?'watched':'')].filter(Boolean).join(', ')||r.raceName||'A run')+'</div>'
         +(said?'<div class="nu-ev-said">'+esc(said)+'</div>':'')
-        +'<div class="nu-ev-meta">'+[r.distance,r.going].filter(Boolean).map(esc).join(', ')+'</div>'
+        +'<div class="nu-ev-meta">'+more+'</div>'
         +(r.backNextTime==='yes'?'<div class="nu-wlp-note-back">Back next time</div>':'')
-        +'<div class="nu-wlp-note-actions"><button onclick="'+open+'" aria-label="'+(r.notes||off?'Edit':'Add what you saw in')+' the run on '+_wlpFmt(r.date)+'">'+(r.notes||off?'Edit':'Add what you saw')+'</button>'
-          +'<button class="nu-wlp-note-del" onclick="wlDeleteReview(\''+r.id+'\',\''+e.id+'\')" aria-label="Delete the run on '+_wlpFmt(r.date)+'">Delete</button></div>'
+        +'<div class="nu-wlp-note-actions"><button onclick="'+open+'" aria-label="'+(r.notes||off?'Edit':'Add what you saw in')+' the run on '+_wlpFmt(r.date)+'">'+(r.notes||off?'Edit':'Add what you saw')+'</button></div>'
       +'</div>'
       +(adj?'<div class="nu-ev-adj'+(adj>0?' up':'')+'"><b>'+(adj>0?'+':'−')+Math.abs(adj)+'</b>'+(to?'to '+esc(to.mr):'rating')+'</div>':'')
     +'</div>';

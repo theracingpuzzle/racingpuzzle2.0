@@ -28,6 +28,7 @@ function _vsFacts(r){
     name:e.name,no:e.no,price:_rcSlPrice(r),ev:_rcSlEv(r),
     mine:orNumber(prof&&prof.myRating),or:orNumber(e.or),form:e.form,wt:_rcSlWeight(r),
     draw:r.draw&&String(r.draw)!=='0'?String(r.draw):'',jockey:e.jockey,trainer:e.trainer,
+    rpr:orNumber(r._rpr),ts:orNumber(r._ts), // only on tomorrow's cards
     bg:silk||'var(--nu-raised)',fg:silk?_rcReadableTextOn(silk):'#fff'
   };
 }
@@ -58,6 +59,7 @@ function _vsTicket(a,b,tagA,tagB){
   return '<div class="nu-vs"><div class="nu-vs-plates">'+_vsPlate(A,tagA||'No. '+_rcEsc(A.no),A.price||B.price)+_vsPlate(B,tagB||'No. '+_rcEsc(B.no),A.price||B.price)+'</div>'
     +'<div class="nu-vs-rows">'
       +row('My rating',A.mine,B.mine,best(A.mine,B.mine))+row('Official',A.or,B.or,0)
+      +row('RPR',A.rpr,B.rpr,0)+row('Topspeed',A.ts,B.ts,0)
       +row('Value',ev(A.ev),ev(B.ev),evWin)+row('Form',A.form,B.form,0)
       +row('Weight',A.wt,B.wt,0,true)+row('Draw',A.draw,B.draw,0,true)
       +row('Jockey',A.jockey,B.jockey,0,true)+row('Trainer',A.trainer,B.trainer,0,true)
@@ -68,6 +70,7 @@ function _vsTicket(a,b,tagA,tagB){
 let _vsPicked=null;
 function _vsPickTicket(r,label){
   _vsPicked=_rcSlEntry(r);
+  const ahead=_rcSlAhead(_rcSlRace); // bets and league picks open on the day
   const tracked=getWL().some(function(w){return(w.horse||'').toLowerCase().trim()===_vsPicked.name.toLowerCase().trim();});
   const f=_vsFacts(r);
   const stats=[['My rating',f.mine],['Official',f.or],['Value',f.ev==null?'':(f.ev>=0?'+':'−')+Math.abs(Math.round(f.ev*100))+'%'],['Form',f.form]].filter(function(s){return s[1];});
@@ -75,17 +78,17 @@ function _vsPickTicket(r,label){
     +'<div class="nu-vs-pick-top"><div style="min-width:0;"><div class="nu-vs-tag">'+label+'</div><div class="nu-vs-pick-name" style="font-size:'+_vsFit(f.name,Math.min(window.innerWidth,480)-34-36-12-String(f.price||'').length*22,56)+'px;">'+_rcEsc(f.name)+'</div></div><div class="nu-vs-pick-price">'+_rcEsc(f.price||'')+'</div></div>'
     +'<div class="nu-ticket-divider"></div>'
     +(stats.length?'<div class="nu-vs-pick-stats">'+stats.map(function(s){return'<div><div class="nu-vs-pick-n">'+_rcEsc(s[1])+'</div><div class="nu-vs-pick-l">'+s[0]+'</div></div>';}).join('')+'</div>':'')
-    +'<div class="nu-vs-pick-btns"><button class="nu-vs-b solid" onclick="vsBet()">Place bet</button>'
+    +'<div class="nu-vs-pick-btns"'+(ahead?' style="grid-template-columns:1fr;"':'')+'>'+(ahead?'':'<button class="nu-vs-b solid" onclick="vsBet()">Place bet</button>')
       +'<button class="nu-vs-b" '+(tracked?'disabled':'onclick="vsTrack(this)"')+'>'+(tracked?'Tracked':'Track')+'</button></div>'
     +'<div id="nu-vs-league">'+_vsLeagueHtml(r)+'</div>'
   +'</div>'
-  +(_lgIsOff(_rcRaceTime(_rcSlRace),_rcSlCourse)?'':'<div class="nu-sl-swipe-hint">Once it’s run, see how it did in Stats, My picks</div>');
+  +(!ahead&&_lgIsOff(_rcRaceTime(_rcSlRace),_rcSlCourse)?'':'<div class="nu-sl-swipe-hint">Once it’s run, see how it did in Stats, My picks</div>');
 }
 // The league button: only while the race can still be picked in one of your
 // leagues. Leagues are for British and Irish racing.
 function _vsLeagueHtml(r){
   _vsPickedRaw=r;
-  if(!_nuPkHome(_rcSlCourse)||!_nuPkOpen(_rcSlRace,_rcSlCourse))return'';
+  if(_rcSlAhead(_rcSlRace)||!_nuPkHome(_rcSlCourse)||!_nuPkOpen(_rcSlRace,_rcSlCourse))return'';
   const st=_lgMyLeagues.filter(function(l){return !_lgIsEnded(l);}).map(function(l){return _lgPickState(l,_rcSlName(r));});
   if(st.some(function(x){return !x.off;}))return '<button class="nu-vs-b nu-vs-lg" onclick="vsLeague()">Make it my league pick</button>';
   return st.some(function(x){return x.off==='Already your pick';})?'<button class="nu-vs-b nu-vs-lg" disabled>Your league pick today</button>':'';
@@ -164,7 +167,7 @@ function _slPickHtml(){
 }
 
 // ── Knockout ───────────────────────────────────────────────────
-// Saved per race for the day: {date, races:{key:{queue:[names], won:{challenger:[leader,winner]}}}}.
+// Saved per race until the end of its day: {days:{date:{key:{queue:[names], won:{challenger:[leader,winner]}}}}.
 // Where it has got to is worked out by playing the saved results back, so a
 // horse that becomes a non-runner simply drops out: a result only counts
 // while the horse it was against is still the leader.
@@ -174,17 +177,13 @@ let _rcKoFrom='all';        // 'all' | 'list'
 let _rcKoOrder='best';      // 'best' (favourite or top rated last) | 'card'
 
 function _rcKoStore(){
-  try{
-    const s=JSON.parse(localStorage.getItem(_RC_KO_KEY)||'null');
-    if(s&&s.date===td()&&s.races)return s;
-  }catch(e){}
-  return{date:td(),races:{}};
+  return _rcDayStore(_RC_KO_KEY,_rcSlDay(_rcSlRace));
 }
 function _rcKoGame(){return _rcKoStore().races[_rcSlRaceKey(_rcSlCourse,_rcSlRace)]||null;}
 function _rcKoSave(g){
   const s=_rcKoStore(),key=_rcSlRaceKey(_rcSlCourse,_rcSlRace);
   if(g)s.races[key]=g;else delete s.races[key];
-  try{localStorage.setItem(_RC_KO_KEY,JSON.stringify(s));}catch(e){}
+  _rcDayStoreSave(_RC_KO_KEY,s);
   const st=g&&_rcKoPlay(g);
   pkSet('knockout',st&&st.leader&&!st.next&&st.total?[st.by[st.leader]]:[],st?st.streak:0);
 }
@@ -233,7 +232,7 @@ function _rcKoOrderBy(pool){
 function _rcKoPool(from){return from==='list'?_rcSlShortlist.map(function(k){return k._raw;}):_rcSlAll;}
 
 function rcKoRender(){
-  const el=document.getElementById('sw-rc-ui');
+  const el=_rcSlEl();
   if(!el)return;
   const g=_rcKoGame(),st=g&&_rcKoPlay(g);
   el.innerHTML=!st||!st.leader?_rcKoStartHtml():st.next?_rcKoMatchHtml(st):_rcKoWinnerHtml(st);

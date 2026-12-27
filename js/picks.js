@@ -40,8 +40,8 @@ function pkSet(kind,horses,beat){
   if(horses.length){
     const names=horses.map(_rcSlName),r=horses[0];
     if(old&&old.horses.join('|')===names.join('|')&&old.beat===(beat||null)){s.rows.push(old);return;}
-    // Only a price you could have taken, not a forecast
-    const p=names.length===1?_lgParseOdds(String(r.sp||r.price||r.odds||r._slLive||'')):null;
+    // The price typed in if there is one, or the forecast (_pkPrices catches one typed later)
+    const p=names.length===1?_lgParseOdds(_rcSlPrice(r)):null;
     s.rows.push({id:id,race_date:day,course:_rcSlCourse,race_time:time,race_name:_rcSlRace.race_name||_rcSlRace.name||'',
       kind:kind,horses:names,beat:beat||null,odds:p&&p.dec>1?p.dec:null,odds_display:p&&p.dec>1?p.text:null,
       picked_at:new Date().toISOString(),status:'pending',position:null,won:null,winner:null,field:null});
@@ -90,10 +90,41 @@ function pkLoad(){
       s.rows=all.filter(function(r){return !s.dirty[r.id];}).map(function(r){delete r.user_id;if(r.odds!=null)r.odds=+r.odds;return r;}).concat(mine);
       _pkFailed=false;
       _pkKeep();
+      await _pkPrices(s);
     }catch(e){_pkFailed=true;}
     _pkBusy=null;
   })();
   return _pkBusy;
+}
+
+// Prices from the day's cards: what was typed in, or the forecast. Fills a pick
+// saved without one, and moves a pick off its forecast once a price is typed.
+// Only the price is sent, so it can't undo a result the server has just put in.
+const _pkPricedDays={};
+async function _pkPrices(s){
+  if(!canSeeModel())return;
+  const today=td(),recent=_rcDayPlus(-3),days=[...new Set(s.rows.filter(function(r){
+    return r.horses.length===1&&!s.dirty[r.id]&&!_pkPricedDays[r.race_date]&&(r.race_date>=recent||!(r.odds>1));
+  }).map(function(r){return r.race_date;}))];
+  for(const day of days){
+    try{
+      const card=await _rcFetchDayPreview(day),by={};
+      if(!card||!card.races)continue;
+      card.races.forEach(function(race){(race.runners||[]).forEach(function(x){by[_rcTmwKey(x.horse)]=x;});});
+      for(const r of s.rows.filter(function(x){return x.race_date===day&&x.horses.length===1&&!s.dirty[x.id];})){
+        const x=by[_rcTmwKey(r.horses[0])];
+        if(!x)continue;
+        const live=_lgParseOdds(x.live_price),fc=_lgParseOdds(x.forecast),p=live||fc;
+        if(!p||!(p.dec>1)||p.dec===r.odds||(r.odds>1&&!(fc&&fc.dec===r.odds)))continue; // a price it already had stays
+        const resp=await fetch(SUPA_URL+'/rest/v1/race_picks?user_id=eq.'+s.uid+'&id=eq.'+encodeURIComponent(r.id),{method:'PATCH',
+          headers:{apikey:SUPA_ANON,Authorization:'Bearer '+_rpToken(),'Content-Type':'application/json'},body:JSON.stringify({odds:p.dec,odds_display:p.text})});
+        if(!resp.ok)throw new Error(resp.status);
+        r.odds=p.dec;r.odds_display=p.text;
+      }
+      if(day<today)_pkPricedDays[day]=true;
+    }catch(e){console.warn('pick prices',e.message);} // tries again next time
+  }
+  _pkKeep();
 }
 
 // ── Working it out ─────────────────────────────────────────────

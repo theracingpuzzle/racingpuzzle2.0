@@ -1256,24 +1256,20 @@ function _nuRvwHTML(entry,horse,o){
   const mr=parseFloat(entry.myRating)||0;
   const where=[clock24(o.time,o.course),o.course].filter(Boolean).join(' ');
   return'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
-    +'<div class="nu-lbo-topbar">'
-      +'<button class="nu-auth-back accent" type="button" onclick="'+close+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back</button>'
-      +(where?'<span class="nu-wle-hint">'+esc(where)+'</span>':'')
-    +'</div>'
-    +'<h1 class="nu-lbo-title"><span class="wlr-title">Race details</span><br>'+esc(horse||'')+'</h1>'
+    +'<div class="nu-lbo-topbar"><button class="nu-auth-back" type="button" onclick="'+close+'">'+_NU_BF_BACK+'Back</button></div>'
+    +'<div class="nu-rv-hd"><h1 class="nu-rv-top"><span>'+esc(horse||'')+'</span></h1><div class="nu-rv-line"><span class="wlr-title">Race details</span>'+(where?', '+esc(where):'')+'</div></div>'
     +'<div id="nu-rvw-ticket" class="nu-rvw-ticket" style="display:none;"></div>'
     +'<input type="hidden" id="rvw-going-prefill" value="'+esc(o.going||'')+'">'
     +'<div id="nu-rvw-fields" class="nu-rvw-fields">'
-      +'<div>'+label('How did it go?')+row(_RVW_RESULTS.map(function(r){return chip('result',r[0],r[1]);}).join(''))+'</div>'
-      +'<div class="nu-lbo-grid2" id="rvw-pos-row">'
-        +input('rvw-pos','Position','','type="text" placeholder="e.g. 3rd"')
-        +'<div id="rvw-beaten-row">'+input('rvw-beaten','Beaten by','','type="text" placeholder="e.g. 2.5L"')+'</div>'
+      +'<div class="nu-rvd-res">'+label('Where did it finish?')+row(_RVW_RESULTS.map(function(r){return chip('result',r[0],r[1]);}).join(''))+'</div>'
+      +'<div class="nu-rvd-row"><div id="rvw-pos-row">'
+        +input('rvw-pos','Position','','type="text" placeholder="3rd"')
+        +'<div id="rvw-beaten-row">'+input('rvw-beaten','Beaten by','','type="text" placeholder="2.5L"')+'</div>'
       +'</div>'
-      +'<div id="rvw-odds-row">'+input('rvw-odds','Odds','','type="text" placeholder="e.g. 7/2"')+'</div>'
-      +input('rvw-racename-prefill','Race',o.raceName,'type="text" placeholder="e.g. Goodwood Stakes"')
-      +'<div class="nu-lbo-grid2">'+input('rvw-date','Date',td(),'type="date"')+input('rvw-course','Course',o.course,'type="text" placeholder="e.g. Haydock"')+'</div>'
-      +'<div class="nu-lbo-grid2">'+select('rvw-dist','Trip',_RVW_DISTS)+select('rvw-class','Class',_RVW_CLASSES)+'</div>'
-      +select('rvw-ground','Going',_RVW_GROUNDS)
+      +'<div id="rvw-odds-row">'+input('rvw-odds','Odds','','type="text" placeholder="7/2"')+'</div></div>'
+      +'<div class="nu-rvd-row wide">'+input('rvw-racename-prefill','Race',o.raceName,'type="text" placeholder="Goodwood Stakes"')+select('rvw-class','Class',_RVW_CLASSES)+'</div>'
+      +'<div class="nu-lbo-grid2">'+input('rvw-course','Course',o.course,'type="text" placeholder="Haydock"')+input('rvw-date','Date',td(),'type="date"')+'</div>'
+      +'<div class="nu-lbo-grid2">'+select('rvw-dist','Trip',_RVW_DISTS)+select('rvw-ground','Going',_RVW_GROUNDS)+'</div>'
     +'</div>'
     +'<div style="display:none;">'
     +'<div class="nu-auth-field"><label class="nu-auth-label" for="rvw-notes">What did you see?</label><textarea id="rvw-notes" class="nu-auth-textarea" rows="4"></textarea></div>'
@@ -1289,10 +1285,9 @@ function _nuRvwHTML(entry,horse,o){
     +'<input type="hidden" id="rvw-mr-adj" value="0">'
     +'<div>'+label('How ready is it now?')+'<div id="rvw-readiness-row">'+row(_RVW_READY.map(function(r){return chip('readiness',r[0],r[1],(entry.betReadiness||'watching')===r[0]);}).join(''))+'</div></div>'
     +'</div>'
-    +'<button type="button" id="rvw-save-btn" class="nu-btn nu-btn-solid-accent">Next: what you saw</button>'
-    +'<button type="button" class="nu-rvw-later" onclick="'+close+'">Not now</button>'
-    +'<button type="button" id="nu-rvw-delete" class="nu-wle-delete" style="display:none;">Delete this note</button>'
-  +'</div></div>';
+    +'<button type="button" id="nu-rvw-delete" class="nu-wle-delete" style="display:none;">Delete this run</button>'
+  +'</div>'
+  +'<div class="nu-wle-save"><button type="button" id="rvw-save-btn" class="nu-btn nu-btn-solid-accent">Next: what you saw</button></div></div>';
 }
 
 function _nuRvwSetBack(on){
@@ -1366,7 +1361,7 @@ function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,race
   modal.className='wlr-modal';
   modal._rvwEntry=entry||{};
   if(document.body.classList.contains('ui-new')){
-    modal.className='wlf-modal nu-wlc-modal nu-rvw-modal';
+    modal.className='wlf-modal nu-wlc-modal nu-wle-modal nu-rvw-modal';
     modal.innerHTML=_nuRvwHTML(entry||{},horse,{course:course,time:time,raceName:raceName,going:raceGoing});
     document.body.appendChild(modal);
     _rvwSetSelect('rvw-dist',raceDist);

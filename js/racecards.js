@@ -2932,26 +2932,39 @@ function _nuRenderLogbetOverlay(mode, prefill){
   const known=!!(pf.horse&&pf.course);
   const sub=[[pf.time,pf.course].filter(Boolean).join(' '),pf.jockey,pf.trainer].filter(Boolean).map(_escAttr).join(', ');
   tgt.style.padding='0';
+  window._lboMode=isVirt?'virt':'real';
+  const seg=function(label,group,opts,sel){return'<div role="group" aria-label="'+label+'" class="nu-slip-seg">'+opts.map(function(o){return'<button type="button" class="nu-slip-seg-btn'+(o[0]===sel?' on':'')+'" aria-pressed="'+(o[0]===sel)+'" data-lbo-group="'+group+'" data-value="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</div><input type="hidden" id="lbo-f-'+group+'" value="'+sel+'">';};
   tgt.innerHTML=
-    '<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
+    '<div class="nu-lbo-screen nu-slip"><div class="nu-lbo-wrap">'
       +'<div class="nu-lbo-topbar">'
-        +'<button class="nu-auth-back" onclick="closeLogbetOverlay()">'+_NU_BF_BACK+'Cancel</button><span class="nu-lbo-sub">Log a bet</span>'
+        +'<button class="nu-auth-back" onclick="closeLogbetOverlay()">'+_NU_BF_BACK+'Cancel</button>'
+        +'<div role="group" aria-label="Real or virtual" class="nu-slip-mode">'
+          +'<button type="button" id="lbo-mode-real" aria-pressed="'+!isVirt+'" class="'+(!isVirt?'on':'')+'" onclick="_nuLboMode(\'real\')">Real</button>'
+          +'<button type="button" id="lbo-mode-virt" aria-pressed="'+isVirt+'" class="'+(isVirt?'on':'')+'" onclick="_nuLboMode(\'virt\')">Virtual</button>'
+        +'</div>'
       +'</div>'
-      +(pf.horse?'<div class="nu-ck-horse"><div><h1>'+_escAttr(pf.horse)+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div>'
-          +(known?'<button type="button" aria-expanded="false" aria-label="Change race details" onclick="_nuLboToggle(this,\'lbo-race\')">Change</button>':'')+'</div>'
+      +(pf.horse?'<div class="nu-slip-head"><div><h1>'+_escAttr(pf.horse)+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div>'
+          +(known?'<button type="button" class="nu-slip-change" aria-expanded="false" aria-label="Change race details" onclick="_nuLboToggle(this,\'lbo-race\')">Change</button>':'')+'</div>'
         :'<h1 class="nu-lbo-title">Log a bet</h1>')
       +'<div id="lbo-ran"></div>'
-      // Already filled in from the racecard, so folded away
       +'<div id="lbo-race" class="nu-lbo-fold"'+(known?' style="display:none;"':'')+'>'
         +field('horse','Horse',pf.horse)
         +'<div class="nu-lbo-grid2">'+field('track','Track',pf.course)+field('time','Time',pf.time)+field('jockey','Jockey',pf.jockey)+field('trainer','Trainer',pf.trainer)+'</div>'
       +'</div>'
-      +'<div class="nu-lbo-grid2">'
-        +field('odds','Odds','','placeholder="5/1" oninput="_lboResChange()"')
-        +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-stake">Stake</label><div class="nu-lbo-money"><input id="lbo-f-stake" class="nu-auth-input" type="number" inputmode="decimal" step="0.5" min="0" oninput="_lboResChange();_lboCalcStake()"></div></div>'
+      // The slip: only what you have to touch
+      +'<div class="nu-slip-card">'
+        +'<div class="nu-lbo-grid2">'
+          +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-odds">Price taken</label><input id="lbo-f-odds" class="nu-auth-input nu-slip-big" type="text" autocomplete="off" placeholder="5/1" oninput="_lboResChange();_nuLboSummary()"></div>'
+          +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-stake">Stake</label><div class="nu-lbo-money"><input id="lbo-f-stake" class="nu-auth-input nu-slip-big" type="number" inputmode="decimal" step="0.5" min="0" oninput="_lboResChange();_lboCalcStake();_nuLboSummary()"></div></div>'
+        +'</div>'
+        +'<div id="lbo-stake-btns" class="nu-slip-stakes" role="group" aria-label="Quick stakes"></div>'
+        +'<button type="button" id="lbo-stake-guide" class="nu-lbo-guide" onclick="_lboApplyStake()" style="display:none;"></button>'
+        +seg('Bet type','type',[['win','Win'],['ew','Each way'],['place','Place']],'win')
+        +'<div class="nu-slip-ret"><span>Returns if it wins</span><strong id="lbo-retlive">£0</strong></div>'
       +'</div>'
-      +'<button type="button" id="lbo-stake-guide" class="nu-lbo-guide" onclick="_lboApplyStake()" style="display:none;"></button>'
-      +block('Bet type','type',[['win','Win'],['ew','Each way'],['place','Place']],'win')
+      // Everything else, folded into one row
+      +'<button type="button" id="lbo-more-btn" class="nu-slip-more" aria-expanded="false" aria-controls="lbo-more" onclick="_nuLboToggle(this,\'lbo-more\')"><span><b>Add detail</b><span id="lbo-more-sum"></span></span><span aria-hidden="true" class="nu-slip-chev">›</span></button>'
+      +'<div id="lbo-more" class="nu-lbo-fold" style="display:none;">'
       +'<div id="lbo-src">'+block('Whose pick is it?','source',allSources.map(function(s){return[s,s==='Own Form Study'?'Mine':s];}),preSrc)
           .replace('</div><input type="hidden"','<button type="button" class="nu-auth-chip" aria-expanded="false" onclick="ckNewSource(this)">Someone else</button></div><input type="hidden"')
         +'<form id="lbo-newsrc" class="nu-bf-new" style="display:none;" onsubmit="ckAddSource();return false"><div><input id="lbo-newsrc-in" class="nu-auth-input" type="text" autocomplete="off" aria-label="Name of the tipster or paper" placeholder="Name of the tipster or paper"><button class="nu-btn nu-btn-outline-accent2">Add</button></div></form></div>'
@@ -2966,11 +2979,11 @@ function _nuRenderLogbetOverlay(mode, prefill){
           +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-returns">Returns</label><div class="nu-lbo-money"><input id="lbo-f-returns" class="nu-auth-input" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Worked out for you"></div></div>'
           +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-postnotes">What happened?</label><textarea id="lbo-f-postnotes" class="nu-auth-textarea" placeholder="Optional"></textarea></div>'
         +'</div></div>'
+      +'</div>'
     +'</div></div>'
-    +'<div class="nu-bf-foot"><div class="nu-bf-foot-in"><div id="lbo-err" role="alert"></div><div class="nu-lbo-grid2">'
-      +'<button id="lbo-save-btn" data-mode="real" class="nu-btn '+(isVirt?'nu-btn-outline-light':'nu-btn-solid-accent')+'" onclick="_lboSave(\'real\')">Log real bet</button>'
-      +'<button id="lbo-save-virt" class="nu-btn '+(isVirt?'nu-btn-solid-accent':'nu-btn-outline-light')+'" onclick="_lboSave(\'virt\')">Virtual</button>'
-    +'</div></div></div>';
+    +'<div class="nu-bf-foot"><div class="nu-bf-foot-in"><div id="lbo-err" role="alert"></div>'
+      +'<button id="lbo-save-btn" data-mode="'+(isVirt?'virt':'real')+'" class="nu-btn nu-btn-solid-accent" style="width:100%;" onclick="_lboSave(window._lboMode)">Log bet</button>'
+    +'</div></div>';
 
   tgt.querySelectorAll('[data-lbo-group]').forEach(function(btn){
     btn.addEventListener('click',function(){
@@ -2982,8 +2995,70 @@ function _nuRenderLogbetOverlay(mode, prefill){
   ['horse','track','time'].forEach(function(k){document.getElementById('lbo-f-'+k).addEventListener('change',function(){ckRan(true);ckDraw();});});
   ckStart();ckRan(true);
   _lboCalcStake();
+  _nuLboSummary();
+  tgt.querySelectorAll('#lbo-more .nu-auth-chip,#lbo-more textarea').forEach(function(el){el.addEventListener(el.tagName==='TEXTAREA'?'input':'click',function(){setTimeout(_nuLboSummary,0);});});
   overlay.style.display='block';
   overlay.scrollTop=0;
+}
+// ── Log a bet, quick slip (27 Dec 2026): Real/Virtual sits at the top, the
+// money is one yellow card with quick stakes, and whose pick / confidence /
+// reasons / result fold into "Add detail", whose line says what's set.
+function _nuLboMode(m){
+  window._lboMode=m;
+  const b=document.getElementById('lbo-save-btn');
+  if(b)b.setAttribute('data-mode',m);
+  ['real','virt'].forEach(function(k){
+    const el=document.getElementById('lbo-mode-'+k);
+    if(el){el.classList.toggle('on',k===m);el.setAttribute('aria-pressed',k===m);}
+  });
+  _lboCalcStake();_nuLboSummary();
+}
+function _nuLboCash(v){return'£'+(Math.round(v*100)/100).toFixed(2).replace(/\.00$/,'');}
+function _nuLboStakeBtns(suggested){
+  const box=document.getElementById('lbo-stake-btns');
+  if(!box)return;
+  const g=suggested>0?suggested:10;
+  const opts=[[g/2,false],[g,suggested>0],[g*2,false]];
+  const cur=parseFloat((document.getElementById('lbo-f-stake')||{}).value)||0;
+  box.innerHTML=opts.map(function(o){
+    const v=Math.round(o[0]*2)/2, on=Math.abs(cur-v)<.005;
+    return'<button type="button" class="nu-slip-stake'+(o[1]?' guide':'')+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_nuLboSetStake('+v+')">'+_nuLboCash(v)+(o[1]?' <span>guide</span>':'')+'</button>';
+  }).join('');
+}
+function _nuLboSetStake(v){
+  const el=document.getElementById('lbo-f-stake');
+  if(!el)return;
+  el.value=v;
+  _lboResChange();_lboCalcStake();_nuLboSummary();
+}
+function _nuLboSummary(){
+  const val=function(id,d){return(document.getElementById('lbo-f-'+id)||{value:d}).value;};
+  const stake=parseFloat(val('stake',0))||0, od=fo(val('odds','').trim()), bt=val('type','win');
+  const ret=document.getElementById('lbo-retlive');
+  if(ret){
+    // What comes back if it wins. Each-way stakes are the total outlay, so
+    // calcReturns works out both parts with the race's place terms.
+    const win=stake>0&&od>1?calcReturns('win',stake,od,bt,typeof ckTerms==='function'?ckTerms():''):0;
+    ret.textContent=_nuLboCash(win||0);
+    ret.parentNode.style.display=bt==='place'?'none':'';
+  }
+  const sum=document.getElementById('lbo-more-sum');
+  if(sum){
+    const src=val('source','Own Form Study'), conf=parseInt(val('conf','3'))||3;
+    const confW=['Speculative','Interested','Solid','Strong','Best bet'][conf-1];
+    const why=document.querySelectorAll('#lbo-more .nu-ck-why [aria-pressed="true"]').length;
+    const note=val('prenotes','').trim();
+    const res=val('result','pending');
+    const bits=[src==='Own Form Study'?'Mine':src,confW+' ('+conf+')',why?why+' reason'+(why>1?'s':''):(note?'note added':'no reasons yet')];
+    if(res&&res!=='pending')bits.push('result added');
+    sum.textContent=bits.join(' · ');
+  }
+  const b=document.getElementById('lbo-save-btn');
+  if(b){
+    const kind={win:'win',ew:'each-way',place:'place'}[bt]||'';
+    b.textContent='Log '+(stake>0?_nuLboCash(stake)+' ':'')+(window._lboMode==='virt'?'virtual ':'')+kind+' bet';
+  }
+  _nuLboStakeBtns(window._lboSuggested||0);
 }
 function _nuLboToggle(btn,id){
   const el=document.getElementById(id),open=el.style.display==='none';
@@ -3009,6 +3084,7 @@ function _nuLboSetChip(group,value){
   if(group==='type'){_lboResChange();_lboCalcStake();ckRan();}
   if(group==='result')_lboResChange();
   if(group==='source')ckDraw();
+  if(typeof _nuLboSummary==='function')_nuLboSummary();
 }
 
 // Stake guide — mirrors calcStakeGuide() in utils.js but uses lbo-f-* field IDs
@@ -3036,6 +3112,8 @@ function _lboCalcStake(){
   }
 
   if(isNew){
+    window._lboSuggested=suggested;
+    if(typeof _nuLboStakeBtns==='function')_nuLboStakeBtns(suggested);
     const cash=function(v){return'£'+v.toFixed(2).replace(/\.00$/,'');};
     const same=Math.abs(current-suggested)<.005;
     guideEl.style.display='flex';

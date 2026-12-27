@@ -2811,7 +2811,6 @@ body.ui-new {
 .ui-new .nu-em-why-row span { color: var(--nu-quiet); }
 .ui-new .nu-em-why-row strong { font-weight: 600; }
 .ui-new #emod { background: var(--nu-bg); color: #fff; font-family: var(--font); }
-.ui-new #nu-em-profit { margin-top: -8px; font-size: 15px; line-height: 1.4; color: var(--nu-quiet); }
 .ui-new .nu-em-delete { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--nu-quiet); font-family: var(--font); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* Create Horse Profile — rating inputs (redesign/designs/AddHorse.html) */
@@ -3327,8 +3326,8 @@ body.ui-new {
 .ui-new .nu-slip-change { flex-shrink: 0; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .ui-new .nu-slip-card { background: var(--nu-accent); color: var(--nu-card-fg); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .ui-new .nu-slip-card .nu-auth-label { color: var(--nu-card-fg); font-weight: 500; }
-.ui-new #logbet-overlay .nu-slip-card .nu-auth-input.nu-slip-big { height: 56px; background: #fff; color: var(--nu-card-fg); border: 2px solid var(--nu-card-fg); border-radius: 10px; font-family: var(--font-display); font-size: 30px; letter-spacing: .02em; }
-.ui-new #logbet-overlay .nu-slip-card .nu-lbo-money .nu-auth-input { padding-left: 30px; }
+.ui-new #logbet-overlay .nu-slip-card .nu-auth-input.nu-slip-big, .ui-new #emod .nu-slip-card .nu-auth-input { height: 56px; background: #fff; color: var(--nu-card-fg); border: 2px solid var(--nu-card-fg); border-radius: 10px; font-family: var(--font-display); font-size: 30px; letter-spacing: .02em; }
+.ui-new #logbet-overlay .nu-slip-card .nu-lbo-money .nu-auth-input, .ui-new #emod .nu-slip-card .nu-lbo-money .nu-auth-input { padding-left: 30px; }
 .ui-new .nu-slip-card .nu-lbo-money::before { line-height: 56px; font-family: var(--font-display); font-size: 30px; color: var(--nu-card-fg); }
 .ui-new .nu-slip-stakes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: -4px; }
 .ui-new .nu-slip-stake { min-height: 44px; border: 1.5px solid var(--nu-card-fg); border-radius: 10px; background: transparent; color: var(--nu-card-fg); font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
@@ -3342,9 +3341,16 @@ body.ui-new {
 .ui-new .nu-slip-more { width: 100%; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid var(--nu-divider); border-radius: 12px; background: none; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
 .ui-new .nu-slip-more > span:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ui-new .nu-slip-more b { font-size: 16px; font-weight: 600; }
-.ui-new .nu-slip-more #lbo-more-sum { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-slip-more #lbo-more-sum, .ui-new .nu-slip-more #nu-em-more-sum { font-size: 14px; color: var(--nu-quiet); }
 .ui-new .nu-slip-chev { font-size: 24px; color: var(--nu-quiet); transition: transform .15s; }
 .ui-new .nu-slip-more[aria-expanded="true"] .nu-slip-chev { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .ui-new .nu-slip-chev { transition: none; } }
 .ui-new .nu-slip-card .nu-lbo-guide { margin-top: -6px; min-height: 0; color: var(--nu-card-fg); font-size: 14px; }
 .ui-new .nu-slip-card .nu-lbo-guide strong { color: var(--nu-card-fg); }
+/* Edit a bet uses the same slip */
+.ui-new #emod .nu-slip-card .nu-auth-label span { color: var(--nu-card-fg); font-size: 13px; }
+.ui-new #emod .nu-slip-card input.nu-em-need { border: 3px dashed var(--nu-card-fg) !important; }
+.ui-new #emod .nu-slip-ret { gap: 12px; }
+.ui-new .nu-em-res .nu-lbo-chiprow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ui-new .nu-em-res .nu-auth-chip { padding: 0 4px; }
+.ui-new .nu-slip-card .nu-auth-input::placeholder { color: #5b6b82; opacity: 1; }

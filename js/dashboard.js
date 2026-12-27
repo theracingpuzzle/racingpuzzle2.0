@@ -1583,8 +1583,9 @@ function _mdlBetExplanationHtml(b,data){
 }
 // ── Edit a bet, new design ──
 // Drawn into #emod with the classic form's ids, so saveEM, delBetEM,
-// onEditResChange and _mdlShowBetExplanation work on either. The result comes
-// first: settling is what this is mostly opened for.
+// onEditResChange and _mdlShowBetExplanation work on either. Laid out like the
+// slip you log a bet on (_nuRenderLogbetOverlay): the money in one yellow card,
+// then the result, with everything else behind "Change" and "Add detail".
 function _nuOpenBetEdit(b,type){
   const virt=type==='virt',scr=document.getElementById('emod');
   const v=function(x){return _rcEsc(x==null?'':x);};
@@ -1598,32 +1599,37 @@ function _nuOpenBetEdit(b,type){
   const saved=((D.settings&&D.settings.sources)||[]).map(function(s){return typeof s==='object'?s.label:s;});
   const sources=[...new Set(['Own Form Study','Model'].concat(saved,src))].filter(Boolean);
   const day=b.date?new Date(b.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}):'';
-  const gaps=_nuBetGaps(b,virt);
+  const gaps=_nuBetGaps(b,virt),odds=String(b.oddsDisplay||b.odds||'');
+  const frac=/^\d+(\.\d+)?$/.test(odds)&&fo(odds)>1?_rcFrac(fo(odds)):'';
   scr.classList.add('nu-betform');
   scr.innerHTML='<input type="hidden" id="emid" value="'+v(b.id)+'"><input type="hidden" id="emtype" value="'+type+'">'
-    +'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
-      +'<div class="nu-lbo-topbar"><span class="nu-lbo-badge '+(virt?'virt':'real')+'">'+(virt?'Virtual':'Real money')+'</span>'
-        +'<button class="nu-lbo-close" onclick="closeEM()" aria-label="Close without saving">'+_NU_BF_X+'</button></div>'
-      +'<div><h1 class="nu-lbo-title">'+v(b.horse||'Bet')+'</h1><div class="nu-lbo-sub">'+v([[clock24(b.time,b.track),b.track].filter(Boolean).join(' '),day].filter(Boolean).join(', '))+'</div></div>'
+    +'<div class="nu-lbo-screen nu-slip"><div class="nu-lbo-wrap">'
+      +'<div class="nu-lbo-topbar"><button class="nu-auth-back" onclick="closeEM()" aria-label="Cancel, close without saving">'+_NU_BF_BACK+'Cancel</button>'
+        +'<span class="nu-lbo-badge '+(virt?'virt':'real')+'">'+(virt?'Virtual':'Real money')+'</span></div>'
+      +'<div class="nu-slip-head"><div><h1>'+v(b.horse||'Bet')+'</h1><p class="nu-lbo-sub">'+v([[clock24(b.time,b.track),b.track].filter(Boolean).join(' '),day].filter(Boolean).join(', '))+'</p></div>'
+        +'<button type="button" id="nu-em-change" class="nu-slip-change" aria-expanded="false" aria-controls="nu-em-race" aria-label="Change race details" onclick="_nuLboToggle(this,\'nu-em-race\')">Change</button></div>'
       +(gaps.length?'<div class="nu-em-gap">Your stats need the '+_nuListWords(gaps)+' for this bet.</div>':'')
-      +chips('emres','How did it go?',[['pending','Not run yet'],['win','Won'],['place','Placed'],['loss','Lost'],['void','Void'],['nr','Non-runner']],b.result==='unplaced'?'loss':b.result||'pending')
-      +'<div id="nu-em-settled" class="nu-lbo-fold">'
-        +'<div class="nu-lbo-grid2">'+money('emret','Returns',b.returns||'','step="0.01" placeholder="0.00" oninput="_nuEmSync()"')
-          +field('em-finish-pos','Finished',b.finishPosition||'','inputmode="numeric" placeholder="2"').replace('type="text"','type="number" min="1"')+'</div>'
-        +'<div id="nu-em-profit"></div>'
+      +'<div id="nu-em-race" class="nu-lbo-fold" style="display:none;">'+field('em-horse','Horse',b.horse)
+        +'<div class="nu-lbo-grid2">'+field('em-track','Track',b.track)+field('em-time','Time',clock24(b.time,b.track))+field('em-jockey','Jockey',b.jockey)+field('em-trainer','Trainer',b.trainer)+'</div></div>'
+      +'<div class="nu-slip-card">'
+        +'<div class="nu-lbo-grid2">'+field('em-odds','Price taken'+(frac?' <span>about '+frac+'</span>':''),gaps.includes('odds')?'':odds,'placeholder="5/1" oninput="onEditResChange();_nuEmSync()"')
+          +money('em-stake','Stake',b.stake||'','step="0.5" oninput="onEditResChange();_nuEmSync()"')+'</div>'
+        +'<div><div role="group" aria-label="Bet type" class="nu-slip-seg">'+[['win','Win'],['ew','Each way'],['place','Place']].map(function(o){
+          const on=o[0]===(b.betType||'win');
+          return'<button type="button" class="nu-slip-seg-btn'+(on?' on':'')+'" aria-pressed="'+on+'" data-for="em-type-sel" data-value="'+o[0]+'" onclick="_nuEmPick(this)">'+o[1]+'</button>';
+        }).join('')+'</div><input type="hidden" id="em-type-sel" value="'+v(b.betType||'win')+'"></div>'
+        +'<div class="nu-slip-ret"><span id="nu-em-profit"></span><strong id="nu-em-ret"></strong></div>'
+      +'</div>'
+      +'<div class="nu-em-res">'+chips('emres','How did it go?',[['pending','Not run yet'],['win','Won'],['place','Placed'],['loss','Lost'],['void','Void'],['nr','Non-runner']],b.result==='unplaced'?'loss':b.result||'pending')+'</div>'
+      +'<div id="nu-em-settled" class="nu-lbo-grid2">'+money('emret','Returns',b.returns||'','step="0.01" placeholder="0.00" oninput="_nuEmSync()"')
+        +field('em-finish-pos','Finished',b.finishPosition||'','inputmode="numeric" placeholder="2"').replace('type="text"','type="number" min="1"')+'</div>'
+      +'<button type="button" id="nu-em-more-btn" class="nu-slip-more" aria-expanded="false" aria-controls="nu-em-more" onclick="_nuLboToggle(this,\'nu-em-more\')"><span><b>Add detail</b><span id="nu-em-more-sum"></span></span><span aria-hidden="true" class="nu-slip-chev">›</span></button>'
+      +'<div id="nu-em-more" class="nu-lbo-fold" style="display:none;">'
+        +'<div id="em-model-explain" style="display:none;"><div class="nu-auth-label">Why the model picked this</div><div id="em-model-explain-body"></div></div>'
+        +chips('em-source','Whose pick is it?',sources.map(function(s){return[s,s==='Own Form Study'?'Mine':s];}),src)
+        +area('em-prenotes','Why this horse?',b.notes)
         +area('emnotes','What happened?',b.postNotes)
       +'</div>'
-      +'<div class="nu-lbo-grid2">'+field('em-odds','Odds'+(/^\d+(\.\d+)?$/.test(b.oddsDisplay||b.odds||'')&&fo(String(b.oddsDisplay||b.odds))>1?' <span>about '+_rcFrac(fo(String(b.oddsDisplay||b.odds)))+'</span>':''),gaps.includes('odds')?'':b.oddsDisplay||b.odds||'','oninput="onEditResChange();_nuEmSync()"')
-        +money('em-stake','Stake',b.stake||'','step="0.5" oninput="onEditResChange();_nuEmSync()"')+'</div>'
-      +chips('em-type-sel','Bet type',[['win','Win'],['ew','Each way'],['place','Place']],b.betType||'win')
-      +'<div id="em-model-explain" style="display:none;"><div class="nu-auth-label">Why the model picked this</div><div id="em-model-explain-body"></div></div>'
-      +'<div><button class="nu-st-link" aria-expanded="false" onclick="_nuLboToggle(this,\'nu-em-more\')">Race details, source and notes</button>'
-        +'<div id="nu-em-more" class="nu-lbo-fold" style="display:none;">'
-          +chips('em-source','Source',sources.map(function(s){return[s,s==='Own Form Study'?'My own pick':s];}),src)
-          +area('em-prenotes','Why this horse?',b.notes)
-          +field('em-horse','Horse',b.horse)
-          +'<div class="nu-lbo-grid2">'+field('em-track','Track',b.track)+field('em-time','Time',clock24(b.time,b.track))+field('em-jockey','Jockey',b.jockey)+field('em-trainer','Trainer',b.trainer)+'</div>'
-        +'</div></div>'
       +'<button class="nu-em-delete" onclick="delBetEM()">Delete this bet</button>'
     +'</div></div>'
     +'<div class="nu-bf-foot"><div class="nu-bf-foot-in"><div id="nu-em-err" role="alert"></div><button class="nu-btn nu-btn-solid-accent" onclick="_nuEmSave()">Save changes</button></div></div>';
@@ -1631,15 +1637,18 @@ function _nuOpenBetEdit(b,type){
     const el=document.getElementById('em-'+g);
     if(el.type==='hidden')el.parentElement.classList.add('nu-em-need');else el.classList.add('nu-em-need');
   });
-  if(gaps.some(function(g){return g!=='odds'&&g!=='stake';}))scr.querySelector('.nu-st-link').click(); // the rest are folded away
-  _nuEmSync();
+  // Missing details that are folded away: open the part they're in
+  if(gaps.some(function(g){return['track','jockey','trainer'].includes(g);}))document.getElementById('nu-em-change').click();
+  if(gaps.includes('source'))document.getElementById('nu-em-more-btn').click();
+  scr.querySelectorAll('#nu-em-more textarea').forEach(function(t){t.addEventListener('input',_nuEmSum);});
   _mdlShowBetExplanation(b,type);
+  _nuEmSync();
   scr.style.display='block';scr.scrollTop=0;
 }
 function _nuEmPick(btn){
   const id=btn.dataset.for;
   document.getElementById(id).value=btn.dataset.value;
-  btn.parentElement.querySelectorAll('.nu-auth-chip').forEach(function(c){c.classList.toggle('on',c===btn);c.setAttribute('aria-pressed',c===btn);});
+  btn.parentElement.querySelectorAll('button').forEach(function(c){c.classList.toggle('on',c===btn);c.setAttribute('aria-pressed',c===btn);});
   if(id!=='em-source')onEditResChange();
   _nuEmSync();
 }
@@ -1649,15 +1658,30 @@ function _nuEmSync(){
   document.getElementById('nu-em-settled').style.display=ran?'':'none';
   // Placing pays nothing on a win bet, so it isn't offered there
   document.querySelector('#emod [data-for="emres"][data-value="place"]').style.display=g('em-type-sel')==='win'&&res!=='place'?'none':'';
-  const p=(parseFloat(g('emret'))||0)-stake;
-  document.getElementById('nu-em-profit').textContent=(p<0?'Down '+fp(-p):p>0?'Up '+fp(p):'Level')+' on this bet'+(g('em-type-sel')==='ew'&&stake?', '+fp(stake/2)+' each way':'')+'.';
+  // The card's bottom line: what it would pay, then what it did
+  const bt=g('em-type-sel'),ret=parseFloat(g('emret'))||0,p=ret-stake,od=fo(g('em-odds').trim());
+  const back=res==='void'||res==='nr';
+  document.getElementById('nu-em-profit').textContent=ran?'Returned, '+(p<0?'down '+fp(-p):p>0?'up '+fp(p):'level')+(bt==='ew'&&stake?', '+fp(stake/2)+' each way':'')
+    :back?'Stake back':bt==='place'?'Returns if it places':'Returns if it wins';
+  document.getElementById('nu-em-ret').textContent=_nuLboCash(ran?ret:back?stake:stake>0&&od>1?calcReturns(bt==='place'?'place':'win',stake,od,bt,''):0);
+  _nuEmSum();
   document.querySelector('#nu-em-err').textContent='';
+}
+// What's inside "Add detail", so it needn't be opened to check
+function _nuEmSum(){
+  const g=function(id){return document.getElementById(id).value.trim();};
+  const src=g('em-source'),bits=[src==='Own Form Study'?'Mine':src];
+  if(document.getElementById('em-model-explain').style.display!=='none')bits.push('why it was picked');
+  if(g('em-prenotes'))bits.push('reason added');
+  if(g('emnotes'))bits.push('review added');
+  if(bits.length<2)bits.push('no notes yet');
+  document.getElementById('nu-em-more-sum').textContent=bits.join(' · ');
 }
 function _nuEmSave(){
   const g=function(id){return document.getElementById(id).value.trim();};
   const stop=function(msg,id){
     document.querySelector('#nu-em-err').textContent=msg;
-    if(id==='em-horse')document.getElementById('nu-em-more').style.display='';
+    if(id==='em-horse'&&document.getElementById('nu-em-race').style.display==='none')document.getElementById('nu-em-change').click();
     document.getElementById(id).focus();
   };
   if(!(parseFloat(g('em-stake'))>0))return stop('Enter your stake.','em-stake');

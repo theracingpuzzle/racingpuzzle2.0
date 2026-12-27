@@ -3144,11 +3144,12 @@ body.ui-new {
 .ui-new .nu-rv-today .nu-btn { width: 100%; min-height: 50px; background: var(--nu-card-fg); color: #fff; font-size: 16px; }
 .ui-new .nu-rv-modal { z-index: 600; }
 .ui-new .nu-rv-modal .nu-lbo-screen { padding-left: 17px; padding-right: 17px; display: flex; flex-direction: column; }
-.ui-new .nu-rv-modal .nu-lbo-wrap { flex: 1 0 auto; gap: 12px; }
+.ui-new .nu-rv-modal .nu-lbo-wrap { flex: 1 0 auto; gap: 10px; }
 .ui-new .nu-rv-modal .nu-wle-save { margin: 0 -17px; }
 .ui-new .nu-rv-modal .nu-wle-save .nu-btn { min-height: 52px; font-size: 17px; }
 .ui-new .nu-wle-save .nu-btn[aria-disabled="true"] { background: var(--nu-raised, #1f3a5f); color: #fff; }
-.ui-new .nu-rv-card { padding: 13px 13px 13px 23px; border-radius: 12px; background: linear-gradient(90deg, var(--rv-silk) 10px, var(--nu-card) 10px); color: var(--nu-card-fg); scroll-margin-top: 14px; }
+.ui-new .nu-rv-card { padding: 13px 15px; border-radius: 12px; background: var(--nu-raised); color: #fff; }
+.ui-new .nu-rv-card.on { padding: 0; border-radius: 0; background: none; }
 .ui-new .nu-rv-card button, .ui-new .nu-rv-sheet button { font-family: var(--font); cursor: pointer; touch-action: manipulation; }
 .ui-new .nu-rv-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; font-family: var(--font); }
 .ui-new .nu-rv-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-family: var(--font-display); font-size: 30px; line-height: .95; text-transform: uppercase; }
@@ -3392,3 +3393,48 @@ body.ui-new {
 .ui-new .nu-wld-sheet input.nu-auth-input { background: #0c1a30; border: 2px solid var(--nu-divider); border-radius: 10px; color: #fff; font-size: 16px; color-scheme: dark; }
 .ui-new .nu-wld-grid.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .ui-new .nu-wld-sheet :focus-visible, .ui-new .nu-wld-rows :focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+
+/* ── Writing a review: one horse, one screen (js/review-nu.js) ─────────────
+   The same rows and rating are white in the Track sheet, so the dark look is
+   scoped to the page. */
+.ui-new .nu-rv-hd { padding: 14px 17px; border-radius: 13px; background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-rv-hd .nu-rv-top { margin: 0; font-weight: 400; font-size: 34px; color: inherit; overflow-wrap: anywhere; }
+.ui-new .nu-rv-hd .nu-rv-top span + span { font-size: 50px; line-height: .8; }
+.ui-new .nu-rv-hd .nu-rv-said { margin-top: 10px; padding-top: 9px; border-top: 1.5px dashed rgba(18,35,61,.55); font-weight: 500; }
+.ui-new .nu-rv-modal .nu-rv-nav { display: flex; align-items: center; color: var(--nu-quiet); font-size: 15px; }
+.ui-new .nu-rv-modal .nu-rv-nav button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.ui-new .nu-rv-modal .nu-rv-nav button:disabled { opacity: .3; }
+.ui-new .nu-rv-modal .nu-rv-nav button:last-child { margin-right: -12px; }
+.ui-new .nu-rv-modal .nu-rv-lbl { margin: 18px 0 8px; font-size: 16px; }
+.ui-new .nu-rv-modal .nu-rv-lbl small { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-rv-modal .nu-rv-3 { gap: 5px; }
+.ui-new .nu-rv-modal .nu-rv-3 button { min-height: 50px; border: 0; background: var(--nu-raised); font-size: 16px; font-weight: 600; }
+.ui-new .nu-rv-modal .nu-rv-3 button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-rv-modal .nu-rv-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+.ui-new .nu-rv-modal .nu-rv-chips button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0; border: 0; border-radius: 6px; background: none; color: #fff; font-size: 15px; font-weight: 500; line-height: 1.2; text-align: left; }
+.ui-new .nu-rv-modal .nu-rv-chips button::before { content: ''; width: 22px; height: 22px; box-sizing: border-box; flex-shrink: 0; border: 2px solid var(--nu-quiet); border-radius: 6px; }
+.ui-new .nu-rv-modal .nu-rv-chips button[aria-pressed="true"], .ui-new .nu-rv-modal .nu-rv-chips .own[aria-expanded="true"] { background: none; color: #fff; font-weight: 700; }
+.ui-new .nu-rv-modal .nu-rv-chips button[aria-pressed="true"]::before, .ui-new .nu-rv-modal .nu-rv-chips .own[aria-expanded="true"]::before { border-color: var(--nu-accent); background: var(--nu-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2312233d' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / 16px no-repeat; }
+.ui-new .nu-rv-modal textarea.nu-rv-words { border-color: var(--nu-divider); background: #0c1a30; color: #fff; }
+.ui-new .nu-rv-modal .nu-rv-rate button { height: 50px; border: 0; background: var(--nu-raised); }
+.ui-new .nu-rv-modal .nu-rv-rate input { height: 48px; border-bottom-color: #5f7da6 !important; color: var(--nu-accent) !important; font-size: 52px; }
+.ui-new .nu-rv-modal .nu-rv-rate small { color: var(--nu-quiet); font-size: 14px; }
+.ui-new .nu-rv-modal .nu-rv-link { color: var(--nu-quiet); font-size: 15px; text-underline-offset: 3px; }
+.ui-new .nu-rv-modal .nu-rv-links { margin: 14px 0 0; }
+.ui-new .nu-rv-modal .nu-rv-card :focus-visible, .ui-new .nu-rv-nav :focus-visible { outline-color: #fff; }
+/* Race details, in the same style */
+.ui-new .nu-rvw-modal .nu-lbo-screen { display: flex; flex-direction: column; padding-left: 17px; padding-right: 17px; }
+.ui-new .nu-rvw-modal .nu-lbo-wrap { flex: 1 0 auto; gap: 16px; }
+.ui-new .nu-rvw-modal .nu-wle-save { margin: 0 -17px; }
+.ui-new .nu-rvw-modal .nu-wle-save .nu-btn { min-height: 52px; font-size: 17px; }
+.ui-new .nu-rvw-modal .nu-rvw-fields { gap: 16px; }
+.ui-new .nu-rvd-res .nu-lbo-chiprow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.ui-new .nu-rvw-modal .nu-rvd-res .rvw-btn { grid-column: span 2; min-height: 50px; padding: 0 4px; border: 0; border-radius: 9px; background: var(--nu-raised); color: #fff; font-size: 15px; }
+.ui-new .nu-rvw-modal .nu-rvd-res .rvw-btn:nth-child(n+4) { grid-column: span 3; }
+.ui-new .nu-rvw-modal .nu-rvd-res .rvw-btn[data-selected="1"] { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-rvd-row, .ui-new .nu-rvd-row > #rvw-pos-row { display: flex; gap: 10px; }
+.ui-new .nu-rvd-row > *, .ui-new #rvw-pos-row > * { flex: 1 1 0; min-width: 0; }
+.ui-new .nu-rvd-row > #rvw-pos-row { flex-grow: 2; }
+.ui-new .nu-rvd-row.wide > :first-child { flex-grow: 2; }
+.ui-new .nu-rv-modal .nu-lbo-wrap, .ui-new .nu-rvw-modal .nu-lbo-wrap { padding-bottom: 12px; }
+.ui-new .nu-rv-modal .nu-wle-save, .ui-new .nu-rvw-modal .nu-wle-save { padding-left: 17px; padding-right: 17px; }

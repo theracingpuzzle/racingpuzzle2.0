@@ -86,6 +86,8 @@ function _rvFromReview(r){
 }
 
 // ── The page ───────────────────────────────────────────────────────────────
+// One horse at a time, everything on one screen. Saving moves to the next one
+// waiting, and the end is a list of what you've saved.
 let _rv=null;          // {items, open, n}
 const _rvDrafts={};    // answers not saved yet, so closing the page doesn't lose them
 
@@ -167,13 +169,13 @@ function _rvCardHTML(it,i){
   const line=[(it.time?clock24(it.time,it.course)+' ':'')+it.course,many||_rv.items.length===1?_rvDay(it.date):'',
     it.beaten&&it.result!=='win'&&parseInt(it.position)!==1?'beaten '+formatBeatenDistance(normBeatenDistance(it.beaten)):''].filter(Boolean).join(', ');
   const head='<span class="nu-rv-top"><span>'+esc(it.horse)+'</span>'+(finish?'<span>'+esc(finish)+'</span>':'')+'</span>';
-  const band='<div class="nu-rv-card'+(it.done?' done':'')+'" data-i="'+i+'" style="--rv-silk:'+_nuWlAccentColor(e)+'">';
+  const band='<div class="nu-rv-card'+(it.done?' done':'')+(open?' on':'')+'" data-i="'+i+'">';
   if(!open){
     return band+'<button type="button" class="nu-rv-open" data-f="open" onclick="_rvShow('+i+')">'+head
       +'<span class="nu-rv-line">'+esc(it.done||line)+'</span>'+(it.done?'':'<span class="nu-rv-line"><u>Review</u></span>')+'</button></div>';
   }
   const or=orNumber(e.currentRating);
-  let h=band+'<div class="nu-rv-open">'+head+'<div class="nu-rv-line">'+esc(line)+'</div>'
+  let h=band+'<div class="nu-rv-hd"><h1 class="nu-rv-top"><span>'+esc(it.horse)+'</span>'+(finish?'<span>'+esc(finish)+'</span>':'')+'</h1><div class="nu-rv-line">'+esc(line)+'</div>'
     +(e.reasonNote?'<div class="nu-rv-said">You said: '+esc(_rvLower(e.reasonNote))+'</div>':'')+'</div>'
     +(!finish?'<button type="button" class="nu-rv-link" onclick="_rvDetails()">Add where it finished</button>':'')
     +_rvLbl('How did it run?')+_rvBtns('verdict',RV_VERDICTS,s.verdict);
@@ -197,20 +199,32 @@ function _rvCardHTML(it,i){
 function _rvSaveText(it,s){
   if(!it)return'Done';
   if(!s.verdict)return'Pick how it ran';
-  return _rvReady(s)?'Save '+it.horse:'Pick something you saw';
+  if(!_rvReady(s))return'Pick something you saw';
+  return _rvNextIdx()>-1?'Save and next':'Save review';
+}
+// The next one waiting: after this one first, then any passed over earlier.
+// Stops at the dozen on show, so a long backlog has an end.
+function _rvNextIdx(){
+  const l=_rv.items.slice(0,_rv.n),left=function(x,i){return!x.done&&i!==_rv.open;};
+  const after=l.findIndex(function(x,i){return i>_rv.open&&left(x,i);});
+  return after>-1?after:l.findIndex(left);
 }
 function _rvRender(focus){
   const modal=document.getElementById('rv-modal');if(!modal)return;
   const n=_rv.items.length,done=_rv.items.filter(function(it){return it.done;}).length;
   const it=_rv.items[_rv.open],s=it&&_rvState(it);
-  const ran=_rv.items.every(function(x){return _rvFinish(x);});
   const old=modal.querySelector('.nu-lbo-screen'),top=old?old.scrollTop:0;
+  const go=function(by,label,d){
+    const to=_rv.open+by,off=to<0||to>=n;
+    return'<button type="button" aria-label="'+label+'"'+(off?' disabled':'')+' onclick="_rvShow('+to+')"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg></button>';
+  };
   modal.innerHTML='<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
-    +'<div class="nu-lbo-topbar"><button class="nu-auth-back accent" type="button" onclick="rvClose()"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>'+(it?'Not now':'Back')+'</button>'
-      +(n>1?'<span class="nu-wle-hint">'+done+' of '+n+' done</span>':'')+'</div>'
-    +'<h1 class="nu-lbo-title">'+(n===1?'Your review':ran?n+' of yours ran':n+' to review')+'</h1>'
-    +_rv.items.slice(0,_rv.n).map(_rvCardHTML).join('')
-    +(n>_rv.n?'<button type="button" class="nu-btn nu-btn-outline" onclick="_rv.n+=12;_rvRender()">Show older runs</button>':'')
+    +'<div class="nu-lbo-topbar"><button class="nu-auth-back" type="button" onclick="rvClose()"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>'+(it?'Not now':'Back')+'</button>'
+      +(it&&n>1?'<div class="nu-rv-nav">'+go(-1,'Previous horse','M15 5l-7 7 7 7')+'<span>'+(_rv.open+1)+' of '+n+'</span>'+go(1,'Next horse','M9 5l7 7-7 7')+'</div>':'')+'</div>'
+    +(it?_rvCardHTML(it,_rv.open)
+      :'<h1 class="nu-lbo-title">'+(done===n?'All done':done+' of '+n+' done')+'</h1>'
+        +_rv.items.slice(0,_rv.n).map(_rvCardHTML).join('')
+        +(n>_rv.n?'<button type="button" class="nu-btn nu-btn-outline" onclick="_rv.n+=12;_rvRender()">Show older runs</button>':''))
   +'</div>'
   +'<div class="nu-wle-save"><button type="button" id="rv-save" class="nu-btn nu-btn-solid-accent" aria-disabled="'+!!(it&&!_rvReady(s))+'" onclick="'+(it?'_rvSave()':'rvClose()')+'">'+esc(_rvSaveText(it,s))+'</button></div></div>';
   modal.querySelector('.nu-lbo-screen').scrollTop=top;
@@ -253,9 +267,9 @@ function _rvRate(el,n,typed){
   _rvStep(el,c.s,orNumber((_rvEntry(c.it.profileId)||{}).currentRating),n,typed);
 }
 function _rvShow(i){
+  if(i>=_rv.n)_rv.n=i+1;
   _rv.open=i;_rvRender();
-  const c=document.querySelector('.nu-rv-card[data-i="'+i+'"]');
-  if(c)c.scrollIntoView({block:'start'});
+  document.querySelector('#rv-modal .nu-lbo-screen').scrollTop=0;
 }
 
 // The race facts have their own form: position, course, trip and so on. It
@@ -407,8 +421,8 @@ function _rvSave(){
 // Opens the next one waiting; a single review just closes
 function _rvNextUp(){
   if(_rv.items.length===1){const h=_rv.items[0].horse;rvClose();_lgToast(h+' saved');return;}
-  const i=_rv.items.findIndex(function(x){return!x.done;});
-  if(i<0||i>=_rv.n){_rv.open=-1;_rvRender();document.querySelector('#rv-modal .nu-lbo-screen').scrollTop=0;return;}
+  const i=_rvNextIdx();
+  if(i<0){_rv.open=-1;_rvRender();document.querySelector('#rv-modal .nu-lbo-screen').scrollTop=0;return;}
   _rvShow(i);
 }
 

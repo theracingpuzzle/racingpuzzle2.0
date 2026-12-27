@@ -513,11 +513,16 @@ function rvTrack(p,onDone){
   rvTrackClose();
   const fs=p.firstSighting||{},quick=parseFloat((D.ratings||{})[p.horse.toLowerCase().trim()]&&D.ratings[p.horse.toLowerCase().trim()].mr)||0;
   _rvT={p:p,tags:[],words:'',reason:'eye-catcher',base:0,mr:quick,ran:!!fs.position,done:onDone};
+  _rvT.from=document.activeElement;
+  _rvTrackOpen();
+}
+// Back from "Add more detail", keeping what was picked there too
+function _rvTrackReopen(more){if(!_rvT)return;_rvT.more=more;_rvTrackOpen();}
+function _rvTrackOpen(){
   const el=document.createElement('div');
   el.id='rv-track';el.className='nu-qr';
   el.addEventListener('click',function(ev){if(ev.target===el)rvTrackClose();});
   el.addEventListener('keydown',function(ev){if(ev.key==='Escape')rvTrackClose();});
-  _rvT.from=document.activeElement;
   document.body.appendChild(el);
   _rvTrackRender('close');
 }
@@ -552,15 +557,20 @@ function _rvTrackTag(w){
 function _rvTrackRate(el,n,typed){_rvStep(el,_rvT,orNumber(_rvT.p.currentRating),n,typed);}
 function _rvTrackSave(){
   const t=_rvT,p=t.p;
-  wlAddHorse({horse:p.horse,trainer:p.trainer,age:parseInt(p.age)||0,currentRating:orNumber(p.currentRating),myRating:t.mr?String(t.mr):'',
-    reason:t.reason,reasonNote:rvJoin(t.tags,t.words),silkUrl:p.silkUrl||''},p.firstSighting);
+  wlAddHorse(Object.assign({horse:p.horse,trainer:p.trainer,age:parseInt(p.age)||0,currentRating:orNumber(p.currentRating),myRating:t.mr?String(t.mr):'',
+    reason:t.reason,reasonNote:rvJoin(t.tags,t.words),silkUrl:p.silkUrl||''}
+    ,t.more?{goingPrefs:t.more.going,distancePref:t.more.dist.join(', '),surface:t.more.surface,runStyle:t.more.style}:{}),p.firstSighting);
   rvTrackClose();
-  if(t.done)t.done();
-  renderWatchlist();_rcRedrawRaces();
-  _lgToast(p.horse+' is in your Tracker');
+  renderWatchlist();
+  _rvTrackDone(p.horse);
+}
+function _rvTrackDone(horse){
+  if(_rvT&&_rvT.done)_rvT.done();
+  _rcRedrawRaces();
+  _lgToast(horse+' is in your Tracker');
 }
 function _rvTrackMore(){
   const t=_rvT;
   rvTrackClose();
-  openWLForm(null,Object.assign({},t.p,{myRating:t.mr||'',reason:t.reason,reasonNote:rvJoin(t.tags,t.words)}));
+  openWLForm(null,Object.assign({},t.p,{myRating:t.mr||'',reason:t.reason,reasonNote:rvJoin(t.tags,t.words),quick:true,more:t.more}));
 }

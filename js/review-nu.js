@@ -87,12 +87,12 @@ function rvDue(){
 }
 function _rvFromPending(p,e){
   return{pendingId:p.id,profileId:p.profileId,horse:e.horse||p.horse,date:p.date,course:p.course||'',time:p.time||'',raceName:p.raceName||'',
-    distance:p.raceDist||'',going:p.raceGoing||'',raceClass:_rvwClassFrom(p.raceName,p.raceClass),result:_rvResult(p),position:p.position||'',beaten:p.beatenDistance||'',odds:p.sp||''};
+    distance:p.raceDist||'',going:p.raceGoing||'',raceClass:_rvwClassFrom(p.raceName,p.raceClass,p.course),raceKind:_rvwKindFrom(p.raceName),result:_rvResult(p),position:p.position||'',beaten:p.beatenDistance||'',odds:p.sp||''};
 }
 function _rvFromReview(r){
   const e=_rvEntry(r.profileId)||{};
   return{reviewId:r.id,profileId:r.profileId,horse:e.horse||'',date:r.date,course:r.course||'',raceName:r.raceName||'',
-    distance:r.distance||'',going:r.going||r.groundConditions||'',raceClass:r.raceClass||'',result:_rvResult(r),position:r.position||'',beaten:r.beatenDistance||'',odds:r.odds||''};
+    distance:r.distance||'',going:r.going||r.groundConditions||'',raceClass:r.raceClass||'',raceKind:_rvwKindOf(r),result:_rvResult(r),position:r.position||'',beaten:r.beatenDistance||'',odds:r.odds||''};
 }
 
 // ── The page ───────────────────────────────────────────────────────────────
@@ -375,7 +375,7 @@ async function _rvwFillOdds(modal,horse){
 
 function _rvNewReview(it){
   const r={id:gid(),profileId:it.profileId,date:it.date||td(),raceName:it.raceName||it.distance||'',course:it.course,distance:it.distance||'',
-    going:it.going||'',groundConditions:it.going||'',raceClass:it.raceClass||'',result:it.result||'',position:String(it.position||''),
+    going:it.going||'',groundConditions:it.going||'',raceClass:it.raceClass||'',raceKind:it.raceKind||'',result:it.result||'',position:String(it.position||''),
     beatenDistance:normBeatenDistance(it.beaten||''),odds:_rvOdds(it.odds),
     mrAdjustment:0,verdict:'',backNextTime:'',notes:'',source:'manual',createdAt:Date.now()};
   if(!D.reviews)D.reviews=[];

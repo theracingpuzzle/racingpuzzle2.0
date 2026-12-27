@@ -326,6 +326,7 @@ async function _syncProfiles(){
     going_prefs:e.goingPrefs||[],
     distance_pref:e.distancePref||null,
     track_pref:e.trackPref||null,
+    class_pref:e.classPref||null,field_size_pref:e.fieldSizePref||null,run_style:e.runStyle||null,
     conditions_notes:e.conditionsNotes||null,
     age:e.age||null,
     race_type:e.raceType||null,
@@ -585,10 +586,11 @@ async function supaLoad(){
         goingPrefs:p.going_prefs||[],
         distancePref:p.distance_pref||'',
         trackPref:p.track_pref||'',
+        classPref:p.class_pref||'',fieldSizePref:p.field_size_pref||'',runStyle:p.run_style||'',
         conditionsNotes:p.conditions_notes||'',
         age:p.age||0,
         raceType:p.race_type||'',
-        surface:p.surface||'',
+        surface:p.surface==='aw'?'flat':p.surface||'', // 'aw' was a choice until 28 Dec 2026
         needsReview:p.needs_review||false,
         unraced:p.unraced||false,
         betReadiness:p.bet_readiness||'watching',
@@ -649,7 +651,7 @@ async function supaLoad(){
         goingConfirmed:r.going_confirmed||'',backNextTime:r.back_next_time||'',
         notes:r.notes||'',source:r.source||'manual',
         distance:r.distance||'',going:r.going_confirmed||'',groundConditions:r.going_confirmed||'',
-        raceClass:r.race_class||'',
+        raceClass:r.race_class||'',raceKind:r.race_kind||'',
         needsReview:r.needs_review||false,
         createdAt:new Date(r.created_at).getTime()
       };});
@@ -763,7 +765,7 @@ async function _syncReviews(){
     verdict:r.verdict||null,mr_adjustment:r.mrAdjustment||0,
     going_confirmed:r.groundConditions||r.going||r.goingConfirmed||null,
     distance:r.distance||r.raceDist||null,
-    race_class:r.raceClass||null,
+    race_class:r.raceClass||null,race_kind:r.raceKind||null,
     back_next_time:r.backNextTime||null,
     notes:r.notes||null,source:r.source||'manual',
     created_at:r.createdAt?new Date(r.createdAt).toISOString():new Date().toISOString()

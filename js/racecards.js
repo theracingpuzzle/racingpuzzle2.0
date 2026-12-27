@@ -1259,9 +1259,9 @@ function _rcClassChip(raceName, raceClass){
   const _n=raceName||'';
   const _c=String(raceClass||'').trim().replace(/^class\s*/i,'');
   // Detect group/listed from race name only
-  const isG1=/group\s*1|\bg1\b/i.test(_n);
-  const isG2=/group\s*2|\bg2\b/i.test(_n);
-  const isG3=/group\s*3|\bg3\b/i.test(_n);
+  const isG1=/(group|grade)\s*1|\bg1\b/i.test(_n);
+  const isG2=/(group|grade)\s*2|\bg2\b/i.test(_n);
+  const isG3=/(group|grade)\s*3|\bg3\b/i.test(_n);
   const isL=/\blisted\b/i.test(_n);
   const chips=[];
   // Class chip — always show if we have a class number

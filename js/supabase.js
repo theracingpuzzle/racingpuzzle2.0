@@ -259,11 +259,15 @@ async function _syncBets(){
   const all=realBets.concat(virtBets);
   // Delete bets not in current data, then upsert all
   const ids=all.map(function(b){return b.id;});
+  // Never delete the model's own bets (ids start "sl_"): the shortlister adds
+  // them straight to the database, so an app opened before they were placed
+  // won't have them yet and would otherwise wipe them on its next save.
+  const keepModel='&id=not.like.sl_*';
   if(ids.length){
     // Delete rows for this user that are no longer in the app
-    await _supa('DELETE','bets',null,'user_id=eq.'+uid+'&id=not.in.('+ids.join(',')+')');
+    await _supa('DELETE','bets',null,'user_id=eq.'+uid+keepModel+'&id=not.in.('+ids.join(',')+')');
   } else {
-    await _supa('DELETE','bets',null,'user_id=eq.'+uid);
+    await _supa('DELETE','bets',null,'user_id=eq.'+uid+keepModel);
   }
   if(all.length) await _supaUpsert('bets',all);
 }

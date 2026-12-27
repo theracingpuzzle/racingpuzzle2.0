@@ -343,7 +343,7 @@ body.ui-new {
    quiet grey body text. */
 .ui-new .nu-tcard-sub-alert { color: #b45309; opacity: 1; }
 .ui-new .nu-tcard-compact .nu-tcard-sub-alert { color: #b45309; }
-.ui-new .nu-tcard-hero .nu-tcard-sub-alert { color: var(--nu-neg); }
+.ui-new .nu-tcard-hero .nu-tcard-sub-alert { color: var(--nu-card-fg); }
 /* Ticket tear line with punched notches at each side */
 .ui-new .nu-ticket-divider {
   position: relative;

@@ -926,7 +926,7 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
     body=(hasMR&&hasOR
         ?'<div class="nu-tcard-hero-stats">'
           +'<div class="nu-tcard-edge-block">'
-            +'<div class="nu-tcard-edge" style="color:'+(trueGap>0?'var(--nu-card-fg)':'var(--nu-neg)')+';">'+(trueGap>0?'+'+trueGap:trueGap<0?trueGap:'Level')+'</div>'
+            +'<div class="nu-tcard-edge">'+(trueGap>0?'+'+trueGap:trueGap<0?trueGap:'Level')+'</div>'
             +'<div class="nu-tcard-edge-cap">'+(trueGap>0?'You rate this higher':trueGap<0?'You rate this lower':'You rate this the same')+'</div>'
           +'</div>'+ratingCols
         +'</div>'

@@ -1917,7 +1917,6 @@ function rcSwRenderRunners(idx, course, el){
       const cardId='nu-rc-'+_idBase+'-'+i;
       const panelId=cardId+'-panel';
       const cmt=(r.comment||r.spotlight||'').trim();
-      const hasExtra=!!(age||wt||(r.dslr!=null&&r.dslr!==''))||r.owner;
       return '<div class="nu-runner-card" id="'+cardId+'" data-horse="'+name.replace(/"/g,'&quot;').toLowerCase()+'">'
         +'<button class="nu-runner-row" onclick="_nuRcRunnerToggle(\''+cardId+'\')" aria-expanded="false">'
           +_nuRowInner({no:no,plate:'background:'+plateBg+';color:'+plateFg+';',name:name,hg:hg,jockey:jock==='—'?'':jock,trainer:trainer==='—'?'':trainer,
@@ -1932,7 +1931,7 @@ function rcSwRenderRunners(idx, course, el){
               +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+(rpr||'—')+'</div><div class="nu-tcard-rating-lbl">Official</div></div>'
               +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num" data-price>'+(r.sp||r.price||r.odds||'—')+'</div><div class="nu-tcard-rating-lbl" data-price-lbl>Price</div></div>'
             +'</div>'
-            +(hasExtra?'<div class="nu-runner-meta">'+[age,wt,(r.dslr!=null&&r.dslr!==''?r.dslr+' days ago':''),(r.owner?'Owner: '+r.owner:'')].filter(Boolean).join('<br>')+'</div>':'')
+            +_nuFactsHtml(r,runners,_wtRaw)
             +'<div class="nu-tcard-hero-actions">'
               +'<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();rcRunnerBet('+_rdi+')">Log a bet</button>'
               +(typeof _lgMyLeagues!=='undefined'&&_lgMyLeagues.length?'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();lgPickFromRacecard(\''+name.replace(/'/g,"\\'")+'\',\''+course+'\',\''+time+'\',\''+(r.sp||r.price||r.odds||'')+'\')">League pick</button>':'')
@@ -2086,6 +2085,7 @@ async function rcSwEnhanceWithAnalysis(course,race,el){
     rcSwMergeChances(data.runners,chances);
     rcSwInjectAnalysis(el,data,course+(race.off_time||race.time?' · '+(race.off_time||race.time):''));
     _rcApplySilkPlates(el,data.runners);
+    _nuFillDaysOff(el,data.runners);
     _rcSaveMissingSilks(course,race,data.runners); // fire-and-forget — fills the DB cache, never blocks rendering
   }catch(e){/* enhancement only — never blocks the plain racecard */}
 }
@@ -2459,6 +2459,72 @@ function _rcResolveLiveChanceRunners(raceId){
 // ── ui-new: model figures and live price box inside an opened runner
 // (redesign/designs/Racecard.html). Shared by Today and Tomorrow. It is also an
 // .rc-sl-strip, so a saved price refreshes it through rcSwRefreshRaceChances.
+// ── ui-new: age / weight / days / draw inside an opened runner, laid out like
+// the Mine / Official / Price row above it. Weight is what's carried (less the
+// jockey's claim) and how it sits against the top weight in the race. Days
+// since the last run come from the racecard if it has them, otherwise from the
+// shortlister once its race analysis loads (_nuFillDaysOff).
+function _nuLbs(raw){
+  if(raw==null||raw==='')return null;
+  const s=String(raw).trim();
+  let m=s.match(/^(\d+)\s*(?:st|-|\.)\s*(\d+)/i); if(m)return (+m[1])*14+(+m[2]);
+  m=s.match(/^(\d+)$/); if(m){const n=+m[1];return n>30?n:n*14;}
+  return null;
+}
+function _nuStLb(n){return Math.floor(n/14)+'-'+(n%14);}
+function _nuClaim(j){const m=String(j||'').match(/\((\d{1,2})\)\s*$/);return m?+m[1]:0;}
+function _nuDaysTxt(d){
+  if(d==null||d===''||isNaN(+d))return{num:'—',lbl:'Days since run'};
+  d=+d;
+  const flag=d>=100?'Long break':d<=7?'Quick return':'';
+  return{num:String(d),lbl:'Days since run'+(flag?' <span class="nu-fact-flag">'+flag+'</span>':''),warn:!!flag};
+}
+function _nuFact(num,lbl,attr){
+  return '<div class="nu-fact"'+(attr||'')+'><div class="nu-fact-num">'+num+'</div><div class="nu-fact-lbl">'+lbl+'</div></div>';
+}
+function _nuFactsHtml(r,runners,wtRaw){
+  const cells=[];
+  const sexMap={g:'gelding',m:'mare',f:'filly',c:'colt',h:'horse',r:'rig'};
+  const sexRaw=String(r.sex_code||r.sex||'').trim();
+  const sex=sexMap[sexRaw.toLowerCase()]||(sexRaw.length>1?sexRaw.toLowerCase():'');
+  if(r.age)cells.push(_nuFact(r.age+'yo','Age'+(sex?' · '+sex:'')));
+  const lbs=_nuLbs(wtRaw);
+  if(lbs){
+    const claim=_nuClaim(r.jockey||r.jockeyName);
+    const carried=lbs-claim;
+    const top=Math.max.apply(null,(runners||[]).filter(function(x){return !_rcIsRunnerNR(x);})
+      .map(function(x){return _nuLbs(x.weight||x.lbs||x.stone_lbs||x.weight_lbs)||0;}).concat([lbs]));
+    const diff=top-lbs;
+    const parts=[];
+    if(claim)parts.push('claims '+claim+'lb');
+    parts.push(diff>0?diff+'lb below top':'top weight');
+    cells.push(_nuFact(_nuStLb(carried),'Weight · '+parts.join(' · ')));
+  }
+  const dTxt=_nuDaysTxt(r.dslr!=null&&r.dslr!==''?r.dslr:r.last_run);
+  cells.push(_nuFact(dTxt.num,dTxt.lbl,' data-days'+(dTxt.warn?' data-warn':'')+(dTxt.num==='—'?' data-empty':'')));
+  if(r.draw&&String(r.draw)!=='0')cells.push(_nuFact(String(r.draw),'Draw'));
+  const owner=r.owner?'<div class="nu-facts-owner"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>'+r.owner+'</div>':'';
+  return '<div class="nu-facts"><div class="nu-facts-grid">'+cells.join('')+'</div>'+owner+'</div>';
+}
+// Fills "Days since run" from the shortlister for cards that didn't have it.
+function _nuFillDaysOff(el,runners){
+  if(!el||!runners)return;
+  const by={};
+  runners.forEach(function(x){if(x&&x.days_off!=null)by[stripCountrySuffix(x.horse||'').toLowerCase().trim()]=x.days_off;});
+  el.querySelectorAll('.nu-runner-card[data-horse]').forEach(function(card){
+    const cell=card.querySelector('.nu-fact[data-days]');
+    if(!cell)return;
+    const num=cell.querySelector('.nu-fact-num');
+    if(!num||num.textContent!=='—')return;
+    const d=by[card.getAttribute('data-horse')];
+    if(d==null)return;
+    const t=_nuDaysTxt(d);
+    num.textContent=t.num;
+    cell.querySelector('.nu-fact-lbl').innerHTML=t.lbl;
+    if(t.warn)cell.setAttribute('data-warn','');
+    cell.removeAttribute('data-empty');
+  });
+}
 function _nuPct(v){return v==null?'—':Math.round(v*100)+'%';}
 function _nuEvTxt(ev){return ev==null?'—':(ev>=0?'+':'')+Math.round(ev*100)+'%';}
 function _nuPriceStripHtml(o){

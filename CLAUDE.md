@@ -117,6 +117,7 @@ DB-level view/aggregate — **read only, never written by JS**.
 | going_prefs | text[] | YES (default {}) |
 | distance_pref | text | YES |
 | track_pref | text | YES |
+| surface | text | YES: the discipline, 'flat' or 'jumps' (shown as Discipline). All weather is a going, not a discipline |
 | class_pref / field_size_pref / run_style | text | YES |
 | conditions_notes | text | YES |
 | needs_review | boolean | YES (default false) |

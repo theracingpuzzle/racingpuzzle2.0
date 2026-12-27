@@ -590,7 +590,7 @@ async function supaLoad(){
         conditionsNotes:p.conditions_notes||'',
         age:p.age||0,
         raceType:p.race_type||'',
-        surface:p.surface||'',
+        surface:p.surface==='aw'?'flat':p.surface||'', // 'aw' was a choice until 28 Dec 2026
         needsReview:p.needs_review||false,
         unraced:p.unraced||false,
         betReadiness:p.bet_readiness||'watching',

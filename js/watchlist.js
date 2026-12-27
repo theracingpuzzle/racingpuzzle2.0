@@ -353,10 +353,9 @@ const _WL_GROUP_META={
   'maiden':       {label:'Maidens',       col:'#f59e0b'},
   'claimer':      {label:'Claimers',      col:'#64748b'},
   'unclassified': {label:'Not Set',       col:'#94a3b8'},
-  // flat or jumps (e.surface)
+  // discipline (saved as e.surface)
   'flat':           {label:'Flat',          col:'#22c55e'},
   'jumps':          {label:'Jumps',    col:'#f97316'},
-  'aw':             {label:'All Weather',   col:'#06b6d4'},
   'unknown-surface':{label:'Not Set',       col:'#94a3b8'},
   // age groups
   '2yo':          {label:'2-Year-Olds',   col:'#a855f7'},
@@ -374,7 +373,7 @@ const _WL_GROUP_META={
 const _WL_GROUPBY_ORDER={
   reason:      ['form-study','eye-catcher','trainer-intel','tip-source','future-target'],
   'race-type': ['handicap','group','maiden','claimer','unclassified'],
-  surface:     ['flat','jumps','aw','unknown-surface'],
+  surface:     ['flat','jumps','unknown-surface'],
   age:         ['2yo','3yo','4yo+','unknown'],
   stage:       ['stage-ready','stage-on-radar','stage-interesting','stage-watching','stage-cold'],
 };
@@ -824,7 +823,7 @@ function renderWLList(){
   const GB_OPTS=[
     {id:'reason',    label:'By Type'},
     {id:'race-type', label:'Handicap / Group'},
-    {id:'surface',   label:'Flat or jumps'},
+    {id:'surface',   label:'Discipline'},
     {id:'age',       label:'By Age'},
   ];
   html+='<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">'
@@ -1831,14 +1830,14 @@ function _wlInferFromReview(profileId, review){
     }
   }
 
-  // ── Flat or jumps (saved as surface) ────────────────────────────────────────────────────────
+  // ── Discipline (saved as surface): all-weather racing is Flat ────────────────────────────────────────────────────────
   if(!entry.surface){
     const rn=(review.raceName||'').toLowerCase();
     const rc=(review.raceClass||review.raceGoing||'').toLowerCase();
     if(/hurdle|chase|national hunt|n\.h\.|nh\b|bumper|steeplechase/.test(rn)||/^Grade/.test(review.raceClass||'')||['Bumper','Beginners','Juvenile','Hunter chase'].indexOf(review.raceKind)>-1){
       entry.surface='jumps'; changed=true;
     } else if(/all.weather|polytrack|tapeta|fibresand|a\.w\.|aw\b/.test(rn)){
-      entry.surface='aw'; changed=true;
+      entry.surface='flat'; changed=true;
     } else if(/class\s*[1-7]|handicap|maiden|novice|conditions|listed|group|grade|stakes|selling|claimer/.test(rn)||/^[1-7]$/.test((review.raceClass||'').trim())){
       entry.surface='flat'; changed=true;
     }
@@ -1969,7 +1968,7 @@ Respond with ONLY a JSON object:
   "sweet_spot": "ideal conditions — going, distance, track type if discernible",
   "watch_for": "the single most important thing to watch for next time",
   "race_type": "one of: handicap, group, maiden, claimer — best fit",
-  "surface": "one of: flat, jumps, aw — best fit",
+  "surface": "one of: flat, jumps — best fit (all-weather racing is flat)",
   "verdict": "2-3 sentences — honest punter's summary synthesising all the evidence above, no fluff"
 }
 
@@ -2173,7 +2172,7 @@ function _wlCompleteness(e){
   if(e.myRating)score++;else missing.push('My Mark');
   if(e.goingPrefs&&e.goingPrefs.length)score++;else missing.push('Going prefs');
   if(e.distancePref&&e.distancePref.trim())score++;else missing.push('Distance');
-  if(e.surface)score++;else missing.push('Flat or jumps');
+  if(e.surface)score++;else missing.push('Discipline');
   if(e.raceType)score++;else missing.push('Race type');
   if(e.conditionsNotes||e.notes)score++;else missing.push('Conditions notes');
   if(e.trainerIntel)score++;else missing.push('Trainer intel');
@@ -2314,7 +2313,7 @@ function openWLForm(id,prefill){
             +'<div class="fg"><label style="color:var(--gld);">My Mark (MR) ★</label><input type="number" id="wlf-myrating" placeholder="e.g. 88" value="'+(e?e.myRating||'':'')+'" class="wlf-mr-input"></div>'
           +'</div>'
           +'<div class="g2">'
-            +'<div class="fg"><label>Flat or jumps</label><select id="wlf-surface"><option value="">— Unknown</option><option value="flat"'+(sf==='flat'?' selected':'')+'>Flat</option><option value="jumps"'+(sf==='jumps'?' selected':'')+'>Jumps / NH</option><option value="aw"'+(sf==='aw'?' selected':'')+'>All Weather</option></select></div>'
+            +'<div class="fg"><label>Discipline</label><select id="wlf-surface"><option value="">— Unknown</option><option value="flat"'+(sf==='flat'?' selected':'')+'>Flat</option><option value="jumps"'+(sf==='jumps'?' selected':'')+'>Jumps</option></select></div>'
             +'<div class="fg"><label>Race Type</label><select id="wlf-race-type"><option value="">— Unknown</option><option value="handicap"'+(rt==='handicap'?' selected':'')+'>Handicapper</option><option value="group"'+(rt==='group'?' selected':'')+'>Group / Listed</option><option value="maiden"'+(rt==='maiden'?' selected':'')+'>Maiden</option><option value="claimer"'+(rt==='claimer'?' selected':'')+'>Claimer</option></select></div>'
           +'</div>'
         +'</div>'
@@ -2638,8 +2637,8 @@ const _WLC_REASONS=[
   {value:'form-study',   label:'Form study'},
   {value:'tip-source',   label:'Tip'},
 ];
-const _WLC_SURFACES=[['flat','Flat'],['jumps','Jumps'],['aw','All weather']];
-const _WLC_GOING=['Firm','Good to Firm','Good','Good to Soft','Soft','Heavy'];
+const _WLC_SURFACES=[['flat','Flat'],['jumps','Jumps']];
+const _WLC_GOING=['Firm','Good to Firm','Good','Good to Soft','Soft','Heavy','Standard','Standard to Slow'];
 const _WLC_DIST_GROUPS=[
   {label:'Sprint', opts:['5f','5-6f','6f','6-7f']},
   {label:'Mile',   opts:['7f','1m','1m1f','1m2f']},
@@ -2658,7 +2657,7 @@ const _WLC_JUMP_TRIPS=['2m','2m2f','2m4f','2m6f','3m+'];
 function _nuWlSeenSurface(fs){
   if(!fs)return'';
   if(/hurdle|chase|bumper|national hunt|nh flat/i.test(fs.race||''))return'jumps';
-  return/\(aw\)/i.test(fs.course||'')||/^standard/i.test(fs.going||'')?'aw':'';
+  return/\(aw\)/i.test(fs.course||'')||/^standard/i.test(fs.going||'')?'flat':'';
 }
 function _nuWlCreateModalHTML(p){
   _wlcPrefill=p||{};
@@ -2710,7 +2709,7 @@ function _nuWlRowsDraw(){
   const rows=[
     ['going','Ground it likes',_wlcGoing.join(', '),'Any'],
     ['dist','Best trip',_wlcDist.join(', '),'Any'],
-    ['surface','Flat or jumps',name(_WLC_SURFACES,_wlcSurface),'Add'],
+    ['surface','Discipline',name(_WLC_SURFACES,_wlcSurface),'Add'],
     ['style','Running style',_wlcStyle,'Add']];
   if(!_wlcPrefill.quick||!_wlcPrefill.trainer)rows.push(['who','Trainer and age',[val('wlf-trainer'),val('wlf-age')?val('wlf-age')+'yo':''].filter(Boolean).join(', '),'Add']);
   box.innerHTML=rows.map(function(r){
@@ -2724,7 +2723,7 @@ function _nuWlAsk(k){
   el.id='nu-wld-ask';el.className='nu-qr';el.dataset.k=k;
   el.addEventListener('click',function(ev){if(ev.target===el)_nuWlAskClose();});
   el.addEventListener('keydown',function(ev){if(ev.key==='Escape')_nuWlAskClose();});
-  const T={going:'Ground it likes',dist:'Best trip',surface:'Flat or jumps',style:'Running style',who:'Trainer and age'}[k];
+  const T={going:'Ground it likes',dist:'Best trip',surface:'Discipline',style:'Running style',who:'Trainer and age'}[k];
   // Trips for the kind of racing it does, once that's known
   const trips=_WLC_DIST_GROUPS.reduce(function(a,g){return a.concat(g.opts);},[]).filter(function(d){
     return _wlcDist.includes(d)||(_wlcSurface==='jumps'?_WLC_JUMP_TRIPS.includes(d):!_wlcSurface||!['2m4f','2m6f','3m+'].includes(d));
@@ -2773,7 +2772,7 @@ function _nuWlBackToSheet(){
 // ── ui-new: Edit Horse Profile ─────────────────────────────────────────────
 // One scrolling page: the essentials first, then sections that open on tap.
 // Race notes aren't here — they're edited on the profile itself.
-const _WLE_GOING=_WLC_GOING.concat(['Standard','Standard to Slow']);
+const _WLE_GOING=_WLC_GOING;
 const _WLE_GOING_JUNK=['confirmed','mixed','against']; // old data, not a going
 const _WLE_CLASSES=[['','Any'],['Group','Group, Grade or Listed'],['Class 1','Class 1'],['Class 2','Class 2'],['Class 3','Class 3'],['Class 4','Class 4'],['Class 5','Class 5'],['Class 6','Class 6'],['Class 7','Class 7']];
 const _WLE_FIELDS=[['small','Small, up to 8'],['medium','Medium'],['large','Large']];
@@ -2841,7 +2840,7 @@ function _nuWlEditHTML(e){
     +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-reason-note">Your reason</label><textarea id="wlf-reason-note" class="nu-auth-textarea" placeholder="Tap any above, or write your own">'+esc(e.reasonNote||'')+'</textarea></div>'
     +'<label style="display:flex;gap:12px;align-items:center;min-height:44px;font-size:15px;color:#fff;cursor:pointer;"><input type="checkbox" id="wlf-unraced"'+(e.unraced?' checked':'')+' style="width:22px;height:22px;margin:0;accent-color:var(--nu-accent);">Unraced, so no form to go on yet</label>'
     +'<div class="nu-lbo-grid2">'+field('wlf-trainer','Trainer',e.trainer)+field('wlf-age','Age',e.age||'','type="number" inputmode="numeric" min="2" max="20" placeholder="e.g. 3"')+'</div>'
-    +block('Flat or jumps',row(single('surface',_WLC_SURFACES,e.surface)))
+    +block('Discipline',row(single('surface',_WLC_SURFACES,e.surface)))
     +'<input type="hidden" id="wlf-surface" value="'+esc(e.surface||'')+'">'
     +block('Race type',row(single('racetype',_WLE_RACETYPES.concat(e.raceType&&!_WLE_RACETYPES.some(function(r){return r[0]===e.raceType;})?[[e.raceType,e.raceType]]:[]),e.raceType)))
     +'<input type="hidden" id="wlf-race-type" value="'+esc(e.raceType||'')+'">'
@@ -2876,7 +2875,7 @@ function _nuWlReportHTML(ai){
     +(ai.verdict?'<p>'+esc(ai.verdict)+'</p>':'');
 }
 
-// Flat or jumps and race type can be filled in by the report: show that on the chips
+// Discipline and race type can be filled in by the report: show that on the chips
 function _nuWlEditSyncChips(){
   [['surface','wlf-surface'],['racetype','wlf-race-type']].forEach(function(p){
     const el=document.getElementById(p[1]);
@@ -4103,7 +4102,7 @@ function _wlpBuildHTML(e){
         +'<div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px;font-weight:600;">'
           +esc(e.trainer||'Unknown trainer')
           +(e.age?' · '+e.age+'yo':'')
-          +(e.surface?' · '+({flat:'Flat',jumps:'Jumps',aw:'AW'}[e.surface]||e.surface):'')
+          +(e.surface?' · '+({flat:'Flat',jumps:'Jumps'}[e.surface]||e.surface):'')
         +'</div>'
         // Reason + bet readiness badges
         +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">'
@@ -4220,7 +4219,7 @@ function _wlpBuildHTML(e){
     }
 
     // ── SURFACE + TYPE ───────────────────────────────────────────────────────
-    const surfaceMap={flat:'Flat',jumps:'Jumps',aw:'AW'};
+    const surfaceMap={flat:'Flat',jumps:'Jumps'};
     const idealSurface=e.surface?surfaceMap[e.surface]||e.surface:null;
     const typeMap={handicap:'Handicap',group:'Group/Listed',maiden:'Maiden',claimer:'Claimer'};
     const idealType=e.raceType?typeMap[e.raceType]||e.raceType:null;
@@ -4229,7 +4228,7 @@ function _wlpBuildHTML(e){
       'Ground':  'Derived from the going conditions in your win &amp; place reviews, ranked by frequency. Set manually via Going Prefs if no reviews yet.',
       'Distance':'Based on distances where this horse has won or placed. Set manually via Distance Pref if not enough data.',
       'Class':   'Range of class levels from win &amp; place reviews. Shows best class won up to highest class placed — ±1 tolerance applied.',
-      'Flat or jumps': 'Set on the profile, or filled in from the first race that makes it clear.',
+      'Discipline': 'Flat or Jumps. Set on the profile, or filled in from the first race that makes it clear.',
       'Type':    'Race type preference (Handicap, Maiden etc.) — set manually on the profile.',
     };
     const hasAny=!!(idealGoing||idealDist||idealClass||idealSurface||idealType||e.runStyle||e.trackPref);
@@ -4257,7 +4256,7 @@ function _wlpBuildHTML(e){
       const winGoingSet={};winGoing.forEach(function(g){winGoingSet[g]=(winGoingSet[g]||0)+1;});
       const hasWinGoing=winGoing.length>0;
       const manualGoingSet={};_cleanGoingPrefs.forEach(function(g){manualGoingSet[g]=1;});
-      const showAW=e.surface==='aw';
+      const showAW=wpReviews.map(function(r){return r.going||r.groundConditions||'';}).concat(_cleanGoingPrefs).some(function(g){return /^(standard|slow)/i.test(g);});
 
       h+='<div style="padding:12px 13px 6px;">';
 
@@ -4333,7 +4332,7 @@ function _wlpBuildHTML(e){
       if(e.runStyle)chips.push({label:e.runStyle,grn:false});
       if(e.trackPref)chips.push({label:e.trackPref,grn:false});
       if(idealType)chips.push({label:idealType,grn:false});
-      if(idealSurface&&e.surface!=='aw')chips.push({label:idealSurface,grn:false});
+      if(idealSurface)chips.push({label:idealSurface,grn:false});
       if(chips.length){
         h+='<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;">';
         chips.forEach(function(ch){
@@ -4854,7 +4853,7 @@ const _NU_WL_SORTS={
   stage:      {label:'Readiness', group:true},
   reason:     {label:'Why I track them', group:true},
   'race-type':{label:'Race type', group:true},
-  surface:    {label:'Flat or jumps', group:true},
+  surface:    {label:'Discipline', group:true},
   age:        {label:'Age',       group:true},
 };
 const _NU_WL_SORT_KEY='rp-tracker-sort';

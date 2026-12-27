@@ -421,6 +421,7 @@ function _rcMergeTomorrowChances(race,chances){
     x.live_model_chance=c.chance;
     x.live_market_chance=c.market_chance;
     x.live_ev=c.ev;
+    if(c.value!=null)x.value_flag=c.value;
     x.is_live_price=c.is_live_price;
     // Without this the input you just typed into snaps back to blank on
     // the next render (nothing else keeps it in sync with what actually
@@ -2136,6 +2137,7 @@ function rcSwMergeChances(runners,chances){
     r.live_model_chance=c.chance;
     r.live_market_chance=c.market_chance;
     r.live_ev=c.ev;
+    if(c.value!=null)r.value_flag=c.value;
     r.model_only=c.model_only;
     r.fair_price_dec=c.fair_price_dec;
     r.is_live_price=c.is_live_price;
@@ -2153,6 +2155,8 @@ async function rcSwRefreshRaceChances(raceId){
   if(!chances.length)return;
   const _tRace=((_rcTomorrowData&&_rcTomorrowData.races)||[]).find(function(r){return r.race_id===raceId;});
   if(_tRace)_rcMergeTomorrowChances(_tRace,chances);
+  // The race list keeps its own copy of today's value runners, so it needs the new price too
+  if(chances.some(function(c){return c.value!=null;})){window._rcValueRunnersLoaded=false;rcSwLoadValueRunners();}
   const byCloth={};
   chances.forEach(function(c){byCloth[c.cloth]=c;});
   strips.forEach(function(strip){
@@ -2489,6 +2493,20 @@ function _nuApplyChanceToStrip(strip,c){
   if(inp&&document.activeElement!==inp)inp.value=live;
   strip.querySelector('.nu-price-fcst').textContent=live&&fc?'Forecast was '+fc:'';
   _nuSetRowPrice(strip.closest('.nu-runner-card'),live,fc);
+  _nuSetRowValue(strip.closest('.nu-runner-card'),c);
+}
+// The Value tag on a runner's row, from the price just typed. c.value is only
+// sent for days on model v8 or later; before that the tag stays as it was drawn.
+function _nuSetRowValue(card,c){
+  if(!card||c.value==null)return;
+  let tag=card.querySelector('.nu-runner-row .nu-runner-value');
+  if(!c.value){if(tag)tag.remove();return;}
+  if(!tag){
+    const body=card.querySelector('.nu-runner-row .nu-runner-body');
+    if(!body)return;
+    tag=document.createElement('span');tag.className='nu-runner-value';body.appendChild(tag);
+  }
+  tag.textContent='Value '+_nuEvTxt(c.ev)+' at '+(c.price||'');
 }
 
 function rcSwInjectAnalysis(el,data,raceLabel){

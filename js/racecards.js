@@ -890,6 +890,29 @@ function rcOpenRaceAt(course,time){
   rcPickMeeting(m.course);
   return true;
 }
+// "See the race" on a Today ticket: the race's own page with your horse open,
+// and a way back to where you were on Today
+let _rcFromToday=null; // {course,y}
+function _rcTodayBox(){return document.querySelector('#c0 .cin');}
+function _rcSeeRace(course,time,horse){
+  const box=_rcTodayBox(),from={course:_rcValNormCourse(course),y:box?box.scrollTop:0};
+  _rcFromToday=from;
+  _rcGoToRace(course,time,horse);
+}
+function _rcBackToToday(){
+  const y=_rcFromToday?_rcFromToday.y:0;
+  navTo('today');
+  const set=function(){const box=_rcTodayBox();if(box)box.scrollTop=y;};
+  set();setTimeout(set,60);
+}
+function _rcShowHorse(horse){
+  const want=_rcTmwKey(horse);
+  const card=[...document.querySelectorAll('#rc-meet-card .nu-runner-card')].find(function(c){return _rcTmwKey(c.dataset.horse)===want;});
+  if(!card)return; // a result, or it's been taken out
+  if(!card.classList.contains('nu-runner-open'))_nuRcRunnerToggle(card.id);
+  const box=_rcScroller();
+  box.scrollTop+=card.getBoundingClientRect().top-box.getBoundingClientRect().top-70;
+}
 function rcOpenFlatRace(idx){
   const e=_rcSwFlatRaces[idx];
   if(e)rcOpenRaceAt(e.course,_rcRaceTime(e.race));
@@ -1009,7 +1032,8 @@ function _rcRenderRacesNew(uiEl){
   if(!m)_rcMeet='';
   // Keep the sideways position of the course tabs between redraws
   const old=uiEl.querySelector('.nu-meet-tabs'),x=old?old.scrollLeft:0;
-  uiEl.innerHTML=_rcDayToggleHtml('today')+(meetings.length?_rcMeetTabsHtml(meetings):'')+'<div id="rc-meet"></div>';
+  const back=m&&_rcFromToday&&_rcFromToday.course===_rcValNormCourse(m.course)?'<button class="nu-wlp-back nu-rc-from" onclick="_rcBackToToday()">‹ Back to Today</button>':'';
+  uiEl.innerHTML=back+_rcDayToggleHtml('today')+(meetings.length?_rcMeetTabsHtml(meetings):'')+'<div id="rc-meet"></div>';
   const body=uiEl.querySelector('#rc-meet');
   if(m)_rcRenderMeeting(body,m);else _rcRenderAll(body,meetings);
   const tabs=uiEl.querySelector('.nu-meet-tabs');

@@ -607,7 +607,7 @@ function _nuRenderLatestBet(){
 // Polls for the Races tab to actually finish loading (async fetch + DOM build)
 // instead of guessing a fixed delay — fixes "lands on Races tab but race never opens"
 // on cold loads / slow connections where the old setTimeout(350) fired too early.
-function _rcGoToRace(course, time){
+function _rcGoToRace(course, time, horse){
   if(!course){navTo('races');return;}
   navTo('races');
   if(document.body.classList.contains('ui-new')){
@@ -615,7 +615,7 @@ function _rcGoToRace(course, time){
     const until=Date.now()+8000;
     (function open(){
       // Not loaded yet: wait. Loaded without this course: leave them on Races.
-      if(rcSwCurrentRaces.length){rcOpenRaceAt(course,time);return;}
+      if(rcSwCurrentRaces.length){if(rcOpenRaceAt(course,time)&&horse)_rcShowHorse(horse);return;}
       if(Date.now()<until)setTimeout(open,100);
     })();
     return;
@@ -3937,6 +3937,8 @@ function syncBetResults(results){
 
 // ── TODAY RACECARD SHEET ──────────────────────────────────────────────────────
 function _todayOpenRacecard(course,time,trackedHorse){
+  // The new design has a full page for the race, so go there with the horse open
+  if(document.body.classList.contains('ui-new')){_rcSeeRace(course,time,trackedHorse);return;}
   const norm=function(s){return(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');};
   const raw=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
   // Flatten meetings → individual races (meetings may have nested .races array)

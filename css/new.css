@@ -1298,6 +1298,8 @@ body.ui-new {
 /* ── Races, meeting by meeting ────────────────────────────────────────────── */
 .ui-new .nu-meet-tabs, .ui-new .nu-time-strip { display: flex; overflow-x: auto; touch-action: pan-x pan-y; overscroll-behavior-x: contain; scrollbar-width: none; }
 .ui-new .nu-meet-tabs::-webkit-scrollbar, .ui-new .nu-time-strip::-webkit-scrollbar { display: none; }
+/* Stays in view: you land part way down the card, at your horse */
+.ui-new button.nu-rc-from { position: sticky; top: -18px; z-index: 5; display: block; width: 100%; margin-top: -18px; min-height: 62px; padding-top: 18px; background: var(--nu-bg); text-align: left; }
 .ui-new .nu-meet-tabs { gap: 24px; border-bottom: 1px solid var(--nu-divider); }
 .ui-new .nu-meet-tab { flex-shrink: 0; min-height: 46px; padding: 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--nu-quiet); font-family: var(--font-display); font-size: 28px; line-height: 1; white-space: nowrap; cursor: pointer; }
 .ui-new .nu-meet-tab.on { color: #fff; border-bottom-color: var(--nu-accent); }

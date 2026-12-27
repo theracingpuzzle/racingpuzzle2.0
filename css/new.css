@@ -2351,6 +2351,45 @@ body.ui-new {
 .ui-new .nu-st-bar.down .nu-st-bar-track > div { background: #8fa9d0; }
 .ui-new .nu-st-bar.few .nu-st-bar-track > div { background: transparent; border: 2px solid var(--nu-accent); }
 .ui-new .nu-st-bar.few.down .nu-st-bar-track > div { border-color: #8fa9d0; }
+.ui-new .nu-st-vs-h { margin-top: 18px; font-family: var(--font-display); font-size: 46px; line-height: .92; color: #fff; }
+.ui-new .nu-st-vs-s { display: flex; justify-content: space-between; gap: 12px; margin-top: 9px; font-size: 15px; color: #fff; }
+.ui-new .nu-st-vs-s span:last-child { flex-shrink: 0; color: var(--nu-quiet); }
+.ui-new .nu-st-vs { padding: 11px 0 12px; border-bottom: 1px solid var(--nu-divider); }
+.ui-new .nu-st-vs-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; font-weight: 700; color: #fff; }
+.ui-new .nu-st-vs-top span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ui-new .nu-st-vs-top span:last-child { flex-shrink: 0; font-family: var(--font-display); font-weight: 400; font-size: 25px; line-height: 1; }
+.ui-new .nu-st-vs-top .up { color: var(--nu-accent); }
+.ui-new .nu-st-vs-bar { position: relative; height: 16px; margin: 7px 0 6px; border-radius: 4px; background: var(--nu-raised); }
+.ui-new .nu-st-vs-bar div { height: 16px; border-radius: 4px; background: var(--nu-accent); }
+.ui-new .nu-st-vs-bar i { position: absolute; top: -4px; width: 3px; height: 24px; margin-left: -1px; background: #fff; }
+.ui-new .nu-st-vs-sub { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-st-vs-key { display: flex; gap: 10px; margin-top: 12px; font-size: 14px; line-height: 1.4; color: var(--nu-quiet); }
+.ui-new .nu-st-vs-key i { flex-shrink: 0; width: 3px; height: 20px; background: #fff; }
+.ui-new .nu-st-days { margin-top: 10px; border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-st-days-s { font-size: 15px; color: #fff; }
+.ui-new .nu-st-dayrow { width: 100%; min-height: 62px; display: flex; align-items: center; gap: 10px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--nu-divider); background: transparent; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-st-dayrow > svg:last-child { flex-shrink: 0; color: var(--nu-quiet); }
+.ui-new .nu-st-dayrow-v { flex-shrink: 0; min-width: 76px; text-align: right; font-family: var(--font-display); font-size: 27px; line-height: 1; }
+.ui-new .nu-st-dayrow-v.up { color: var(--nu-accent); }
+.ui-new .nu-st-dayrow-v.wait { font-family: var(--font); font-size: 15px; font-weight: 600; color: var(--nu-quiet); }
+.ui-new .nu-st-spark { flex-shrink: 0; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ui-new .nu-st-spark path { stroke: #4c6b99; stroke-width: 1.5; }
+.ui-new .nu-st-spark polyline { stroke: #fff; stroke-width: 2.5; }
+.ui-new .nu-st-spark.up polyline { stroke: var(--nu-accent); }
+.ui-new .nu-st-dayname { margin: 0 0 6px; font-family: var(--font); font-size: 16px; font-weight: 600; color: #fff; text-transform: none; letter-spacing: 0; }
+.ui-new .nu-st-dg-h { margin-top: 16px; font-size: 15px; color: #fff; }
+.ui-new .nu-st-dg { display: block; width: 100%; margin-top: 4px; fill: none; }
+.ui-new .nu-st-dg .zero { stroke: #5d7aa6; stroke-width: 1.5; stroke-dasharray: 4 5; }
+.ui-new .nu-st-dg .run { stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+.ui-new .nu-st-dg circle { fill: var(--nu-accent); }
+.ui-new .nu-st-dg text { font-family: var(--font); font-size: 14px; fill: var(--nu-quiet); }
+.ui-new .nu-st-dg .v { font-size: 15px; font-weight: 700; fill: #fff; }
+.ui-new .nu-st-dfacts { display: flex; gap: 14px; margin-top: 16px; font-size: 14px; line-height: 1.3; color: var(--nu-quiet); }
+.ui-new .nu-st-dfacts > div { flex: 1; min-width: 0; }
+.ui-new .nu-st-dfacts b { display: block; margin-bottom: 5px; font-family: var(--font-display); font-weight: 400; font-size: 32px; line-height: .95; color: #fff; }
+.ui-new .nu-st-dl { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.ui-new .nu-st-dl span { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-st-dtime { flex-shrink: 0; width: 44px; font-size: 14px; color: var(--nu-quiet); }
 .ui-new .nu-st-note { margin-top: 10px; font-size: 14px; line-height: 1.4; color: var(--nu-quiet); }
 .ui-new .nu-st-link { display: block; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
 

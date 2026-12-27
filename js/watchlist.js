@@ -215,10 +215,10 @@ function wlSelectDay(dateStr){
           +(r.result?'<span style="font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:'+rc+'20;border:1px solid '+rc+'40;color:'+rc+';">'+r.result+'</span>':'')
         +'</div>'
         +(r.raceName||r.course?'<div class="wll-sub" style="margin-top:3px;">'+(r.raceName||'')+(r.course&&r.raceName?' · ':''+(r.course||''))+'</div>':'')
-        +((r.distance||r.going||r.raceClass)?'<div class="wl-day-obs-chips" style="margin-top:4px;">'
+        +((r.distance||r.going||_rvwRaceWords(r))?'<div class="wl-day-obs-chips" style="margin-top:4px;">'
           +(r.distance?'<span class="wl-day-obs-going">'+r.distance+'</span>':'')
           +(r.going?'<span class="wl-day-obs-going">'+r.going+'</span>':'')
-          +(r.raceClass?'<span class="wl-day-obs-going">C'+r.raceClass+'</span>':'')
+          +(_rvwRaceWords(r)?'<span class="wl-day-obs-going">'+esc(_rvwRaceWords(r))+'</span>':'')
         +'</div>':'')
         +(r.notes?'<div class="wl-day-obs-notes" style="margin-top:4px;">'+r.notes+'</div>':'')
       +'</div>';
@@ -353,9 +353,9 @@ const _WL_GROUP_META={
   'maiden':       {label:'Maidens',       col:'#f59e0b'},
   'claimer':      {label:'Claimers',      col:'#64748b'},
   'unclassified': {label:'Not Set',       col:'#94a3b8'},
-  // surface groups
+  // flat or jumps (e.surface)
   'flat':           {label:'Flat',          col:'#22c55e'},
-  'jumps':          {label:'Jumps / NH',    col:'#f97316'},
+  'jumps':          {label:'Jumps',    col:'#f97316'},
   'aw':             {label:'All Weather',   col:'#06b6d4'},
   'unknown-surface':{label:'Not Set',       col:'#94a3b8'},
   // age groups
@@ -392,7 +392,7 @@ const WL_FILTERS=[
 // True if a review is missing distance, class or ground
 function _rvwIncomplete(r){
   if(r.result==='nr'||r.result==='missed')return false;
-  return !r.distance||!r.raceClass||!(r.going||r.groundConditions);
+  return !r.distance||!_rvwLevelOf(r)||!(r.going||r.groundConditions);
 }
 
 // Count horses that need admin attention (union of all admin task conditions)
@@ -824,7 +824,7 @@ function renderWLList(){
   const GB_OPTS=[
     {id:'reason',    label:'By Type'},
     {id:'race-type', label:'Handicap / Group'},
-    {id:'surface',   label:'Flat / Jumps / AW'},
+    {id:'surface',   label:'Flat or jumps'},
     {id:'age',       label:'By Age'},
   ];
   html+='<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">'
@@ -912,7 +912,7 @@ function renderWLList(){
         if(rvws.length&&rvws.some(_rvwIncomplete)){
           const missing=[];
           if(rvws.some(function(r){return!r.distance;}))missing.push('distance');
-          if(rvws.some(function(r){return!r.raceClass;}))missing.push('class');
+          if(rvws.some(function(r){return!_rvwLevelOf(r);}))missing.push('class');
           if(rvws.some(function(r){return!(r.going||r.groundConditions);}))missing.push('ground');
           reasons.push('Reviews missing '+missing.join(' / '));
         }
@@ -1138,7 +1138,8 @@ function openWLEditReview(reviewId,full){
     const d=document.getElementById('rvw-date');if(d)d.value=r.date||'';
     const c=document.getElementById('rvw-course');if(c)c.value=r.course||'';
     _rvwSetSelect('rvw-dist',r.distance);
-    _rvwSetSelect('rvw-class',r.raceClass);
+    _rvwSetSelect('rvw-class',_rvwLevelOf(r));
+    if(document.getElementById('rvw-kind'))_rvwSetSelect('rvw-kind',_rvwKindOf(r));
     const pos=document.getElementById('rvw-pos');if(pos)pos.value=r.position||'';
     const beaten=document.getElementById('rvw-beaten');if(beaten)beaten.value=r.beatenDistance||'';
     const odds=document.getElementById('rvw-odds');if(odds)odds.value=r.odds||'';
@@ -1172,6 +1173,7 @@ function openWLEditReview(reviewId,full){
         r.distance=(document.getElementById('rvw-dist')||{value:''}).value.trim();
         r.groundConditions=(document.getElementById('rvw-ground')||{value:''}).value.trim();
         r.going=r.groundConditions||(document.getElementById('rvw-going-prefill')||{value:''}).value||r.going||'';
+        r.raceKind=(document.getElementById('rvw-kind')||{value:_rvwKindOf(r)}).value;
         r.raceClass=(document.getElementById('rvw-class')||{value:''}).value.trim();
         r.position=(document.getElementById('rvw-pos').value||'').trim();
         r.beatenDistance=normBeatenDistance(document.getElementById('rvw-beaten').value);
@@ -1225,18 +1227,63 @@ function openWLEditReview(reviewId,full){
 // Adding and editing share this screen. Same element ids and .rvw-btn data
 // attributes as the classic sheet, so both save paths read it unchanged.
 const _RVW_DISTS=['5f','6f','7f','1m','1m 1f','1m 2f','1m 3f','1m 4f','1m 6f','2m','2m 1f','2m 2f','2m 4f','2m 6f','3m','3m 2f'];
-const _RVW_CLASSES=['1','2','3','4','5','6','7','Group 1','Group 2','Group 3','Listed','Novice','Maiden','Handicap','Conditions'];
 const _RVW_GROUNDS=['Firm','Good to Firm','Good','Good to Soft','Soft','Heavy','Standard','Standard to Slow','Slow'];
 const _RVW_RESULTS=[['win','Won'],['place','Placed'],['unplaced','Unplaced'],['nr','Non-runner'],['missed','Missed target']];
 const _RVW_READY=[['cold','Cold'],['watching','Watching'],['interesting','Interesting'],['on-radar','On radar'],['ready','Ready']];
 
-// A race name that says Group or Listed beats the numeric class
-function _rvwClassFrom(raceName,raceClass){
+// How good a race was (raceClass) and what type it was (raceKind) are kept
+// apart: a Class 4 novice is both. Irish races have no class number.
+const _RVW_LEVELS=[['Flat',['Group 1','Group 2','Group 3']],['Jumps',['Grade 1','Grade 2','Grade 3']],['Either',['Listed','1','2','3','4','5','6','7','No class']]];
+const _RVW_KINDS=['Handicap','Novice handicap','Nursery','Novice','Maiden','Conditions','Bumper','Beginners','Juvenile','Hunter chase','Seller','Claimer'];
+const _RVW_OLD_KINDS=['Novice','Maiden','Handicap','Conditions']; // once saved as the class
+function _rvwLevelName(v){return /^[1-7]$/.test(v)?'Class '+v:v==='No class'?'No class (Irish)':v;}
+function _rvwIrish(course){
+  const c=String(course||'').toLowerCase();
+  return !!c&&IRE_COURSES.some(function(x){return c.indexOf(x)>-1;});
+}
+// A race name that says Group, Grade or Listed beats the numeric class
+function _rvwClassFrom(raceName,raceClass,course){
   const rn=raceName||'';
-  const g=rn.match(/\b(?:Group|Gr|Grade|G)\s*([123])\b/i);
-  if(g)return'Group '+g[1];
+  const g=rn.match(/\b(Group|Grade|Gr|G)\.?\s*([123])\b/i);
+  if(g)return(/^grade$/i.test(g[1])||(!/^group$/i.test(g[1])&&/hurdle|chase|bumper|national hunt/i.test(rn))?'Grade ':'Group ')+g[2];
   if(/\bListed\b/i.test(rn))return'Listed';
-  return(raceClass||'').replace(/^class\s*/i,'').trim();
+  return(raceClass||'').replace(/^class\s*/i,'').trim()||(_rvwIrish(course)?'No class':'');
+}
+function _rvwKindFrom(raceName){
+  const n=raceName||'';
+  const is=function(re){return re.test(n);};
+  const hcap=is(/\bhandicap\b|\bh'?cap\b/i);
+  return is(/\bhunters?'?\b.*\bchase\b/i)?'Hunter chase'
+    :is(/\bbumper\b|national hunt flat|\bn\.?h\.? flat\b|\binh flat\b/i)?'Bumper'
+    :is(/\bselling\b|\bseller\b/i)?'Seller'
+    :is(/\bclaimer\b|\bclaiming (stakes|race|hurdle)\b/i)?'Claimer'
+    :is(/\bnursery\b/i)?'Nursery'
+    :hcap?(is(/\bnovices?\b/i)?'Novice handicap':'Handicap')
+    :is(/\bmaiden\b/i)?'Maiden'
+    :is(/\bbeginners?\b/i)?'Beginners'
+    :is(/\bjuvenile\b.*\bhurdle\b/i)?'Juvenile'
+    :is(/\bnovices?\b/i)?'Novice'
+    :is(/\bconditions\b/i)?'Conditions':'';
+}
+// What a saved run counts as, older ones included
+function _rvwLevelOf(r){
+  const c=(r.raceClass||'').trim();
+  return c&&_RVW_OLD_KINDS.indexOf(c)===-1?c:_rvwClassFrom(r.raceName,'',r.course);
+}
+function _rvwKindOf(r){
+  return r.raceKind||(_RVW_OLD_KINDS.indexOf(r.raceClass)>-1?r.raceClass:_rvwKindFrom(r.raceName));
+}
+// "Class 4, Novice" for a run, or '' when neither is known
+function _rvwRaceWords(r){
+  const l=_rvwLevelOf(r),k=_rvwKindOf(r);
+  return[l==='No class'?'':_rvwLevelName(l),k].filter(Boolean).join(', ');
+}
+// Does a race suit the class a horse prefers? null when either isn't known
+function _classFits(pref,raceName,raceClass){
+  const lvl=_rvwClassFrom(raceName,raceClass);
+  if(!pref||!lvl)return null;
+  const top=/^(Group|Grade|Listed)/.test(lvl);
+  return pref==='Group'?top:pref==='Class 1'?top||lvl==='1':'Class '+lvl===pref;
 }
 
 function _nuRvwHTML(entry,horse,o){
@@ -1247,9 +1294,10 @@ function _nuRvwHTML(entry,horse,o){
   const input=function(id,label,val,attrs){
     return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><input id="'+id+'" class="nu-auth-input" autocomplete="off" '+(attrs||'type="text"')+' value="'+esc(val||'')+'" oninput="_nuRvwSync()"></div>';
   };
-  const select=function(id,label,opts){
-    return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><select id="'+id+'" class="nu-auth-input" onchange="'+(id==='rvw-ground'?'document.getElementById(\'rvw-going-prefill\').value=this.value;':'')+'_nuRvwSync()"><option value="">Choose</option>'
-      +opts.map(function(v){return'<option value="'+v+'">'+v+'</option>';}).join('')+'</select></div>';
+  const select=function(id,label,opts,none){
+    const opt=function(v){return'<option value="'+v+'">'+(id==='rvw-class'?_rvwLevelName(v):v)+'</option>';};
+    return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><select id="'+id+'" class="nu-auth-input" onchange="'+(id==='rvw-ground'?'document.getElementById(\'rvw-going-prefill\').value=this.value;':'')+'_nuRvwSync()"><option value="">'+(none||'Choose')+'</option>'
+      +opts.map(function(v){return Array.isArray(v)?'<optgroup label="'+v[0]+'">'+v[1].map(opt).join('')+'</optgroup>':opt(v);}).join('')+'</select></div>';
   };
   const label=function(txt,hint){return'<div class="nu-auth-label" style="margin-bottom:8px;">'+txt+(hint?' <span style="font-weight:400;color:var(--nu-quiet);">'+hint+'</span>':'')+'</div>';};
   const close='rvDetailsCancel()';
@@ -1267,7 +1315,8 @@ function _nuRvwHTML(entry,horse,o){
         +'<div id="rvw-beaten-row">'+input('rvw-beaten','Beaten by','','type="text" placeholder="2.5L"')+'</div>'
       +'</div>'
       +'<div id="rvw-odds-row">'+input('rvw-odds','Odds','','type="text" placeholder="7/2"')+'</div></div>'
-      +'<div class="nu-rvd-row wide">'+input('rvw-racename-prefill','Race',o.raceName,'type="text" placeholder="Goodwood Stakes"')+select('rvw-class','Class',_RVW_CLASSES)+'</div>'
+      +'<div class="nu-rvd-row wide">'+input('rvw-racename-prefill','Race',o.raceName,'type="text" placeholder="Goodwood Stakes"')+'</div>'
+      +'<div class="nu-lbo-grid2">'+select('rvw-class','Level',_RVW_LEVELS)+select('rvw-kind','Type',_RVW_KINDS,'None')+'</div>'
       +'<div class="nu-lbo-grid2">'+input('rvw-course','Course',o.course,'type="text" placeholder="Haydock"')+input('rvw-date','Date',td(),'type="date"')+'</div>'
       +'<div class="nu-lbo-grid2">'+select('rvw-dist','Trip',_RVW_DISTS)+select('rvw-ground','Going',_RVW_GROUNDS)+'</div>'
     +'</div>'
@@ -1334,7 +1383,7 @@ function _nuRvwSync(){
   const big=ran&&v('rvw-pos')?ordinal(v('rvw-pos')):name;
   const beaten=ran&&result!=='win'?formatBeatenDistance(normBeatenDistance(v('rvw-beaten'))):'';
   const odds=ran?v('rvw-odds'):'';
-  const facts=[['Beaten by',beaten],['Going',v('rvw-ground')||v('rvw-going-prefill')],['Trip',v('rvw-dist')],['Class',v('rvw-class').replace(/^Class\s*/i,'')],['Course',v('rvw-course')],['Date',_wlpFmt(v('rvw-date'))],['Race',v('rvw-racename-prefill')]].filter(function(f){return f[1];});
+  const facts=[['Beaten by',beaten],['Going',v('rvw-ground')||v('rvw-going-prefill')],['Trip',v('rvw-dist')],['Level',_rvwLevelName(v('rvw-class'))],['Type',v('rvw-kind')],['Course',v('rvw-course')],['Date',_wlpFmt(v('rvw-date'))],['Race',v('rvw-racename-prefill')]].filter(function(f){return f[1];});
   const open=document.getElementById('nu-rvw-fields').style.display!=='none';
   t.innerHTML='<div class="nu-rvw-ticket-top"><div class="nu-rvw-big">'+esc(big)+'</div>'+(odds?'<div style="text-align:right;"><div class="nu-rvw-odds">'+esc(odds)+'</div><div style="font-size:13px;">Odds</div></div>':'')+'</div>'
     +'<div class="nu-rvw-facts">'+facts.map(function(f){return'<div'+(f[0]==='Race'?' style="grid-column:1/-1;"':'')+'><span>'+f[0]+'</span>'+esc(f[1])+'</div>';}).join('')+'</div>'
@@ -1349,7 +1398,7 @@ function _nuRvwToggleFields(){
 function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,raceGoing,raceClass,prefillResult,prefillPos,prefillBeaten,prefillSP,full){
   if(_rvUi()&&prefillResult&&!full){
     rvOpenRun({profileId:profileId,horse:horse,date:td(),course:course||'',time:time||'',raceName:raceName||'',distance:raceDist||'',going:raceGoing||'',
-      raceClass:_rvwClassFrom(raceName,raceClass),result:prefillResult,position:prefillPos||'',beaten:prefillBeaten||'',odds:prefillSP||''});
+      raceClass:_rvwClassFrom(raceName,raceClass,course),raceKind:_rvwKindFrom(raceName),result:prefillResult,position:prefillPos||'',beaten:prefillBeaten||'',odds:prefillSP||''});
     return;
   }
   const existing=document.getElementById('wl-review-modal');if(existing)existing.remove();
@@ -1365,7 +1414,8 @@ function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,race
     modal.innerHTML=_nuRvwHTML(entry||{},horse,{course:course,time:time,raceName:raceName,going:raceGoing});
     document.body.appendChild(modal);
     _rvwSetSelect('rvw-dist',raceDist);
-    _rvwSetSelect('rvw-class',_rvwClassFrom(raceName,raceClass));
+    _rvwSetSelect('rvw-class',_rvwClassFrom(raceName,raceClass,course));
+    _rvwSetSelect('rvw-kind',_rvwKindFrom(raceName));
     _rvwSetSelect('rvw-ground',raceGoing);
     document.getElementById('rvw-save-btn').addEventListener('click',function(){saveWLReview(profileId,horse,course);});
     if(full)modal._rvwTicket=false;
@@ -1415,15 +1465,8 @@ function openWLPostRaceReview(profileId,horse,course,time,raceName,raceDist,race
         +'<select id="rvw-class" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--bdr);background:var(--inp,var(--sur));color:var(--txt);font-family:var(--font);font-size:14px;">'
         +'<option value="">— Select —</option>'
         +(function(){
-          var opts=['1','2','3','4','5','6','7','Group 1','Group 2','Group 3','Listed','Novice','Maiden','Handicap','Conditions'];
-          var normCls=(raceClass||'').replace(/^class\s*/i,'').trim();
-          // If the race name indicates a pattern race, override the numeric class
-          var rn=raceName||'';
-          if(/\bGroup\s*1\b|\bGr(ade)?\s*1\b|\bG1\b/i.test(rn))normCls='Group 1';
-          else if(/\bGroup\s*2\b|\bGr(ade)?\s*2\b|\bG2\b/i.test(rn))normCls='Group 2';
-          else if(/\bGroup\s*3\b|\bGr(ade)?\s*3\b|\bG3\b/i.test(rn))normCls='Group 3';
-          else if(/\bListed\b/i.test(rn))normCls='Listed';
-          return opts.map(function(c){return'<option'+(c===normCls?' selected':'')+'>'+c+'</option>';}).join('');
+          var lvl=_rvwClassFrom(raceName,raceClass,course);
+          return _RVW_LEVELS.map(function(g){return g[1].map(function(c){return'<option value="'+c+'"'+(c===lvl?' selected':'')+'>'+_rvwLevelName(c)+'</option>';}).join('');}).join('');
         })()
         +'</select>'
       +'</div>'
@@ -1662,6 +1705,7 @@ function saveWLReview(profileId,horse,course){
     distance:rvwDist,going:(document.getElementById('rvw-going-prefill')||{value:''}).value||(document.getElementById('rvw-ground')||{value:''}).value.trim(),
     groundConditions:(document.getElementById('rvw-ground')||{value:''}).value.trim(),
     raceClass:(document.getElementById('rvw-class')||{value:''}).value.trim(),
+    raceKind:(document.getElementById('rvw-kind')||{value:_rvwKindFrom(raceName)}).value,
     result:_rvwGet('result'),
     position:(document.getElementById('rvw-pos').value||'').trim(),
     beatenDistance:normBeatenDistance(document.getElementById('rvw-beaten').value),
@@ -1787,11 +1831,11 @@ function _wlInferFromReview(profileId, review){
     }
   }
 
-  // ── Surface inference ────────────────────────────────────────────────────────
+  // ── Flat or jumps (saved as surface) ────────────────────────────────────────────────────────
   if(!entry.surface){
     const rn=(review.raceName||'').toLowerCase();
     const rc=(review.raceClass||review.raceGoing||'').toLowerCase();
-    if(/hurdle|chase|national hunt|n\.h\.|nh\b|bumper|steeplechase/.test(rn)){
+    if(/hurdle|chase|national hunt|n\.h\.|nh\b|bumper|steeplechase/.test(rn)||/^Grade/.test(review.raceClass||'')||['Bumper','Beginners','Juvenile','Hunter chase'].indexOf(review.raceKind)>-1){
       entry.surface='jumps'; changed=true;
     } else if(/all.weather|polytrack|tapeta|fibresand|a\.w\.|aw\b/.test(rn)){
       entry.surface='aw'; changed=true;
@@ -2129,7 +2173,7 @@ function _wlCompleteness(e){
   if(e.myRating)score++;else missing.push('My Mark');
   if(e.goingPrefs&&e.goingPrefs.length)score++;else missing.push('Going prefs');
   if(e.distancePref&&e.distancePref.trim())score++;else missing.push('Distance');
-  if(e.surface)score++;else missing.push('Surface');
+  if(e.surface)score++;else missing.push('Flat or jumps');
   if(e.raceType)score++;else missing.push('Race type');
   if(e.conditionsNotes||e.notes)score++;else missing.push('Conditions notes');
   if(e.trainerIntel)score++;else missing.push('Trainer intel');
@@ -2270,7 +2314,7 @@ function openWLForm(id,prefill){
             +'<div class="fg"><label style="color:var(--gld);">My Mark (MR) ★</label><input type="number" id="wlf-myrating" placeholder="e.g. 88" value="'+(e?e.myRating||'':'')+'" class="wlf-mr-input"></div>'
           +'</div>'
           +'<div class="g2">'
-            +'<div class="fg"><label>Surface</label><select id="wlf-surface"><option value="">— Unknown</option><option value="flat"'+(sf==='flat'?' selected':'')+'>Flat</option><option value="jumps"'+(sf==='jumps'?' selected':'')+'>Jumps / NH</option><option value="aw"'+(sf==='aw'?' selected':'')+'>All Weather</option></select></div>'
+            +'<div class="fg"><label>Flat or jumps</label><select id="wlf-surface"><option value="">— Unknown</option><option value="flat"'+(sf==='flat'?' selected':'')+'>Flat</option><option value="jumps"'+(sf==='jumps'?' selected':'')+'>Jumps / NH</option><option value="aw"'+(sf==='aw'?' selected':'')+'>All Weather</option></select></div>'
             +'<div class="fg"><label>Race Type</label><select id="wlf-race-type"><option value="">— Unknown</option><option value="handicap"'+(rt==='handicap'?' selected':'')+'>Handicapper</option><option value="group"'+(rt==='group'?' selected':'')+'>Group / Listed</option><option value="maiden"'+(rt==='maiden'?' selected':'')+'>Maiden</option><option value="claimer"'+(rt==='claimer'?' selected':'')+'>Claimer</option></select></div>'
           +'</div>'
         +'</div>'
@@ -2342,7 +2386,7 @@ function openWLForm(id,prefill){
                 const stats=[
                   {lbl:'Pos',    val:ordinal(r.position)||'—'},
                   {lbl:'Dist',   val:r.distance||'—'},
-                  {lbl:'Class',  val:r.raceClass||'—'},
+                  {lbl:'Class',  val:_rvwRaceWords(r)||'—'},
                   {lbl:'Ground', val:r.going||r.groundConditions||'—'},
                   ...(r.result==='win'&&!r.beatenDistance?[]:[{lbl:'Beaten',val:r.beatenDistance?formatBeatenDistance(r.beatenDistance):'—'}]),
                   {lbl:'Odds',   val:r.odds||'—', color:r.odds?'var(--gld)':undefined},
@@ -2522,7 +2566,7 @@ function openWLForm(id,prefill){
               +'<div class="fg"><label>Class</label>'
                 +'<select id="wlf-sight-class" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--bdr);background:var(--inp,var(--sur));color:var(--txt);font-family:var(--font);font-size:14px;">'
                 +'<option value="">— Select —</option>'
-                +(function(){var opts=['1','2','3','4','5','6','7','Group 1','Group 2','Group 3','Listed','Novice','Maiden','Handicap','Conditions'];var rn=fs.race||'';var normCls=(fs.cls||'');if(/\bGroup\s*1\b|\bGr(ade)?\s*1\b|\bG1\b/i.test(rn))normCls='Group 1';else if(/\bGroup\s*2\b|\bGr(ade)?\s*2\b|\bG2\b/i.test(rn))normCls='Group 2';else if(/\bGroup\s*3\b|\bGr(ade)?\s*3\b|\bG3\b/i.test(rn))normCls='Group 3';else if(/\bListed\b/i.test(rn))normCls='Listed';return opts.map(function(c){return'<option'+(c===normCls?' selected':'')+'>'+c+'</option>';}).join('');})()
+                +(function(){var lvl=_rvwClassFrom(fs.race,fs.cls,fs.course);return _RVW_LEVELS.map(function(g){return g[1].map(function(c){return'<option value="'+c+'"'+(c===lvl?' selected':'')+'>'+_rvwLevelName(c)+'</option>';}).join('');}).join('');})()
                 +'</select>'
               +'</div>'
             +'</div>'
@@ -2731,7 +2775,7 @@ function _nuWlBackToSheet(){
 // Race notes aren't here — they're edited on the profile itself.
 const _WLE_GOING=_WLC_GOING.concat(['Standard','Standard to Slow']);
 const _WLE_GOING_JUNK=['confirmed','mixed','against']; // old data, not a going
-const _WLE_CLASSES=[['','Any'],['Group','Group / Listed'],['Class 1','Class 1'],['Class 2','Class 2'],['Class 3','Class 3'],['Class 4','Class 4'],['Class 5','Class 5'],['Class 6','Class 6'],['Class 7','Class 7']];
+const _WLE_CLASSES=[['','Any'],['Group','Group, Grade or Listed'],['Class 1','Class 1'],['Class 2','Class 2'],['Class 3','Class 3'],['Class 4','Class 4'],['Class 5','Class 5'],['Class 6','Class 6'],['Class 7','Class 7']];
 const _WLE_FIELDS=[['small','Small, up to 8'],['medium','Medium'],['large','Large']];
 const _WLE_RACETYPES=[['handicap','Handicapper'],['group','Group / Listed'],['maiden','Maiden'],['claimer','Claimer']];
 function _wleNorm(s){return String(s||'').toLowerCase().replace(/\s+/g,'');} // "1m 2f" is "1m2f"
@@ -2797,7 +2841,7 @@ function _nuWlEditHTML(e){
     +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-reason-note">Your reason</label><textarea id="wlf-reason-note" class="nu-auth-textarea" placeholder="Tap any above, or write your own">'+esc(e.reasonNote||'')+'</textarea></div>'
     +'<label style="display:flex;gap:12px;align-items:center;min-height:44px;font-size:15px;color:#fff;cursor:pointer;"><input type="checkbox" id="wlf-unraced"'+(e.unraced?' checked':'')+' style="width:22px;height:22px;margin:0;accent-color:var(--nu-accent);">Unraced, so no form to go on yet</label>'
     +'<div class="nu-lbo-grid2">'+field('wlf-trainer','Trainer',e.trainer)+field('wlf-age','Age',e.age||'','type="number" inputmode="numeric" min="2" max="20" placeholder="e.g. 3"')+'</div>'
-    +block('Surface',row(single('surface',_WLC_SURFACES,e.surface)))
+    +block('Flat or jumps',row(single('surface',_WLC_SURFACES,e.surface)))
     +'<input type="hidden" id="wlf-surface" value="'+esc(e.surface||'')+'">'
     +block('Race type',row(single('racetype',_WLE_RACETYPES.concat(e.raceType&&!_WLE_RACETYPES.some(function(r){return r[0]===e.raceType;})?[[e.raceType,e.raceType]]:[]),e.raceType)))
     +'<input type="hidden" id="wlf-race-type" value="'+esc(e.raceType||'')+'">'
@@ -2832,7 +2876,7 @@ function _nuWlReportHTML(ai){
     +(ai.verdict?'<p>'+esc(ai.verdict)+'</p>':'');
 }
 
-// Surface and race type can be filled in by the report: show that on the chips
+// Flat or jumps and race type can be filled in by the report: show that on the chips
 function _nuWlEditSyncChips(){
   [['surface','wlf-surface'],['racetype','wlf-race-type']].forEach(function(p){
     const el=document.getElementById(p[1]);
@@ -2965,7 +3009,7 @@ function wlAddHorse(o,fs){
       id:gid(),profileId:entry.id,
       date:fs.date||td(),
       course:fs.course||'',raceName:fs.race||'',
-      distance:fs.dist||'',raceClass:fs.cls||'',
+      distance:fs.dist||'',raceClass:_rvwClassFrom(fs.race,fs.cls,fs.course),raceKind:_rvwKindFrom(fs.race),
       raceGoing:fs.going||'',going:fs.going||'',groundConditions:fs.going||'',
       result:fs.result||'watched',
       position:fs.position||'',
@@ -3323,7 +3367,7 @@ function saveWLEntry(id){
         id:gid(),profileId:entry.id,
         date:sDate||td(),
         course:sCourse,raceName:sRace,
-        distance:sDist,raceClass:sClass,
+        distance:sDist,raceClass:_rvwClassFrom(sRace,sClass,sCourse),raceKind:_rvwKindFrom(sRace),
         raceGoing:sGoing,going:sGoing,groundConditions:sGoing,
         result:sResult||'watched',
         position:sPos,
@@ -4148,7 +4192,7 @@ function _wlpBuildHTML(e){
       if(projCeil<bestWin)classNote='Projected – stepped up in class';
     } else {
       // Non-numeric class (Group, Listed, Maiden etc) — just list unique win classes
-      const uniq={};wpReviews.forEach(function(r){if(r.raceClass)uniq[r.raceClass]=1;});
+      const uniq={};wpReviews.forEach(function(r){const l=_rvwLevelOf(r);if(l&&l!=='No class')uniq[l]=1;});
       const keys=Object.keys(uniq);if(keys.length)idealClass=keys.join(', ');
     }
 
@@ -4185,7 +4229,7 @@ function _wlpBuildHTML(e){
       'Ground':  'Derived from the going conditions in your win &amp; place reviews, ranked by frequency. Set manually via Going Prefs if no reviews yet.',
       'Distance':'Based on distances where this horse has won or placed. Set manually via Distance Pref if not enough data.',
       'Class':   'Range of class levels from win &amp; place reviews. Shows best class won up to highest class placed — ±1 tolerance applied.',
-      'Surface': 'Flat / Jumps / AW — set manually on the profile. Not auto-inferred from reviews.',
+      'Flat or jumps': 'Set on the profile, or filled in from the first race that makes it clear.',
       'Type':    'Race type preference (Handicap, Maiden etc.) — set manually on the profile.',
     };
     const hasAny=!!(idealGoing||idealDist||idealClass||idealSurface||idealType||e.runStyle||e.trackPref);
@@ -4547,7 +4591,7 @@ function _wlpBuildHTML(e){
         const chipParts=[];
         if(_rGoing)chipParts.push(esc(_rGoing));
         if(r.distance)chipParts.push(esc(r.distance));
-        if(r.raceClass)chipParts.push('Cls '+esc(r.raceClass));
+        if(_rvwRaceWords(r))chipParts.push(esc(_rvwRaceWords(r)));
         if(r.beatenDistance&&r.result!=='win')chipParts.push(esc(formatBeatenDistance(r.beatenDistance)));
         if(r.odds)chipParts.push('Odds '+esc(r.odds));
         if(r.mrAdjustment)chipParts.push('MR '+(r.mrAdjustment>0?'+':'')+r.mrAdjustment);
@@ -4810,7 +4854,7 @@ const _NU_WL_SORTS={
   stage:      {label:'Readiness', group:true},
   reason:     {label:'Why I track them', group:true},
   'race-type':{label:'Race type', group:true},
-  surface:    {label:'Surface',   group:true},
+  surface:    {label:'Flat or jumps', group:true},
   age:        {label:'Age',       group:true},
 };
 const _NU_WL_SORT_KEY='rp-tracker-sort';

@@ -117,6 +117,7 @@ DB-level view/aggregate — **read only, never written by JS**.
 | going_prefs | text[] | YES (default {}) |
 | distance_pref | text | YES |
 | track_pref | text | YES |
+| class_pref / field_size_pref / run_style | text | YES |
 | conditions_notes | text | YES |
 | needs_review | boolean | YES (default false) |
 | created_at | timestamptz | YES |
@@ -141,6 +142,8 @@ Post-race reviews linked to a horse profile. Synced by `_syncReviews()` in `supa
 | back_next_time | text | YES |
 | notes | text | YES |
 | source | text | YES (default 'manual') |
+| race_class | text | YES: how good the race is (1-7, Group/Grade 1-3, Listed, 'No class' for Irish). Read with `_rvwLevelOf(r)` |
+| race_kind | text | YES: what type (Handicap, Novice, Maiden...). Read with `_rvwKindOf(r)` |
 | created_at | timestamptz | YES |
 
 > ⚠️ The JS reads `r.needs_review` from this table but **`needs_review` does not exist** in `horse_reviews` — it only exists on `horse_profiles`. The JS fallback `||false` masks this silently.

@@ -775,19 +775,7 @@ function _nuConditionSuits(a){
   function distMatch(x,y){return(x||'').toLowerCase().replace(/\s/g,'')===(y||'').toLowerCase().replace(/\s/g,'');}
   const goingOk=!!(raceGoing&&goingPrefs.length&&goingPrefs.some(function(g){return normGoing(g)===normGoing(raceGoing);}));
   const distOk=!!(raceDist&&((distancePref&&distMatch(distancePref,raceDist))||distanceWins.some(function(d){return distMatch(d,raceDist);})));
-  const rn=(a.raceName||'');
-  let raceType='';
-  if(/\bGroup\s*1\b|\bGr(ade)?\s*1\b|\bG1\b/i.test(rn))raceType='G1';
-  else if(/\bGroup\s*2\b|\bGr(ade)?\s*2\b|\bG2\b/i.test(rn))raceType='G2';
-  else if(/\bGroup\s*3\b|\bGr(ade)?\s*3\b|\bG3\b/i.test(rn))raceType='G3';
-  else if(/\bListed\b/i.test(rn))raceType='Listed';
-  else if(/\bHandicap\b|\bHcap\b|H'cap/i.test(rn))raceType='Handicap';
-  else if(/\bNovice\b/i.test(rn))raceType='Novice';
-  else if(/\bMaiden\b/i.test(rn))raceType='Maiden';
-  else if(/\bChase\b/i.test(rn))raceType='Chase';
-  else if(/\bHurdle\b/i.test(rn))raceType='Hurdle';
-  const normClass=function(s){return s.toLowerCase().replace(/\s+/g,'');};
-  const classOk=!!(classPref&&raceType&&(normClass(classPref)===normClass(raceType)||((classPref==='Group'||classPref==='Class 1')&&/group|grade|listed|g[123]|class\s*[12]/i.test(raceType))));
+  const classOk=_classFits(classPref,a.raceName,a.raceClass)===true;
   return {goingOk:goingOk,distOk:distOk,classOk:classOk};
 }
 
@@ -1936,16 +1924,13 @@ async function checkWatchlistRunners(races){
       const _classPref=(_wle.classPref||'').trim();
       let classChipStyle='';
       let classIcon='';
-      if(_classPref&&raceType){
-        const normClass=function(s){return s.toLowerCase().replace(/\s+/g,'');};
-        if(normClass(_classPref)===normClass(raceType)||
-           ((_classPref==='Group'||_classPref==='Class 1')&&/group|grade|listed|g[123]|class\s*[12]/i.test(raceType))){
-          classChipStyle='background:rgba(22,163,74,.12);border-color:rgba(22,163,74,.35);color:var(--grn);';
-          classIcon='✓ ';
-        } else if(_classPref){
-          classChipStyle='background:rgba(220,38,38,.1);border-color:rgba(220,38,38,.3);color:var(--red);';
-          classIcon='✗ ';
-        }
+      const _fits=_classFits(_classPref,a.raceName,a.raceClass);
+      if(_fits===true){
+        classChipStyle='background:rgba(22,163,74,.12);border-color:rgba(22,163,74,.35);color:var(--grn);';
+        classIcon='✓ ';
+      } else if(_fits===false){
+        classChipStyle='background:rgba(220,38,38,.1);border-color:rgba(220,38,38,.3);color:var(--red);';
+        classIcon='✗ ';
       }
 
       // ── Match score ──────────────────────────────────────────────────────────
@@ -1958,8 +1943,8 @@ async function checkWatchlistRunners(races){
         const suitsD=(_distancePref&&_distMatch(_distancePref,_raceDist))||_distanceWins.some(function(d){return _distMatch(d,_raceDist);});
         _conditions.push({label:'Distance',ok:suitsD});
       }
-      if(_classPref&&raceType){
-        _conditions.push({label:'Class',ok:!!classIcon&&classIcon.trim()==='✓'});
+      if(_fits!==null){
+        _conditions.push({label:'Class',ok:_fits});
       }
       if(a.mr&&a.or){
         _conditions.push({label:'My Mark',ok:a.edge>0});
@@ -2183,7 +2168,7 @@ async function checkWatchlistRunners(races){
               if(!isNaN(_todayNum)){_classOk=_todayNum>=_stepCeil&&_todayNum<=_worst+1;_stepUp=_todayNum<_best;}
             } else if(_classPref){
               _idealClassLabel=_classPref;
-              _classOk=!!classIcon&&classIcon.trim()==='✓';
+              _classOk=_fits;
             }
             const _classToday=(_rc?'C'+_rc+(raceType?' · '+raceType:''):raceType)||'—';
             const _classRow=_mkRow('Class',_classToday,_idealClassLabel,_classOk);

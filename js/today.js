@@ -607,7 +607,7 @@ function _nuRenderLatestBet(){
 // Polls for the Races tab to actually finish loading (async fetch + DOM build)
 // instead of guessing a fixed delay — fixes "lands on Races tab but race never opens"
 // on cold loads / slow connections where the old setTimeout(350) fired too early.
-function _rcGoToRace(course, time){
+function _rcGoToRace(course, time, horse){
   if(!course){navTo('races');return;}
   navTo('races');
   if(document.body.classList.contains('ui-new')){
@@ -615,7 +615,7 @@ function _rcGoToRace(course, time){
     const until=Date.now()+8000;
     (function open(){
       // Not loaded yet: wait. Loaded without this course: leave them on Races.
-      if(rcSwCurrentRaces.length){rcOpenRaceAt(course,time);return;}
+      if(rcSwCurrentRaces.length){if(rcOpenRaceAt(course,time)&&horse)_rcShowHorse(horse);return;}
       if(Date.now()<until)setTimeout(open,100);
     })();
     return;
@@ -798,7 +798,48 @@ const _NU_REASON_PHRASE={
   'form-study':'Form study','tip-source':'Tip source',
 };
 
+// ── The price on a ticket ──
+// Starting price once it's run. Before that, the price typed on the racecard,
+// the price you bet at, the feed's price, then the forecast.
+let _tdPrices={day:'',at:0,busy:false,by:{}};
+function _tdPriceOf(a,info){
+  const k=_rcTmwKey(a.horse),m=_tdPrices.day===td()&&_tdPrices.by[k]||{};
+  const bet=(D.bets||[]).find(function(b){return b.date===td()&&_rcTmwKey(b.horse)===k&&(b.oddsDisplay||b.odds);});
+  const betAt=bet?(/\//.test(bet.oddsDisplay||'')||/^ev/i.test(bet.oddsDisplay||'')?bet.oddsDisplay:decToFrac(bet.odds)):'';
+  return[[info.riOrBet&&info.riOrBet.sp,'SP'],[m.live,'Price'],[betAt,'Your bet'],[a.price,'Price'],[m.forecast,'Forecast']]
+    .map(function(p){const v=_rvOdds(p[0]);return[/\d/.test(v)?v:'',p[1]];}).find(function(p){return p[0];})||null;
+}
+function _tdPriceInner(a,info){
+  const p=_tdPriceOf(a,info);
+  return p?'<b>'+esc(p[0])+'</b>'+p[1]:'';
+}
+// The model's cards hold the forecasts and typed prices. They're put on the
+// tickets where they are, so nothing you have open moves.
+async function _tdLoadPrices(){
+  const p=_tdPrices;
+  if(!canSeeModel()||p.busy||(p.day===td()&&Date.now()-p.at<120000))return;
+  p.busy=true;
+  try{
+    const day=td(),data=await _rcFetchDayPreview(day),by={};
+    ((data&&data.races)||[]).forEach(function(r){(r.runners||[]).forEach(function(x){by[_rcTmwKey(x.horse)]={live:x.live_price||'',forecast:x.forecast||''};});});
+    p.day=day;p.by=by;
+  }catch(e){/* no signal: tickets go without, and it tries again later */}
+  p.at=Date.now();p.busy=false;
+  _tdShowPrices();
+}
+window.addEventListener('shortlister:live-price-saved',function(){_tdPrices.at=0;}); // typed on a racecard: read them again
+function _tdShowPrices(){
+  document.querySelectorAll('.nu-tcard-price').forEach(function(el){
+    const a=(window._wlAlerts||[]).find(function(x){return x.horse+'|'+x.time===el.dataset.key;});
+    if(a)el.innerHTML=_tdPriceInner(a,_nuTicketInfo(a,td()));
+  });
+}
+
 function _nuTodayAlertCard(a,isOpen,idx,info){
+  // A long one-word name needs the width, so its price goes underneath
+  const word=Math.max.apply(null,a.horse.split(/[\s-]+/).map(function(w){return w.length;})),long=word>11;
+  const nameCls=word>14?' nu-tcard-longer':long?' nu-tcard-long':'';
+  const price='<div class="nu-tcard-price'+(long?' under':'')+'" data-key="'+_rcEsc(a.horse+'|'+a.time)+'">'+_tdPriceInner(a,info)+'</div>';
   const silk=a.silkUrl
     ?'<img src="'+a.silkUrl+'" alt="" class="nu-tcard-silk" onerror="this.style.display=\'none\'">'
     :'<div class="nu-tcard-silk nu-tcard-silk-ph"></div>';
@@ -838,10 +879,10 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
     return '<div class="nu-tcard nu-tcard-compact" data-wlid="'+info.wid+'" onclick="_nuOpenTicket(\''+openKey+'\')">'
       +cbBtn+timeCol
       +'<div class="nu-tcard-compact-mid">'
-        +'<div class="nu-tcard-horse">'+a.horse+'</div>'
+        +'<div class="nu-tcard-horse'+nameCls+'">'+a.horse+'</div>'
         +'<div class="nu-tcard-sub'+(info.state==='result-in'?' nu-tcard-sub-alert':'')+'">'+subTxt+'</div>'
-      +'</div>'
-      +silk
+      +(long?price:'')+'</div>'
+      +(long?'':price)+silk
     +'</div>';
   }
 
@@ -938,10 +979,10 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
     +'<div class="nu-tcard-hero-top">'
       +cbBtn+timeCol
       +'<div class="nu-tcard-hero-mid">'
-        +'<div class="nu-tcard-horse nu-tcard-horse-hero">'+a.horse+'</div>'
+        +'<div class="nu-tcard-horse nu-tcard-horse-hero'+nameCls+'">'+a.horse+'</div>'
         +'<div class="nu-tcard-sub">'+subTxt+'</div>'
-      +'</div>'
-      +silk
+      +(long?price:'')+'</div>'
+      +(long?'':price)+silk
     +'</div>'
     +'<div class="nu-ticket-divider"></div>'
     +body
@@ -981,6 +1022,7 @@ function _nuRenderAlerts(alertEl,alerts,todayStr,races){
 
   if(typeof notifScheduleToday==='function')notifScheduleToday(races,alerts);
   setTimeout(function(){_wlBindAlertButtons(alertEl);},0);
+  _tdLoadPrices();
 }
 
 // Shares a single tracked horse from its open ticket's Share button.
@@ -1621,7 +1663,7 @@ async function checkWatchlistRunners(races){
               wlEntry:w,
               orUpdated:orChanged?racecardOR:null,
               orPrev:orChanged?storedOR:null,
-              edge,mr,or,
+              edge,mr,or,price:r.sp||r.price||r.odds||'',
               resultInfo,
               silkUrl:r.silk_url||r.silk||w.silkUrl||''
             });
@@ -3937,6 +3979,8 @@ function syncBetResults(results){
 
 // ── TODAY RACECARD SHEET ──────────────────────────────────────────────────────
 function _todayOpenRacecard(course,time,trackedHorse){
+  // The new design has a full page for the race, so go there with the horse open
+  if(document.body.classList.contains('ui-new')){_rcSeeRace(course,time,trackedHorse);return;}
   const norm=function(s){return(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');};
   const raw=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
   // Flatten meetings → individual races (meetings may have nested .races array)

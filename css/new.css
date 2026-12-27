@@ -315,12 +315,21 @@ body.ui-new {
   opacity: .75;
   margin-top: 3px;
 }
+.ui-new .nu-tcard-price { flex-shrink: 0; text-align: right; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.ui-new .nu-tcard-price:empty { display: none; }
+.ui-new .nu-tcard-price.under { display: flex; align-items: baseline; gap: 5px; margin-top: 4px; }
+.ui-new .nu-tcard-price.under:empty { display: none; }
+.ui-new .nu-tcard-horse { overflow-wrap: anywhere; }
+.ui-new .nu-tcard-horse.nu-tcard-long { font-size: 24px; }
+.ui-new .nu-tcard-horse.nu-tcard-longer { font-size: 20px; }
+.ui-new .nu-tcard-price b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 24px; line-height: 1; }
 .ui-new .nu-tcard-silk {
   width: 44px;
   height: 44px;
   object-fit: contain;
   flex-shrink: 0;
 }
+@media (max-width: 360px) { .ui-new .nu-tcard .nu-tcard-silk { display: none; } } /* the name and price need the room */
 .ui-new .nu-tcard-silk-ph {
   background: rgba(18,35,61,.08);
   border-radius: 6px;
@@ -1298,6 +1307,8 @@ body.ui-new {
 /* ── Races, meeting by meeting ────────────────────────────────────────────── */
 .ui-new .nu-meet-tabs, .ui-new .nu-time-strip { display: flex; overflow-x: auto; touch-action: pan-x pan-y; overscroll-behavior-x: contain; scrollbar-width: none; }
 .ui-new .nu-meet-tabs::-webkit-scrollbar, .ui-new .nu-time-strip::-webkit-scrollbar { display: none; }
+/* Stays in view: you land part way down the card, at your horse */
+.ui-new button.nu-rc-from { position: sticky; top: -18px; z-index: 5; display: block; width: 100%; margin-top: -18px; min-height: 62px; padding-top: 18px; background: var(--nu-bg); text-align: left; }
 .ui-new .nu-meet-tabs { gap: 24px; border-bottom: 1px solid var(--nu-divider); }
 .ui-new .nu-meet-tab { flex-shrink: 0; min-height: 46px; padding: 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--nu-quiet); font-family: var(--font-display); font-size: 28px; line-height: 1; white-space: nowrap; cursor: pointer; }
 .ui-new .nu-meet-tab.on { color: #fff; border-bottom-color: var(--nu-accent); }

@@ -200,6 +200,9 @@ Simple key/value and ordered text rows — no complex schema.
 ### Alerts
 `supabase/functions/push-alerts` runs every 5 minutes from pg_cron and sends alerts with the app closed: `plan.ts` decides what's due, `webpush.ts` encrypts and signs. The signing key is in Supabase Vault (`push_vapid_key`); never print or commit it. `js/notifications.js` signs the phone up, and `notifOpen` opens the page an alert links to.
 
+### Model versions
+`shortlister.model_versions` holds each version; `race_days.model_version` says which one a day was judged on, so old days never change. From v8 (28 Dec 2026) `value_needs_live` is set: a runner is only value once a live price is typed (`shortlister.live_value`), and `c.value` comes back with each race's chances. `runners.factors` / `runners.card` keep each factor's score and the card facts; `shortlister.past_runs` has every logged run with its trip, class and going.
+
 ### UI Modes
 Two parallel UI modes exist side by side:
 - **Swipe mode** — card-based swipe navigation (`#sw-shell` / `#deck`). Cards defined in `CARDS` array in `config.js`.

@@ -101,9 +101,26 @@ const _MDL_P = {
   'Form and fitness': { ab: 12, fm: 30, gg: 12, tr: 18, cd: 0, fr: 13, jp: 10, ts: 5, sp: 0, k: 7 },
   'Going specialists': { ab: 18, fm: 12, gg: 40, tr: 5, cd: 5, fr: 8, jp: 7, ts: 5, sp: 0, k: 8 },
 };
+// From v8 (28 Dec 2026) the model scores on these instead. A version's own
+// weights say which set it uses, so a save never drops a factor it relies on.
+const _MDL_F8 = [
+  ['ab', 'Ability (best RPR)', 'var(--blu)'],
+  ['fm', 'Latest run (last RPR)', 'var(--grn)'],
+  ['ff', 'Recent finishes', 'var(--ora)'],
+  ['sp', 'Spotlight view', 'var(--red)'],
+  ['gg', 'Going record', 'var(--gld)'],
+  ['tr', 'Trainer form', 'var(--pur)'],
+  ['ag', 'Age against the field', '#06b6d4'],
+];
+const _MDL_P8 = {
+  'Balanced': { ab: 20, fm: 10, ff: 20, sp: 15, gg: 10, tr: 5, ag: 20, k: 6 },
+  'Ratings only': { ab: 60, fm: 40, ff: 0, sp: 0, gg: 0, tr: 0, ag: 0, k: 6 },
+};
+function _mdlSet(w) { return w && w.ff != null ? { F: _MDL_F8, P: _MDL_P8 } : { F: _MDL_F, P: _MDL_P }; }
 
 function _mdlAdjustSummary(w, k) {
-  const match = Object.entries(_MDL_P).find(([, v]) => _MDL_F.every(f => v[f[0]] === +w[f[0]]) && +v.k === +k);
+  const set = _mdlSet(w);
+  const match = Object.entries(set.P).find(([, v]) => set.F.every(f => v[f[0]] === +w[f[0]]) && +v.k === +k);
   return (match ? match[0] : 'Custom') + ' settings';
 }
 
@@ -111,6 +128,7 @@ function _mdlRenderAdjust(cfg) {
   const el = document.getElementById('mdl-adjust');
   if (!el) return;
   const w = Object.assign({}, cfg.weights || {});
+  const set = _mdlSet(w);
   const k = cfg.softmax_k, mix = cfg.market_mix_pct, thr = cfg.value_threshold_pct;
   const dial = (label, color, id, min, max, step, val) =>
     '<label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:7px;">' +
@@ -127,9 +145,9 @@ function _mdlRenderAdjust(cfg) {
     '</summary>' +
     '<div style="background:var(--sur);border:1px solid var(--bdr);border-top:none;border-radius:0 0 10px 10px;padding:12px 14px;">' +
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">' +
-    Object.keys(_MDL_P).map(name => '<button data-preset="' + _mdlEsc(name) + '" class="btn bout" style="padding:5px 10px;font-size:11px;">' + _mdlEsc(name) + '</button>').join('') +
+    Object.keys(set.P).map(name => '<button data-preset="' + _mdlEsc(name) + '" class="btn bout" style="padding:5px 10px;font-size:11px;">' + _mdlEsc(name) + '</button>').join('') +
     '</div>' +
-    _MDL_F.map(f => dial(f[1], f[2], f[0], 0, 60, 5, w[f[0]] != null ? w[f[0]] : 0)).join('') +
+    set.F.map(f => dial(f[1], f[2], f[0], 0, 60, 5, w[f[0]] != null ? w[f[0]] : 0)).join('') +
     '<div style="height:1px;background:var(--bdr);margin:10px 0;"></div>' +
     dial('Confidence', 'var(--mut)', 'k', 2, 16, 1, k != null ? k : 6) +
     dial('Model vs market', 'var(--mut)', 'mix', 0, 100, 10, mix != null ? mix : 30) +
@@ -141,7 +159,7 @@ function _mdlRenderAdjust(cfg) {
 
   const readState = () => {
     const weights = {};
-    _MDL_F.forEach(f => { weights[f[0]] = +el.querySelector('[data-w="' + f[0] + '"]').value; });
+    set.F.forEach(f => { weights[f[0]] = +el.querySelector('[data-w="' + f[0] + '"]').value; });
     return {
       weights: weights,
       softmax_k: +el.querySelector('[data-w="k"]').value,
@@ -151,7 +169,7 @@ function _mdlRenderAdjust(cfg) {
   };
 
   const applyState = (w2, k2) => {
-    _MDL_F.forEach(f => {
+    set.F.forEach(f => {
       const inp = el.querySelector('[data-w="' + f[0] + '"]');
       inp.value = w2[f[0]] != null ? w2[f[0]] : 0;
       inp.nextElementSibling.textContent = inp.value;
@@ -178,10 +196,10 @@ function _mdlRenderAdjust(cfg) {
   el.addEventListener('click', async e => {
     const btn = e.target.closest('[data-preset]');
     if (!btn) return;
-    const p = _MDL_P[btn.dataset.preset];
+    const p = set.P[btn.dataset.preset];
     applyState(p, p.k);
     const weights = {};
-    _MDL_F.forEach(f => { weights[f[0]] = p[f[0]]; });
+    set.F.forEach(f => { weights[f[0]] = p[f[0]]; });
     await _mdlSaveAdjust({ weights: weights, softmax_k: p.k, market_mix_pct: +el.querySelector('[data-w="mix"]').value, value_threshold_pct: +el.querySelector('[data-w="thr"]').value });
   });
 }

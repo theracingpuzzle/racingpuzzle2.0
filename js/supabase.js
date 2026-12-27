@@ -79,6 +79,7 @@ async function _supaUpsert(table,rows){
 }
 
 async function _supa(method,table,body,params){
+  // POST takes params too (e.g. on_conflict=user_id for an upsert on another key)
   const url=SUPA_URL+'/rest/v1/'+table+(params?'?'+params:'');
   const headers={'Content-Type':'application/json','apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken()};
   if(method==='POST')headers['Prefer']='resolution=merge-duplicates';
@@ -88,6 +89,48 @@ async function _supa(method,table,body,params){
   const resp=await _rpFetch(url,opts);
   if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error('Supabase '+table+': '+(e.message||resp.status));}
   return resp;
+}
+
+// ── Scale-safe sync (27 Dec 2026) ──────────────────────────────────────────
+// Loads page through every row (Supabase returns at most 1,000 per request).
+// Saves never delete "whatever this phone doesn't hold": each table remembers
+// the ids this phone last loaded or saved (_supaKnown, kept per user), and
+// only rows it knew about and has since removed are deleted. Rows added by
+// another phone or by the shortlister since the last load are left alone.
+const _SUPA_PAGE=1000;
+async function _supaAll(table,params,headers){
+  const base=SUPA_URL+'/rest/v1/'+table+'?user_id=eq.'+SUPA_USER_ID+(params?'&'+params:'');
+  let out=[];
+  for(let off=0;;off+=_SUPA_PAGE){
+    const r=await _rpFetch(base+'&limit='+_SUPA_PAGE+'&offset='+off,{headers:headers});
+    if(!r.ok)throw new Error(table+' fetch failed: '+r.status);
+    const rows=await r.json();
+    if(!Array.isArray(rows))throw new Error(table+' fetch failed');
+    out=out.concat(rows);
+    if(rows.length<_SUPA_PAGE)return out;
+  }
+}
+function _supaKnownKey(){return'rp-known-v1-'+SUPA_USER_ID;}
+let _supaKnown=null;
+function _knownGet(table){
+  if(!_supaKnown){try{_supaKnown=JSON.parse(localStorage.getItem(_supaKnownKey())||'{}');}catch(e){_supaKnown={};}}
+  return _supaKnown[table]||[];
+}
+function _knownSet(table,ids){
+  _knownGet(table);
+  _supaKnown[table]=Array.from(new Set(ids.filter(function(x){return x!=null&&x!=='';}).map(String)));
+  try{localStorage.setItem(_supaKnownKey(),JSON.stringify(_supaKnown));}catch(e){}
+}
+function _knownGone(table,ids){
+  const now=new Set(ids.map(String));
+  return _knownGet(table).filter(function(id){return!now.has(id);});
+}
+// Deletes rows by a column's values, a hundred at a time so the address stays short.
+async function _supaDeleteIn(table,col,vals,extra){
+  for(let i=0;i<vals.length;i+=100){
+    const list=vals.slice(i,i+100).map(function(v){return'"'+String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';}).join(',');
+    await _supa('DELETE',table,null,'user_id=eq.'+SUPA_USER_ID+'&'+col+'=in.('+encodeURIComponent(list)+')'+(extra||''));
+  }
 }
 
 // Supabase status pill toast (bottom of screen)
@@ -212,7 +255,6 @@ async function _supaFlush(showFeedback){
 // ── Bank ──
 async function _syncBank(){
   const b=D.bank||{};const vb=D.vBank||{};
-  await _supa('DELETE','bank',null,'user_id=eq.'+SUPA_USER_ID);
   await _supa('POST','bank',[{
     user_id:SUPA_USER_ID,
     real_start:b.start!=null?b.start:0,
@@ -220,7 +262,7 @@ async function _syncBank(){
     virtual_start:vb.start||500,
     virtual_current:vb.current||500,
     updated_at:new Date().toISOString()
-  }]);
+  }],'on_conflict=user_id');
 }
 
 // ── Bets (real + virtual merged into one table, is_virtual flag) ──
@@ -257,19 +299,12 @@ async function _syncBets(){
     created_at:b.createdAt?new Date(b.createdAt).toISOString():new Date().toISOString()
   };});
   const all=realBets.concat(virtBets);
-  // Delete bets not in current data, then upsert all
   const ids=all.map(function(b){return b.id;});
-  // Never delete the model's own bets (ids start "sl_"): the shortlister adds
-  // them straight to the database, so an app opened before they were placed
-  // won't have them yet and would otherwise wipe them on its next save.
-  const keepModel='&id=not.like.sl_*';
-  if(ids.length){
-    // Delete rows for this user that are no longer in the app
-    await _supa('DELETE','bets',null,'user_id=eq.'+uid+keepModel+'&id=not.in.('+ids.join(',')+')');
-  } else {
-    await _supa('DELETE','bets',null,'user_id=eq.'+uid+keepModel);
-  }
   if(all.length) await _supaUpsert('bets',all);
+  // Only bets this phone knew about and has since removed
+  const gone=(ids.length?_knownGone('bets',ids):[]);
+  if(gone.length) await _supaDeleteIn('bets','id',gone);
+  _knownSet('bets',ids);
 }
 
 // ── Horse Profiles + Observations + Targets ──
@@ -329,10 +364,12 @@ async function _syncProfiles(){
   if(obs.length) await _supaUpsert('profile_observations',obs);
   if(targets.length) await _supaUpsert('profile_targets',targets);
   // Remove profiles explicitly deleted locally — delete reviews first to satisfy FK constraint
-  if(profileIds.length){
-    await _supa('DELETE','horse_reviews',null,'user_id=eq.'+uid+'&profile_id=not.in.('+profileIds.join(',')+')');
-    await _supa('DELETE','horse_profiles',null,'user_id=eq.'+uid+'&id=not.in.('+profileIds.join(',')+')');
+  const goneProfiles=(profileIds.length?_knownGone('horse_profiles',profileIds):[]);
+  if(goneProfiles.length){
+    await _supaDeleteIn('horse_reviews','profile_id',goneProfiles);
+    await _supaDeleteIn('horse_profiles','id',goneProfiles);
   }
+  _knownSet('horse_profiles',profileIds);
 }
 
 // ── Explicit observation / target deletion (called from watchlist UI actions) ──
@@ -353,12 +390,20 @@ async function supaDeleteProfileObsAndTargets(profileId){
 // ── Rules ──
 async function _syncRules(){
   const uid=SUPA_USER_ID;
-  // Delete all then re-insert (rules are just ordered strings, no stable IDs)
-  await _supa('DELETE','rules',null,'user_id=eq.'+uid);
+  // Rules have no ids of their own: add the new list first, then remove the
+  // old rows, so a dropped connection never leaves you with none
   const rows=(D.rules||[]).map(function(r,i){
     return{user_id:uid,rule_text:r,sort_order:i};
   });
-  if(rows.length) await _supa('POST','rules',rows);
+  let keep=[];
+  if(rows.length){
+    const resp=await _rpFetch(SUPA_URL+'/rest/v1/rules?select=id',{method:'POST',
+      headers:{'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json','Prefer':'return=representation'},
+      body:JSON.stringify(rows)});
+    if(!resp.ok)throw new Error('rules insert failed: '+resp.status);
+    keep=(await resp.json()).map(function(r){return r.id;});
+  }
+  await _supa('DELETE','rules',null,'user_id=eq.'+uid+(keep.length?'&id=not.in.('+keep.join(',')+')':''));
 }
 
 // ── MR Ratings ──
@@ -378,8 +423,11 @@ async function _syncRatings(){
       updated_at:new Date().toISOString()
     };
   });
-  await _supa('DELETE','mr_ratings',null,'user_id=eq.'+uid);
-  if(rows.length) await _supa('POST','mr_ratings',rows);
+  if(rows.length) await _supaUpsert('mr_ratings',rows);
+  const ids=rows.map(function(r){return r.id;});
+  const gone=_knownGone('mr_ratings',ids);
+  if(gone.length) await _supaDeleteIn('mr_ratings','id',gone);
+  _knownSet('mr_ratings',ids);
 }
 
 // ── Daily Log ──
@@ -396,8 +444,11 @@ async function _syncDailyLog(){
     tracks:d.tracks||[],
     created_at:d.createdAt?new Date(d.createdAt).toISOString():new Date().toISOString()
   };});
-  await _supa('DELETE','daily_log',null,'user_id=eq.'+SUPA_USER_ID);
-  if(rows.length) await _supa('POST','daily_log',rows);
+  if(rows.length) await _supa('POST','daily_log',rows,'on_conflict=user_id,log_date');
+  const dates=rows.map(function(r){return r.log_date;});
+  const gone=_knownGone('daily_log',dates);
+  if(gone.length) await _supaDeleteIn('daily_log','log_date',gone);
+  _knownSet('daily_log',dates);
 }
 
 // ── Settings ──
@@ -416,8 +467,11 @@ async function _syncSettings(){
   }
   rows.push({user_id:uid,key:'cksOwn',value:JSON.stringify(D.cksOwn||[]),updated_at:new Date().toISOString()});
   rows.push({user_id:uid,key:'cksTip',value:JSON.stringify(D.cksTip||[]),updated_at:new Date().toISOString()});
-  await _supa('DELETE','settings',null,'user_id=eq.'+SUPA_USER_ID);
-  if(rows.length) await _supa('POST','settings',rows);
+  if(rows.length) await _supaUpsert('settings',rows);
+  const keys=rows.map(function(r){return r.key;});
+  const gone=_knownGone('settings',keys);
+  if(gone.length) await _supaDeleteIn('settings','key',gone);
+  _knownSet('settings',keys);
 }
 
 
@@ -432,17 +486,27 @@ async function supaLoad(){
     // Fetch all tables in parallel
     const _h={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken()};
     const [bankRows,betRows,profileRows,obsRows,targetRows,ruleRows,logRows,settingRows,reviewRows,ratingRows]=await Promise.all([
-      fetch(SUPA_URL+'/rest/v1/bank?user_id=eq.'+uid,{headers:_h}).then(function(r){return r.json();}),
-      fetch(SUPA_URL+'/rest/v1/bets?user_id=eq.'+uid+'&order=created_at.asc',{headers:_h}).then(function(r){return r.json();}),
-      fetch(SUPA_URL+'/rest/v1/horse_profiles?user_id=eq.'+uid,{headers:_h}).then(function(r){return r.json();}),
-      fetch(SUPA_URL+'/rest/v1/profile_observations?user_id=eq.'+uid,{headers:_h}).then(function(r){return r.json();}),
-      fetch(SUPA_URL+'/rest/v1/profile_targets?user_id=eq.'+uid,{headers:_h}).then(function(r){return r.json();}),
-      fetch(SUPA_URL+'/rest/v1/rules?user_id=eq.'+uid+'&order=sort_order.asc',{headers:_h}).then(function(r){return r.json();}),
-      fetch(SUPA_URL+'/rest/v1/daily_log?user_id=eq.'+uid+'&order=log_date.desc',{headers:_h}).then(function(r){return r.json();}),
-      fetch(SUPA_URL+'/rest/v1/settings?user_id=eq.'+uid,{headers:_h}).then(function(r){return r.json();}),
-      fetch(SUPA_URL+'/rest/v1/horse_reviews?user_id=eq.'+uid+'&order=date.desc',{headers:_h}).then(function(r){return r.json();}),
-      fetch(SUPA_URL+'/rest/v1/mr_ratings?user_id=eq.'+uid,{headers:_h}).then(function(r){return r.json();})
+      // Each table paged so nothing past the first 1,000 rows is left behind;
+      // a table that fails comes back as null and is left as it is on the phone
+      _supaAll('bank','',_h).catch(function(){return null;}),
+      _supaAll('bets','order=created_at.asc,id.asc',_h).catch(function(){return null;}),
+      _supaAll('horse_profiles','order=id.asc',_h).catch(function(){return null;}),
+      _supaAll('profile_observations','order=id.asc',_h).catch(function(){return null;}),
+      _supaAll('profile_targets','order=id.asc',_h).catch(function(){return null;}),
+      _supaAll('rules','order=sort_order.asc,id.asc',_h).catch(function(){return null;}),
+      _supaAll('daily_log','order=log_date.desc',_h).catch(function(){return null;}),
+      _supaAll('settings','order=key.asc',_h).catch(function(){return null;}),
+      _supaAll('horse_reviews','order=date.desc,id.asc',_h).catch(function(){return null;}),
+      _supaAll('mr_ratings','order=id.asc',_h).catch(function(){return null;})
     ]);
+    // What this phone now knows is on the server, so a later save deletes only
+    // what you remove (see _supaKnown)
+    if(Array.isArray(betRows))_knownSet('bets',betRows.map(function(r){return r.id;}));
+    if(Array.isArray(profileRows))_knownSet('horse_profiles',profileRows.map(function(r){return r.id;}));
+    if(Array.isArray(reviewRows))_knownSet('horse_reviews',reviewRows.map(function(r){return r.id;}));
+    if(Array.isArray(ratingRows))_knownSet('mr_ratings',ratingRows.map(function(r){return r.id;}));
+    if(Array.isArray(logRows))_knownSet('daily_log',logRows.map(function(r){return r.log_date;}));
+    if(Array.isArray(settingRows))_knownSet('settings',settingRows.map(function(r){return r.key;}));
 
     // ── Bank ──
     if(bankRows&&bankRows.length){
@@ -451,7 +515,7 @@ async function supaLoad(){
       D.vBank=D.vBank||{};
       D.vBank.start=b.virtual_start;
       D.vBank.current=b.virtual_current;
-    } else {
+    } else if(Array.isArray(bankRows)){
       // New user — no bank row yet, start from zero
       D.bank={start:0,current:0};
       D.vBank=D.vBank||{};
@@ -705,10 +769,10 @@ async function _syncReviews(){
     created_at:r.createdAt?new Date(r.createdAt).toISOString():new Date().toISOString()
   };});
   const ids=rows.map(function(r){return r.id;});
-  if(ids.length){
-    await _supa('DELETE','horse_reviews',null,'user_id=eq.'+uid+'&id=not.in.('+ids.join(',')+')');
-  }
   await _supaUpsert('horse_reviews',rows);
+  const gone=_knownGone('horse_reviews',ids);
+  if(gone.length) await _supaDeleteIn('horse_reviews','id',gone);
+  _knownSet('horse_reviews',ids);
 }
 
 async function exportData(){
@@ -717,12 +781,7 @@ async function exportData(){
   try{
     const uid=SUPA_USER_ID;
     const h={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken()};
-    const get=function(table,params){
-      return fetch(SUPA_URL+'/rest/v1/'+table+'?user_id=eq.'+uid+(params?'&'+params:''),{headers:h}).then(function(r){
-        if(!r.ok)throw new Error(table+' fetch failed: '+r.status);
-        return r.json();
-      });
-    };
+    const get=function(table,params){return _supaAll(table,(params?params+',':'order=')+(table==='settings'?'key.asc':'id.asc'),h);};
     // Fetch all tables in parallel — raw Supabase rows, nothing left behind
     const [bankRows,betRows,profileRows,obsRows,targetRows,reviewRows,ruleRows,logRows,settingRows]=await Promise.all([
       get('bank'),

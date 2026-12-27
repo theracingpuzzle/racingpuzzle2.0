@@ -315,12 +315,21 @@ body.ui-new {
   opacity: .75;
   margin-top: 3px;
 }
+.ui-new .nu-tcard-price { flex-shrink: 0; text-align: right; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.ui-new .nu-tcard-price:empty { display: none; }
+.ui-new .nu-tcard-price.under { display: flex; align-items: baseline; gap: 5px; margin-top: 4px; }
+.ui-new .nu-tcard-price.under:empty { display: none; }
+.ui-new .nu-tcard-horse { overflow-wrap: anywhere; }
+.ui-new .nu-tcard-horse.nu-tcard-long { font-size: 24px; }
+.ui-new .nu-tcard-horse.nu-tcard-longer { font-size: 20px; }
+.ui-new .nu-tcard-price b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 24px; line-height: 1; }
 .ui-new .nu-tcard-silk {
   width: 44px;
   height: 44px;
   object-fit: contain;
   flex-shrink: 0;
 }
+@media (max-width: 360px) { .ui-new .nu-tcard .nu-tcard-silk { display: none; } } /* the name and price need the room */
 .ui-new .nu-tcard-silk-ph {
   background: rgba(18,35,61,.08);
   border-radius: 6px;

@@ -702,7 +702,7 @@ function _wlFindResult(horseName, course){
       const pos=r.position||r.place||'';
       if(!pos)continue; // race hasn't returned a result for this runner yet
       const posNum=parseInt(pos)||0;
-      const result=posNum===1?'win':(posNum>=2&&posNum<=3?'place':(posNum>3?'unplaced':''));
+      const result=posNum===1?'win':(posNum>=2&&posNum<=3?'place':(posNum>3||isNonFinisher(pos)?'unplaced':(/^nr$/i.test(String(pos).trim())?'nr':''))); // fell, pulled up etc. ran unplaced
       return{
         position:String(pos),result:result,field:runners.length,
         going:race.going||race.going_description||'',
@@ -957,7 +957,7 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
     }
     const finishTxt=ri&&ri.position?ordinal(ri.position):(ri&&ri.result?(ri.result+'').toUpperCase():'—');
     body='<div class="nu-tcard-hero-stats">'
-        +'<div class="nu-tcard-edge-block"><div class="nu-tcard-edge">'+finishTxt+'</div><div class="nu-tcard-edge-cap">Finished</div></div>'
+        +'<div class="nu-tcard-edge-block"><div class="nu-tcard-edge">'+finishTxt+'</div><div class="nu-tcard-edge-cap">'+(ri&&isNonFinisher(ri.position)?_rvDidNot(ri.position):'Finished')+'</div></div>'
         +ratingCols
       +'</div>'
       +(outcomeText?'<div class="nu-tcard-note">'+outcomeText+'</div>':'');

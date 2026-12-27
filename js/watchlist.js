@@ -1060,8 +1060,8 @@ function wlCompletePendingReview(pendingId,full){
     _rvwSetSelect('rvw-dist',p.raceDist);
     const going=document.getElementById('rvw-going-prefill');if(going)going.value=p.raceGoing||'';
     // Select result button if we have it
-    if(p.result){
-      const rbtn=document.querySelector('.rvw-btn[data-grp="result"][data-result="'+p.result+'"]');
+    if(_rvResult(p)){
+      const rbtn=document.querySelector('.rvw-btn[data-grp="result"][data-result="'+_rvResult(p)+'"]');
       if(rbtn)wlRvwToggle(rbtn);
     }
     // Fill position if we have it
@@ -1742,7 +1742,8 @@ function _wlInferFromReview(profileId, review){
   const entry=D.watchlist[idx];
   const result=review.result||'';
   const ranWell=result==='win'||result==='place';
-  const ranPoor=result==='unplaced';
+  // A fall says nothing about the ground; being pulled up might
+  const ranPoor=result==='unplaced'&&(!isNonFinisher(review.position)||/^PU?$/i.test(String(review.position).trim()));
   const _goingRaw=(review.groundConditions||review.going||review.raceGoing||'').trim();
   const _VALID_GOING=['firm','good to firm','good','good to soft','soft','heavy','standard','standard to slow','slow'];
   const going=_VALID_GOING.includes(_goingRaw.toLowerCase())?_goingRaw:'';

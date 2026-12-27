@@ -3438,3 +3438,4 @@ body.ui-new {
 .ui-new .nu-rvd-row.wide > :first-child { flex-grow: 2; }
 .ui-new .nu-rv-modal .nu-lbo-wrap, .ui-new .nu-rvw-modal .nu-lbo-wrap { padding-bottom: 12px; }
 .ui-new .nu-rv-modal .nu-wle-save, .ui-new .nu-rvw-modal .nu-wle-save { padding-left: 17px; padding-right: 17px; }
+.ui-new .nu-rv-hd .nu-rv-top span.words { max-width: 40%; font-size: 28px; line-height: .95; text-align: right; }

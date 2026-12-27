@@ -17,7 +17,17 @@ const RV_WHY=[
   ['What it wants',['Needs further','Needs shorter','Better ground','Softer ground','Lower mark','Stiffer track']],
   ['What you know',['Stable confident','Well bred','Well handicapped']],
 ];
+// What a horse that didn't finish did, from its result code
+const _RV_DIDNOT=['Pulled up','Fell','Unseated','Brought down','Ran out','Refused','Slipped up','Carried out','Refused to race','Left at the start','Did not finish','Disqualified'];
+function _rvDidNot(pos){
+  if(!isNonFinisher(pos))return'';
+  const t=_rcFinishText(pos);
+  return t.charAt(0).toUpperCase()+t.slice(1);
+}
+// Runs saved before 28 Dec 2026 kept the code but no result
+function _rvResult(x){return x.result||(isNonFinisher(x.position)?'unplaced':'');}
 const _RV_WORDS={};
+_RV_DIDNOT.forEach(function(w){_RV_WORDS[w.toLowerCase()]=w;});
 Object.values(RV_SEEN).concat(RV_WHY.map(function(g){return g[1];})).forEach(function(l){l.forEach(function(w){_RV_WORDS[w.toLowerCase()]=w;});});
 
 // A note split into the tapped words it starts with and the rest
@@ -51,7 +61,7 @@ function _rvPosHTML(r){
   return'<div class="nu-ev-date"><b class="'+(won?'won':placed?'placed':'')+(big?'':' none')+'">'+(big?esc(String(big)):'–')+'</b>'+_rvShortDay(r.date)+'</div>';
 }
 function _rvFinish(it){
-  if(it.position)return parseInt(it.position)>0?ordinal(it.position):it.position;
+  if(it.position)return parseInt(it.position)>0?ordinal(it.position):_rvDidNot(it.position)||it.position;
   return({win:'Won',place:'Placed',unplaced:'Unplaced'})[it.result]||'';
 }
 
@@ -63,7 +73,7 @@ function rvDue(){
   const add=function(it){if(!out.some(function(o){return o.profileId===it.profileId&&o.date===it.date;}))out.push(it);};
   (D.pendingReviews||[]).forEach(function(p){
     const e=_rvEntry(p.profileId);
-    if(!e||p.result==='nr'||!p.date||(p.date===today&&!p.result)||p.date>today)return;
+    if(!e||p.result==='nr'||!p.date||(p.date===today&&!_rvResult(p))||p.date>today)return;
     if((D.reviews||[]).some(function(r){return r.profileId===p.profileId&&r.date===p.date;}))return;
     add(_rvFromPending(p,e));
   });
@@ -77,12 +87,12 @@ function rvDue(){
 }
 function _rvFromPending(p,e){
   return{pendingId:p.id,profileId:p.profileId,horse:e.horse||p.horse,date:p.date,course:p.course||'',time:p.time||'',raceName:p.raceName||'',
-    distance:p.raceDist||'',going:p.raceGoing||'',raceClass:_rvwClassFrom(p.raceName,p.raceClass),result:p.result||'',position:p.position||'',beaten:p.beatenDistance||'',odds:p.sp||''};
+    distance:p.raceDist||'',going:p.raceGoing||'',raceClass:_rvwClassFrom(p.raceName,p.raceClass),result:_rvResult(p),position:p.position||'',beaten:p.beatenDistance||'',odds:p.sp||''};
 }
 function _rvFromReview(r){
   const e=_rvEntry(r.profileId)||{};
   return{reviewId:r.id,profileId:r.profileId,horse:e.horse||'',date:r.date,course:r.course||'',raceName:r.raceName||'',
-    distance:r.distance||'',going:r.going||r.groundConditions||'',raceClass:r.raceClass||'',result:r.result||'',position:r.position||'',beaten:r.beatenDistance||'',odds:r.odds||''};
+    distance:r.distance||'',going:r.going||r.groundConditions||'',raceClass:r.raceClass||'',result:_rvResult(r),position:r.position||'',beaten:r.beatenDistance||'',odds:r.odds||''};
 }
 
 // ── The page ───────────────────────────────────────────────────────────────
@@ -128,7 +138,10 @@ function _rvState(it){
   const e=_rvEntry(it.profileId)||{},r=it.reviewId&&(D.reviews||[]).find(function(x){return x.id===it.reviewId;});
   const note=rvSplit(r&&r.notes);
   const base=parseFloat(e.myRating)||0;
-  return _rvDrafts[it.key]={verdict:RV_SEEN[r&&r.verdict]?r.verdict:'',tags:note.tags,words:note.words,own:!!note.words,base:base,mr:base,next:r&&r.backNextTime==='yes'?'back':''};
+  // Didn't finish: that's ticked already. Pulled up starts at Worse too; a fall is yours to judge
+  const why=!(r&&(r.verdict||r.notes))&&_rvDidNot(it.position);
+  if(why)note.tags=[why];
+  return _rvDrafts[it.key]={verdict:RV_SEEN[r&&r.verdict]?r.verdict:why==='Pulled up'?'downgrade':'',tags:note.tags,words:note.words,own:!!note.words,base:base,mr:base,next:r&&r.backNextTime==='yes'?'back':''};
 }
 // Only a horse's latest run says what to do with it now
 function _rvLatest(it){return!(D.reviews||[]).some(function(r){return r.profileId===it.profileId&&(r.date||'')>it.date;});}
@@ -175,7 +188,7 @@ function _rvCardHTML(it,i){
       +'<span class="nu-rv-line">'+esc(it.done||line)+'</span>'+(it.done?'':'<span class="nu-rv-line"><u>Review</u></span>')+'</button></div>';
   }
   const or=orNumber(e.currentRating);
-  let h=band+'<div class="nu-rv-hd"><h1 class="nu-rv-top"><span>'+esc(it.horse)+'</span>'+(finish?'<span>'+esc(finish)+'</span>':'')+'</h1><div class="nu-rv-line">'+esc(line)+'</div>'
+  let h=band+'<div class="nu-rv-hd"><h1 class="nu-rv-top"><span>'+esc(it.horse)+'</span>'+(finish?'<span'+(finish.length>4?' class="words"':'')+'>'+esc(finish)+'</span>':'')+'</h1><div class="nu-rv-line">'+esc(line)+'</div>'
     +(e.reasonNote?'<div class="nu-rv-said">You said: '+esc(_rvLower(e.reasonNote))+'</div>':'')+'</div>'
     +(!finish?'<button type="button" class="nu-rv-link" onclick="_rvDetails()">Add where it finished</button>':'')
     +_rvLbl('How did it run?')+_rvBtns('verdict',RV_VERDICTS,s.verdict);
@@ -442,7 +455,7 @@ function rvTodayCard(){
   const say=due.slice(0,3).map(function(d,i){
     const n=parseInt(d.position);
     if(!known)return d.horse;
-    return d.horse+(d.result==='win'||n===1?' won':n>0?' was '+ordinal(n):d.position?' ('+d.position+')':' '+_rvFinish(d).toLowerCase());
+    return d.horse+(d.result==='win'||n===1?' won':n>0?' was '+ordinal(n):_rvDidNot(d.position)?' '+({Fell:'fell',Refused:'refused'}[_rvDidNot(d.position)]||(/^(Ran|Unseated|Slipped|Did|Refused)/.test(_rvDidNot(d.position))?'':'was ')+_rvLower(_rvDidNot(d.position))):d.position?' ('+d.position+')':' '+_rvFinish(d).toLowerCase());
   });
   const text=(say.length>1?say.slice(0,-1).join(', ')+(due.length>3?', ':' and ')+say[say.length-1]:say[0])+(due.length>3?' and '+(due.length-3)+' more':'')+'.';
   el.innerHTML='<div class="nu-rv-today"><h2>'+(known?due.length+' of yours ran':due.length+' to review')+'</h2><p>'+esc(text)+'</p>'

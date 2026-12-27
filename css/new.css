@@ -3263,3 +3263,43 @@ body.ui-new {
 .ui-new .nu-dot-out th, .ui-new .nu-dot-out td { padding: 1px 0; border: 0; background: none; color: var(--nu-card-fg); font-family: var(--font); font-size: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .ui-new .nu-dot-out thead th { font-size: 13px; font-weight: 600; color: #4a5a70; }
 .ui-new .nu-dot-out th + th, .ui-new .nu-dot-out td { width: 62px; text-align: right; }
+
+/* ── Racecards — your profile notes inside the open (yellow) runner card.
+   The panel was styled for the old dark theme: grey text, gold MR and a
+   pale tint, which washed out on the yellow card. Here it gets the card's
+   navy ink, larger type and a light inset so it reads at a glance. ── */
+.ui-new .nu-runner-panel .rc-profile-panel {
+  background: rgba(255,255,255,.55);
+  border: 0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  color: var(--nu-card-fg);
+}
+.ui-new .nu-runner-panel .rc-pp-header { gap: 10px; margin-bottom: 10px; }
+.ui-new .nu-runner-panel .rc-pp-reason-badge {
+  font-size: 12px; padding: 3px 10px;
+  border-color: var(--nu-card-fg) !important; color: var(--nu-card-fg) !important;
+  background: rgba(255,255,255,.6);
+}
+.ui-new .nu-runner-panel .rc-pp-mr,
+.ui-new .nu-runner-panel .rc-pp-or { font-size: 15px; font-weight: 700; color: var(--nu-card-fg); }
+.ui-new .nu-runner-panel .rc-pp-or { font-weight: 600; }
+.ui-new .nu-runner-panel .rc-pp-header > span[style] {           /* edge tag */
+  font-size: 13px !important; font-weight: 700 !important; padding: 3px 8px !important;
+  color: var(--nu-card-fg) !important; border: 1.5px solid var(--nu-card-fg) !important; background: transparent !important;
+}
+.ui-new .nu-runner-panel .rc-pp-cond,
+.ui-new .nu-runner-panel .rc-pp-intel,
+.ui-new .nu-runner-panel .rc-pp-cond-notes,
+.ui-new .nu-runner-panel .rc-pp-obs-row,
+.ui-new .nu-runner-panel .rc-pp-target { font-size: 15px; line-height: 1.45; color: var(--nu-card-fg); }
+.ui-new .nu-runner-panel .rc-pp-intel,
+.ui-new .nu-runner-panel .rc-pp-cond-notes { border-left-color: var(--nu-card-fg); }
+.ui-new .nu-runner-panel .rc-pp-sec-lbl { font-size: 12px; color: var(--nu-card-fg); margin: 4px 0 6px; }
+.ui-new .nu-runner-panel .rc-pp-obs-row { margin-bottom: 6px; }
+.ui-new .nu-runner-panel .rc-pp-obs-date { font-size: 13px; font-weight: 600; color: var(--nu-card-fg); margin-right: 6px; }
+.ui-new .nu-runner-panel .rc-pp-obs-result-win,
+.ui-new .nu-runner-panel .rc-pp-obs-result-mut { font-size: 13px; text-transform: uppercase; margin-right: 6px; }
+.ui-new .nu-runner-panel .rc-pp-obs-result-mut { color: var(--nu-card-fg); }
+.ui-new .nu-runner-panel .rc-pp-obs-result-win { color: #14532d; }
+.ui-new .nu-runner-panel .rc-profile-panel div[style*="italic"] { font-size: 15px !important; color: var(--nu-card-fg) !important; }

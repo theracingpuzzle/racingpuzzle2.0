@@ -2827,7 +2827,7 @@ function _nuWlEditHTML(e){
     +'<h1 class="nu-lbo-title">Edit '+esc(e.horse||'horse')+'</h1>'
     +'<button type="button" id="wlf-scan-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlScanScreenshot()">Fill in from a screenshot</button>'
     +'<div id="wlf-scan-notice" class="nu-wle-hint" style="display:none;"></div>'
-    +'<div id="wle-detail" class="nu-fr-detail" aria-live="polite"></div>'
+    +'<div id="wle-detail" class="nu-fr-detail"></div>'
     +'<div class="nu-lbo-grid2">'
       +'<div><label class="nu-auth-label" for="wlf-myrating">Your rating</label><input id="wlf-myrating" class="nu-wlc-rating mine" type="number" inputmode="numeric" placeholder="—" value="'+esc(e.myRating||'')+'" oninput="_nuWlCreateDelta()"></div>'
       +'<div><label class="nu-auth-label" for="wlf-rating">Official rating</label><input id="wlf-rating" class="nu-wlc-rating" type="number" inputmode="numeric" placeholder="—" value="'+esc(e.currentRating||'')+'" oninput="_nuWlCreateDelta()"></div>'

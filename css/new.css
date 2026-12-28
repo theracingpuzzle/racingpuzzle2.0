@@ -3532,3 +3532,9 @@ body.ui-new {
 .ui-new .nu-wle-study h2 { margin: 0; font-family: var(--font); font-size: 17px; font-weight: 700; color: #fff; }
 .ui-new .nu-wle-study p { margin: 4px 0 0; color: var(--nu-quiet); font-size: 15px; line-height: 1.4; }
 .ui-new .nu-wle-study .nu-fr-said { margin: 8px 0 0; }
+.ui-new .nu-fr-detail strong { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; }
+.ui-new .nu-fr-detail .nu-fr-tip { padding: 10px 0 0; border-top: 1px solid var(--nu-divider); margin-top: 8px; }
+.ui-new .nu-fr-detail .nu-fr-tip span { display: block; color: #fff; font-size: 15px; line-height: 1.4; }
+.ui-new .nu-fr-detail .nu-fr-tip button, .ui-new .nu-fr-detail .more { min-height: 44px; padding: 0; border: 0; background: none; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ui-new .nu-fr-detail .more { color: var(--nu-quiet); }
+.ui-new button.nu-fr-detail u { display: inline-block; margin-top: 8px; }

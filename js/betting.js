@@ -432,9 +432,10 @@ let _flowCks=[];
 let _flowCkAnswers={};
 let _flowActiveCKS=[];
 
-function openBetFlow(mode,horse,course,time,jockey,trainer,raceName){
+// price: {odds, fc} when the page it came from shows one; fc means it's a forecast
+function openBetFlow(mode,horse,course,time,jockey,trainer,raceName,price){
   _betFlowState={mode:mode||'real',horse,course,time,jockey,trainer,raceName,source:'own',tipSource:''};
-  if(document.body.classList.contains('ui-new')){openLogbetOverlay(_betFlowState.mode,Object.assign({},_betFlowState,{source:'own'}));return;}
+  if(document.body.classList.contains('ui-new')){openLogbetOverlay(_betFlowState.mode,Object.assign({},_betFlowState,{source:'own',odds:price?price.odds:'',oddsFc:!!(price&&price.fc)}));return;}
   const existing=document.getElementById('_bflow-ov');
   if(existing)existing.remove();
   const ov=document.createElement('div');

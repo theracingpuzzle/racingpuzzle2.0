@@ -2975,6 +2975,9 @@ function _nuRenderLogbetOverlay(mode, prefill){
         +'<div id="lbo-stake-btns" class="nu-slip-stakes" role="group" aria-label="Quick stakes"></div>'
         +'<button type="button" id="lbo-stake-guide" class="nu-lbo-guide" onclick="_lboApplyStake()" style="display:none;"></button>'
         +seg('Bet type','type',[['win','Win'],['ew','Each way'],['place','Place']],'win')
+        +'<div><div class="nu-slip-conf"><span>How sure are you?</span><b id="lbo-conf-word">Solid</b></div>'
+          +'<div role="group" aria-label="How sure are you?" class="nu-slip-seg five">'+_LBO_CONF.map(function(w,i){return'<button type="button" class="nu-slip-seg-btn'+(i===2?' on':'')+'" aria-pressed="'+(i===2)+'" aria-label="'+(i+1)+', '+w+'" data-lbo-group="conf" data-value="'+(i+1)+'">'+(i+1)+'</button>';}).join('')+'</div>'
+          +'<input type="hidden" id="lbo-f-conf" value="3"></div>'
         +'<div class="nu-slip-ret"><span>Returns if it wins</span><strong id="lbo-retlive">£0</strong></div>'
       +'</div>'
       // Everything else, folded into one row
@@ -2984,7 +2987,6 @@ function _nuRenderLogbetOverlay(mode, prefill){
           .replace('</div><input type="hidden"','<button type="button" class="nu-auth-chip" aria-expanded="false" onclick="ckNewSource(this)">Someone else</button></div><input type="hidden"')
         +'<form id="lbo-newsrc" class="nu-bf-new" style="display:none;" onsubmit="ckAddSource();return false"><div><input id="lbo-newsrc-in" class="nu-auth-input" type="text" autocomplete="off" aria-label="Name of the tipster or paper" placeholder="Name of the tipster or paper"><button class="nu-btn nu-btn-outline-accent2">Add</button></div></form></div>'
       +'<div id="lbo-checks"></div>'
-      +block('Confidence','conf',[['1','1 Speculative'],['2','2 Interested'],['3','3 Solid'],['4','4 Strong'],['5','5 Best bet']],'3')
       +'<div role="group" aria-label="Why this horse?" class="nu-ck-why" data-for="lbo-f-prenotes"><label class="nu-auth-label" for="lbo-f-prenotes">Why this horse?</label><div class="nu-lbo-chiprow">'
         +CK_WHY.map(function(w){return'<button type="button" class="nu-auth-chip" aria-pressed="false" data-w="'+w+'" onclick="_rvReasonTap(this)">'+w+'</button>';}).join('')
         +'</div><textarea id="lbo-f-prenotes" class="nu-auth-textarea" placeholder="Anything else (optional)"></textarea></div>'
@@ -3000,8 +3002,10 @@ function _nuRenderLogbetOverlay(mode, prefill){
       +'<button id="lbo-save-btn" data-mode="'+(isVirt?'virt':'real')+'" class="nu-btn nu-btn-solid-accent" style="width:100%;" onclick="_lboSave(window._lboMode)">Log bet</button>'
     +'</div></div>';
 
+  window._lboConfOwn=false;
   tgt.querySelectorAll('[data-lbo-group]').forEach(function(btn){
     btn.addEventListener('click',function(){
+      if(btn.getAttribute('data-lbo-group')==='conf')window._lboConfOwn=true;
       _nuLboSetChip(btn.getAttribute('data-lbo-group'),btn.getAttribute('data-value'));
     });
   });
@@ -3031,15 +3035,52 @@ function _nuLboMode(m){
 // Typing a price means it's no longer the forecast
 function _nuLboPriceOwn(){const n=document.getElementById('lbo-fc-note');if(n)n.remove();}
 function _nuLboCash(v){return'£'+(Math.round(v*100)/100).toFixed(2).replace(/\.00$/,'');}
+// ── Stakes you really use (28 Dec 2026) ──
+// Your usual stake, from the last 50 bets you logged yourself. An each-way
+// stake is the total, so half of it is compared with a win bet's stake.
+// null until there are 10 to go on; then the point value's guide is used.
+const _LBO_CONF=['Speculative','Interested','Solid','Strong','Best bet'];
+function _lboHabit(){
+  const all=(window._lboMode==='virt'?getVBank().bets:D.bets)||[];
+  const at=function(b){return String(b.date||'')+String(+new Date(b.createdAt||0)||0).padStart(15,'0');};
+  const mine=all.filter(function(b){return b.source!=='Model'&&parseFloat(b.stake)>0;}).sort(function(a,b){return at(a)<at(b)?1:-1;}).slice(0,50);
+  if(mine.length<10)return null;
+  const ew=(document.getElementById('lbo-f-type')||{}).value==='ew';
+  // Most used first; on a tie, the one given, then the smaller
+  const rank=function(list,first){
+    const n={};list.forEach(function(v){n[v]=(n[v]||0)+1;});
+    return Object.keys(n).map(Number).sort(function(a,b){return n[b]-n[a]||(b===first)-(a===first)||a-b;});
+  };
+  const part=function(b){return b.betType==='ew'?b.stake/2:+b.stake;};
+  const parts=rank(mine.map(part)),usual=parts[0],k=ew?2:1;
+  const same=mine.filter(function(b){return(b.betType==='ew')===ew;}).map(function(b){return+b.stake;});
+  const top=same.length>=5?rank(same,usual*k):parts.map(function(p){return p*k;});
+  const btns=[...new Set(top.concat([usual*k,usual*k/2,usual*k*2]))].slice(0,3).sort(function(a,b){return a-b;});
+  return{usual:usual,ew:ew,top:top[0],btns:btns};
+}
+// How sure you are, going by the stake, until you pick one yourself
+function _lboAutoConf(){
+  const hid=document.getElementById('lbo-f-conf'),w=document.getElementById('lbo-conf-word');
+  if(!hid||!w)return;
+  const h=_lboHabit(),stake=parseFloat((document.getElementById('lbo-f-stake')||{}).value)||0;
+  if(h&&!window._lboConfOwn){
+    const r=stake?(h.ew?stake/2:stake)/h.usual:1;
+    const v=r<=.4?'1':r<.9?'2':r<=1.1?'3':r<1.6?'4':'5';
+    hid.value=v;
+    document.querySelectorAll('[data-lbo-group="conf"]').forEach(function(b){const on=b.dataset.value===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
+  }
+  w.textContent=_LBO_CONF[hid.value-1]+(h&&stake&&!window._lboConfOwn?', from your stake':'');
+}
 function _nuLboStakeBtns(suggested){
   const box=document.getElementById('lbo-stake-btns');
   if(!box)return;
   const g=suggested>0?suggested:10;
-  const opts=[[g/2,false],[g,suggested>0],[g*2,false]];
+  const h=_lboHabit();
+  const opts=h?h.btns.map(function(v){return[v,v===h.top];}):[[g/2,false],[g,suggested>0],[g*2,false]];
   const cur=parseFloat((document.getElementById('lbo-f-stake')||{}).value)||0;
   box.innerHTML=opts.map(function(o){
-    const v=Math.round(o[0]*2)/2, on=Math.abs(cur-v)<.005;
-    return'<button type="button" class="nu-slip-stake'+(o[1]?' guide':'')+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_nuLboSetStake('+v+')">'+_nuLboCash(v)+(o[1]?' <span>guide</span>':'')+'</button>';
+    const v=h?o[0]:Math.round(o[0]*2)/2, on=Math.abs(cur-v)<.005;
+    return'<button type="button" class="nu-slip-stake'+(o[1]?' guide':'')+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_nuLboSetStake('+v+')">'+_nuLboCash(v)+(o[1]?' <span>'+(h?'usual':'guide')+'</span>':'')+'</button>';
   }).join('');
 }
 function _nuLboSetStake(v){
@@ -3061,12 +3102,11 @@ function _nuLboSummary(){
   }
   const sum=document.getElementById('lbo-more-sum');
   if(sum){
-    const src=val('source','Own Form Study'), conf=parseInt(val('conf','3'))||3;
-    const confW=['Speculative','Interested','Solid','Strong','Best bet'][conf-1];
+    const src=val('source','Own Form Study');
     const why=document.querySelectorAll('#lbo-more .nu-ck-why [aria-pressed="true"]').length;
     const note=val('prenotes','').trim();
     const res=val('result','pending');
-    const bits=[src==='Own Form Study'?'Mine':src,confW+' ('+conf+')',why?why+' reason'+(why>1?'s':''):(note?'note added':'no reasons yet')];
+    const bits=[src==='Own Form Study'?'Mine':src,why?why+' reason'+(why>1?'s':''):(note?'note added':'no reasons yet')];
     if(res&&res!=='pending')bits.push('result added');
     sum.textContent=bits.join(' · ');
   }
@@ -3076,6 +3116,7 @@ function _nuLboSummary(){
     b.textContent='Log '+(stake>0?_nuLboCash(stake)+' ':'')+(window._lboMode==='virt'?'virtual ':'')+kind+' bet';
   }
   _nuLboStakeBtns(window._lboSuggested||0);
+  _lboAutoConf();
 }
 function _nuLboToggle(btn,id){
   const el=document.getElementById(id),open=el.style.display==='none';
@@ -3095,7 +3136,9 @@ function _nuLboSetChip(group,value){
   const hid=document.getElementById('lbo-f-'+group);
   if(hid)hid.value=value;
   document.querySelectorAll('[data-lbo-group="'+group+'"]').forEach(function(b){
-    b.classList.toggle('on',b.getAttribute('data-value')===value);
+    const on=b.getAttribute('data-value')===value;
+    b.classList.toggle('on',on);
+    if(b.hasAttribute('aria-pressed'))b.setAttribute('aria-pressed',on);
   });
   if(group==='conf')_lboCalcStake();
   if(group==='type'){_lboResChange();_lboCalcStake();ckRan();}
@@ -3121,6 +3164,16 @@ function _lboCalcStake(){
   const _sb=document.getElementById('lbo-save-btn');
   const mode=(_sb&&_sb.getAttribute('data-mode'))||window._lboMode||'real';
 
+  // Once your own stakes are known the point guide isn't needed
+  if(isNew&&_lboHabit()){
+    window._lboSuggested=0;
+    _nuLboStakeBtns(0);
+    guideEl.style.display=isEW&&current?'flex':'none';
+    guideEl.disabled=true;
+    guideEl.innerHTML='<span>That’s £'+(current/2).toFixed(2).replace(/\.00$/,'')+' each way</span>';
+    return;
+  }
+  guideEl.disabled=false;
   if(!pv||pv<=0){
     if(isNew){guideEl.style.display='none';return;}
     guideEl.style.display='block';

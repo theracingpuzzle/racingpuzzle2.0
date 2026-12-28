@@ -3440,3 +3440,6 @@ body.ui-new {
 .ui-new .nu-rv-modal .nu-wle-save, .ui-new .nu-rvw-modal .nu-wle-save { padding-left: 17px; padding-right: 17px; }
 .ui-new .nu-rv-hd .nu-rv-top span.words { max-width: 40%; font-size: 28px; line-height: .95; text-align: right; }
 .ui-new .nu-slip-card .nu-slip-fc { margin: -4px 0 0; color: var(--nu-card-fg); font-size: 14px; line-height: 1.35; }
+.ui-new .nu-slip-conf { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 15px; }
+.ui-new .nu-slip-conf b { font-size: 14px; font-weight: 600; text-align: right; }
+.ui-new .nu-slip-seg.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }

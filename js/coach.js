@@ -103,8 +103,16 @@ function buildCoachContext(){
   // ── Virtual bank ──
   const vb=getVBank?getVBank():(D.vBank||{});
   const vbSettled=(vb.bets||[]).filter(b=>b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr');
-  const vbPnl=vbSettled.reduce((a,b)=>a+(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0),0);
-  const vbSr=vbSettled.length>0?(vbSettled.filter(b=>b.result==='win').length/vbSettled.length*100):0;
+  // The model's own picks sit in the virtual bank. They aren't bets the punter
+  // thought about and left, so Coach is told about them separately.
+  const {model:mdlBets,own:ownVirt}=_vSplit(vbSettled);
+  const record=function(l){
+    const st=l.reduce((a,b)=>a+(parseFloat(b.stake)||0),0),p=l.reduce((a,b)=>a+(parseFloat(b.returns)||0),0)-st;
+    return `${l.length} settled bets | P&L: ${fmt(p)} | ROI: ${(st>0?p/st*100:0).toFixed(1)}% | Strike rate: ${(l.filter(b=>b.result==='win').length/l.length*100).toFixed(0)}%`;
+  };
+  const firstReal=settled.map(b=>b.date||'').filter(Boolean).sort()[0];
+  const mdlSame=firstReal?mdlBets.filter(b=>(b.date||'')>=firstReal):[];
+  const hasModel=(vb.bets||[]).some(_vIsModelBet);
 
   // ── Rules ──
   const rules=(D.rules||[]).slice(0,8).join(' | ');
@@ -139,20 +147,23 @@ function buildCoachContext(){
 
   // ── Recent profiler reviews ──
   const reviews=(D.reviews||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,6);
-  const reviewsStr=reviews.map(r=>`${r.horse} (${r.date||'?'}): ${r.result||'?'}, pos ${r.position||'?'}, dist ${r.distance||'?'}, class ${r.raceClass||'?'}, going ${r.going||r.groundConditions||'?'}, MR adj ${r.mrAdjustment>0?'+':''}${r.mrAdjustment||0}, verdict: ${r.verdict||'none'}`).join('; ');
+  const reviewsStr=reviews.map(r=>`${(wl.find(e=>e.id===r.profileId)||r).horse||'A tracked horse'} (${r.date||'?'}): ${r.result||'?'}, pos ${r.position||'?'}, dist ${r.distance||'?'}, race ${_rvwRaceWords(r)||'?'}, going ${r.going||r.groundConditions||'?'}, MR adj ${r.mrAdjustment>0?'+':''}${r.mrAdjustment||0}, verdict: ${r.verdict||'none'}`).join('; ');
 
   return `You are a strict but fair professional horse racing betting coach. Your job is to keep the punter disciplined, profitable, and honest with themselves. Today is ${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}.
 
 PUNTER'S BETTING RECORD:
 - Real bank: starting £${D.bank.start||0}, current £${D.bank.current||0} (${D.bank.start?((((D.bank.current||0)/(D.bank.start||1))*100)-100).toFixed(1)+'%':'not set'})
 - All-time P&L: ${fmt(pnlTotal)} from ${settled.length} settled bets | ROI: ${roi.toFixed(1)}% | Strike rate: ${sr.toFixed(0)}%
-- Virtual bank: starting £${vb.start||0}, current £${vb.current||0} | P&L: ${fmt(vbPnl)} from ${vbSettled.length} bets | SR: ${vbSr.toFixed(0)}%
-- Today: ${todayBets.length} bets (${todayPending.length} pending), P&L so far: ${fmt(todayPnl)}
+${ownVirt.length?`- Practice bets the punter logged themselves, no money staked: ${record(ownVirt)}\n`:''}- Today: ${todayBets.length} bets (${todayPending.length} pending), P&L so far: ${fmt(todayPnl)}
 - Consecutive losses: ${consecutiveLosses}
 - Recent bets: ${recentStr||'none'}
 - Daily bet limit: ${D.settings&&D.settings.dailyLimit?D.settings.dailyLimit:5}
 - Their rules: ${rules||'none set'}
-
+${hasModel?`
+THE MODEL (a separate tool, NOT the punter):
+- It scores each race and logs its own picks with pretend money. The punter didn't choose these bets, and didn't think about them and decide against them.
+- Its record: ${mdlBets.length?record(mdlBets):'nothing settled yet'}${mdlSame.length&&mdlSame.length<mdlBets.length?`\n- Since the punter's first real bet (${firstReal}): ${record(mdlSame)}`:''}
+`:''}
 TODAY'S RACING:
 - Meetings: ${coursesStr||'not loaded'}
 - Going: ${goingByVenue||'unknown'}
@@ -166,7 +177,8 @@ PROFILER — HORSES BEING TRACKED:
 YOUR COACHING STYLE:
 - Be direct, honest and firm. Don't sugarcoat bad patterns.
 - If they're chasing losses, call it out plainly.
-- If they're doing well, acknowledge it but keep them grounded.
+${hasModel?`- Never count the model's bets as the punter's. Don't call them practice, hesitation, restraint or missed bets, and never say the punter does better or worse "with real money" because of them. If you compare the two, say "you" and "the model", compare ROI over the same dates, and say when there are too few bets to judge. Judge discipline on the punter's own bets only.
+`:''}- If they're doing well, acknowledge it but keep them grounded.
 - Reference their actual data when relevant — bank, recent bets, profiler horses, today's going.
 - Keep responses concise — 2-4 sentences max unless they ask for detail.
 - You know horse racing well: form study, handicaps, value betting, staking discipline.

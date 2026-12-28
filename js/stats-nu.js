@@ -179,8 +179,8 @@ function _nuStOverviewHTML(all){
   html+='<div class="nu-st-rows">'
     +_nuStRowHTML('coach','Coach',settled.length<5?'Too early to say':streak||(best&&!own?_rcEsc(best.k)+' is your best source':'See what’s working'),function(){return'<div class="nu-st-coach-card">'+_nuStCoachHTML(coach,settled.length)+'</div>';});
   if(scope==='real'&&!own){
-    const v=(getVBank().bets||[]).filter(_nuStSettled);
-    if(settled.length>=3&&v.length>=3)html+='<div class="nu-st-row"><span class="nu-st-row-main"><strong>You against '+(_vIsModelDominated(v)?'the model':'your virtual bets')+'</strong><span>Your return '+_nuStPct(_nuStRoi(settled))+', '+(_vIsModelDominated(v)?'the model':'virtual')+' '+_nuStPct(_nuStRoi(v))+'</span></span></div>';
+    const vs=_vSplit((getVBank().bets||[]).filter(_nuStSettled)),isM=vs.model.length>=3,v=isM?vs.model:vs.own;
+    if(settled.length>=3&&v.length>=3)html+='<div class="nu-st-row"><span class="nu-st-row-main"><strong>You against '+(isM?'the model':'your virtual bets')+'</strong><span>Your return '+_nuStPct(_nuStRoi(settled))+', '+(isM?'the model':'virtual')+' '+_nuStPct(_nuStRoi(v))+'</span></span></div>';
   }
   if((D.reviews||[]).some(function(r){return r.result&&!['nr','missed','pending'].includes(r.result);}))
     html+=_nuStRowHTML('eye','How good is your eye?','From your race reviews',_nuStEyeHTML);

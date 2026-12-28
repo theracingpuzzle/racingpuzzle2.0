@@ -73,11 +73,12 @@ function rvDue(){
   const add=function(it){if(!out.some(function(o){return o.profileId===it.profileId&&o.date===it.date;}))out.push(it);};
   (D.pendingReviews||[]).forEach(function(p){
     const e=_rvEntry(p.profileId);
-    if(!e||p.result==='nr'||!p.date||(p.date===today&&!_rvResult(p))||p.date>today)return;
+    if(!e||e.betReadiness==='cold'||p.result==='nr'||!p.date||(p.date===today&&!_rvResult(p))||p.date>today)return;
     if((D.reviews||[]).some(function(r){return r.profileId===p.profileId&&r.date===p.date;}))return;
     add(_rvFromPending(p,e));
   });
   getWL().forEach(function(e){
+    if(e.betReadiness==='cold')return; // let go: nothing more to do
     (e.targets||[]).forEach(function(t){
       if(t.date&&t.date<today&&!_targetReviewed(e.id,t.date,t.race))
         add({profileId:e.id,horse:e.horse,date:t.date,course:t.track||'',raceName:t.race||'',target:true});

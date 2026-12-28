@@ -3443,3 +3443,69 @@ body.ui-new {
 .ui-new .nu-slip-conf { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 15px; }
 .ui-new .nu-slip-conf b { font-size: 14px; font-weight: 600; text-align: right; }
 .ui-new .nu-slip-seg.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+/* Tracker: this week's five, the three groups, and checking a horse */
+.ui-new .nu-fr-card { margin: 4px 0 16px; padding: 16px 17px 17px; border-radius: 14px; background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-fr-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ui-new .nu-fr-h h2 { margin: 0; font-family: var(--font-display); font-size: 34px; font-weight: 400; line-height: 1; color: inherit; }
+.ui-new .nu-fr-h span { font-size: 15px; font-weight: 600; }
+.ui-new .nu-fr-bars { display: flex; gap: 6px; margin: 11px 0 12px; }
+.ui-new .nu-fr-bars i { flex: 1; height: 8px; border-radius: 4px; background: rgba(18,35,61,.16); }
+.ui-new .nu-fr-bars i.on { background: var(--nu-card-fg); }
+.ui-new .nu-fr-card p { margin: 0; font-size: 16px; line-height: 1.4; }
+.ui-new .nu-fr-card button { width: 100%; min-height: 50px; margin-top: 14px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--nu-card-fg); color: var(--nu-accent); font-family: var(--font); font-size: 16px; font-weight: 700; cursor: pointer; }
+.ui-new .nu-fr-tabs { margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ui-new .nu-fr-tabs button { min-height: 46px; padding: 0 2px; border: 0; border-radius: 9px; background: var(--nu-raised); color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
+.ui-new .nu-fr-tabs button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-fr-ban { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0 12px; padding: 6px 14px; border-radius: 12px; background: var(--nu-raised); font-size: 15px; line-height: 1.35; }
+.ui-new .nu-fr-ban button { flex-shrink: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ui-new .nu-fr-n { color: var(--nu-quiet); font-size: 15px; }
+.ui-new .nu-fr-hd { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ui-new .nu-fr-hd > div:last-child { flex-shrink: 0; text-align: right; }
+.ui-new .nu-fr-hd h1, .ui-new .nu-fr-done h1 { margin: 0; font-family: var(--font-display); font-size: 36px; font-weight: 400; line-height: .95; color: inherit; overflow-wrap: anywhere; }
+.ui-new .nu-fr-hd b { font-family: var(--font-display); font-size: 42px; font-weight: 400; line-height: .85; }
+.ui-new .nu-fr-hd p { margin: 5px 0 0; font-size: 14px; line-height: 1.3; }
+.ui-new .nu-fr-why { margin: 2px 0 0; font-size: 16px; line-height: 1.4; }
+.ui-new .nu-fr-step { display: flex; gap: 4px; padding: 6px 14px 14px 6px; border-radius: 13px; background: var(--nu-raised); }
+.ui-new .nu-fr-step > div { flex: 1; min-width: 0; }
+.ui-new .nu-fr-tick { position: relative; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex-shrink: 0; padding: 0; border: 0; background: none; color: #fff; font-family: var(--font); font-size: 14px; font-weight: 700; cursor: pointer; }
+.ui-new .nu-fr-tick::before { content: ''; position: absolute; inset: 8px; box-sizing: border-box; border: 2px solid var(--nu-quiet); border-radius: 50%; }
+.ui-new .nu-fr-tick > * { position: relative; }
+.ui-new .nu-fr-tick.on { color: var(--nu-card-fg); }
+.ui-new .nu-fr-tick.on::before { border-color: var(--nu-accent); background: var(--nu-accent); }
+.ui-new .nu-fr-step h2 { margin: 0; font-family: var(--font); font-size: 17px; font-weight: 700; line-height: 44px; color: #fff; }
+.ui-new .nu-fr-step p { margin: -4px 0 0; color: var(--nu-quiet); font-size: 15px; line-height: 1.4; }
+.ui-new .nu-fr-play { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; margin-top: 10px; box-sizing: border-box; border: 2px solid var(--nu-accent); border-radius: 10px; color: var(--nu-accent); font-size: 15px; font-weight: 700; text-decoration: none; }
+.ui-new .nu-fr-said { margin-bottom: 8px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.ui-new .nu-fr-said small { display: block; color: var(--nu-quiet); font-size: 14px; }
+.ui-new .nu-fr-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.ui-new .nu-fr-nums b { display: block; color: var(--nu-accent); font-family: var(--font-display); font-size: 30px; font-weight: 400; line-height: 1; }
+.ui-new .nu-fr-nums span { color: var(--nu-quiet); font-size: 14px; }
+.ui-new .nu-fr-ask { margin-bottom: 9px; font-size: 16px; font-weight: 700; }
+.ui-new .nu-fr-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ui-new .nu-fr-3.two { grid-template-columns: 1fr 1.25fr; }
+.ui-new .nu-fr-3 button { min-height: 50px; padding: 4px; border: 2px solid var(--nu-divider); border-radius: 10px; background: none; color: #fff; font-family: var(--font); font-size: 16px; font-weight: 700; cursor: pointer; }
+.ui-new .nu-fr-3 .yes { border-color: var(--nu-accent); background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new #fr-sheet { z-index: 650; }
+.ui-new #fr-sheet .nu-fr-sheet { max-height: 92vh; overflow-y: auto; background: #182c4b; color: #fff; }
+.ui-new #fr-sheet .nu-qr-hdr h2, .ui-new #fr-sheet .nu-qr-x, .ui-new #fr-sheet .nu-rv-rate button { color: #fff; }
+.ui-new #fr-sheet .nu-rv-rate button { background: #27426b; }
+.ui-new #fr-sheet textarea { margin-top: 10px; }
+.ui-new .nu-fr-sheet .nu-rv-lbl { margin-top: 0; }
+.ui-new .nu-fr-sheet #fr-keep { width: 100%; min-height: 52px; font-size: 17px; }
+.ui-new .nu-fr-sheet #fr-keep[aria-disabled="true"] { background: var(--nu-raised); color: #fff; }
+.ui-new .nu-fr-done > div:last-child { display: flex; }
+.ui-new .nu-fr-done > div:last-child > div { flex: 1; font-size: 15px; }
+.ui-new .nu-fr-done > div:last-child b { display: block; font-family: var(--font-display); font-size: 48px; font-weight: 400; line-height: .95; }
+.ui-new .nu-fr-t { margin: 14px 0 0; font-family: var(--font-display); font-size: 30px; font-weight: 400; line-height: 1; color: #fff; }
+.ui-new .nu-fr-p { margin: 0; color: var(--nu-quiet); font-size: 15px; line-height: 1.4; }
+.ui-new .nu-fr-rows { border-radius: 13px; background: var(--nu-raised); overflow: hidden; }
+.ui-new .nu-fr-rows button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--nu-divider); background: none; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-fr-rows button:last-child { border-bottom: 0; }
+.ui-new .nu-fr-rows span { flex: 1; min-width: 0; }
+.ui-new .nu-fr-rows b { display: block; font-size: 17px; font-weight: 600; }
+.ui-new .nu-fr-rows small { display: block; margin-top: 2px; color: var(--nu-quiet); font-size: 14px; }
+.ui-new .nu-fr-rows strong { color: var(--nu-accent); font-family: var(--font-display); font-size: 28px; font-weight: 400; }
+.ui-new .nu-fr-modal .nu-rv-link { font-family: var(--font); }
+.ui-new #fr-sheet .nu-rv-chips button, .ui-new #fr-sheet .nu-rv-rate button { font-family: var(--font); }
+.ui-new #fr-sheet .nu-rv-lbl { margin-top: 14px; }

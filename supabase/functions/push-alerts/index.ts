@@ -151,7 +151,7 @@ async function alerts(now: Date, date: string, getResults: () => Promise<Result[
   if (!races.length) return { devices: devices.length, races: 0 };
   const fortnight = london(new Date(+now - 14 * 86400000)).date;
   const [horses, bets, members, picks] = await Promise.all([
-    all((a, b) => db.from("horse_profiles").select("user_id,horse").in("user_id", users).order("id").range(a, b)),
+    all((a, b) => db.from("horse_profiles").select("user_id,horse").in("user_id", users).or("bet_readiness.is.null,bet_readiness.neq.cold").order("id").range(a, b)), // not the ones let go
     all((a, b) => db.from("bets").select("user_id,horse,bet_date,result,shortlister_race_id").in("user_id", users).eq("bet_date", date).order("id").range(a, b)),
     all((a, b) => db.from("league_members").select("user_id,league_id,joined_at").in("user_id", users).order("id").range(a, b)),
     all((a, b) => db.from("league_picks").select("user_id,league_id,pick_date,horse").in("user_id", users).gte("pick_date", fortnight).order("id").range(a, b)),

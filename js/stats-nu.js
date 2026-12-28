@@ -351,9 +351,15 @@ function _nuStGroups(bets,cut){
   const map={};
   bets.forEach(function(b){
     const k=(b[cut]||(cut==='source'?'Unknown':'')).trim();
-    if(k)(map[k]=map[k]||[]).push(b);
+    if(!k)return;
+    const id=cut==='trainer'||cut==='jockey'?personKey(k)||k:k;
+    (map[id]=map[id]||[]).push(b);
   });
-  return Object.keys(map).map(function(k){return{label:k,bets:map[k]};});
+  // Two spellings of one person go under the one used most
+  return Object.keys(map).map(function(id){
+    const n={};map[id].forEach(function(b){const k=(b[cut]||(cut==='source'?'Unknown':'')).trim();n[k]=(n[k]||0)+1;});
+    return{label:Object.keys(n).sort(function(a,b){return n[b]-n[a];})[0],bets:map[id]};
+  });
 }
 function _nuCutRows(bets,cut){
   return _nuStGroups(bets,cut).filter(function(g){return g.bets.length;}).map(function(g){

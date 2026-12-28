@@ -332,3 +332,9 @@ function renderBetSummary(mode){
   el.style.display='block';
   el.innerHTML='<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:'+(potRet?'5':'0')+'px;">'+parts.join('<span style="color:'+mutCol+';padding:0 1px;">·</span>')+'</div>'+(potRet?'<div style="font-size:12px;color:'+mutCol+';">'+potRet+'</div>':'');
 }
+
+// One key for a trainer or jockey however the feed writes them: "Mr W. P. Mullins"
+// is "W. P. Mullins", and a jockey's claim ("J. Smith (5)") doesn't count.
+function personKey(name){
+  return String(name||'').replace(/\([^)]*\)/g,' ').toLowerCase().replace(/[^a-z\u00c0-\u024f' ]+/g,' ').replace(/^\s*(mr|mrs|miss|ms|dr)\s+/,'').replace(/\s+/g,' ').trim();
+}

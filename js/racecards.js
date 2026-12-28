@@ -1781,7 +1781,21 @@ function refreshRacecardHighlights(){
 
 // Global runner data store — avoids string-escaping issues in inline onclick attrs
 if(!window._rcRunnerData)window._rcRunnerData=[];
-function rcRunnerBet(i){var d=window._rcRunnerData[i];if(!d)return;rcSwBet({stopPropagation:function(){}},d.name,d.course,d.time,d.jockey,d.trainer,d.raceName);}
+function rcRunnerBet(i,btn){var d=window._rcRunnerData[i];if(!d)return;rcSwBet({stopPropagation:function(){}},d.name,d.course,d.time,d.jockey,d.trainer,d.raceName,_nuCardPrice(btn));}
+// The price an opened runner is showing, for the bet slip: what's typed in its
+// box, else the one on its row. fc says it's only a forecast.
+function _nuCardPrice(btn){
+  const card=btn&&btn.closest&&btn.closest('.nu-runner-card');
+  if(!card)return null;
+  const ok=function(v){
+    v=String(v||'').trim().replace(/\s*(JF|CF|F)$/i,'');
+    return /^(\d+(\.\d+)?(\/\d+)?|evens|evs)$/i.test(v)&&fo(v)>1?v:'';
+  };
+  const typed=ok((card.querySelector('.nu-runner-live-input')||{}).value);
+  if(typed)return{odds:typed,fc:false};
+  const own=card.querySelector('[data-price]'),shown=ok(own&&own.textContent);
+  return shown?{odds:shown,fc:!!card.querySelector('.nu-rr-price.fc')}:null;
+}
 function rcRunnerWatch(i){var d=window._rcRunnerData[i];if(!d)return;rcAddToWatchlist(d.name,d.course,d.jockey,d.trainer,d.raceName,d.ofr,d.going,d.time,d.date,d.distF,d.position,d.raceClass,d.silkUrl,d.age);}
 
 function _rcIsRunnerNR(r){
@@ -1933,7 +1947,7 @@ function rcSwRenderRunners(idx, course, el){
             +'</div>'
             +_nuFactsHtml(r,runners,_wtRaw)
             +'<div class="nu-tcard-hero-actions">'
-              +'<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();rcRunnerBet('+_rdi+')">Log a bet</button>'
+              +'<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();rcRunnerBet('+_rdi+',this)">Log a bet</button>'
               +(typeof _lgMyLeagues!=='undefined'&&_lgMyLeagues.length?'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();lgPickFromRacecard(\''+name.replace(/'/g,"\\'")+'\',\''+course+'\',\''+time+'\',\''+(r.sp||r.price||r.odds||'')+'\')">League pick</button>':'')
               +'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();rcQuickRate(event,\''+name.replace(/'/g,"\\'")+'\',\''+rpr+'\',\''+trainer.replace(/'/g,"\\'")+'\',\''+String(r.age||'')+'\')">Change my rating</button>'
               +(prof
@@ -2744,9 +2758,9 @@ async function rcSwSaveLivePrice(inp,strip,price){
 }
 
 // ── Overlay flow: Racecard R/V → Checklist overlay → Log Bet overlay → back to Racecards ──
-function rcSwBet(event, horse, course, time, jockey, trainer, raceName){
+function rcSwBet(event, horse, course, time, jockey, trainer, raceName, price){
   event.stopPropagation();
-  openBetFlow('real', horse, course, time, jockey, trainer, raceName);
+  openBetFlow('real', horse, course, time, jockey, trainer, raceName, price);
 }
 
 function openPrebetOverlay(){
@@ -2954,9 +2968,10 @@ function _nuRenderLogbetOverlay(mode, prefill){
       // The slip: only what you have to touch
       +'<div class="nu-slip-card">'
         +'<div class="nu-lbo-grid2">'
-          +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-odds">Price taken</label><input id="lbo-f-odds" class="nu-auth-input nu-slip-big" type="text" autocomplete="off" placeholder="5/1" oninput="_lboResChange();_nuLboSummary()"></div>'
+          +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-odds">Price taken</label><input id="lbo-f-odds" class="nu-auth-input nu-slip-big" type="text" autocomplete="off" placeholder="5/1" value="'+_escAttr(pf.odds||'')+'" oninput="_nuLboPriceOwn();_lboResChange();_nuLboSummary()"></div>'
           +'<div class="nu-auth-field"><label class="nu-auth-label" for="lbo-f-stake">Stake</label><div class="nu-lbo-money"><input id="lbo-f-stake" class="nu-auth-input nu-slip-big" type="number" inputmode="decimal" step="0.5" min="0" oninput="_lboResChange();_lboCalcStake();_nuLboSummary()"></div></div>'
         +'</div>'
+        +(pf.odds&&pf.oddsFc?'<p id="lbo-fc-note" class="nu-slip-fc">Forecast price. Change it to what you got.</p>':'')
         +'<div id="lbo-stake-btns" class="nu-slip-stakes" role="group" aria-label="Quick stakes"></div>'
         +'<button type="button" id="lbo-stake-guide" class="nu-lbo-guide" onclick="_lboApplyStake()" style="display:none;"></button>'
         +seg('Bet type','type',[['win','Win'],['ew','Each way'],['place','Place']],'win')
@@ -3013,6 +3028,8 @@ function _nuLboMode(m){
   });
   _lboCalcStake();_nuLboSummary();
 }
+// Typing a price means it's no longer the forecast
+function _nuLboPriceOwn(){const n=document.getElementById('lbo-fc-note');if(n)n.remove();}
 function _nuLboCash(v){return'£'+(Math.round(v*100)/100).toFixed(2).replace(/\.00$/,'');}
 function _nuLboStakeBtns(suggested){
   const box=document.getElementById('lbo-stake-btns');

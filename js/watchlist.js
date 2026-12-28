@@ -4707,10 +4707,11 @@ function _nuRenderWatchlist(){
   if(!root)return;
   if(_nuWlScreen==='profile'&&_nuWlProfileId){
     const e=getWL().find(function(x){return x.id===_nuWlProfileId;});
-    if(e){root.innerHTML=_nuWlProfileHTML(e);return;}
+    if(e){root.innerHTML=_nuWlProfileHTML(e);const b=_frBannerHTML(e),w=root.firstElementChild;let t=w&&w.querySelector('.nu-wlp-back');while(t&&t.parentNode!==w&&t.parentNode!==root)t=t.parentNode;if(b&&t)t.insertAdjacentHTML('afterend',b);return;}
     _nuWlScreen='list';
   }
   root.innerHTML=_nuWlListScreenHTML();
+  _frWake();
 }
 
 // ── Entry points ────────────────────────────────────────────────────────
@@ -4756,7 +4757,7 @@ function _nuWlSearch(v){
   }
 }
 
-// ── Shared entry list: search, and Cold horses only when grouped by readiness ──
+// ── Shared entry list: a search, or the group you're looking at (fresh-nu.js) ──
 function _nuWlEntries(){
   const wl=getWL();
   let entries=[...wl].sort(function(a,b){return(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0);});
@@ -4764,7 +4765,10 @@ function _nuWlEntries(){
     const q=_nuWlSearchTerm.toLowerCase();
     entries=entries.filter(function(e){return(e.horse||'').toLowerCase().includes(q)||(e.trainer||'').toLowerCase().includes(q)||(e.reasonNote||'').toLowerCase().includes(q);});
   }
-  return _nuWlSort==='stage'?entries:entries.filter(function(e){return(e.betReadiness||'watching')!=='cold';});
+  // A search looks through every horse, let go or not
+  if(_nuWlSearchTerm)return entries;
+  const f=_frFacts();
+  return entries.filter(function(e){return _frGroup(e,f)===_nuWlTab;});
 }
 
 function _nuWlRunningTodayMap(){
@@ -4787,6 +4791,7 @@ function _nuWlRunningTodayMap(){
 function _nuWlWhenText(e,runningNames){
   const today=td();
   if(runningNames.has((e.horse||'').toLowerCase().trim()))return'Runs today';
+  if(_frRunsTmw(e))return'Runs tomorrow';
   const nextTarget=(e.targets||[]).filter(function(t){return t.date&&t.date>=today;}).sort(function(a,b){return a.date.localeCompare(b.date);})[0];
   if(nextTarget){
     const tmrw=new Date(today+'T00:00:00');tmrw.setDate(tmrw.getDate()+1);
@@ -4829,6 +4834,8 @@ function _nuWlHeaderHTML(){
       +'<span class="nu-wl-review-ticket-action">Review</span>'
     +'</button>';
   }
+
+  h+=_frCardHTML(_frFacts());
 
   h+='<div><label for="nu-wl-search" style="font-size:14px;color:var(--nu-quiet);">Find a horse</label>'
     +'<input id="nu-wl-search" type="search" value="'+esc(_nuWlSearchTerm)+'" oninput="_nuWlSearch(this.value)" class="nu-wl-search"></div>';
@@ -4883,9 +4890,10 @@ function _nuWlBand(v,by){
   const t=Math.floor(v/10)*10;
   return t+' to '+(t+9);
 }
-// Position among all your horses, so a search doesn't change it: {id:'3='}
+// Position among the horses in this group, so a search doesn't change it: {id:'3='}
 function _nuWlRanks(by){
-  const vals=getWL().filter(function(e){return(e.betReadiness||'watching')!=='cold';})
+  const f=_frFacts();
+  const vals=getWL().filter(function(e){return _frGroup(e,f)===_nuWlTab;})
     .map(function(e){return{id:e.id,v:_nuWlSortVal(e,by)};}).filter(function(x){return x.v!==null;});
   const out={};
   vals.forEach(function(x){
@@ -5160,10 +5168,11 @@ function _nuWlListScreenHTML(){
   }
 
   const entries=_nuWlEntries();
+  if(!_nuWlSearchTerm)h+=_frTabsHTML(_frFacts());
   h+=_nuWlSortBarHTML();
 
   if(!entries.length){
-    h+='<div class="nu-empty-card"><div class="nu-empty-card-body">'+(_nuWlSearchTerm?'No horses match that.':'All your horses are marked Cold. Sort by Readiness to see them.')+'</div></div>';
+    h+='<div class="nu-empty-card"><div class="nu-empty-card-body">'+(_nuWlSearchTerm?'No horses match that.':_FR_EMPTY[_nuWlTab])+'</div></div>';
     h+='</div>';
     return h;
   }

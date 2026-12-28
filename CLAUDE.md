@@ -13,7 +13,7 @@ Scripts are loaded in this exact order in `index.html` and must stay that way:
 ```
 config.js → state.js → utils.js → supabase.js → auth.js → racing-api.js →
 racecards.js → knockout.js → ui-shell.js → today.js → betting.js → rules.js →
-dashboard.js → stats-nu.js → picks.js → virtual.js → watchlist.js → review-nu.js → horse-nu.js → checks-nu.js → coach.js → profile-nu.js →
+dashboard.js → stats-nu.js → picks.js → virtual.js → watchlist.js → review-nu.js → fresh-nu.js → horse-nu.js → checks-nu.js → coach.js → profile-nu.js →
 coach-nu.js → guide-nu.js → init.js
 ```
 `init.js` is the entry point — it calls `authInit()` first, then `bootApp()` which calls `supaLoad()` then renders all cards. `auth.js` must come after `supabase.js` (uses `SUPA_URL`/`SUPA_ANON`) and before `init.js`.
@@ -120,6 +120,8 @@ DB-level view/aggregate — **read only, never written by JS**.
 | surface | text | YES: the discipline, 'flat' or 'jumps' (shown as Discipline). All weather is a going, not a discipline |
 | class_pref / field_size_pref / run_style | text | YES |
 | conditions_notes | text | YES |
+| track_status | text | YES: 'keep' or 'rest' from the weekly five, null if never chosen. Let go is `bet_readiness` = 'cold' |
+| checked_at | date | YES: the day it was last kept, rested or let go |
 | needs_review | boolean | YES (default false) |
 | created_at | timestamptz | YES |
 | updated_at | timestamptz | YES |
@@ -226,6 +228,7 @@ Toggle via `setMode('sw'|'cmd')` in `ui-shell.js`.
 - **Race times** are 24-hour, UK time. `raceTo24(race)` converts every card as it arrives; show saved times with `clock24(t, course)` and compare any two with `timeToMins(t, course)`, never as strings (saved bets may still hold `2.30`).
 - EW bets store **total outlay** (stake × 2), not per-leg stake. A one-time migration in `state.js` handles legacy data.
 
+- **Tracker groups** (`fresh-nu.js`): `_frGroup(e, _frFacts())` gives active, rest or gone. The five to look at this week are in `D.settings.trackerFive`; `_frWhy` scores who's next. A horse let go (`cold`) gets no alerts and no reviews to do.
 - **Checks on a bet** (`checks-nu.js`) save to `bets.checklist_answers`: `tracker`, `rating`, `trip`, `ground` (yes/no), `time-of-day`, `betno`, `after` (logged once the race had gone off) and one yes/no per button. Your own buttons live in `D.settings.checks`; `D.cksOwn`/`D.cksTip` are the classic design's questions.
 - **Race notes** start with the words tapped in a review ("Hampered, needs further. My own words"). `rvSplit(note)` / `rvJoin(tags, words)` in `review-nu.js` read and write them; `verdict` stays upgrade/hold/downgrade (Better/As expected/Worse on screen).
 

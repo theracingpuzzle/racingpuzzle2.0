@@ -1099,7 +1099,7 @@ function _rcFilterHorseNames(filterKey){
     return new Set(picks.filter(Boolean));
   }
   if(filterKey==='watchlist'){
-    return new Set((D.watchlist||[]).map(function(e){return norm(e.horse);}));
+    return new Set((D.watchlist||[]).filter(function(e){return e.betReadiness!=='cold';}).map(function(e){return norm(e.horse);}));
   }
   return null;
 }

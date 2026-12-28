@@ -1,0 +1,308 @@
+// ── Keep the tracker fresh (28 Dec 2026) ───────────────────────────────────
+// Your horses in three groups, and five a week to look at again.
+//   Active:  running, ran lately, has a target, rated above its mark, or kept
+//   Resting: everything else. Comes back by itself when it's declared or runs
+//   Let go:  bet readiness Cold, the same as "Drop it" on a review
+// e.trackStatus is 'keep' or 'rest' once you've chosen; e.checkedAt is the day.
+const FR_LATELY=60;   // days since a run that still count as active
+const FR_AGAIN=90;    // days before a kept horse can come round again
+
+function _frDays(d){return d?Math.round((new Date(td()+'T12:00:00')-new Date(d+'T12:00:00'))/86400000):9999;}
+function _frDate(d){return new Date(d+'T12:00:00').toLocaleDateString('en-GB',Object.assign({day:'numeric',month:'long'},d.slice(0,4)===td().slice(0,4)?{}:{year:'numeric'}));}
+function _frKey(n){return stripCountrySuffix(n||'').toLowerCase();}
+// Everything the groups need to know, read once per draw
+function _frFacts(){
+  const runs={},wait={},out={runs:runs,today:new Set(),tmw:new Set()};
+  (D.reviews||[]).forEach(function(r){if(r.date&&r.result!=='nr'&&r.result!=='missed')(runs[r.profileId]=runs[r.profileId]||[]).push(r);});
+  Object.keys(runs).forEach(function(k){runs[k].sort(function(a,b){return b.date.localeCompare(a.date);});});
+  (D.pendingReviews||[]).forEach(function(p){if(p.date&&p.result!=='nr'&&p.date<=td()&&p.date>(wait[p.profileId]||''))wait[p.profileId]=p.date;});
+  out.last=function(e){const r=(runs[e.id]||[])[0],w=wait[e.id]||'';return r&&r.date>w?r.date:w;};
+  const add=function(set,races){(races||[]).forEach(function(race){(race.runners||race.horses||[]).forEach(function(h){if(!_rcIsRunnerNR(h))set.add(_frKey(h.horse||h.name));});});};
+  const c=window._todayMeetingsCacheDate===td()&&window._todayMeetingsCache||{};
+  add(out.today,c.racecards||c.races);
+  if(_frDays(_coTmw.day)===-1)add(out.tmw,_coTmw.races);
+  return out;
+}
+function _frRunsTmw(e){return _frDays(_coTmw.day)===-1&&_coTmw.races.some(function(r){return(r.runners||[]).some(function(h){return!_rcIsRunnerNR(h)&&_frKey(h.horse||h.name)===_frKey(e.horse);});});}
+function _frRuns(e,f){const k=_frKey(e.horse);return f.today.has(k)?'today':f.tmw.has(k)?'tomorrow':'';}
+function _frGap(e){const m=parseFloat(e.myRating)||0,o=orNumber(e.currentRating)||0;return m&&o?m-o:null;}
+function _frGroup(e,f){
+  if(e.betReadiness==='cold')return'gone';
+  if(_frRuns(e,f)||(e.targets||[]).some(function(t){return t.date&&t.date>=td();}))return'active';
+  const last=f.last(e);
+  if(e.trackStatus==='rest')return last>(e.checkedAt||'')&&_frDays(last)<=FR_LATELY?'active':'rest';
+  if(e.trackStatus==='keep')return'active';
+  const top=(f.runs[e.id]||[])[0],added=e.createdAt?Math.floor((Date.now()-e.createdAt)/86400000):9999;
+  return _frDays(last)<=FR_LATELY||added<=FR_LATELY||(_frGap(e)||0)>0||(top&&top.verdict==='upgrade')?'active':'rest';
+}
+// Its runs since you started tracking it, not counting the one you saw it in
+function _frSince(e,f){
+  const from=e.createdAt?new Date(e.createdAt).toISOString().slice(0,10):'';
+  return(f.runs[e.id]||[]).filter(function(r){return r.source!=='first-sighting'&&r.date>from;});
+}
+const _frWon=function(r){return r.result==='win'||parseInt(r.position)===1;};
+
+// Why a horse should be looked at, and how soon. null when it can wait.
+function _frWhy(e,f){
+  if(!e.horse||e.betReadiness==='cold'||_frRuns(e,f))return null;
+  const last=f.last(e),since=_frSince(e,f),gap=_frGap(e),mr=parseFloat(e.myRating)||0,months=_frDays(last);
+  if(e.checkedAt&&(_frDays(e.checkedAt)<FR_AGAIN||(e.trackStatus==='rest'&&last<=e.checkedAt)))return null;
+  const n=['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'][since.length]||since.length;
+  let score,why;
+  if(since.length>=3&&!since.some(_frWon)&&!(gap>0)){score=100+since.length;why=n+' runs since you added it, no win yet';}
+  else if(!mr){score=85;why='No rating from you yet';}
+  else if(gap!==null&&gap<0){score=80-Math.max(gap,-15);why='You rate it '+Math.abs(gap)+' below its official mark';}
+  else if(since.length>=3&&!since.some(_frWon)){score=62;why=n+' runs since you added it, no win yet';}
+  else if(last&&months>FR_LATELY){score=60;why='Last ran '+_frDate(last);}
+  else if(!e.reasonNote){score=40;why='You haven’t said why you’re tracking it';}
+  else{score=20;why='Not checked yet';}
+  // Two-year-olds have most still to show, so they come later
+  if(+e.age===2)score-=30;
+  return{score:score,why:why,last:last};
+}
+function _frPick(n,not,f){
+  return getWL().filter(function(e){return!not.includes(e.id);}).map(function(e){return{id:e.id,w:_frWhy(e,f)};}).filter(function(x){return x.w;})
+    .sort(function(a,b){return b.w.score-a.w.score||(a.w.last||'').localeCompare(b.w.last||'')||(a.id<b.id?-1:1);}).slice(0,n).map(function(x){return x.id;});
+}
+
+// ── This week's five ──
+// {wk, ids, done:{id:'keep'|'rest'|'gone'}} in D.settings, so every phone has
+// the same five. Weeks start on Monday; any left over lead the next five.
+function _frWeek(){const d=new Date(td()+'T12:00:00');d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function _frFive(f){
+  const s=D.settings&&D.settings.trackerFive,here=new Set(getWL().map(function(e){return e.id;}));
+  const ids=((s&&s.ids)||[]).filter(function(id){return here.has(id);}),done=(s&&s.done)||{};
+  if(s&&s.wk===_frWeek()&&ids.length)return{wk:s.wk,ids:ids,done:done};
+  const left=ids.filter(function(id){return!done[id]&&(_rvEntry(id)||{}).betReadiness!=='cold';});
+  return{wk:_frWeek(),ids:left.concat(_frPick(5-left.length,left,f||_frFacts())),done:{}};
+}
+function _frKeepFive(five){D.settings.trackerFive={wk:five.wk,ids:five.ids,done:five.done};}
+function _frLeft(five){return five.ids.filter(function(id){return!five.done[id];});}
+function _frBars(five){
+  const n=five.ids.length-_frLeft(five).length;
+  return'<div class="nu-fr-bars" role="img" aria-label="'+n+' of '+five.ids.length+' done">'+five.ids.map(function(x,i){return'<i'+(i<n?' class="on"':'')+'></i>';}).join('')+'</div>';
+}
+function _frCounts(five){
+  const n=function(k){return five.ids.filter(function(id){return five.done[id]===k;}).length;};
+  return[[n('keep'),'kept'],[n('rest'),'resting'],[n('gone'),'let go']];
+}
+
+function _frCardHTML(f){
+  if(getWL().length<10)return'';
+  const five=_frFive(f),left=_frLeft(five);
+  if(!five.ids.length)return'';
+  const n=['','one','two','three','four','five'][five.ids.length]||five.ids.length;
+  if(!left.length){
+    const more=_frPick(5,five.ids,f).length;
+    return'<div class="nu-fr-card"><div class="nu-fr-h"><h2>This week’s '+n+'</h2><span>All done</span></div>'+_frBars(five)
+      +'<p>'+_frCounts(five).filter(function(c){return c[0];}).map(function(c){return c[0]+' '+c[1];}).join(', ')+'.'+(more?'':' Every horse is up to date.')+'</p>'
+      +(more?'<button type="button" onclick="frNextFive()">Start the next '+(more===1?'one':more<5?more:'five')+'</button>':'')+'</div>';
+  }
+  const e=_rvEntry(left[0]),w=_frWhy(e,f);
+  return'<div class="nu-fr-card"><div class="nu-fr-h"><h2>This week’s '+n+'</h2><span>'+(five.ids.length-left.length)+' done</span></div>'+_frBars(five)
+    +'<p>Next is <b>'+esc(e.horse)+'</b>.'+(w?' '+esc(w.why)+'.':'')+'</p>'
+    +'<button type="button" onclick="frOpen()">Check '+esc(e.horse)+'</button></div>';
+}
+
+let _nuWlTab='active';
+function _frTabsHTML(f){
+  const n={active:0,rest:0,gone:0};
+  getWL().forEach(function(e){n[_frGroup(e,f)]++;});
+  return'<div class="nu-fr-tabs" role="group" aria-label="Which horses">'+[['active','Active'],['rest','Resting'],['gone','Let go']].map(function(t){
+    return'<button type="button" aria-pressed="'+(_nuWlTab===t[0])+'" onclick="_nuWlTab=\''+t[0]+'\';_nuRenderWatchlist()">'+t[1]+' '+n[t[0]]+'</button>';
+  }).join('')+'</div>';
+}
+const _FR_EMPTY={active:'Nothing active. Resting horses come back here when they’re declared to run.',rest:'No horses resting.',gone:'You haven’t let any go. They’re kept here with their history, so you can bring one back.'};
+// On a horse's own page when it isn't active
+function _frBannerHTML(e){
+  const f=_frFacts(),g=_frGroup(e,f);
+  if(g==='active')return'';
+  return'<div class="nu-fr-ban"><span>'+(g==='gone'?'You let this one go. No alerts.':'Resting. It’ll come back when it’s declared to run.')+'</span><button type="button" onclick="frBack(\''+e.id+'\')">'+(g==='gone'?'Bring it back':'Make active')+'</button></div>';
+}
+function frBack(id){
+  const e=_rvEntry(id);if(!e)return;
+  if(e.betReadiness==='cold')e.betReadiness='watching';
+  e.trackStatus='keep';e.checkedAt=td();e.updatedAt=Date.now();
+  save();_nuRenderWatchlist();_lgToast(e.horse+' is active again');
+}
+
+// Tomorrow's declarations wake resting horses up; asked for once per visit
+let _frAsked=0;
+function _frWake(){
+  if(Date.now()-_frAsked<1800000)return;
+  _frAsked=Date.now();
+  const was=_coTmw.at;
+  coachCards().then(function(){
+    const inp=document.getElementById('nu-wl-search');
+    if(_coTmw.at!==was&&_nuWlScreen==='list'&&CARDS[cur].id==='watch'&&document.activeElement!==inp)_nuRenderWatchlist();
+  }).catch(function(){});
+}
+
+// ── The page: one horse, three things to look at, one decision ─────────────
+let _fr=null; // {id, seen:{}, all}
+const _frDrafts={};
+function frOpen(id){
+  const f=_frFacts(),five=_frFive(f),left=_frLeft(five);
+  id=id||left[0];
+  if(!id)return;
+  _frKeepFive(five);save();
+  _fr={id:id,seen:(_frDrafts[id]=_frDrafts[id]||{}),all:false};
+  _frPage();
+}
+function frNextFive(){
+  const f=_frFacts(),five=_frFive(f),ids=_frPick(5,five.ids,f);
+  if(!ids.length)return;
+  _frKeepFive({wk:_frWeek(),ids:ids,done:{}});save();
+  frOpen(ids[0]);
+}
+function frClose(){
+  const m=document.getElementById('fr-modal');if(m)m.remove();
+  _frSheetClose();_fr=null;_nuRenderWatchlist();
+}
+function _frShell(right,body,foot){
+  let m=document.getElementById('fr-modal');
+  if(!m){
+    m=document.createElement('div');m.id='fr-modal';m.className='wlf-modal nu-wlc-modal nu-wle-modal nu-rv-modal nu-fr-modal';
+    m.setAttribute('role','dialog');m.setAttribute('aria-label','Check a horse');document.body.appendChild(m);
+  }
+  m.innerHTML='<div class="nu-lbo-screen"><div class="nu-lbo-wrap"><div class="nu-lbo-topbar"><button class="nu-auth-back" type="button" onclick="frClose()">'+_NU_BF_BACK+'Tracker</button><span class="nu-fr-n">'+right+'</span></div>'+body+'</div><div class="nu-wle-save">'+foot+'</div></div>';
+}
+function _frStep(k,n,title,body){
+  const on=!!_fr.seen[k];
+  return'<section class="nu-fr-step"><button type="button" class="nu-fr-tick'+(on?' on':'')+'" aria-pressed="'+on+'" aria-label="'+title+', '+(on?'done':'not done')+'" onclick="_frSeen(\''+k+'\')">'
+    +(on?'<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>':n)+'</button><div><h2>'+title+'</h2>'+body+'</div></section>';
+}
+function _frSeen(k,on){_fr.seen[k]=on||!_fr.seen[k];_frPage(true);}
+function _frRunText(r){
+  const fin=_rvFinish(_rvFromReview(r));
+  return[(fin||'Ran')+(r.course?' at '+r.course:''),_frDate(r.date),r.distance?formatDist(r.distance)||r.distance:'',r.going||r.groundConditions||''].filter(Boolean).join(', ');
+}
+// The app has no replays, so this looks for that exact race
+function _frReplay(e,r){
+  return'https://www.google.com/search?q='+encodeURIComponent([r.course,r.raceName&&r.raceName!==r.distance?r.raceName:'',_frDate(r.date)+(r.date.slice(0,4)===td().slice(0,4)?' '+r.date.slice(0,4):''),stripCountrySuffix(e.horse),'race replay'].filter(Boolean).join(' '));
+}
+// Everything you've written about it, newest first, said once
+function _frSaid(e,f){
+  const out=[],had=new Set(),add=function(when,text,date){
+    const t=String(text||'').trim(),k=t.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    if(!k||had.has(k))return;
+    had.add(k);out.push({when:when,text:t,date:date||''});
+  };
+  (f.runs[e.id]||[]).forEach(function(r){add(_frDate(r.date)+(r.course?', '+r.course:''),r.notes,r.date);});
+  (e.observations||[]).forEach(function(o){add(o.date?_frDate(o.date)+(o.track?', '+o.track:''):'Your note',o.notes,o.date);});
+  out.sort(function(a,b){return b.date.localeCompare(a.date);});
+  const said=out.splice(0);had.clear();
+  add('Why you’re tracking it',e.reasonNote);
+  said.forEach(function(s){add(s.when,s.text,s.date);});
+  add('What the trainer said',e.trainerIntel);
+  (e.intelEntries||[]).forEach(function(x){add('Stable news'+(x&&x.date&&/^\d{4}-/.test(x.date)?', '+_frDate(x.date.slice(0,10)):''),x&&(x.text||x.note||x.notes)||(typeof x==='string'?x:''));});
+  add('What it wants',e.conditionsNotes);
+  return out;
+}
+function _frNums(e,f){
+  const since=_frSince(e,f),wins=since.filter(_frWon).length,gap=_frGap(e),out=[];
+  out.push(since.length?[wins+' from '+since.length,'since added']:['No runs','since added']);
+  const ors=(e.orHistory||[]).map(function(x){return orNumber(x.or);}).filter(Boolean),now=orNumber(e.currentRating)||ors[ors.length-1],move=ors.length&&now?now-ors[0]:0;
+  out.push([move?(move>0?'Up ':'Down ')+Math.abs(move):now?'Level':'None','official rating']);
+  if(gap!==null)out.push([gap>0?'+'+gap:String(gap).replace('-','−'),'you against it']);
+  const placed=(f.runs[e.id]||[]).filter(function(r){return parseInt(r.position)>0&&(r.going||r.groundConditions);}).sort(function(a,b){return parseInt(a.position)-parseInt(b.position);});
+  if(placed.length>1)out.push([placed[0].going||placed[0].groundConditions,'best run on, '+ordinal(parseInt(placed[0].position))]);
+  return out;
+}
+function _frPage(stay){
+  const e=_rvEntry(_fr.id);if(!e){frClose();return;}
+  const f=_frFacts(),five=_frFive(f),run=(f.runs[e.id]||[])[0],or=orNumber(e.currentRating),said=_frSaid(e,f),w=_frWhy(e,f);
+  const m=document.getElementById('fr-modal'),sc=m&&m.querySelector('.nu-lbo-screen'),top=stay&&sc?sc.scrollTop:0;
+  const added=e.createdAt?'Added '+_frDate(new Date(e.createdAt).toISOString().slice(0,10)):'';
+  const show=_fr.all?said:said.slice(0,3);
+  _frShell((five.ids.indexOf(e.id)+1)+' of '+five.ids.length,
+    '<div class="nu-rv-hd nu-fr-hd"><div><h1>'+esc(e.horse)+'</h1><p>'+[esc(e.trainer||''),+e.age?e.age+'yo':'',added].filter(Boolean).join(', ')+'</p></div><div><b>'+(parseFloat(e.myRating)||'—')+'</b><p>'+(or?'Official '+or:'Your rating')+'</p></div></div>'
+    +(w?'<p class="nu-fr-why">'+esc(w.why)+'.</p>':'')
+    +_frStep('watch',1,'Watch its last run',run
+      ?'<p>'+esc(_frRunText(run))+'</p><a class="nu-fr-play" href="'+esc(_frReplay(e,run))+'" target="_blank" rel="noopener" onclick="setTimeout(function(){_frSeen(\'watch\',true)},300)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>Find the replay</a>'
+      :'<p>No run saved for this one yet.</p>')
+    +_frStep('read',2,'Read what you said',said.length
+      ?show.map(function(s){return'<div class="nu-fr-said"><small>'+esc(s.when)+'</small>'+esc(s.text)+'</div>';}).join('')
+        +(said.length>show.length?'<button type="button" class="nu-rv-link" onclick="_fr.all=true;_frPage(true)">Show '+(said.length-show.length)+' more</button>':'')
+      :'<p>You haven’t written anything about it.</p>')
+    +_frStep('nums',3,'Look at the numbers','<div class="nu-fr-nums">'+_frNums(e,f).map(function(x){return'<div><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>';}).join('')+'</div>')
+    +'<div class="nu-rv-links"><button type="button" class="nu-rv-link" onclick="frProfile()">Open its full page</button>'+(_frLeft(five).filter(function(x){return x!==e.id;}).length?'<button type="button" class="nu-rv-link" onclick="frSkip()">Come back to it</button>':'')+'</div>',
+    '<div class="nu-fr-ask">Do you still believe in it?</div><div class="nu-fr-3"><button type="button" class="yes" onclick="frKeep()">Keep</button><button type="button" onclick="frDecide(\'rest\')">Rest</button><button type="button" onclick="frDecide(\'gone\')">Let go</button></div>');
+  document.querySelector('#fr-modal .nu-lbo-screen').scrollTop=top;
+}
+function frProfile(){const id=_fr.id;frClose();_nuWlOpenProfile(id);}
+function frSkip(){
+  const five=_frFive(),l=_frLeft(five),at=five.ids.indexOf(_fr.id);
+  frOpen(l.find(function(id){return five.ids.indexOf(id)>at;})||l.find(function(id){return id!==_fr.id;}));
+}
+function frDecide(k){
+  const e=_rvEntry(_fr.id);if(!e)return;
+  if(k==='gone')e.betReadiness='cold';
+  else if(e.betReadiness==='cold')e.betReadiness='watching';
+  e.trackStatus=k==='gone'?'':k;
+  e.checkedAt=td();e.updatedAt=Date.now();
+  const five=_frFive();five.done[e.id]=k;_frKeepFive(five);
+  save();
+  const l=_frLeft(five),at=five.ids.indexOf(e.id);
+  if(l.length)frOpen(l.find(function(id){return five.ids.indexOf(id)>at;})||l[0]);
+  else _frEnd();
+}
+
+// ── Keep asks why ──
+const _FR_WHY=['Finished strongly','Travelled well','Hampered','Well handicapped','Needs further','Needs shorter','Softer ground','Better ground'];
+let _frK=null;
+function frKeep(){
+  const e=_rvEntry(_fr.id),n=rvSplit(e.reasonNote),base=parseFloat(e.myRating)||0;
+  _frK={tags:n.tags,words:n.words,base:base,mr:base};
+  _frSheet();
+}
+function _frSheet(focus){
+  const e=_rvEntry(_fr.id),or=orNumber(e.currentRating);
+  let m=document.getElementById('fr-sheet');
+  if(!m){
+    m=document.createElement('div');m.id='fr-sheet';m.className='nu-qr nu-rv-modal';document.body.appendChild(m);
+    m.addEventListener('click',function(x){if(x.target===m)_frSheetClose();});
+    m.addEventListener('keydown',function(x){if(x.key==='Escape')_frSheetClose();});
+  }
+  const words=_FR_WHY.concat(_frK.tags.filter(function(t){return!_FR_WHY.includes(t);}));
+  m.innerHTML='<div class="nu-qr-sheet nu-fr-sheet" role="dialog" aria-modal="true" aria-label="Why keep it?"><div class="nu-qr-hdr"><h2>Why keep it?</h2><button type="button" class="nu-qr-x" aria-label="Close" onclick="_frSheetClose()"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
+    +'<div>'+_rvChips(words,_frK.tags,'_frTag')+'</div>'
+    +'<textarea class="nu-rv-words" rows="2" aria-label="Your own words" placeholder="Anything else? Write it here" oninput="_frK.words=this.value;_frCan()">'+esc(_frK.words)+'</textarea>'
+    +_rvLbl('Your rating',or?'Official '+or:'')+_rvRateHTML(_frK,or,'_frRate')+'</div>'
+    +'<button type="button" id="fr-keep" class="nu-btn nu-btn-solid-accent" onclick="_frKeepSave()"></button></div>';
+  _frCan();
+  const b=focus&&m.querySelector('[data-f="'+focus+'"]');if(b)b.focus({preventScroll:true});
+}
+function _frSheetClose(){const m=document.getElementById('fr-sheet');if(m)m.remove();}
+function _frTag(w){const i=_frK.tags.indexOf(w);if(i>-1)_frK.tags.splice(i,1);else _frK.tags.push(w);_frK.words=document.querySelector('#fr-sheet textarea').value;_frSheet('t'+w);}
+function _frRate(el,n,typed){_rvStep(el,_frK,orNumber(_rvEntry(_fr.id).currentRating),n,typed);}
+function _frCan(){
+  const b=document.getElementById('fr-keep'),ok=_frK.tags.length||_frK.words.trim(),five=_frFive();
+  b.setAttribute('aria-disabled',String(!ok));
+  b.textContent=!ok?'Pick a reason':_frLeft(five).some(function(id){return id!==_fr.id;})?'Keep and next':'Keep it';
+}
+function _frKeepSave(){
+  const e=_rvEntry(_fr.id),k=_frK;
+  if(!k.tags.length&&!k.words.trim())return;
+  e.reasonNote=rvJoin(k.tags,k.words);
+  if(k.mr&&k.mr!==k.base){
+    e.myRating=String(k.mr);
+    (e.mrHistory=e.mrHistory||[]).push({mr:e.myRating,date:td(),source:'manual'});
+  }
+  _frSheetClose();
+  frDecide('keep');
+}
+
+// ── All done, and the next five ──
+function _frEnd(){
+  _fr=null;
+  const f=_frFacts(),five=_frFive(f),next=_frPick(5,five.ids,f),name={keep:'Kept',rest:'Resting',gone:'Let go'};
+  const row=function(id,sub,go){const e=_rvEntry(id);return e?'<button type="button" onclick="'+go+'"><span><b>'+esc(e.horse)+'</b><small>'+esc(sub)+'</small></span><strong>'+(parseFloat(e.myRating)||'—')+'</strong></button>':'';};
+  _frShell('','<div class="nu-rv-hd nu-fr-done"><h1>That’s your '+(five.ids.length===5?'five':five.ids.length===1?'last one':'week')+'</h1>'+_frBars(five)
+      +'<div>'+_frCounts(five).map(function(c){return'<div><b>'+c[0]+'</b>'+c[1]+'</div>';}).join('')+'</div></div>'
+    +(next.length?'<h2 class="nu-fr-t">Your next '+(next.length===5?'five':next.length===1?'one':next.length)+'</h2><p class="nu-fr-p">Ready now, or they’ll wait until Monday.</p><div class="nu-fr-rows">'+next.map(function(id){return row(id,_frWhy(_rvEntry(id),f).why,'frNextFive()');}).join('')+'</div>'
+      :'<p class="nu-fr-p">Every horse is up to date. They’ll come round again in about three months.</p>')
+    +'<h2 class="nu-fr-t">Changed your mind?</h2><div class="nu-fr-rows">'+five.ids.map(function(id){return row(id,name[five.done[id]]+'. Tap to change',"frOpen('"+id+"')");}).join('')+'</div>',
+    next.length?'<div class="nu-fr-3 two"><button type="button" onclick="frClose()">That’ll do</button><button type="button" class="yes" onclick="frNextFive()">Start the next '+(next.length===5?'five':next.length)+'</button></div>'
+      :'<button type="button" class="nu-btn nu-btn-solid-accent" onclick="frClose()">Done</button>');
+}

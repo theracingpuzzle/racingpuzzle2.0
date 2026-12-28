@@ -1458,7 +1458,7 @@ function _nuQuietUseTheDayHtml(races){
 function _nuQuietHorsesNextHtml(){
   const todayStr=td();
   const rows=[];
-  getWL().filter(function(e){return e.horse;}).forEach(function(e){
+  getWL().filter(function(e){return e.horse&&e.betReadiness!=='cold';}).forEach(function(e){
     const nextTarget=(e.targets||[]).filter(function(t){return t.date&&t.date>=todayStr;}).sort(function(a,b){return a.date.localeCompare(b.date);})[0]||null;
     const hasRun=e.raceDate&&e.raceDate>todayStr;
     if(hasRun&&(!nextTarget||e.raceDate<=nextTarget.date)){
@@ -1573,7 +1573,7 @@ async function checkWatchlistRunners(races){
   // racecard cache happens to still be populated at that later point.
   if(races&&races.length)window._lastCheckedRaces=races;
   const wl=getWL();
-  const watching=wl.filter(function(e){return e.horse;});
+  const watching=wl.filter(function(e){return e.horse&&e.betReadiness!=='cold';}); // not the ones you've let go
   const alertEl=document.getElementById('t-today-alerts');
   if(!watching.length&&document.body.classList.contains('ui-new')){
     if(alertEl){alertEl.style.display='none';alertEl.innerHTML='';}

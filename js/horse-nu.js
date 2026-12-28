@@ -157,6 +157,7 @@ function _nuWlProfileHTML(e){
     +'<div class="nu-wlp-topbar"><button class="nu-wlp-back" onclick="_nuWlCloseProfile()">‹ '+src+'</button><button class="nu-wlp-edit" onclick="openWLForm(\''+e.id+'\')">Edit</button></div>'
     +'<button class="nu-hp-card" onclick="_nuWlFlip()">'+(back?_hpBackHTML(e,runs):_hpFrontHTML(e,runs))
       +'<span class="nu-hp-turn">'+(back?'Turn back to the front':'Turn over for its record')+'</span></button>'
+    +_frDetailBtn(e)
     +'<div class="nu-wlp-readiness"><h2 class="nu-hp-ask">How ready is it?</h2><div class="nu-wlp-stages">'
       +_NU_WL_STAGE_ORDER.map(function(id){
         const s=BR_STAGES.find(function(x){return x.id===id;}),on=(e.betReadiness||'watching')===id;

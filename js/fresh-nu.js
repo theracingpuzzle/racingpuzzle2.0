@@ -77,7 +77,7 @@ function _frDetail(e,f){
     ['your rating',parseFloat(e.myRating)>0],
     ['what you saw last time',!runs.length||!!String(runs[0].notes||'').trim()],
     ['notes on two runs',noted>=2],
-    ['what you know about the yard or its breeding',!!String(e.trainerIntel||'').trim()||(e.intelEntries||[]).length>0],
+    ['what you know about the yard or its breeding',!!_frKnown(e)||(e.intelEntries||[]).length>0],
     ['ground',(e.goingPrefs||[]).length>0],
     ['trip',!!String(e.distancePref||'').trim()],
     ['how it’s ridden',!!e.runStyle],
@@ -163,6 +163,52 @@ function _frWake(){
   }).catch(function(){});
 }
 
+// ── The same prompts on a horse's Edit page ──
+// Nothing is kept there until Save changes, so the answers wait in the boxes.
+function _wleRun(e){return(_frFacts().runs[e.id]||[])[0];}
+function _wleStudyHTML(e){
+  const run=_wleRun(e),ans=run?_frAnswers(run.notes):null;
+  return'<div class="nu-wle-study">'+(run
+      ?'<h2>Its last run</h2><p>'+esc(_frRunText(run))+'</p>'
+        +(ans.rest.join('').trim()?'<div class="nu-fr-said"><small>You said</small>'+esc(ans.rest.join('\n').trim())+'</div>':'')
+        +'<a class="nu-fr-play" href="'+esc(_frReplay(e,run))+'" target="_blank" rel="noopener"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>Find the replay</a>'
+        +'<div id="wle-asks">'+_FR_ASK.map(function(q,i){return _frBox(q[1],q[2],ans.a[i],'_wleDetail()');}).join('')+'</div>'
+      :'')
+    +'<div id="wle-know">'+_frBox('What do you know about it?','The yard, its breeding, a plan you’ve heard…',_frKnown({intelEntries:_wlDossier.intel}),'_wleDetail()')+'</div></div>';
+}
+function _wleAnswers(){return[...document.querySelectorAll('#wle-asks textarea')].map(function(t){return t.value;});}
+// The horse as the form has it now
+function _wleDetail(){
+  const box=document.getElementById('wle-detail'),m=document.getElementById('wl-modal');
+  if(!box||!m)return;
+  const e=_rvEntry(m.dataset.profileId)||{},f=_frFacts(),runs=(f.runs[e.id]||[]).slice(),a=_wleAnswers(),val=function(id){return(document.getElementById(id)||{value:''}).value;};
+  if(runs[0]&&a.length)runs[0]=Object.assign({},runs[0],{notes:_frNote(_frAnswers(runs[0].notes).rest,a)});
+  const style=m.querySelector('[data-rs].on'),all={};all[e.id]=runs;
+  box.innerHTML=_frDetailHTML(Object.assign({},e,{reasonNote:val('wlf-reason-note'),myRating:val('wlf-myrating'),goingPrefs:_wlDossier.goingPrefs,distancePref:(_wlDossier.distPrefs||[]).join(', '),
+    runStyle:style?style.dataset.rs:'',trainerIntel:'',intelEntries:_frWithKnown(_wlDossier.intel,m.querySelector('#wle-know textarea').value)}),{runs:all});
+}
+function _wleBind(m){
+  _wleDetail();
+  m.addEventListener('input',_wleDetail);
+  m.addEventListener('click',function(){setTimeout(_wleDetail,0);});
+  m.querySelectorAll('.nu-fr-q textarea').forEach(function(t){t.style.height='auto';t.style.height=t.scrollHeight+4+'px';});
+}
+// Called just before the horse itself is saved
+function _wleKeep(id){
+  const know=document.querySelector('#wle-know textarea'),run=_wleRun({id:id}),a=_wleAnswers();
+  if(know)_wlDossier.intel=_frWithKnown(_wlDossier.intel,know.value);
+  if(run&&a.length){
+    const was=_frAnswers(run.notes);
+    if(was.a.join('|')!==a.join('|'))run.notes=_frNote(was.rest,a);
+  }
+}
+// On the horse's own page: what's still missing, one tap from adding it
+function _frDetailBtn(e){
+  if(e.betReadiness==='cold')return'';
+  const d=_frDetail(e,_frFacts());
+  return'<button type="button" class="nu-fr-detail" onclick="openWLForm(\''+e.id+'\')">'+_frDetailHTML(e,_frFacts())+(d.missing.length?' <u>Add it</u>':'')+'</button>';
+}
+
 // ── The page: one horse, four things to study, one decision ─────────────
 let _fr=null; // {id, seen:{}, all}
 const _frDrafts={};
@@ -220,8 +266,8 @@ function _frSaid(e,f){
   const said=out.splice(0);had.clear();
   add('Why you’re tracking it',e.reasonNote);
   said.forEach(function(s){add(s.when,s.text,s.date);});
-  add('What the trainer said',e.trainerIntel);
-  (e.intelEntries||[]).forEach(function(x){add('Stable news'+(x&&x.date&&/^\d{4}-/.test(x.date)?', '+_frDate(x.date.slice(0,10)):''),x&&(x.text||x.note||x.notes)||(typeof x==='string'?x:''));});
+  (e.intelEntries||[]).forEach(function(x){if(x&&x.mine)return; // that's the box below
+    add('Stable news'+(x&&x.date&&/^\d{4}-/.test(x.date)?', '+_frDate(x.date.slice(0,10)):''),x&&(x.text||x.note||x.notes)||(typeof x==='string'?x:''));});
   add('What it wants',e.conditionsNotes);
   return out;
 }
@@ -249,7 +295,9 @@ function _frAnswers(note){
   return out;
 }
 function _frNote(rest,a){
-  return[rest.join('\n').trim()].concat(a.map(function(t,i){return t.trim()?_FR_ASK[i][0]+': '+t.trim():'';})).filter(Boolean).join('\n');
+  // A full stop keeps the tapped words apart from the answers (rvSplit)
+  const had=a.some(function(t){return t.trim();});
+  return[rest.join('\n').trim().replace(/([A-Za-z0-9])$/,had?'$1.':'$1')].concat(a.map(function(t,i){return t.trim()?_FR_ASK[i][0]+': '+t.trim():'';})).filter(Boolean).join('\n');
 }
 // Saved as you type, and the count at the top follows without a redraw
 let _frSaveT=null;
@@ -264,7 +312,22 @@ function _frAnswer(k,v){
   _rvEntry(_fr.id).updatedAt=Date.now();
   _frTyped();
 }
-function _frKnow(v){const e=_rvEntry(_fr.id);e.trainerIntel=v.trim();e.updatedAt=Date.now();_frTyped();}
+// "What do you know about it?" is one entry of your own among the trainer intel,
+// so the horse's Edit page shows and keeps the same words
+function _frKnown(e){
+  const l=e.intelEntries||[],m=l.find(function(x){return x&&x.mine;});
+  return String(m?m.text:l.length?'':e.trainerIntel||'').trim();
+}
+function _frWithKnown(list,v){
+  const old=(list||[]).find(function(x){return x&&x.mine;}),rest=(list||[]).filter(function(x){return!(x&&x.mine);}),t=String(v||'').trim();
+  return t?rest.concat([{id:old?old.id:gid(),date:old&&old.text===t?old.date:td(),source:'My notes',text:t,mine:true}]):rest;
+}
+function _frKnow(v){
+  const e=_rvEntry(_fr.id);
+  e.intelEntries=_frWithKnown(e.intelEntries,v);
+  e.trainerIntel=e.intelEntries.length?e.intelEntries[e.intelEntries.length-1].text:'';
+  e.updatedAt=Date.now();_frTyped();
+}
 function _frBox(label,hint,val,fn){
   return'<label class="nu-fr-q"><span>'+label+'</span><textarea rows="'+Math.min(6,Math.max(1,Math.ceil(val.length/34)))+'" placeholder="'+hint+'" oninput="'+fn+';this.style.height=\'auto\';this.style.height=this.scrollHeight+4+\'px\'">'+esc(val)+'</textarea></label>';
 }
@@ -295,7 +358,7 @@ function _frWant(k,v){
 }
 function _frPage(stay){
   const e=_rvEntry(_fr.id);if(!e){frClose();return;}
-  const f=_frFacts(),five=_frFive(f),run=(f.runs[e.id]||[])[0],or=orNumber(e.currentRating),said=_frSaid(e,f).filter(function(s){return s.when!=='What the trainer said';}),w=_frWhy(e,f);
+  const f=_frFacts(),five=_frFive(f),run=(f.runs[e.id]||[])[0],or=orNumber(e.currentRating),said=_frSaid(e,f),w=_frWhy(e,f);
   const m=document.getElementById('fr-modal'),sc=m&&m.querySelector('.nu-lbo-screen'),top=stay&&sc?sc.scrollTop:0;
   const added=e.createdAt?'Added '+_frDate(new Date(e.createdAt).toISOString().slice(0,10)):'';
   const show=_fr.all?said:said.slice(0,3),ans=run?_frAnswers(run.notes).a:[];
@@ -312,7 +375,7 @@ function _frPage(stay){
       ?show.map(function(s){return'<div class="nu-fr-said"><small>'+esc(s.when)+'</small>'+esc(s.text)+'</div>';}).join('')
         +(said.length>show.length?'<button type="button" class="nu-rv-link" onclick="_fr.all=true;_frPage(true)">Show '+(said.length-show.length)+' more</button>':'')
       :'<p>You haven’t written anything about it yet.</p>')
-      +_frBox('What do you know about it?','The yard, its breeding, a plan you’ve heard…',e.trainerIntel||'','_frKnow(this.value)'))
+      +_frBox('What do you know about it?','The yard, its breeding, a plan you’ve heard…',_frKnown(e),'_frKnow(this.value)'))
     +_frStep('want',3,'What does it want?','<p>Still right after watching it?</p>'+_frWantHTML(e))
     +_frStep('nums',4,'Look at the numbers','<div class="nu-fr-nums">'+_frNums(e,f).map(function(x){return'<div><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>';}).join('')+'</div>')
     +'<div class="nu-rv-links"><button type="button" class="nu-rv-link" onclick="frProfile()">Open its full page</button>'+(_frLeft(five).filter(function(x){return x!==e.id;}).length?'<button type="button" class="nu-rv-link" onclick="frSkip()">Come back to it</button>':'')+'</div>',

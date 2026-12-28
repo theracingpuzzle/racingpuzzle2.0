@@ -106,8 +106,23 @@ function _coRecord(settled){
     const g=_coGroups(settled,cut),show=g.length>12?g.slice(0,7).concat(g.slice(-5)):g;
     return show.length?`- ${name}: ${show.map(function(x){return`${x.label}: ${x.txt}`;}).join(' | ')}\n`:'';
   };
-  const out=line('Courses','track')+line('Trainers','trainer')+line('Jockeys','jockey')+line('Odds','odds')+line('Bet type','type')+line('Confidence','confidence');
+  const out=line('Courses','track')+line('Trainers','trainer')+line('Jockeys','jockey')+line('Odds','odds')+line('Bet type','type')+line('Confidence','confidence')+_coClock(settled);
   return out?`\nTHE PUNTER'S RECORD BY TYPE OF BET (real bets, best profit first, only where there are 3 or more):\n${out}`:'';
+}
+// How a day's betting tends to run: each part of the day, then the last few busy days
+function _coClock(settled){
+  const g=_nuStGroups(settled,'time').filter(function(x){return x.bets.length>=3;});
+  let out=g.length>1?`- Time of day, in clock order: ${g.map(function(x){
+    const v=_nuStAgainst(x.bets),days=new Set(x.bets.map(function(b){return b.date;})).size;
+    return`${x.label}: ${x.bets.length} bets over ${days} day${days===1?'':'s'}, ${v.won} won (prices expected ${v.said.toFixed(1)}), ${fmt(_nuStSum(x.bets))}, average stake £${(_nuStStaked(x.bets)/x.bets.length).toFixed(2)}`;
+  }).join(' | ')}\n`:'';
+  const by={};settled.forEach(function(b){if(b.date)(by[b.date]=by[b.date]||[]).push(b);});
+  const busy=Object.keys(by).filter(function(d){return by[d].length>=6;}).sort().slice(-7);
+  if(busy.length)out+=`- Running profit through each busy day, at the end of each hour: ${busy.map(function(d){
+    const h={};_nuStByRace(by[d]).forEach(function(p){if(p.m<1440)h[Math.floor(p.m/60)]=p.v;});
+    return`${d}: ${Object.keys(h).map(function(k){return k+':00 hour '+fmt(h[k]);}).join(', ')}`;
+  }).join(' | ')}\n`;
+  return out;
 }
 function _coAheadText(settled,wl){
   const by={};['track','trainer','jockey'].forEach(function(c){by[c]={};_coGroups(settled,c).forEach(function(g){by[c][g.key]=g;});});
@@ -214,7 +229,7 @@ function buildCoachContext(){
   const reviews=(D.reviews||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,6);
   const reviewsStr=reviews.map(r=>`${(wl.find(e=>e.id===r.profileId)||r).horse||'A tracked horse'} (${r.date||'?'}): ${r.result||'?'}, pos ${r.position||'?'}, dist ${r.distance||'?'}, race ${_rvwRaceWords(r)||'?'}, going ${r.going||r.groundConditions||'?'}, MR adj ${r.mrAdjustment>0?'+':''}${r.mrAdjustment||0}, verdict: ${r.verdict||'none'}`).join('; ');
 
-  return `You are a strict but fair professional horse racing betting coach. Your job is to keep the punter disciplined, profitable, and honest with themselves. Today is ${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}.
+  return `You are a strict but fair professional horse racing betting coach. Your job is to keep the punter disciplined, profitable, and honest with themselves. Today is ${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}, and the time is ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}.
 
 PUNTER'S BETTING RECORD:
 - Real bank: starting £${D.bank.start||0}, current £${D.bank.current||0} (${D.bank.start?((((D.bank.current||0)/(D.bank.start||1))*100)-100).toFixed(1)+'%':'not set'})
@@ -249,6 +264,7 @@ ${hasModel?`- Never count the model's bets as the punter's. Don't call them prac
 - You know horse racing well: form study, handicaps, value betting, staking discipline.
 - Never encourage reckless betting. Always steer toward process over outcome.
 - When looking ahead, match the coming cards to the punter's own record by course, trainer, jockey and price. Say what suits them and what has cost them, and give the number of bets behind it.
+- Watch how their day runs: when they start well, dip or recover, and whether stakes creep up as it goes on. Only call it a pattern if it shows on several separate days. If they ask whether to bet now, say how this part of the day has gone for them and where today stands.
 - Treat groups of under 20 bets as a hint, not proof, and say so. Judge by winners against what the prices expected, not profit alone: one big winner can carry a group. A good record with a trainer or course is a reason to study a race, never a reason on its own to bet.
 - Only name runners, jockeys, trainers and meetings listed here. If something isn't listed, say you can't see it.
 - If they ask about a specific horse or race, cross-reference the profiler data and today's going.

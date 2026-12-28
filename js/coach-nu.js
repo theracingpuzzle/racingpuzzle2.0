@@ -5,13 +5,14 @@ let _coLog = [], _coDay = '', _coBusy = false, _coRetry = null;
 
 const _CO_ASKS = [
   { t: 'Give me today’s briefing', msg: _coBriefing },
+  { t: 'What suits me coming up?', msg: 'Look ahead at the races still to come today and tomorrow. Going by my own record with courses, trainers, jockeys and prices, what fits the things I do well, and what should I be wary of? Point me to what\'s worth studying rather than giving me tips.' },
   { t: 'Should I be betting today?', msg: 'Based on my current stats and today so far, should I be placing a bet right now?' },
   { t: 'How’s my discipline?', msg: 'Honestly assess my discipline and betting patterns based on my recent data.' },
   { t: 'What should my stakes be?', msg: 'How is my bank looking and what should my stake sizes be right now?' },
   { t: 'I’m on a losing run', msg: 'I\'ve had a few losers in a row. What should I do?' },
   { t: 'I just fancy a bet', msg: 'I\'m feeling like I want to back something just to have a bet. Talk me out of it or through it.' },
 ];
-const _CO_MORE = [{ t: 'Tell me more', msg: 'Tell me more about that.' }, { t: 'What do I stake?', msg: _CO_ASKS[3].msg }];
+const _CO_MORE = [{ t: 'Tell me more', msg: 'Tell me more about that.' }, { t: 'What do I stake?', msg: _CO_ASKS[4].msg }];
 
 function _coBriefing() {
   const d = new Date(); d.setDate(d.getDate() - 1);
@@ -92,6 +93,7 @@ async function _coAsk(a) {
   coachHistory.push({ role: 'user', content: typeof a.msg === 'function' ? a.msg() : a.msg });
   _coDraw(true);
   try {
+    await coachCards();
     const res = await fetch('https://racing-proxy.theracingpuzzle.workers.dev', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'coach', model: 'claude-sonnet-4-6', max_tokens: 1000, messages: coachHistory,

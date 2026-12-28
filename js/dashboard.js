@@ -56,10 +56,12 @@ function setStatsTab(tab, btn){
 // second-guessing yourself", and needs different wording. Checked by count
 // rather than assumed, since a handful of pre-model manual virtual bets
 // still exist from mid-2026.
+// Virtual bets split into the model's picks and any you logged yourself
+function _vIsModelBet(b){return /^model$/i.test((b.source||'').trim())||!!b.shortlisterRaceId;}
+function _vSplit(vset){return{model:vset.filter(_vIsModelBet),own:vset.filter(function(b){return !_vIsModelBet(b);})};}
 function _vIsModelDominated(vset){
   if(!vset.length)return false;
-  const modelN=vset.filter(function(b){return /model/i.test(b.source||'');}).length;
-  return modelN/vset.length>=0.7;
+  return _vSplit(vset).model.length/vset.length>=0.7;
 }
 
 function renderCompare(set){
@@ -369,28 +371,29 @@ const _STATS_ELS=['st-summary','st-coach','st-src-table','st-conf-table','st-typ
 // recomputed here because callers also need it for the By Source table.
 function _computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBets,avg,srcArr){
   const alerts=[],working=[],notworking=[],explore=[];
+  // Looking at the model's bets: talk about the model, not you
+  const mdl=scope==='virt'&&_vIsModelDominated(statBets),your=mdl?'the model\'s':'your';
   // Virtual vs Real comparison — only in 'both' mode and NOT own study
   if(scope==='both'&&!ownStudyOnly){
-    const vBets2=getVBank().bets.filter(b=>b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr');
-    if(vBets2.length>=3&&realBets.length>=3){
-      const vSt=vBets2.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
-      const vRet=vBets2.reduce((a,b)=>a+(parseFloat(b.returns)||0),0);
-      const vROI=vSt>0?((vRet-vSt)/vSt*100):0;
-      const rSt=realBets.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
-      const rRet=realBets.reduce((a,b)=>a+(parseFloat(b.returns)||0),0);
-      const rROI=rSt>0?((rRet-rSt)/rSt*100):0;
-      const diff=vROI-rROI;
-      if(_vIsModelDominated(vBets2)){
-        if(diff>8)notworking.push('The shortlister model\'s picks are beating your real-money bets ('+Math.round(vROI)+'% vs '+Math.round(rROI)+'% ROI). Worth a look at what it\'s backing that you\'re not.');
-        else if(diff<-8)working.push('Your real-money bets are beating the model ('+Math.round(rROI)+'% vs '+Math.round(vROI)+'% ROI). Your own judgement is adding something it can\'t see.');
-      } else {
-        if(diff>8)notworking.push('Your virtual ROI ('+Math.round(vROI)+'%) is beating your real-money ROI ('+Math.round(rROI)+'%) by '+diff.toFixed(0)+'%. Something changes between picking a bet and actually staking it — worth noticing what you do differently once real money is on it.');
-        else if(diff<-8)working.push('Real-money bets are outperforming virtual ones ('+Math.round(rROI)+'% vs '+Math.round(vROI)+'% ROI). Having something at stake is sharpening your decisions, not clouding them.');
-      }
+    const v2=_vSplit(getVBank().bets.filter(b=>b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr'));
+    const roiOf=function(l){
+      const st=l.reduce((a,b)=>a+(parseFloat(b.stake)||0),0),ret=l.reduce((a,b)=>a+(parseFloat(b.returns)||0),0);
+      return st>0?((ret-st)/st*100):0;
+    };
+    const rROI=roiOf(realBets);
+    if(v2.model.length>=3&&realBets.length>=3){
+      const vROI=roiOf(v2.model),diff=vROI-rROI;
+      if(diff>8)notworking.push('The model\'s picks are beating your own bets ('+Math.round(vROI)+'% vs '+Math.round(rROI)+'% ROI). Worth a look at what it\'s backing that you\'re not.');
+      else if(diff<-8)working.push('Your own bets are beating the model ('+Math.round(rROI)+'% vs '+Math.round(vROI)+'% ROI). Your judgement is adding something it can\'t see.');
+    }
+    if(v2.own.length>=3&&realBets.length>=3){
+      const vROI=roiOf(v2.own),diff=vROI-rROI;
+      if(diff>8)notworking.push('Your virtual ROI ('+Math.round(vROI)+'%) is beating your real-money ROI ('+Math.round(rROI)+'%) by '+diff.toFixed(0)+'%. Something changes between picking a bet and actually staking it — worth noticing what you do differently once real money is on it.');
+      else if(diff<-8)working.push('Real-money bets are outperforming the virtual ones you log yourself ('+Math.round(rROI)+'% vs '+Math.round(vROI)+'% ROI). Having something at stake is sharpening your decisions, not clouding them.');
     }
   }
   // Best/worst source — only when NOT in own study mode (all bets are own study then)
-  if(!ownStudyOnly&&srcArr.length>1){
+  if(!ownStudyOnly&&!mdl&&srcArr.length>1){
     const sorted=srcArr.slice().sort((a,b)=>b.roi-a.roi);
     const best=sorted[0],worst=sorted[sorted.length-1];
     if(best.roi>0&&best.n>=2)working.push('<strong>'+best.k+'</strong> is carrying you — '+Math.round(best.roi)+'% ROI from '+best.n+' bets. Whatever process sits behind that source, it\'s working.');
@@ -398,7 +401,7 @@ function _computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBet
   }
   // Confidence calibration
   const highConf=disciplineSet.filter(b=>_statConf(b)>=4),lowConf=disciplineSet.filter(b=>_statConf(b)<=2);
-  if(highConf.length>=3&&lowConf.length>=3){
+  if(!mdl&&highConf.length>=3&&lowConf.length>=3){
     const hcStaked=highConf.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
     const lcStaked=lowConf.reduce((a,b)=>a+(parseFloat(b.stake)||0),0);
     const hcROI=hcStaked>0?highConf.reduce((a,b)=>a+(pnl(b)||0),0)/hcStaked*100:0;
@@ -461,8 +464,8 @@ function _computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBet
   function _fieldInsight(label,rows){
     if(rows.length<2)return;
     const best=rows[0],worst=rows[rows.length-1];
-    if(best.roi>15)working.push('<strong>'+best.k+'</strong> is your best '+label+' — '+Math.round(best.roi)+'% ROI from '+best.n+' bets.');
-    if(worst.roi<-15&&worst.k!==best.k)notworking.push('Bets involving <strong>'+worst.k+'</strong> ('+label+') are costing you — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets.');
+    if(best.roi>15)working.push('<strong>'+best.k+'</strong> is '+your+' best '+label+' — '+Math.round(best.roi)+'% ROI from '+best.n+' bets.');
+    if(worst.roi<-15&&worst.k!==best.k)notworking.push('Bets involving <strong>'+worst.k+'</strong> ('+label+') are costing '+(mdl?'the model':'you')+' — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets.');
   }
   _fieldInsight('jockey',_topBottomByField('jockey'));
   _fieldInsight('trainer',_topBottomByField('trainer'));
@@ -489,17 +492,20 @@ function _computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBet
       .sort(function(a,b){return b.roi-a.roi;});
     if(rows.length<2)return;
     const best=rows[0],worst=rows[rows.length-1];
-    if(best.roi>20)explore.push(best.name+' has been your strongest month so far — '+Math.round(best.roi)+'% ROI from '+best.n+' bets. Could be seasonal (going, field sizes, the jumps/flat calendar) or just a hot streak — worth watching if it repeats next year.');
-    if(worst.roi<-20&&worst.name!==best.name)explore.push(worst.name+' has been your weakest month so far — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets.');
+    if(best.roi>20)explore.push(best.name+' has been '+your+' strongest month so far — '+Math.round(best.roi)+'% ROI from '+best.n+' bets. Could be seasonal (going, field sizes, the jumps/flat calendar) or just a hot streak — worth watching if it repeats next year.');
+    if(worst.roi<-20&&worst.name!==best.name)explore.push(worst.name+' has been '+your+' weakest month so far — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets.');
   })();
   // Avg odds — a style note, not yet a verdict
-  if(avg>8)explore.push('Your average odds are '+_rcFrac(avg)+'. At that price you need a strike rate north of 12% to turn a profit — worth checking your form study backs that up.');
+  if(mdl){if(avg>0)explore.push('The model\'s average odds are '+_rcFrac(avg)+'.');}
+  else if(avg>8)explore.push('Your average odds are '+_rcFrac(avg)+'. At that price you need a strike rate north of 12% to turn a profit — worth checking your form study backs that up.');
   else if(avg>0&&avg<2.5)explore.push('Average odds of '+_rcFrac(avg)+' — you\'re mostly backing short-priced horses. That needs a strike rate above 40% to show a profit.');
   // ── Right now — time-sensitive flags, shown above the three sections ──
-  const recentScoped=[...statBets].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,10);
+  // Your own bets only: the model's losing runs aren't yours to chase
+  const mineOf=function(l){return scope==='real'?l.slice():l.filter(function(b){return !((scope==='virt'||b._virt)&&_vIsModelBet(b));});};
+  const recentScoped=mineOf(statBets).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,10);
   let consLosses=0;for(const b of recentScoped){if(b.result==='loss')consLosses++;else if(b.result&&b.result!=='pending')break;}
   if(consLosses>=3)alerts.push('Heads up — you\'re <strong style="color:var(--red);">'+consLosses+' losses in a row</strong> right now. This is exactly when chasing feels most tempting. Worth sitting the next one out, or dropping stakes until it breaks.');
-  const today=disciplineSet.filter(b=>b.date===td()).length;
+  const today=mineOf(disciplineSet).filter(b=>b.date===td()).length;
   if(today>=4)alerts.push(today+' bets settled already today. Volume tends to be the enemy, not the edge — make sure each one still earns its place before adding more.');
   return{alerts,working,notworking,explore};
 }

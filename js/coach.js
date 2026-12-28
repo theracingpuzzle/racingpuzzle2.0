@@ -79,6 +79,86 @@ let coachHistory = [];
 
 function getApiKey(){ return ''; } // key is now server-side in the Cloudflare Worker
 
+// ── What you do well, and what's coming up (28 Dec 2026) ──
+// Your real bets by course, trainer, jockey and price, then the races still to
+// come today and tomorrow's that match them.
+let _coTmw={day:'',at:0,races:[]};
+// Cards Coach needs that no page has fetched yet. Never holds a question up for long.
+function coachCards(){
+  const d=new Date();d.setDate(d.getDate()+1);
+  const day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const jobs=[loadTodayCards()];
+  if(_coTmw.day!==day||Date.now()-_coTmw.at>1800000)jobs.push(callRacingAPI('racecards/free',{day:'tomorrow'}).then(function(data){
+    _coTmw={day:day,at:Date.now(),races:(data.racecards||data.races||[]).filter(function(r){return String(r.date||r.off_dt||'').slice(0,10)===day;})};
+  }));
+  return Promise.race([Promise.allSettled(jobs),new Promise(function(r){setTimeout(r,6000);})]);
+}
+const _coCourse=function(c){return String(c||'').toLowerCase().trim();};
+function _coGroups(settled,cut){
+  return _nuStGroups(settled,cut).map(function(g){
+    const v=_nuStAgainst(g.bets),p=_nuStSum(g.bets);
+    return{label:g.label,key:cut==='track'?_coCourse(g.label):personKey(g.label),n:g.bets.length,p:p,
+      txt:`${g.bets.length} bets, ${v.won} won${v.n?` (prices expected ${v.said.toFixed(1)})`:''}, ${fmt(p)}`};
+  }).filter(function(g){return g.n>=3;}).sort(function(a,b){return b.p-a.p;});
+}
+function _coRecord(settled){
+  const line=function(name,cut){
+    const g=_coGroups(settled,cut),show=g.length>12?g.slice(0,7).concat(g.slice(-5)):g;
+    return show.length?`- ${name}: ${show.map(function(x){return`${x.label}: ${x.txt}`;}).join(' | ')}\n`:'';
+  };
+  const out=line('Courses','track')+line('Trainers','trainer')+line('Jockeys','jockey')+line('Odds','odds')+line('Bet type','type')+line('Confidence','confidence')+_coClock(settled);
+  return out?`\nTHE PUNTER'S RECORD BY TYPE OF BET (real bets, best profit first, only where there are 3 or more):\n${out}`:'';
+}
+// How a day's betting tends to run: each part of the day, then the last few busy days
+function _coClock(settled){
+  const g=_nuStGroups(settled,'time').filter(function(x){return x.bets.length>=3;});
+  let out=g.length>1?`- Time of day, in clock order: ${g.map(function(x){
+    const v=_nuStAgainst(x.bets),days=new Set(x.bets.map(function(b){return b.date;})).size;
+    return`${x.label}: ${x.bets.length} bets over ${days} day${days===1?'':'s'}, ${v.won} won (prices expected ${v.said.toFixed(1)}), ${fmt(_nuStSum(x.bets))}, average stake £${(_nuStStaked(x.bets)/x.bets.length).toFixed(2)}`;
+  }).join(' | ')}\n`:'';
+  const by={};settled.forEach(function(b){if(b.date)(by[b.date]=by[b.date]||[]).push(b);});
+  const busy=Object.keys(by).filter(function(d){return by[d].length>=6;}).sort().slice(-7);
+  if(busy.length)out+=`- Running profit through each busy day, at the end of each hour: ${busy.map(function(d){
+    const h={};_nuStByRace(by[d]).forEach(function(p){if(p.m<1440)h[Math.floor(p.m/60)]=p.v;});
+    return`${d}: ${Object.keys(h).map(function(k){return k+':00 hour '+fmt(h[k]);}).join(', ')}`;
+  }).join(' | ')}\n`;
+  return out;
+}
+function _coAheadText(settled,wl){
+  const by={};['track','trainer','jockey'].forEach(function(c){by[c]={};_coGroups(settled,c).forEach(function(g){by[c][g.key]=g;});});
+  const d=new Date();d.setDate(d.getDate()+1);
+  const tmw=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const c=window._todayMeetingsCacheDate===td()&&window._todayMeetingsCache||{};
+  const days=[['Still to run today',(c.racecards||c.races||[]).filter(function(r){return !_lgIsOff(_rcRaceTime(r),r.course||r.venue);})],['Tomorrow',_coTmw.day===tmw?_coTmw.races:[]]];
+  let out='';
+  days.forEach(function(x){
+    const races=x[1].filter(function(r){return isHomeCourse(r.course||r.venue||'')&&!_rcIsAbandoned(r);});
+    if(!races.length)return;
+    const meets={},people={trainer:{},jockey:{}},mine=[];
+    races.forEach(function(r){
+      const course=r.course||r.venue||'',at=clock24(_rcRaceTime(r),course);
+      (meets[course]=meets[course]||{n:0,going:r.going||''}).n++;
+      (r.runners||r.horses||[]).forEach(function(h){
+        if(_rcIsRunnerNR(h))return;
+        const name=stripCountrySuffix(h.horse||h.name||'');
+        [['trainer',h.trainer||h.trainerName],['jockey',h.jockey||h.jockeyName]].forEach(function(w){
+          const k=personKey(w[1]);
+          if(k&&by[w[0]][k])(people[w[0]][k]=people[w[0]][k]||[]).push(`${name} ${at} ${course}`);
+        });
+        const e=wl.find(function(t){return t.horse&&_lgSameHorse(t.horse,name);});
+        if(e)mine.push(`${name} ${at} ${course}${e.myRating?` (your rating ${e.myRating}, official ${h.ofr||e.currentRating||'?'})`:''}`);
+      });
+    });
+    out+=`\n${x[0].toUpperCase()}:\n- Meetings: ${Object.keys(meets).map(function(m){const g=by.track[_coCourse(m)];return`${m}${meets[m].going?', '+meets[m].going:''}, ${meets[m].n} races, punter's record: ${g?g.txt:'fewer than 3 bets'}`;}).join(' | ')}\n`;
+    ['trainer','jockey'].forEach(function(w){
+      const ks=Object.keys(people[w]).sort(function(a,b){return Math.abs(by[w][b].p)-Math.abs(by[w][a].p);}).slice(0,8);
+      if(ks.length)out+=`- ${w==='trainer'?'Trainers':'Jockeys'} the punter has a record with: ${ks.map(function(k){const l=people[w][k];return`${by[w][k].label} (${by[w][k].txt}) has ${l.slice(0,6).join(', ')}${l.length>6?` and ${l.length-6} more`:''}`;}).join(' | ')}\n`;
+    });
+    if(mine.length)out+=`- Tracked horses: ${mine.slice(0,15).join(', ')}${mine.length>15?` and ${mine.length-15} more`:''}\n`;
+  });
+  return out?`\nLOOKING AHEAD (British and Irish racing)${out}`:'';
+}
+
 function buildCoachContext(){
   const today=td();
 
@@ -103,8 +183,16 @@ function buildCoachContext(){
   // ── Virtual bank ──
   const vb=getVBank?getVBank():(D.vBank||{});
   const vbSettled=(vb.bets||[]).filter(b=>b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr');
-  const vbPnl=vbSettled.reduce((a,b)=>a+(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0),0);
-  const vbSr=vbSettled.length>0?(vbSettled.filter(b=>b.result==='win').length/vbSettled.length*100):0;
+  // The model's own picks sit in the virtual bank. They aren't bets the punter
+  // thought about and left, so Coach is told about them separately.
+  const {model:mdlBets,own:ownVirt}=_vSplit(vbSettled);
+  const record=function(l){
+    const st=l.reduce((a,b)=>a+(parseFloat(b.stake)||0),0),p=l.reduce((a,b)=>a+(parseFloat(b.returns)||0),0)-st;
+    return `${l.length} settled bets | P&L: ${fmt(p)} | ROI: ${(st>0?p/st*100:0).toFixed(1)}% | Strike rate: ${(l.filter(b=>b.result==='win').length/l.length*100).toFixed(0)}%`;
+  };
+  const firstReal=settled.map(b=>b.date||'').filter(Boolean).sort()[0];
+  const mdlSame=firstReal?mdlBets.filter(b=>(b.date||'')>=firstReal):[];
+  const hasModel=(vb.bets||[]).some(_vIsModelBet);
 
   // ── Rules ──
   const rules=(D.rules||[]).slice(0,8).join(' | ');
@@ -139,25 +227,28 @@ function buildCoachContext(){
 
   // ── Recent profiler reviews ──
   const reviews=(D.reviews||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,6);
-  const reviewsStr=reviews.map(r=>`${r.horse} (${r.date||'?'}): ${r.result||'?'}, pos ${r.position||'?'}, dist ${r.distance||'?'}, class ${r.raceClass||'?'}, going ${r.going||r.groundConditions||'?'}, MR adj ${r.mrAdjustment>0?'+':''}${r.mrAdjustment||0}, verdict: ${r.verdict||'none'}`).join('; ');
+  const reviewsStr=reviews.map(r=>`${(wl.find(e=>e.id===r.profileId)||r).horse||'A tracked horse'} (${r.date||'?'}): ${r.result||'?'}, pos ${r.position||'?'}, dist ${r.distance||'?'}, race ${_rvwRaceWords(r)||'?'}, going ${r.going||r.groundConditions||'?'}, MR adj ${r.mrAdjustment>0?'+':''}${r.mrAdjustment||0}, verdict: ${r.verdict||'none'}`).join('; ');
 
-  return `You are a strict but fair professional horse racing betting coach. Your job is to keep the punter disciplined, profitable, and honest with themselves. Today is ${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}.
+  return `You are a strict but fair professional horse racing betting coach. Your job is to keep the punter disciplined, profitable, and honest with themselves. Today is ${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}, and the time is ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}.
 
 PUNTER'S BETTING RECORD:
 - Real bank: starting £${D.bank.start||0}, current £${D.bank.current||0} (${D.bank.start?((((D.bank.current||0)/(D.bank.start||1))*100)-100).toFixed(1)+'%':'not set'})
 - All-time P&L: ${fmt(pnlTotal)} from ${settled.length} settled bets | ROI: ${roi.toFixed(1)}% | Strike rate: ${sr.toFixed(0)}%
-- Virtual bank: starting £${vb.start||0}, current £${vb.current||0} | P&L: ${fmt(vbPnl)} from ${vbSettled.length} bets | SR: ${vbSr.toFixed(0)}%
-- Today: ${todayBets.length} bets (${todayPending.length} pending), P&L so far: ${fmt(todayPnl)}
+${ownVirt.length?`- Practice bets the punter logged themselves, no money staked: ${record(ownVirt)}\n`:''}- Today: ${todayBets.length} bets (${todayPending.length} pending), P&L so far: ${fmt(todayPnl)}
 - Consecutive losses: ${consecutiveLosses}
 - Recent bets: ${recentStr||'none'}
 - Daily bet limit: ${D.settings&&D.settings.dailyLimit?D.settings.dailyLimit:5}
 - Their rules: ${rules||'none set'}
-
+${hasModel?`
+THE MODEL (a separate tool, NOT the punter):
+- It scores each race and logs its own picks with pretend money. The punter didn't choose these bets, and didn't think about them and decide against them.
+- Its record: ${mdlBets.length?record(mdlBets):'nothing settled yet'}${mdlSame.length&&mdlSame.length<mdlBets.length?`\n- Since the punter's first real bet (${firstReal}): ${record(mdlSame)}`:''}
+`:''}
 TODAY'S RACING:
 - Meetings: ${coursesStr||'not loaded'}
 - Going: ${goingByVenue||'unknown'}
 - Results so far: ${resultsStr||'none yet'}
-
+${_coRecord(settled)}${_coAheadText(settled,wl)}
 PROFILER — HORSES BEING TRACKED:
 - Ready to back / watch closely: ${readyStr||'none'}
 - Running today from watchlist: ${runningToday||'none detected'}
@@ -166,11 +257,16 @@ PROFILER — HORSES BEING TRACKED:
 YOUR COACHING STYLE:
 - Be direct, honest and firm. Don't sugarcoat bad patterns.
 - If they're chasing losses, call it out plainly.
-- If they're doing well, acknowledge it but keep them grounded.
+${hasModel?`- Never count the model's bets as the punter's. Don't call them practice, hesitation, restraint or missed bets, and never say the punter does better or worse "with real money" because of them. If you compare the two, say "you" and "the model", compare ROI over the same dates, and say when there are too few bets to judge. Judge discipline on the punter's own bets only.
+`:''}- If they're doing well, acknowledge it but keep them grounded.
 - Reference their actual data when relevant — bank, recent bets, profiler horses, today's going.
 - Keep responses concise — 2-4 sentences max unless they ask for detail.
 - You know horse racing well: form study, handicaps, value betting, staking discipline.
 - Never encourage reckless betting. Always steer toward process over outcome.
+- When looking ahead, match the coming cards to the punter's own record by course, trainer, jockey and price. Say what suits them and what has cost them, and give the number of bets behind it.
+- Watch how their day runs: when they start well, dip or recover, and whether stakes creep up as it goes on. Only call it a pattern if it shows on several separate days. If they ask whether to bet now, say how this part of the day has gone for them and where today stands.
+- Treat groups of under 20 bets as a hint, not proof, and say so. Judge by winners against what the prices expected, not profit alone: one big winner can carry a group. A good record with a trainer or course is a reason to study a race, never a reason on its own to bet.
+- Only name runners, jockeys, trainers and meetings listed here. If something isn't listed, say you can't see it.
 - If they ask about a specific horse or race, cross-reference the profiler data and today's going.
 - Sign off occasionally as "The Coach" but don't overdo it.`;
 }
@@ -246,6 +342,7 @@ async function autoMorningBrief(){
   coachHistory = [{role:'user', content: briefPrompt}];
 
   try{
+    await coachCards();
     trackAIUsage();
     const res = await fetch('https://racing-proxy.theracingpuzzle.workers.dev', {
       method:'POST',
@@ -286,6 +383,7 @@ async function sendCoach(){
   const typing = appendCoachMsg('coach', '…', true);
 
   try{
+    await coachCards();
     trackAIUsage();
     const res = await fetch('https://racing-proxy.theracingpuzzle.workers.dev', {
       method:'POST',

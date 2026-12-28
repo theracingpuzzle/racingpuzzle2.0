@@ -179,8 +179,8 @@ function _nuStOverviewHTML(all){
   html+='<div class="nu-st-rows">'
     +_nuStRowHTML('coach','Coach',settled.length<5?'Too early to say':streak||(best&&!own?_rcEsc(best.k)+' is your best source':'See what’s working'),function(){return'<div class="nu-st-coach-card">'+_nuStCoachHTML(coach,settled.length)+'</div>';});
   if(scope==='real'&&!own){
-    const v=(getVBank().bets||[]).filter(_nuStSettled);
-    if(settled.length>=3&&v.length>=3)html+='<div class="nu-st-row"><span class="nu-st-row-main"><strong>You against '+(_vIsModelDominated(v)?'the model':'your virtual bets')+'</strong><span>Your return '+_nuStPct(_nuStRoi(settled))+', '+(_vIsModelDominated(v)?'the model':'virtual')+' '+_nuStPct(_nuStRoi(v))+'</span></span></div>';
+    const vs=_vSplit((getVBank().bets||[]).filter(_nuStSettled)),isM=vs.model.length>=3,v=isM?vs.model:vs.own;
+    if(settled.length>=3&&v.length>=3)html+='<div class="nu-st-row"><span class="nu-st-row-main"><strong>You against '+(isM?'the model':'your virtual bets')+'</strong><span>Your return '+_nuStPct(_nuStRoi(settled))+', '+(isM?'the model':'virtual')+' '+_nuStPct(_nuStRoi(v))+'</span></span></div>';
   }
   if((D.reviews||[]).some(function(r){return r.result&&!['nr','missed','pending'].includes(r.result);}))
     html+=_nuStRowHTML('eye','How good is your eye?','From your race reviews',_nuStEyeHTML);
@@ -340,7 +340,7 @@ function _nuStCoachHTML(coach,statBetsN){
 }
 
 // ── Breakdown ──
-const _NU_ST_CUTS=[['odds','Odds'],['track','Track'],['trainer','Trainer'],['jockey','Jockey'],['confidence','Confidence'],['type','Bet type'],['source','Source']];
+const _NU_ST_CUTS=[['odds','Odds'],['time','Time of day'],['track','Track'],['trainer','Trainer'],['jockey','Jockey'],['confidence','Confidence'],['type','Bet type'],['source','Source']];
 function _nuStGroups(bets,cut){
   const pick=function(list){return list.map(function(g){return{label:g[0],bets:bets.filter(g[1])};});};
   if(cut==='confidence')return pick([[5,'Best Bet'],[4,'Strong'],[3,'Solid'],[2,'Interested'],[1,'Speculative']].map(function(c){return[c[0]+', '+c[1],function(b){return _statConf(b)===c[0];}];}));
@@ -348,17 +348,27 @@ function _nuStGroups(bets,cut){
   if(cut==='odds')return pick([['Under 2/1',0,3],['2/1 to 4/1',3,5.001],['Over 4/1 to 8/1',5.001,9.001],['Over 8/1',9.001,Infinity]].map(function(o){
     return[o[0],function(b){const d=parseFloat(b.odds)||0;return d>0&&d>=o[1]&&d<o[2];}];
   }));
+  // By when the race was off, UK time
+  if(cut==='time')return pick([['Before 13:00',0,780],['13:00 to 13:59',780,840],['14:00 to 14:59',840,900],['15:00 to 15:59',900,960],['16:00 to 16:59',960,1020],['17:00 to 18:59',1020,1140],['19:00 onwards',1140,1440]].map(function(o){
+    return[o[0],function(b){const m=timeToMins(b.time,b.track);return m>=o[1]&&m<o[2];}];
+  }));
   const map={};
   bets.forEach(function(b){
     const k=(b[cut]||(cut==='source'?'Unknown':'')).trim();
-    if(k)(map[k]=map[k]||[]).push(b);
+    if(!k)return;
+    const id=cut==='trainer'||cut==='jockey'?personKey(k)||k:k;
+    (map[id]=map[id]||[]).push(b);
   });
-  return Object.keys(map).map(function(k){return{label:k,bets:map[k]};});
+  // Two spellings of one person go under the one used most
+  return Object.keys(map).map(function(id){
+    const n={};map[id].forEach(function(b){const k=(b[cut]||(cut==='source'?'Unknown':'')).trim();n[k]=(n[k]||0)+1;});
+    return{label:Object.keys(n).sort(function(a,b){return n[b]-n[a];})[0],bets:map[id]};
+  });
 }
 function _nuCutRows(bets,cut){
   return _nuStGroups(bets,cut).filter(function(g){return g.bets.length;}).map(function(g){
     const n=g.bets.length;
-    return{label:g.label,n:n,sr:g.bets.filter(_statInFrame).length/n*100,p:_nuStSum(g.bets),roi:_nuStRoi(g.bets),vs:_nuStAgainst(g.bets)};
+    return{label:g.label,n:n,avg:_nuStStaked(g.bets)/n,sr:g.bets.filter(_statInFrame).length/n*100,p:_nuStSum(g.bets),roi:_nuStRoi(g.bets),vs:_nuStAgainst(g.bets)};
   });
 }
 // Your winners as a bar, with a line where the prices expected them to be.
@@ -374,7 +384,7 @@ function _nuStFromHTML(settled){
     }).join('')+'</div>';
   const rows=_nuCutRows(settled,cur);
   // Odds and confidence stay in order; the rest go best first
-  if(!['odds','confidence'].includes(cur))rows.sort(function(a,b){return b.p-a.p;});
+  if(!['odds','time','confidence'].includes(cur))rows.sort(function(a,b){return b.p-a.p;});
   if(!rows.length)html+='<div class="nu-empty-txt">None of these bets have this filled in.</div>';
   const some=rows.length>7&&!_nuStAllRows;
   // Best four and worst two, so the losers aren't hidden
@@ -384,7 +394,7 @@ function _nuStFromHTML(settled){
     const v=r.vs;
     return '<div class="nu-st-vs"><div class="nu-st-vs-top"><span>'+_rcEsc(r.label)+'</span><span class="'+(r.p>.004?'up':'')+'">'+fmt(r.p)+'</span></div>'
       +(v.n?'<div class="nu-st-vs-bar"><div style="width:'+(v.won/max*100).toFixed(1)+'%"></div><i style="left:'+(v.said/max*100).toFixed(1)+'%"></i></div>':'')
-      +'<div class="nu-st-vs-sub">'+_nuStWinners(r.vs.n?v.won:0)+' from '+(v.n||r.n)+(v.n?', prices said '+_nuStSaid(v.said):', no odds saved')+'</div></div>';
+      +'<div class="nu-st-vs-sub">'+_nuStWinners(r.vs.n?v.won:0)+' from '+(v.n||r.n)+(v.n?', prices said '+_nuStSaid(v.said):', no odds saved')+(cur==='time'?', '+_nuStCash(Math.round(r.avg))+' a bet':'')+'</div></div>';
   }).join('');
   if(some)html+='<button class="nu-st-link" onclick="_nuStAllRows=true;_nuRenderStats()">Show all '+rows.length+'</button>';
   if(show.length)html+='<div class="nu-st-vs-key"><i></i><span>How many winners the prices expected. Match it and you about break even.'+(show.some(function(r){return r.n<10;})?' Under 10 bets is too few to judge.':'')+'</span></div>';

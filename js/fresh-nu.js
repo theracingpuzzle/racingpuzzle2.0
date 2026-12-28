@@ -46,7 +46,9 @@ const _frWon=function(r){return r.result==='win'||parseInt(r.position)===1;};
 function _frWhy(e,f){
   if(!e.horse||e.betReadiness==='cold'||_frRuns(e,f))return null;
   const last=f.last(e),since=_frSince(e,f),gap=_frGap(e),mr=parseFloat(e.myRating)||0,months=_frDays(last);
-  if(e.checkedAt&&(_frDays(e.checkedAt)<FR_AGAIN||(e.trackStatus==='rest'&&last<=e.checkedAt)))return null;
+  const thin=8-_frDetail(e,f).n;
+  // Kept without much written down: it comes round again sooner
+  if(e.checkedAt&&(_frDays(e.checkedAt)<(thin>3?FR_AGAIN/3:FR_AGAIN)||(e.trackStatus==='rest'&&last<=e.checkedAt)))return null;
   const n=['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'][since.length]||since.length;
   let score,why;
   if(since.length>=3&&!since.some(_frWon)&&!(gap>0)){score=100+since.length;why=n+' runs since you added it, no win yet';}
@@ -58,11 +60,34 @@ function _frWhy(e,f){
   else{score=20;why='Not checked yet';}
   // Two-year-olds have most still to show, so they come later
   if(+e.age===2)score-=30;
+  score+=thin*2; // the less you've written, the sooner it's asked
   return{score:score,why:why,last:last};
 }
 function _frPick(n,not,f){
   return getWL().filter(function(e){return!not.includes(e.id);}).map(function(e){return{id:e.id,w:_frWhy(e,f)};}).filter(function(x){return x.w;})
     .sort(function(a,b){return b.w.score-a.w.score||(a.w.last||'').localeCompare(b.w.last||'')||(a.id<b.id?-1:1);}).slice(0,n).map(function(x){return x.id;});
+}
+
+// ── How much you know about it ──
+// Eight things worth having on every horse. The page asks for what's missing.
+function _frDetail(e,f){
+  const runs=f.runs[e.id]||[],noted=runs.filter(function(r){return String(r.notes||'').trim();}).length;
+  const list=[
+    ['why it’s on your list',!!String(e.reasonNote||'').trim()],
+    ['your rating',parseFloat(e.myRating)>0],
+    ['what you saw last time',!runs.length||!!String(runs[0].notes||'').trim()],
+    ['notes on two runs',noted>=2],
+    ['what you know about the yard or its breeding',!!String(e.trainerIntel||'').trim()||(e.intelEntries||[]).length>0],
+    ['ground',(e.goingPrefs||[]).length>0],
+    ['trip',!!String(e.distancePref||'').trim()],
+    ['how it’s ridden',!!e.runStyle],
+  ];
+  return{n:list.filter(function(x){return x[1];}).length,of:list.length,missing:list.filter(function(x){return!x[1];}).map(function(x){return x[0];})};
+}
+function _frDetailHTML(e,f){
+  const d=_frDetail(e,f);let bars='';
+  for(let i=0;i<d.of;i++)bars+='<i'+(i<d.n?' class="on"':'')+'></i>';
+  return'<b>Detail, '+d.n+' of '+d.of+'</b><div class="nu-fr-bars" aria-hidden="true">'+bars+'</div>'+(d.missing.length?'<span>Still to add: '+_nuListWords(d.missing)+'.</span>':'<span>You know this one well.</span>');
 }
 
 // ── This week's five ──
@@ -138,7 +163,7 @@ function _frWake(){
   }).catch(function(){});
 }
 
-// ── The page: one horse, three things to look at, one decision ─────────────
+// ── The page: one horse, four things to study, one decision ─────────────
 let _fr=null; // {id, seen:{}, all}
 const _frDrafts={};
 function frOpen(id){
@@ -146,7 +171,7 @@ function frOpen(id){
   id=id||left[0];
   if(!id)return;
   _frKeepFive(five);save();
-  _fr={id:id,seen:(_frDrafts[id]=_frDrafts[id]||{}),all:false};
+  _fr={id:id,seen:(_frDrafts[id]=_frDrafts[id]||{}),all:false,open:'',run:'',nudge:false};
   _frPage();
 }
 function frNextFive(){
@@ -188,7 +213,8 @@ function _frSaid(e,f){
     if(!k||had.has(k))return;
     had.add(k);out.push({when:when,text:t,date:date||''});
   };
-  (f.runs[e.id]||[]).forEach(function(r){add(_frDate(r.date)+(r.course?', '+r.course:''),r.notes,r.date);});
+  // The last run's answers are already in their boxes above
+  (f.runs[e.id]||[]).forEach(function(r,i){add(_frDate(r.date)+(r.course?', '+r.course:''),i?r.notes:_frAnswers(r.notes).rest.join('\n'),r.date);});
   (e.observations||[]).forEach(function(o){add(o.date?_frDate(o.date)+(o.track?', '+o.track:''):'Your note',o.notes,o.date);});
   out.sort(function(a,b){return b.date.localeCompare(a.date);});
   const said=out.splice(0);had.clear();
@@ -209,25 +235,89 @@ function _frNums(e,f){
   if(placed.length>1)out.push([placed[0].going||placed[0].groundConditions,'best run on, '+ordinal(parseInt(placed[0].position))]);
   return out;
 }
+// Watching a run: four questions, kept with that run's comment, a line each
+const _FR_ASK=[['How it travelled','How did it travel?','Easily, keen, off the bridle early…'],['In running','Any trouble in running?','Boxed in, wide, slow away, a bad jump…'],['At the finish','What did it do at the finish?','Closing, one pace, stopped, eased…'],['Next time','What would suit it better?','Further, softer, a stronger pace, a stiffer track…']];
+// Splits a comment into what was there before and the answers under it
+function _frAnswers(note){
+  const out={rest:[],a:['','','','']};let at=-1;
+  String(note||'').split('\n').forEach(function(l){
+    const k=_FR_ASK.findIndex(function(q){return l.indexOf(q[0]+': ')===0;});
+    if(k>-1){at=k;out.a[k]=l.slice(_FR_ASK[k][0].length+2);}
+    else if(at>-1)out.a[at]+='\n'+l;
+    else out.rest.push(l);
+  });
+  return out;
+}
+function _frNote(rest,a){
+  return[rest.join('\n').trim()].concat(a.map(function(t,i){return t.trim()?_FR_ASK[i][0]+': '+t.trim():'';})).filter(Boolean).join('\n');
+}
+// Saved as you type, and the count at the top follows without a redraw
+let _frSaveT=null;
+function _frTyped(){
+  clearTimeout(_frSaveT);_frSaveT=setTimeout(save,800);
+  const e=_rvEntry(_fr.id),box=document.getElementById('fr-detail');
+  if(e&&box)box.innerHTML=_frDetailHTML(e,_frFacts());
+}
+function _frAnswer(k,v){
+  const r=(D.reviews||[]).find(function(x){return x.id===_fr.run;});if(!r)return;
+  const n=_frAnswers(r.notes);n.a[k]=v;r.notes=_frNote(n.rest,n.a);
+  _rvEntry(_fr.id).updatedAt=Date.now();
+  _frTyped();
+}
+function _frKnow(v){const e=_rvEntry(_fr.id);e.trainerIntel=v.trim();e.updatedAt=Date.now();_frTyped();}
+function _frBox(label,hint,val,fn){
+  return'<label class="nu-fr-q"><span>'+label+'</span><textarea rows="'+Math.min(6,Math.max(1,Math.ceil(val.length/34)))+'" placeholder="'+hint+'" oninput="'+fn+';this.style.height=\'auto\';this.style.height=this.scrollHeight+4+\'px\'">'+esc(val)+'</textarea></label>';
+}
+// What it wants: a row each, opening into choices
+const _FR_WANT={
+  going:{t:'Ground it likes',many:true,opts:function(){return _WLC_GOING;},get:function(e){return e.goingPrefs||[];},set:function(e,l){e.goingPrefs=l;}},
+  dist:{t:'Best trip',many:true,opts:function(){return _WLC_DIST_GROUPS.reduce(function(a,g){return a.concat(g.opts);},[]);},get:function(e){return String(e.distancePref||'').split(',').map(function(x){return x.trim();}).filter(Boolean);},set:function(e,l){e.distancePref=l.join(', ');}},
+  style:{t:'How it’s ridden',opts:function(){return _WLC_STYLES;},get:function(e){return e.runStyle?[e.runStyle]:[];},set:function(e,l){e.runStyle=l[0]||'';}},
+  cls:{t:'Best class',opts:function(){return _WLE_CLASSES.slice(1).map(function(c){return c[0];});},get:function(e){return e.classPref?[e.classPref]:[];},set:function(e,l){e.classPref=l[0]||'';}},
+};
+function _frWantHTML(e){
+  const same=function(a,b){return _wleNorm(a)===_wleNorm(b);};
+  return'<div class="nu-fr-want">'+Object.keys(_FR_WANT).map(function(k){
+    const w=_FR_WANT[k],on=w.get(e),open=_fr.open===k,opts=w.opts();
+    return'<button type="button" aria-expanded="'+open+'" onclick="_fr.open=_fr.open===\''+k+'\'?\'\':\''+k+'\';_frPage(true)"><span>'+w.t+'</span><b class="'+(on.length?'':'add')+'">'+(on.length?esc(on.map(function(v){return k==='cls'?(_WLE_CLASSES.find(function(c){return c[0]===v;})||[0,v])[1]:v;}).join(', ')):'Add')+'</b></button>'
+      +(open?'<div class="nu-fr-opts">'+opts.concat(on.filter(function(v){return!opts.some(function(o){return same(o,v);});})).map(function(o){
+        return'<button type="button" aria-pressed="'+on.some(function(v){return same(v,o);})+'" onclick="_frWant(\''+k+'\',\''+jsq(o)+'\')">'+esc(k==='cls'?(_WLE_CLASSES.find(function(c){return c[0]===o;})||[0,o])[1]:o)+'</button>';
+      }).join('')+'</div>':'');
+  }).join('')+'</div>';
+}
+function _frWant(k,v){
+  const e=_rvEntry(_fr.id),w=_FR_WANT[k];let l=w.get(e).slice();
+  const at=l.findIndex(function(x){return _wleNorm(x)===_wleNorm(v);});
+  if(at>-1)l.splice(at,1);else if(w.many)l.push(v);else l=[v];
+  w.set(e,l);e.updatedAt=Date.now();save();
+  if(!w.many)_fr.open='';
+  _frPage(true);
+}
 function _frPage(stay){
   const e=_rvEntry(_fr.id);if(!e){frClose();return;}
-  const f=_frFacts(),five=_frFive(f),run=(f.runs[e.id]||[])[0],or=orNumber(e.currentRating),said=_frSaid(e,f),w=_frWhy(e,f);
+  const f=_frFacts(),five=_frFive(f),run=(f.runs[e.id]||[])[0],or=orNumber(e.currentRating),said=_frSaid(e,f).filter(function(s){return s.when!=='What the trainer said';}),w=_frWhy(e,f);
   const m=document.getElementById('fr-modal'),sc=m&&m.querySelector('.nu-lbo-screen'),top=stay&&sc?sc.scrollTop:0;
   const added=e.createdAt?'Added '+_frDate(new Date(e.createdAt).toISOString().slice(0,10)):'';
-  const show=_fr.all?said:said.slice(0,3);
+  const show=_fr.all?said:said.slice(0,3),ans=run?_frAnswers(run.notes).a:[];
+  _fr.run=run?run.id:'';
   _frShell((five.ids.indexOf(e.id)+1)+' of '+five.ids.length,
     '<div class="nu-rv-hd nu-fr-hd"><div><h1>'+esc(e.horse)+'</h1><p>'+[esc(e.trainer||''),+e.age?e.age+'yo':'',added].filter(Boolean).join(', ')+'</p></div><div><b>'+(parseFloat(e.myRating)||'—')+'</b><p>'+(or?'Official '+or:'Your rating')+'</p></div></div>'
+    +'<div id="fr-detail" class="nu-fr-detail" aria-live="polite">'+_frDetailHTML(e,f)+'</div>'
     +(w?'<p class="nu-fr-why">'+esc(w.why)+'.</p>':'')
     +_frStep('watch',1,'Watch its last run',run
       ?'<p>'+esc(_frRunText(run))+'</p><a class="nu-fr-play" href="'+esc(_frReplay(e,run))+'" target="_blank" rel="noopener" onclick="setTimeout(function(){_frSeen(\'watch\',true)},300)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>Find the replay</a>'
+        +'<div id="fr-asks">'+_FR_ASK.map(function(q,i){return _frBox(q[1],q[2],ans[i],'_frAnswer('+i+',this.value)');}).join('')+'</div>'
       :'<p>No run saved for this one yet.</p>')
-    +_frStep('read',2,'Read what you said',said.length
+    +_frStep('read',2,'Read what you said',(said.length
       ?show.map(function(s){return'<div class="nu-fr-said"><small>'+esc(s.when)+'</small>'+esc(s.text)+'</div>';}).join('')
         +(said.length>show.length?'<button type="button" class="nu-rv-link" onclick="_fr.all=true;_frPage(true)">Show '+(said.length-show.length)+' more</button>':'')
-      :'<p>You haven’t written anything about it.</p>')
-    +_frStep('nums',3,'Look at the numbers','<div class="nu-fr-nums">'+_frNums(e,f).map(function(x){return'<div><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>';}).join('')+'</div>')
+      :'<p>You haven’t written anything about it yet.</p>')
+      +_frBox('What do you know about it?','The yard, its breeding, a plan you’ve heard…',e.trainerIntel||'','_frKnow(this.value)'))
+    +_frStep('want',3,'What does it want?','<p>Still right after watching it?</p>'+_frWantHTML(e))
+    +_frStep('nums',4,'Look at the numbers','<div class="nu-fr-nums">'+_frNums(e,f).map(function(x){return'<div><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>';}).join('')+'</div>')
     +'<div class="nu-rv-links"><button type="button" class="nu-rv-link" onclick="frProfile()">Open its full page</button>'+(_frLeft(five).filter(function(x){return x!==e.id;}).length?'<button type="button" class="nu-rv-link" onclick="frSkip()">Come back to it</button>':'')+'</div>',
-    '<div class="nu-fr-ask">Do you still believe in it?</div><div class="nu-fr-3"><button type="button" class="yes" onclick="frKeep()">Keep</button><button type="button" onclick="frDecide(\'rest\')">Rest</button><button type="button" onclick="frDecide(\'gone\')">Let go</button></div>');
+    '<div class="nu-fr-ask" role="status">'+(_fr.nudge?'Write what you saw first, or tap Keep again.':'Do you still believe in it?')+'</div><div class="nu-fr-3"><button type="button" class="yes" onclick="frKeep()">Keep</button><button type="button" onclick="frDecide(\'rest\')">Rest</button><button type="button" onclick="frDecide(\'gone\')">Let go</button></div>');
+  document.querySelectorAll('#fr-modal textarea').forEach(function(t){t.style.height='auto';t.style.height=t.scrollHeight+4+'px';});
   document.querySelector('#fr-modal .nu-lbo-screen').scrollTop=top;
 }
 function frProfile(){const id=_fr.id;frClose();_nuWlOpenProfile(id);}
@@ -253,6 +343,14 @@ const _FR_WHY=['Finished strongly','Travelled well','Hampered','Well handicapped
 let _frK=null;
 function frKeep(){
   const e=_rvEntry(_fr.id),n=rvSplit(e.reasonNote),base=parseFloat(e.myRating)||0;
+  // Keeping one with nothing on its last run: asked once, not insisted on
+  const run=(D.reviews||[]).find(function(x){return x.id===_fr.run;});
+  if(run&&!String(run.notes||'').trim()&&!_fr.nudge){
+    _fr.nudge=true;_frPage(true);
+    const t=document.querySelector('#fr-asks textarea');
+    if(t){t.scrollIntoView({block:'center'});t.focus({preventScroll:true});}
+    return;
+  }
   _frK={tags:n.tags,words:n.words,base:base,mr:base};
   _frSheet();
 }

@@ -3229,7 +3229,7 @@ function _tpIsGB(course){return isHomeCourse(course);}
 // Irish racing. The feed lists races, so count the courses.
 function _tpWaitItems(races){
   var n=new Set((races||[]).map(function(m){return m.course||m.venue||'';}).filter(_tpIsGB)).size;
-  return n?['Awaiting results — '+n+' meeting'+(n!==1?'s':'')+' today','Results update every 10 minutes']:[];
+  return n?['Awaiting results — '+n+' meeting'+(n!==1?'s':'')+' today','Results update every 5 minutes']:[];
 }
 
 function _tpBuildItems(races){
@@ -3700,7 +3700,7 @@ function renderFeedPanel(){
   el.innerHTML='<div class="feed-panel">'
     +(isNew?'<div class="nu-feed-hdr"><span>News</span><button type="button" class="nu-feed-close" onclick="toggleTodayFeed()" aria-label="Close">×</button></div>':'')
     +'<div class="feed-list">'+items.map(rowFor).join('')+'</div>'
-    +'<div class="feed-footer">Updated '+_tpRelTime(window._tpLastRefreshAt)+' · refreshes every 10 min</div>'
+    +'<div class="feed-footer">Updated '+_tpRelTime(window._tpLastRefreshAt)+' · refreshes every 5 min</div>'
   +'</div>';
 }
 
@@ -3761,21 +3761,24 @@ async function initTrackPulse(){
   }
   _rcRedrawRaces();
 
-  // Refresh every 10 minutes — bust caches so results are genuinely fresh
+  // Refresh every 5 minutes while the app is open — bust caches so results are genuinely fresh
   if(window._tpRefreshTimer)clearInterval(window._tpRefreshTimer);
-  window._tpRefreshTimer=setInterval(_tpRefreshResults,10*60*1000);
+  window._tpRefreshTimer=setInterval(function(){if(document.visibilityState==='visible')_tpRefreshResults();},5*60*1000);
 }
 
-// Shared by the 10-minute timer above and the visibilitychange listener below.
+// Shared by the 5-minute timer above and the visibilitychange listener below.
 // Pulled out so returning to a backgrounded tab/PWA can force the same fresh
 // refetch without waiting on the interval, which mobile browsers routinely
 // suspend while the app isn't in the foreground — see the visibilitychange
 // listener's comment for why that matters here.
 async function _tpRefreshResults(){
+  const had=typeof rcSwResultsData!=='undefined'?rcSwResultsData:[];
   window._todayResultsCache=null;
   if(typeof rcSwResultsData!=='undefined')rcSwResultsData=[];
   try{ window._todayMeetingsCache=await callRacingAPI('racecards/free',{}); }catch(e){}
   await fetchTodayResults();
+  // The feed didn't answer: keep today's results we already had
+  if(had.length&&!rcSwResultsData.length&&String(had[0].date||'').slice(0,10)===td())window._todayResultsCache=rcSwResultsData=had;
   renderTrackPulse();
   renderFeedPanel();
   if(typeof checkWatchlistRunners==='function'){
@@ -3793,7 +3796,7 @@ async function _tpRefreshResults(){
 }
 
 // A watched horse's race can finish while the app is backgrounded/suspended —
-// common on mobile, where the OS throttles or kills the 10-minute setInterval
+// common on mobile, where the OS throttles or kills the 5-minute setInterval
 // above once the tab/PWA isn't foregrounded. Without this, reopening the app
 // just re-renders Today from whatever stale _todayResultsCache it already had
 // (possibly from before the race), so the "Running Today" list never shows

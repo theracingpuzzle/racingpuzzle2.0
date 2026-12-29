@@ -28,7 +28,7 @@ function _vsFacts(r){
     name:e.name,no:e.no,price:_rcSlPrice(r),ev:_rcSlEv(r),
     mine:orNumber(prof&&prof.myRating),or:orNumber(e.or),form:e.form,wt:_rcSlWeight(r),
     draw:r.draw&&String(r.draw)!=='0'?String(r.draw):'',jockey:e.jockey,trainer:e.trainer,
-    spot:_rcSpot(r._spot,true),rpr:orNumber(r._rpr),ts:orNumber(r._ts), // only on tomorrow's cards
+    spot:_rcSpot(r._spot,true),tags:_rcSpotTags(r._tags),rpr:orNumber(r._rpr),ts:orNumber(r._ts), // only on tomorrow's cards
     bg:silk||'var(--nu-raised)',fg:silk?_rcReadableTextOn(silk):'#fff'
   };
 }
@@ -44,6 +44,15 @@ function _vsPlate(f,tag,priced){
     +'<div class="nu-vs-name" style="font-size:'+_vsNameSize(f.name)+'px;">'+_rcEsc(f.name)+'</div>'
     +(priced?'<div class="nu-vs-price">'+_rcEsc(f.price||'—')+'</div>':'')
   +'</div>';
+}
+// Spotlight's view, with the points it made for and against underneath
+function _vsSpotRow(a,b){
+  if(![a,b].some(function(f){return f.spot||f.tags.length;}))return'';
+  const cell=function(f){
+    return '<div class="nu-vs-val small nu-vs-spot">'+(f.spot||(f.tags.length?'':'—'))
+      +f.tags.map(function(t){return'<span class="nu-vs-tagline"><span class="nu-vs-sign'+(t[0]?'':' no')+'" aria-hidden="true">'+(t[0]?'+':'−')+'</span><span class="nu-vs-sr">'+(t[0]?'For: ':'Against: ')+'</span>'+t[1]+'</span>';}).join('')+'</div>';
+  };
+  return '<div class="nu-vs-row'+(a.tags.length||b.tags.length?' top':'')+'">'+cell(a)+'<span class="nu-vs-lbl">Spotlight</span>'+cell(b)+'</div>';
 }
 // One ticket, two horses. A row is left out when neither horse has the figure.
 function _vsTicket(a,b,tagA,tagB){
@@ -61,7 +70,7 @@ function _vsTicket(a,b,tagA,tagB){
       +row('My rating',A.mine,B.mine,best(A.mine,B.mine))+row('Official',A.or,B.or,0)
       +row('RPR',A.rpr,B.rpr,0)+row('Topspeed',A.ts,B.ts,0)
       +row('Value',ev(A.ev),ev(B.ev),evWin)+row('Form',A.form,B.form,0)
-      +row('Spotlight',A.spot,B.spot,0,true)
+      +_vsSpotRow(A,B)
       +row('Weight',A.wt,B.wt,0,true)+row('Draw',A.draw,B.draw,0,true)
       +row('Jockey',A.jockey,B.jockey,0,true)+row('Trainer',A.trainer,B.trainer,0,true)
     +'</div></div>';

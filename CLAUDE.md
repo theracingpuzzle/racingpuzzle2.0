@@ -209,7 +209,7 @@ Simple key/value and ordered text rows — no complex schema.
 ### Model versions
 `shortlister.model_versions` holds each version; `race_days.model_version` says which one a day was judged on, so old days never change. From v8 (28 Dec 2026) `value_needs_live` is set: a runner is only value once a live price is typed (`shortlister.live_value`), and `c.value` comes back with each race's chances. `runners.factors` / `runners.card` keep each factor's score and the card facts; `shortlister.past_runs` has every logged run with its trip, class and going. `runners.days_off` (27 Dec 2026) is days since the last run, from the Racing Post card; `shortlister_race_analysis` returns it and `_nuFillDaysOff` shows it in the opened runner's facts grid when the racecard has no `dslr`.
 
-`runners.spotlight_score` is the Racing Post Spotlight verdict's view of each horse: 1 its pick, 0.6 main danger, 0.3 mentioned positively, 0 nothing. `_rcSpot(v,short)` words it. Never store or show Spotlight's own text.
+`runners.spotlight_score` is the Racing Post Spotlight verdict's view of each horse: 1 its pick, 0.6 main danger, 0.3 mentioned positively, 0 nothing. `_rcSpot(v,short)` words it. `runners.spotlight_tags` holds up to three points from each comment as keys from `_RC_SPOT_TAGS` (racecards.js), shown in Knockout; to add a key, add it there and to the `spotlight_tags_known` check. Never store or show Spotlight's own text.
 
 ### UI Modes
 Two parallel UI modes exist side by side:

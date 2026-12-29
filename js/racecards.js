@@ -367,7 +367,7 @@ function _rcTmwAddForm(){
 let _rcTmwOn=false,_rcTmwY=0,_rcTmwId='';
 function _rcTmwRunner(x,to){
   return Object.assign(to||{horse:x.horse,number:x.cloth,jockey:x.jockey,trainer:x.trainer,ofr:x.official_rating,
-    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:x.note||'',_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth,_spot:x.spotlight_score},
+    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:x.note||'',_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth,_spot:x.spotlight_score,_tags:x.spotlight_tags},
     {form:x.form||'',age:x.age||'',lbs:x.lbs||'',draw:x.draw,_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
 }
 function _rcTmwPlay(raceId,how){
@@ -2597,6 +2597,32 @@ function _rcSpot(v,short){
   if(v>0)return short?'Likes it':'Liked by Spotlight';
   return '';
 }
+// Up to three points per horse (runners.spotlight_tags), picked from this fixed list
+// when the cards are loaded: 1 for the horse, 0 against. The database only accepts these keys.
+const _RC_SPOT_TAGS={
+  form:[1,'In good form'],
+  improving:[1,'Improving'],
+  unexposed:[1,'More to come'],
+  mark:[1,'Well handicapped'],
+  drop:[1,'Down in class'],
+  ground:[1,'Suited by the ground'],
+  trip:[1,'Suited by the trip'],
+  course:[1,'Likes the course'],
+  stable:[1,'Stable in form'],
+  jockey:[1,'Good jockey booking'],
+  fitter:[1,'Fitter for last run'],
+  'form-no':[0,'Out of form'],
+  'mark-no':[0,'High enough mark'],
+  up:[0,'Up in class'],
+  'ground-no':[0,'Ground a worry'],
+  'trip-no':[0,'Trip a worry'],
+  jumping:[0,'Jumping a worry'],
+  break:[0,'Back from a break'],
+  'stable-no':[0,'Stable quiet'],
+  inconsistent:[0,'Inconsistent'],
+  prove:[0,'More to prove'],
+};
+function _rcSpotTags(keys){return(Array.isArray(keys)?keys:[]).map(function(k){return _RC_SPOT_TAGS[k];}).filter(Boolean).slice(0,3);}
 function _nuSpotHtml(v){const t=_rcSpot(v);return t?'<div class="nu-spot">'+t+'</div>':'';}
 function _nuFillSpot(el,runners){
   if(!el||!runners)return;
@@ -4614,7 +4640,7 @@ async function _rcSlEnhanceSilks(course,race){
       const match=_rcSlAll.find(function(r){return stripCountrySuffix(r.horse||r.name||'').toLowerCase().trim()===hn;});
       if(!match)return;
       if(dr.silk_1){match.silk_1=dr.silk_1;match.silk_2=dr.silk_2;match.silk_3=dr.silk_3;}
-      match._spot=dr.spotlight_score;
+      match._spot=dr.spotlight_score;match._tags=dr.spotlight_tags;
       match._slLive=dr.live_price||'';
       match._slPrice=dr.live_price||dr.forecast_price||'';
       match._slEv=dr.live_ev!=null?dr.live_ev:dr.ev;

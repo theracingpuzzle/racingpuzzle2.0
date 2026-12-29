@@ -1674,6 +1674,12 @@ body.ui-new {
 .ui-new .nu-vs-val { justify-self: start; padding: 3px 8px 1px; border-radius: 6px; font-family: var(--font-display); font-size: 27px; line-height: 1; min-width: 0; overflow-wrap: anywhere; }
 .ui-new .nu-vs-val:last-child { justify-self: end; text-align: right; }
 .ui-new .nu-vs-val.small { font-family: var(--font); font-size: 15px; font-weight: 600; line-height: 1.2; }
+.ui-new .nu-vs-row.top { align-items: start; padding: 5px 0; }
+.ui-new .nu-vs-row.top .nu-vs-lbl { padding-top: 3px; }
+.ui-new .nu-vs-tagline { display: flex; align-items: baseline; gap: 6px; margin-top: 5px; font-size: 14px; font-weight: 400; line-height: 1.25; text-align: left; }
+.ui-new .nu-vs-spot:last-child .nu-vs-tagline { flex-direction: row-reverse; text-align: right; }
+.ui-new .nu-vs-sign { flex-shrink: 0; width: 10px; text-align: center; font-weight: 700; color: #14532d; }
+.ui-new .nu-vs-sign.no { color: #9b1c1c; }
 .ui-new .nu-vs-val.best { background: var(--nu-accent); }
 .ui-new .nu-vs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ui-new .nu-vs-links { text-align: center; margin-top: 4px; }

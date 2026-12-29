@@ -271,7 +271,6 @@ function _rcRenderTomorrow(){
   if(isNewUI){
     const t1=document.querySelector('#c1 .card-title');if(t1)t1.textContent='Races';
   }
-  if(isNewUI&&_pkOpenNeed){el.innerHTML=_pkNeedPageHTML(_rcTmwToPick());return;}
   const races=_rcTomorrowData.races||[];
   const byVenue={};const order=[];
   races.forEach(function(r){
@@ -281,7 +280,6 @@ function _rcRenderTomorrow(){
   });
   let html=isNewUI?_rcDayToggleHtml('tomorrow'):'';
   html+='<div style="'+(isNewUI?'font-size:14px;line-height:1.4;color:var(--nu-quiet);margin:12px 0 6px;':'font-size:12px;color:var(--mut);margin-bottom:10px;')+'">'+(_rcTomorrowData.title||_rcNextDayLbl())+(_rcTomorrowData.venues?' · '+_rcTomorrowData.venues:'')+'</div>';
-  if(isNewUI)html+=_pkNeedHTML(_rcTmwToPick());
   html+=order.map(function(v){
     const vRaces=byVenue[v];
     const open=_rcTomorrowOpenVenue===v;
@@ -346,6 +344,7 @@ async function _rcTmwLoadForm(){
   }catch(e){if(f.day!==day){f.day=day;f.by={};f.races=[];}}
   f.at=Date.now();f.busy=false;
   _rcTmwAddForm();
+  pkBadge();
   if(!Object.keys(f.by).length)return;
   if(_rcTmwOn)_rcTmwRefresh();
   else if(!(document.activeElement&&document.activeElement.closest('#sw-rc-tomorrow input')))_rcRenderTomorrow(); // a price is being typed
@@ -372,6 +371,7 @@ function _rcTmwRunner(x,to){
     {form:x.form||'',age:x.age||'',lbs:x.lbs||'',draw:x.draw,_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
 }
 function _rcTmwPlay(raceId,how){
+  _pkFrom=false;
   const race=((_rcTomorrowData&&_rcTomorrowData.races)||[]).find(function(r){return r.race_id===raceId;});
   if(!race)return;
   _rcTmwY=_rcScroller().scrollTop;
@@ -425,12 +425,12 @@ function _rcTmwToPick(){
     .filter(function(x){return x.field.length>1;}).sort(function(a,b){return timeToMins(a.time,a.course)-timeToMins(b.time,b.course);});
 }
 function _rcToPick(){
-  const out=[];
-  _rcMeetings().forEach(function(m){
+  const out=[],c=window._todayMeetingsCache; // before Races has been opened, the cards Today fetched
+  _rcMeetings(rcSwCurrentRaces.length?null:(c&&(c.racecards||c.races))||[]).forEach(function(m){
     if(!isHomeCourse(m.course))return;
     m.races.forEach(function(r){
-      const time=_rcRaceTime(r),field=_rcSlActiveRunners(r).map(_rcSlName);
-      if(field.length<2||_rcIsAbandoned(r)||_rcIsRun(r,m.course)||_lgIsOff(time,m.course))return;
+      const time=_rcRaceTime(r),field=_rcSlActiveRunners(r).map(_rcSlName),day=String(r.date||r.off_dt||'').slice(0,10);
+      if((day&&day!==td())||field.length<2||_rcIsAbandoned(r)||_rcIsRun(r,m.course)||_lgIsOff(time,m.course))return;
       out.push({day:td(),course:m.course,time:time,field:field,go:function(){rcKoOpen(m.course,_rcRegisterRace(m.course,r));}});
     });
   });
@@ -695,7 +695,6 @@ function _rcDayToggleHtml(activeKey){
   return _rcSegHtml(segs.map(function(s){return{lbl:s.lbl,on:activeKey===s.k,onclick:'_rcGoDay(\''+s.k+'\')'};}),'nu-seg-sm');
 }
 function _rcGoDay(key){
-  _pkOpenNeed=false;
   navTo('races');
   rcSwSetDay(key);
   if(key==='today')rcSwRenderUI();
@@ -875,9 +874,9 @@ function _rcNowMins(){const d=new Date();return d.getHours()*60+d.getMinutes();}
 function _rcIsRun(r,course){if(_rcResultFor(r,course))return true;const m=timeToMins(_rcRaceTime(r),course);return m!==9999&&m-_rcNowMins()<=-5;}
 
 // Today's races grouped by course: UK first, each in time order
-function _rcMeetings(){
+function _rcMeetings(cards){
   const by={};
-  rcSwCurrentRaces.forEach(function(m){
+  (cards||rcSwCurrentRaces).forEach(function(m){
     const c=m.course||m.venue||'Unknown';
     (by[c]=by[c]||[]).push.apply(by[c],m.runners?[m]:(m.races||[]));
   });
@@ -910,7 +909,6 @@ function _rcMeetTabsHtml(meetings){
 }
 
 function rcPickMeeting(course){
-  _pkOpenNeed=false;
   if(!_rcMeet)_rcAllScroll=_rcScroller().scrollTop;
   _rcMeet=course||'';
   _rcFullCard=null;
@@ -1036,7 +1034,6 @@ function _rcRenderAll(el,meetings){
     _rcSwFlatRaces.push(nextRace);
     html+=_rcTicketHtml(nextRace.race,nextRace.course,0);
   }
-  if(!results)html+=_pkNeedHTML(_rcToPick());
   html+=_rcFilterTabsHtml(rcSwFilter,'rcSwFilter','rcSwRenderUI',(results?done:all).map(function(x){return x.race;}));
   if(run.length){
     const wait=run.length-done.length;
@@ -1078,7 +1075,6 @@ function _rcNextRaceOf(all){
 function _rcRenderRacesNew(uiEl){
   const today=td();
   if(_rcMeetDay!==today){_rcMeetDay=today;_rcMeetTimes={};_rcMeet='';_rcAllScroll=0;_rcShowResults=false;_rcFullCard=null;}
-  if(_pkOpenNeed&&!_rcMeet){uiEl.innerHTML=_pkNeedPageHTML(_rcToPick());return;}
   const meetings=_rcMeetings();
   const m=_rcMeet&&meetings.find(function(x){return x.course===_rcMeet;});
   if(!m)_rcMeet='';
@@ -4557,6 +4553,7 @@ function rcSlStartFromExpanded(course, raceIdx){
 }
 // Sets up a race and its saved shortlist, for the shortlist or Knockout to show
 function _rcSlLoadRace(course,raceIdx){
+  _pkFrom=false;
   const races=rcSwRacesByMeeting[course]||rcSwSortedRaces||[];
   const race=races[raceIdx];
   if(!race)return false;
@@ -4606,7 +4603,8 @@ async function _rcSlEnhanceSilks(course,race){
 }
 
 // "Another race" goes to the list of every race
-function rcSlAnotherRace(){if(_rcTmwBack(true))return;_rcMeet='';rcSwRenderUI();_rcScroller().scrollTop=0;}
+function rcSlAnotherRace(){const from=_pkFrom;_pkFrom=false;_rcAnotherRace();if(from){_nuStPickScope('picks');navTo('stats');}}
+function _rcAnotherRace(){if(_rcTmwBack(true))return;_rcMeet='';rcSwRenderUI();_rcScroller().scrollTop=0;}
 
 function rcSlBackToRace(){
   if(_rcTmwBack())return;

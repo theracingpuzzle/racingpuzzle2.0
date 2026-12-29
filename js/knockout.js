@@ -111,7 +111,7 @@ function vsTrack(btn){
   _rcSlTrack(_vsPicked);
   btn.textContent='Tracked';btn.disabled=true;
 }
-const _vsFoot=function(again){return '<div class="nu-sl-actions"><button class="nu-sl-pass-btn" onclick="'+again+'">Start again</button><button class="nu-sl-pass-btn" onclick="rcSlAnotherRace()">Another race</button></div>';};
+const _vsFoot=function(again){return '<div class="nu-sl-actions"><button class="nu-sl-pass-btn" onclick="'+again+'">Start again</button><button class="nu-sl-pass-btn" onclick="rcSlAnotherRace()">'+(_pkFrom?'My picks':'Another race')+'</button></div>';};
 
 // ── Shortlist: the last two, then the pick ─────────────────────
 

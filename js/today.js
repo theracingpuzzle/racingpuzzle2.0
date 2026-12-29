@@ -379,6 +379,7 @@ function loadTodayCards(){
   if(!_todayCardsLoading){
     _todayCardsLoading=callRacingAPI('racecards/free',{}).then(function(data){
       window._todayMeetingsCache=data;window._todayMeetingsCacheDate=td();
+      setTimeout(pkBadge);
       return data;
     }).finally(function(){_todayCardsLoading=null;});
   }
@@ -3793,6 +3794,8 @@ async function _tpRefreshResults(){
   }
   window._tpLastRefreshAt=Date.now();
   _rcRedrawRaces();
+  pkBadge();
+  _pkAhead();
 }
 
 // A watched horse's race can finish while the app is backgrounded/suspended —

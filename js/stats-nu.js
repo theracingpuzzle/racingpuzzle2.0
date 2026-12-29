@@ -298,7 +298,7 @@ function _nuRenderStats(toTop){
     _nuStDay='';
   }
   const list=_nuStMonth!=='all'||_nuStAllBets;
-  let html='<div class="nu-seg">'+_nuSeg('Real money',scope==='real',"_nuStPickScope('real')")+_nuSeg('Virtual',scope==='virt',"_nuStPickScope('virt')")+_nuSeg('My picks',scope==='picks',"_nuStPickScope('picks')")+'</div>';
+  let html='<div class="nu-seg">'+_nuSeg('Real money',scope==='real',"_nuStPickScope('real')")+_nuSeg('Virtual',scope==='virt',"_nuStPickScope('virt')")+_nuSeg('My picks'+_pkCountHTML(_pkAllNeeds().out.length),scope==='picks',"_nuStPickScope('picks')")+'</div>';
   if(scope==='picks'){root.innerHTML=html+_pkPageHTML();if(box)box.scrollTop=toTop===true?0:y;return;}
   if(!all.length)html+=window._ownStudyOnly?'<div class="nu-empty-txt">No own study bets here. <button class="nu-st-link" onclick="toggleOwnStudy()">Show every bet</button></div>':_nuStEmptyHTML();
   else html+=_nuStMonthsHTML(all)+(list?_nuStPeriodHTML():_nuStOverviewHTML(all));

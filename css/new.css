@@ -3317,6 +3317,8 @@ body.ui-new {
    like the Mine / Official / Price row. A long break (100+ days) or quick
    return (7 or fewer) gets a navy tag; the owner sits underneath. ── */
 .ui-new .nu-facts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.ui-new .nu-spot { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--nu-card-fg); }
+.ui-new .nu-facts .nu-spot { margin-bottom: 12px; }
 .ui-new .nu-fact[data-empty] { display: none; }
 .ui-new .nu-fact-num { font-family: var(--font-display); font-size: 28px; line-height: 1; color: var(--nu-card-fg); }
 .ui-new .nu-fact-lbl { margin-top: 3px; font-size: 14px; line-height: 1.3; color: var(--nu-card-fg); }

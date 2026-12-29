@@ -367,7 +367,7 @@ function _rcTmwAddForm(){
 let _rcTmwOn=false,_rcTmwY=0,_rcTmwId='';
 function _rcTmwRunner(x,to){
   return Object.assign(to||{horse:x.horse,number:x.cloth,jockey:x.jockey,trainer:x.trainer,ofr:x.official_rating,
-    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:x.note||'',_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth},
+    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:x.note||'',_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth,_spot:x.spotlight_score},
     {form:x.form||'',age:x.age||'',lbs:x.lbs||'',draw:x.draw,_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
 }
 function _rcTmwPlay(raceId,how){
@@ -628,6 +628,7 @@ function _nuTomorrowRunnerRow(x,raceId){
     +'</button>'
     +(nr?'':'<div class="nu-runner-panel-wrap" id="'+id+'-panel" style="display:'+(open?'block':'none')+';"><div class="nu-runner-panel">'
       +_nuPriceStripHtml({raceId:raceId,cloth:x.cloth,model:x.live_model_chance,market:x.live_market_chance,ev:x.live_ev,live:live,forecast:fc})
+      +_nuSpotHtml(x.spotlight_score)
       +(ratings.length?'<div class="nu-tcard-rating-cols">'+ratings.map(function(r){return '<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+_rcEsc(r[1])+'</div><div class="nu-tcard-rating-lbl">'+r[0]+'</div></div>';}).join('')+'</div>':'')
       +(x.note?'<div class="nu-runner-detail">'+_rcEsc(x.note)+'</div>':'')
     +'</div></div>')
@@ -2147,6 +2148,7 @@ async function rcSwEnhanceWithAnalysis(course,race,el){
     rcSwInjectAnalysis(el,data,course+(race.off_time||race.time?' · '+(race.off_time||race.time):''));
     _rcApplySilkPlates(el,data.runners);
     _nuFillDaysOff(el,data.runners);
+    _nuFillSpot(el,data.runners);
     _rcSaveMissingSilks(course,race,data.runners); // fire-and-forget — fills the DB cache, never blocks rendering
   }catch(e){/* enhancement only — never blocks the plain racecard */}
 }
@@ -2584,6 +2586,26 @@ function _nuFillDaysOff(el,runners){
     cell.querySelector('.nu-fact-lbl').innerHTML=t.lbl;
     if(t.warn)cell.setAttribute('data-warn','');
     cell.removeAttribute('data-empty');
+  });
+}
+// What Spotlight made of a horse, from its verdict on the race (runners.spotlight_score).
+// Only the view is kept, never the Racing Post's own words.
+function _rcSpot(v,short){
+  v=+v||0;
+  if(v>=1)return short?'Its pick':'Spotlight’s pick';
+  if(v>=.6)return short?'Main danger':'Spotlight’s main danger';
+  if(v>0)return short?'Likes it':'Liked by Spotlight';
+  return '';
+}
+function _nuSpotHtml(v){const t=_rcSpot(v);return t?'<div class="nu-spot">'+t+'</div>':'';}
+function _nuFillSpot(el,runners){
+  if(!el||!runners)return;
+  const by={};
+  runners.forEach(function(x){by[_rcHorseKey(x.horse)]=x.spotlight_score;});
+  el.querySelectorAll('.nu-runner-card[data-horse]').forEach(function(card){
+    const facts=card.querySelector('.nu-facts-grid'),old=card.querySelector('.nu-spot');
+    if(old)old.remove();
+    if(facts)facts.insertAdjacentHTML('beforebegin',_nuSpotHtml(by[_rcHorseKey(card.getAttribute('data-horse'))]));
   });
 }
 function _nuPct(v){return v==null?'—':Math.round(v*100)+'%';}
@@ -4592,6 +4614,7 @@ async function _rcSlEnhanceSilks(course,race){
       const match=_rcSlAll.find(function(r){return stripCountrySuffix(r.horse||r.name||'').toLowerCase().trim()===hn;});
       if(!match)return;
       if(dr.silk_1){match.silk_1=dr.silk_1;match.silk_2=dr.silk_2;match.silk_3=dr.silk_3;}
+      match._spot=dr.spotlight_score;
       match._slLive=dr.live_price||'';
       match._slPrice=dr.live_price||dr.forecast_price||'';
       match._slEv=dr.live_ev!=null?dr.live_ev:dr.ev;
@@ -4718,6 +4741,7 @@ function rcSlRenderCard(){
             +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+evText+'</div><div class="nu-tcard-rating-lbl">Value</div></div>'
           +'</div>'
           +'<div class="nu-ticket-divider" style="margin:0 -16px;"></div>'
+          +_nuSpotHtml(r._spot)
           +(_rcSlRace._day&&!(r.comment||'').trim()?'':'<div style="font-size:17px;line-height:1.4;min-height:60px;">'+((r.comment||r.spotlight||'').trim()||'—')+'</div>')
           +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">'
             +'<div><div style="font-size:12px;opacity:.75;">'+'Form'+'</div><div style="font-size:15px;font-weight:600;">'+(form||'—')+'</div></div>'

@@ -28,7 +28,7 @@ function _vsFacts(r){
     name:e.name,no:e.no,price:_rcSlPrice(r),ev:_rcSlEv(r),
     mine:orNumber(prof&&prof.myRating),or:orNumber(e.or),form:e.form,wt:_rcSlWeight(r),
     draw:r.draw&&String(r.draw)!=='0'?String(r.draw):'',jockey:e.jockey,trainer:e.trainer,
-    rpr:orNumber(r._rpr),ts:orNumber(r._ts), // only on tomorrow's cards
+    spot:_rcSpot(r._spot,true),rpr:orNumber(r._rpr),ts:orNumber(r._ts), // only on tomorrow's cards
     bg:silk||'var(--nu-raised)',fg:silk?_rcReadableTextOn(silk):'#fff'
   };
 }
@@ -61,6 +61,7 @@ function _vsTicket(a,b,tagA,tagB){
       +row('My rating',A.mine,B.mine,best(A.mine,B.mine))+row('Official',A.or,B.or,0)
       +row('RPR',A.rpr,B.rpr,0)+row('Topspeed',A.ts,B.ts,0)
       +row('Value',ev(A.ev),ev(B.ev),evWin)+row('Form',A.form,B.form,0)
+      +row('Spotlight',A.spot,B.spot,0,true)
       +row('Weight',A.wt,B.wt,0,true)+row('Draw',A.draw,B.draw,0,true)
       +row('Jockey',A.jockey,B.jockey,0,true)+row('Trainer',A.trainer,B.trainer,0,true)
     +'</div></div>';

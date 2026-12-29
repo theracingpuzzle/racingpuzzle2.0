@@ -56,6 +56,53 @@ function pkFor(day,course,time){
   const r=_pkStats(_pkStore().rows.filter(function(x){return x.race_date===day&&x.race_time===time&&_rcValNormCourse(x.course)===_rcValNormCourse(course);})).picks[0];
   return r?r.horses[0]:'';
 }
+// ── Races that need a pick ─────────────────────────────────────
+// Above the list on Today and Tomorrow: your pick has come out, or you never
+// made one. Only once you've picked in a race that day, so it isn't a to-do
+// list for anyone who doesn't play Knockout on every race.
+let _pkOpenNeed=false,_pkGo=[];
+// races: [{day,course,time,field:[names still running],go:function}], in time order
+function _pkNeeds(races){
+  const out=[],none=[],days={};
+  races.forEach(function(x){
+    const rows=days[x.day]=days[x.day]||_pkStore().rows.filter(function(r){return r.race_date===x.day&&r.horses.length===1;});
+    const field=new Set(x.field.map(_rcHorseKey)),runs=function(r){return field.has(_rcHorseKey(r.horses[0]));};
+    // The time can move after you've picked, so a horse in the race counts too
+    const mine=rows.filter(function(r){return _rcValNormCourse(r.course)===_rcValNormCourse(x.course)&&(r.race_time===x.time||runs(r));})
+      .sort(function(a,b){return String(a.picked_at)<String(b.picked_at)?1:-1;})[0];
+    if(!mine)none.push(x);
+    else if(!runs(mine))out.push(Object.assign({gone:mine.horses[0]},x));
+  });
+  return{any:Object.keys(days).some(function(d){return days[d].length>0;}),out:out,none:none};
+}
+function _pkNeedHTML(races){
+  const n=_pkNeeds(races);
+  if(!n.any||!(n.out.length+n.none.length))return'';
+  _pkGo=n.out.concat(n.none);
+  const row=function(x,i){
+    return '<button class="nu-race-row nu-race-link" onclick="_pkGo['+i+'].go()"><span class="nu-race-time">'+x.time+'</span>'
+      +'<span class="nu-race-main"><span class="nu-race-course">'+_rcEsc(x.course)+'</span>'
+      +'<span class="nu-race-name">'+(x.gone?_rcEsc(x.gone)+' is out':x.field.length+' run')+'</span></span>'
+      +'<span class="nu-pk-again">'+(x.gone?'Pick again':'Pick')+'</span></button>';
+  };
+  const k=n.none.length;
+  return '<section class="nu-pk-need">'
+    +(n.out.length?'<h2 class="nu-ko-h2">Your pick is a non-runner</h2>'+n.out.map(row).join(''):'')
+    +(k?'<button class="nu-run-line" aria-expanded="'+_pkOpenNeed+'" onclick="_pkOpenNeed=!_pkOpenNeed;_rcDay===\'tomorrow\'?_rcRenderTomorrow():rcSwRenderUI()"><span>'+k+' race'+(k===1?'':'s')+' without a pick</span><span class="nu-run-go">'+(_pkOpenNeed?'Hide':'Show')+'</span></button>'
+      +(_pkOpenNeed?n.none.map(function(x,i){return row(x,n.out.length+i);}).join(''):''):'')
+  +'</section>';
+}
+// On a finished Knockout: straight to the next one. Non-runners first, then the
+// rest of this meeting, then the other courses
+function _pkNextHTML(){
+  const n=_pkNeeds(_rcTmwOn?_rcTmwToPick():_rcToPick()),here=_rcValNormCourse(_rcSlCourse);
+  const x=n.out[0]||n.none.find(function(r){return _rcValNormCourse(r.course)===here;})||n.none[0];
+  if(!x)return'';
+  _pkGo=[x];
+  return '<button class="nu-sl-keep-btn nu-sl-again" onclick="_pkGo[0].go()">Next: '+x.time+' '+_rcEsc(x.course.replace(/\s*\((AW|IRE|GB)\)\s*$/i,''))+'</button>'
+    +'<div class="nu-pk-left">'+(x.gone?_rcEsc(x.gone)+' is a non-runner':(n.none.length===1?'The last race':n.none.length+' races')+' without a pick')+'</div>';
+}
+
 async function _pkSend(){
   const s=_pkStore(),ids=Object.keys(s.dirty);
   if(!ids.length||!s.uid)return;

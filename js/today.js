@@ -3775,7 +3775,7 @@ async function _tpRefreshResults(){
   const had=typeof rcSwResultsData!=='undefined'?rcSwResultsData:[];
   window._todayResultsCache=null;
   if(typeof rcSwResultsData!=='undefined')rcSwResultsData=[];
-  try{ window._todayMeetingsCache=await callRacingAPI('racecards/free',{}); }catch(e){}
+  try{ window._todayMeetingsCache=await callRacingAPI('racecards/free',{}); _rcMarkOutToday(window._todayMeetingsCache); }catch(e){}
   await fetchTodayResults();
   // The feed didn't answer: keep today's results we already had
   if(had.length&&!rcSwResultsData.length&&String(had[0].date||'').slice(0,10)===td())window._todayResultsCache=rcSwResultsData=had;

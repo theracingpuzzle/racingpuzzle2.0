@@ -280,6 +280,7 @@ function _rcRenderTomorrow(){
   });
   let html=isNewUI?_rcDayToggleHtml('tomorrow'):'';
   html+='<div style="'+(isNewUI?'font-size:14px;line-height:1.4;color:var(--nu-quiet);margin:12px 0 6px;':'font-size:12px;color:var(--mut);margin-bottom:10px;')+'">'+(_rcTomorrowData.title||_rcNextDayLbl())+(_rcTomorrowData.venues?' · '+_rcTomorrowData.venues:'')+'</div>';
+  if(isNewUI)html+=_pkNeedHTML(_rcTmwToPick());
   html+=order.map(function(v){
     const vRaces=byVenue[v];
     const open=_rcTomorrowOpenVenue===v;
@@ -304,21 +305,44 @@ function _rcRenderTomorrow(){
 // Form, age and weight aren't in the cards the model is built from, so they come
 // from the racing feed, which has tomorrow's declared runners (no further ahead).
 // Matched on the horse, which only runs once a day.
-let _rcTmwForm={day:'',by:{},at:0,busy:false};
+function _rcHorseKey(n){return stripCountrySuffix(n||'').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');}
+// The feed drops a horse once it's a non-runner, so one of ours that's missing
+// from the latest runners is out. Too many missing means it isn't the same race.
+function _rcMarkOut(runners,latest){
+  const now=new Set(latest.filter(function(h){return !_rcIsRunnerNR(h);}).map(function(h){return _rcHorseKey(h.horse||h.name);}));
+  const gone=runners.filter(function(x){return !now.has(_rcHorseKey(x.horse||x.name));});
+  if(!now.size||gone.length>runners.length/2)return;
+  runners.forEach(function(x){
+    const out=gone.includes(x);
+    if(out&&!_rcIsRunnerNR(x))x.non_runner=x._out=true;
+    else if(!out&&x._out)x.non_runner=x._out=false;
+  });
+}
+// Today's cards stay as they were loaded; this picks up horses that have come out since
+function _rcMarkOutToday(data){
+  const by={},key=function(r,c){return _rcValNormCourse(c)+'|'+timeToMins(_rcRaceTime(r),c);};
+  (data&&(data.racecards||data.races)||[]).forEach(function(m){const c=m.course||m.venue||'';(m.runners?[m]:(m.races||[])).forEach(function(r){by[key(r,c)]=r;});});
+  rcSwCurrentRaces.forEach(function(m){const c=m.course||m.venue||'';(m.runners?[m]:(m.races||[])).forEach(function(r){
+    const now=by[key(r,c)];
+    if(now&&now!==r)_rcMarkOut(r.runners||r.horses||[],now.runners||now.horses||[]);
+  });});
+}
+let _rcTmwForm={day:'',by:{},races:[],at:0,busy:false};
 function _rcTmwKey(n){return stripCountrySuffix(n||'').replace(/[’‘`]/g,"'").toLowerCase().trim();}
 async function _rcTmwLoadForm(){
   const day=_rcTomorrowData&&_rcTomorrowData.race_date,f=_rcTmwForm;
   if(!day||day!==_rcDayPlus(1)||f.busy||(f.day===day&&Date.now()-f.at<(Object.keys(f.by).length?1800000:30000)))return;
   f.busy=true;
   try{
-    const data=await callRacingAPI('racecards/free',{day:'tomorrow'}),by={};
+    const data=await callRacingAPI('racecards/free',{day:'tomorrow'}),by={},cards=[];
     (data.racecards||data.races||[]).forEach(function(race){
       if(String(race.date||race.off_dt||'').slice(0,10)!==day)return; // never today's by mistake
+      cards.push(race);
       (race.runners||[]).forEach(function(h){by[_rcTmwKey(h.horse||h.name)]={form:String(h.form||'').trim(),age:h.age||'',lbs:h.weight||h.lbs||h.weight_lbs||'',draw:+h.draw||''};});
     });
-    if(Object.keys(by).length||f.day!==day)f.by=by;
+    if(Object.keys(by).length||f.day!==day){f.by=by;f.races=cards;}
     f.day=day;
-  }catch(e){if(f.day!==day){f.day=day;f.by={};}}
+  }catch(e){if(f.day!==day){f.day=day;f.by={};f.races=[];}}
   f.at=Date.now();f.busy=false;
   _rcTmwAddForm();
   if(!Object.keys(f.by).length)return;
@@ -328,6 +352,8 @@ async function _rcTmwLoadForm(){
 function _rcTmwAddForm(){
   if(!_rcTomorrowData||_rcTmwForm.day!==_rcTomorrowData.race_date)return;
   (_rcTomorrowData.races||[]).forEach(function(race){
+    const now=_rcTmwForm.races.find(function(r){return _rcValNormCourse(r.course||r.venue)===_rcValNormCourse(race.venue)&&timeToMins(_rcRaceTime(r),race.venue)===timeToMins(race.off_time,race.venue);});
+    if(now)_rcMarkOut(race.runners||[],now.runners||[]);
     (race.runners||[]).forEach(function(x){
       const h=_rcTmwForm.by[_rcTmwKey(x.horse)];
       if(h){x.form=h.form;x.age=h.age;x.lbs=h.lbs;x.draw=x.draw||h.draw;}
@@ -357,7 +383,7 @@ function _rcTmwPlay(raceId,how){
   _rcKoOn=how==='ko';_rcKoFrom='all';
   _rcTmwId=raceId;
   const mine=_rcSlRace;
-  if(_rcKoOn)rcKoRender();else rcSlRenderCard();
+  if(_rcKoOn){_rcKoSettle();rcKoRender();}else rcSlRenderCard();
   _rcScroller().scrollTop=0;
   _rcTmwLoadForm();
   _rcFetchTomorrowChances(raceId).then(function(){
@@ -368,7 +394,9 @@ function _rcTmwPlay(raceId,how){
 function _rcTmwRefresh(){
   const race=((_rcTomorrowData&&_rcTomorrowData.races)||[]).find(function(r){return r.race_id===_rcTmwId;});
   if(!race)return;
-  _rcSlAll.forEach(function(r){const x=race.runners.find(function(y){return y.cloth===r._cloth;});if(x)_rcTmwRunner(x,r);});
+  let out=false;
+  _rcSlAll.forEach(function(r){const x=race.runners.find(function(y){return y.cloth===r._cloth;});if(x){_rcTmwRunner(x,r);r.non_runner=x.non_runner;out=out||!!x.non_runner;}});
+  if(out){_rcSlRunners=_rcSlAll.filter(function(r){return !r.non_runner;});_rcSlLoad();if(_rcKoOn)_rcKoSettle();}
   if(_rcKoOn)rcKoRender();else rcSlRenderCard();
 }
 // Back to tomorrow's list, or to Today if midnight has passed since
@@ -388,6 +416,24 @@ function _rcTmwToolsHtml(r){
   if(!n)return'';
   const sl=_rcSlCount(r.venue,Object.assign({_day:_rcTomorrowData.race_date},r)),b=function(how,cls,txt){return '<button class="nu-race-head-btn'+cls+'" onclick="_rcTmwPlay(\''+_rcEsc(jsq(String(r.race_id)))+'\',\''+how+'\')">'+txt+'</button>';};
   return '<div class="nu-race-tools">'+b('sl','','Shortlist'+(sl?' ('+sl+')':''))+(n>1?b('ko',' quiet','Knockout'):'')+'</div>';
+}
+// Races still to come that you could pick in, for picks.js
+function _rcTmwToPick(){
+  const d=_rcTomorrowData;
+  return((d&&d.races)||[]).map(function(r){return{day:d.race_date,course:r.venue||'',time:_rcRaceTime(r),field:_rcSlActiveRunners(r).map(_rcSlName),go:function(){_rcTmwPlay(r.race_id,'ko');}};})
+    .filter(function(x){return x.field.length>1;}).sort(function(a,b){return timeToMins(a.time,a.course)-timeToMins(b.time,b.course);});
+}
+function _rcToPick(){
+  const out=[];
+  _rcMeetings().forEach(function(m){
+    if(!isHomeCourse(m.course))return;
+    m.races.forEach(function(r){
+      const time=_rcRaceTime(r),field=_rcSlActiveRunners(r).map(_rcSlName);
+      if(field.length<2||_rcIsAbandoned(r)||_rcIsRun(r,m.course)||_lgIsOff(time,m.course))return;
+      out.push({day:td(),course:m.course,time:time,field:field,go:function(){rcKoOpen(m.course,_rcRegisterRace(m.course,r));}});
+    });
+  });
+  return out.sort(function(a,b){return timeToMins(a.time,a.course)-timeToMins(b.time,b.course);});
 }
 function _rcToggleTomorrowVenue(v){ _rcTomorrowOpenVenue=_rcTomorrowOpenVenue===v?'':v; _rcRenderTomorrow(); }
 function _rcToggleTomorrowRace(raceId){
@@ -987,6 +1033,7 @@ function _rcRenderAll(el,meetings){
     _rcSwFlatRaces.push(nextRace);
     html+=_rcTicketHtml(nextRace.race,nextRace.course,0);
   }
+  if(!results)html+=_pkNeedHTML(_rcToPick());
   html+=_rcFilterTabsHtml(rcSwFilter,'rcSwFilter','rcSwRenderUI',(results?done:all).map(function(x){return x.race;}));
   if(run.length){
     const wait=run.length-done.length;

@@ -192,8 +192,16 @@ function rcKoOpen(course,raceIdx){
   if(!_rcSlLoadRace(course,raceIdx))return;
   _rcKoOn=true;
   _rcKoFrom='all';
+  _rcKoSettle();
   rcKoRender();
   _rcScroller().scrollTop=0;
+}
+// A non-runner can leave a finished Knockout with a different winner: that's the pick now
+function _rcKoSettle(){
+  const g=_rcKoGame(),st=g&&_rcKoPlay(g);
+  if(!st||!st.leader||st.next||!st.total)return;
+  const pick=pkFor(_rcSlDay(_rcSlRace),_rcSlCourse,_rcRaceTime(_rcSlRace));
+  if(pick&&!st.by[pick])_rcKoSave(g);
 }
 // From a finished shortlist, straight in with those horses
 function rcKoFromShortlist(){
@@ -300,6 +308,7 @@ function _rcKoWinnerHtml(st){
   const past=st.past.slice(0,4);
   return _vsHead('Your winner',_vsRaceLabel(),'rcKoUndo()')
     +_vsPickTicket(st.by[st.leader],_KO_CROWN+(st.streak===1?'Won the last match-up':st.streak?'Beat '+st.streak+' in a row':'The only one left'))
+    +_pkNextHTML()
     +(past.length?'<h2 class="nu-ko-h2">In the lead before it</h2><div class="nu-ko-past">'+past.map(function(p){
       const price=st.by[p.name]?_rcSlPrice(st.by[p.name]):'';
       return '<div class="nu-ko-past-row"><div style="min-width:0;"><div class="nu-vs-strong">'+_rcEsc(p.name)+'</div><div class="nu-vs-quiet">'+(p.beat?'Beat '+p.beat+', then lost to ':'Lost to ')+_rcEsc(p.by)+'</div></div><span class="nu-ko-past-price">'+_rcEsc(price)+'</span></div>';

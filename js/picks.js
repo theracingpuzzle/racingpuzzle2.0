@@ -57,10 +57,10 @@ function pkFor(day,course,time){
   return r?r.horses[0]:'';
 }
 // ── Races that need a pick ─────────────────────────────────────
-// Above the list on Today and Tomorrow: your pick has come out, or you never
+// From a line on Today and Tomorrow: your pick has come out, or you never
 // made one. Only once you've picked in a race that day, so it isn't a to-do
 // list for anyone who doesn't play Knockout on every race.
-let _pkOpenNeed=false,_pkGo=[];
+let _pkOpenNeed=false,_pkGo=[]; // the page is open; what each row opens
 // races: [{day,course,time,field:[names still running],go:function}], in time order
 function _pkNeeds(races){
   const out=[],none=[],days={};
@@ -75,9 +75,20 @@ function _pkNeeds(races){
   });
   return{any:Object.keys(days).some(function(d){return days[d].length>0;}),out:out,none:none};
 }
+// One line on Races, with the list on a page of its own
 function _pkNeedHTML(races){
+  const n=_pkNeeds(races),o=n.out.length,k=n.none.length;
+  if(!n.any||!(o+k))return'';
+  const none=k+' race'+(k===1?'':'s')+' without a pick';
+  return '<button class="nu-run-line nu-pk-need" onclick="pkNeedPage(true)"><span>'+(o?'<b>'+(o===1?'1 pick is a non-runner':o+' picks are non-runners')+'</b>'+(k?'<br>'+none:''):none)+'</span><span class="nu-run-go">See</span></button>';
+}
+function pkNeedPage(on){
+  _pkOpenNeed=on;
+  if(_rcDay==='tomorrow')_rcRenderTomorrow();else rcSwRenderUI();
+  _rcScroller().scrollTop=0;
+}
+function _pkNeedPageHTML(races){
   const n=_pkNeeds(races);
-  if(!n.any||!(n.out.length+n.none.length))return'';
   _pkGo=n.out.concat(n.none);
   const row=function(x,i){
     return '<button class="nu-race-row nu-race-link" onclick="_pkGo['+i+'].go()"><span class="nu-race-time">'+x.time+'</span>'
@@ -85,12 +96,12 @@ function _pkNeedHTML(races){
       +'<span class="nu-race-name">'+(x.gone?_rcEsc(x.gone)+' is out':x.field.length+' run')+'</span></span>'
       +'<span class="nu-pk-again">'+(x.gone?'Pick again':'Pick')+'</span></button>';
   };
-  const k=n.none.length;
-  return '<section class="nu-pk-need">'
+  return '<button class="nu-wlp-back" onclick="pkNeedPage(false)">‹ '+(_rcDay==='tomorrow'?_rcNextDayLbl()+'’s races':'Today’s races')+'</button>'
+    +'<div class="nu-pk-needs">'
     +(n.out.length?'<h2 class="nu-ko-h2">Your pick is a non-runner</h2>'+n.out.map(row).join(''):'')
-    +(k?'<button class="nu-run-line" aria-expanded="'+_pkOpenNeed+'" onclick="_pkOpenNeed=!_pkOpenNeed;_rcDay===\'tomorrow\'?_rcRenderTomorrow():rcSwRenderUI()"><span>'+k+' race'+(k===1?'':'s')+' without a pick</span><span class="nu-run-go">'+(_pkOpenNeed?'Hide':'Show')+'</span></button>'
-      +(_pkOpenNeed?n.none.map(function(x,i){return row(x,n.out.length+i);}).join(''):''):'')
-  +'</section>';
+    +(n.none.length?'<h2 class="nu-ko-h2">Races without a pick</h2>'+n.none.map(function(x,i){return row(x,n.out.length+i);}).join(''):'')
+    +(_pkGo.length?'':'<div class="nu-empty-txt" style="border-top:none;">Every race still to come has a pick.</div>')
+  +'</div>';
 }
 // On a finished Knockout: straight to the next one. Non-runners first, then the
 // rest of this meeting, then the other courses

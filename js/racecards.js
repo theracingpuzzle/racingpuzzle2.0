@@ -271,6 +271,7 @@ function _rcRenderTomorrow(){
   if(isNewUI){
     const t1=document.querySelector('#c1 .card-title');if(t1)t1.textContent='Races';
   }
+  if(isNewUI&&_pkOpenNeed){el.innerHTML=_pkNeedPageHTML(_rcTmwToPick());return;}
   const races=_rcTomorrowData.races||[];
   const byVenue={};const order=[];
   races.forEach(function(r){
@@ -694,6 +695,7 @@ function _rcDayToggleHtml(activeKey){
   return _rcSegHtml(segs.map(function(s){return{lbl:s.lbl,on:activeKey===s.k,onclick:'_rcGoDay(\''+s.k+'\')'};}),'nu-seg-sm');
 }
 function _rcGoDay(key){
+  _pkOpenNeed=false;
   navTo('races');
   rcSwSetDay(key);
   if(key==='today')rcSwRenderUI();
@@ -908,6 +910,7 @@ function _rcMeetTabsHtml(meetings){
 }
 
 function rcPickMeeting(course){
+  _pkOpenNeed=false;
   if(!_rcMeet)_rcAllScroll=_rcScroller().scrollTop;
   _rcMeet=course||'';
   _rcFullCard=null;
@@ -1075,6 +1078,7 @@ function _rcNextRaceOf(all){
 function _rcRenderRacesNew(uiEl){
   const today=td();
   if(_rcMeetDay!==today){_rcMeetDay=today;_rcMeetTimes={};_rcMeet='';_rcAllScroll=0;_rcShowResults=false;_rcFullCard=null;}
+  if(_pkOpenNeed&&!_rcMeet){uiEl.innerHTML=_pkNeedPageHTML(_rcToPick());return;}
   const meetings=_rcMeetings();
   const m=_rcMeet&&meetings.find(function(x){return x.course===_rcMeet;});
   if(!m)_rcMeet='';

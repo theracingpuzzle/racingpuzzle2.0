@@ -1337,8 +1337,8 @@ body.ui-new {
 
 /* Shortlist and Knockout, under the race name */
 .ui-new .nu-tmw-pick { margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--nu-accent); }
-.ui-new .nu-pk-need { margin: 14px 0 4px; }
-.ui-new .nu-pk-need .nu-ko-h2 { margin-top: 0; }
+.ui-new .nu-pk-need { margin-top: 8px; border-top: 0; }
+.ui-new .nu-pk-need b { color: #fff; font-weight: 600; }
 .ui-new .nu-pk-again { flex-shrink: 0; font-size: 15px; font-weight: 600; color: var(--nu-accent); }
 .ui-new .nu-pk-left { margin: 8px 0 12px; font-size: 14px; text-align: center; color: var(--nu-quiet); }
 .ui-new .nu-race-tools { display: flex; gap: 8px; margin: 0 0 12px; }

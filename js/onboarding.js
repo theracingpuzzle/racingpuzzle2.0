@@ -154,14 +154,7 @@ function obStepDisplayName() {
 function _obSuggestDisplayName() {
   // Use saved value if already set
   if (D.settings && D.settings.displayName) return _lgEsc ? _lgEsc(D.settings.displayName) : D.settings.displayName;
-  const email = window._rpUserEmail || '';
-  if (!email) return '';
-  const local = email.split('@')[0] || '';
-  const base = (local.split('.')[0] || local).replace(/[^a-zA-Z]/g, '');
-  const name = base ? base.charAt(0).toUpperCase() + base.slice(1).toLowerCase() : '';
-  // Don't suggest reserved names
-  const reserved = ['the racing puzzle','racing puzzle','racing puzzle admin'];
-  return reserved.includes(name.toLowerCase()) ? '' : name;
+  return '';
 }
 
 function obDisplayNamePreview() {
@@ -454,7 +447,7 @@ function _obJobDraw(id) {
   let title, sub, body, btn = 'Save';
   if (id === 'name') {
     title = 'What should<br>we call you?'; sub = 'Friends see this in leagues.';
-    body = field('nu-job-name', 'Your name', (D.settings || {}).displayName || _nuSuSuggestName(), '', { html: 'type="text" autocomplete="nickname" maxlength="24"' });
+    body = field('nu-job-name', 'Your name', (D.settings || {}).displayName || '', '', { html: 'type="text" placeholder="First name or nickname" autocomplete="nickname" maxlength="24"' });
   } else if (id === 'banks') {
     const v = function(b) { return b && +b.start > 0 ? String(b.start) : ''; };
     const money = { money: true, html: 'type="number" min="0" step="1" inputmode="decimal" placeholder="0.00"' };

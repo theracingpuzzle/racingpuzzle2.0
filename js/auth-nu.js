@@ -33,7 +33,7 @@ let _nuAuth = {
   suStep: 0,
   suEmail: '', suPw: '', suShow: false,
   suResent: false,
-  suName: '', suNameDefaulted: false,
+  suName: '',
   suRealBank: '', suVirtBank: '',
   suSources: [], suOwn: [], suCustomSource: '',
   suDoneLeagueName: '', suLeagueErr: '',
@@ -310,8 +310,11 @@ async function _nuSendReset() {
 // After a sign-in with a pending invite code, join silently and toast it —
 // the sign-up wizard has its own done screen for this, but sign-in has no
 // extra step to show it on.
+// With no name saved they go to the join page, which asks for one.
 async function _nuAuthJoinPendingLeague() {
-  const r = await _nuInviteJoin(_lgDefaultDisplayName());
+  const name = _lgDefaultDisplayName();
+  if (name === 'Member') { const code = _nuAuthInviteCode; _nuInviteForget(); lgOpenInvite(code); return; }
+  const r = await _nuInviteJoin(name);
   _lgToast(r.league ? 'You\u2019re in ' + r.league : r.err);
   if (r.league) navTo('leagues');
 }
@@ -468,21 +471,8 @@ async function _nuSuEnterApp() {
   window._nuSignupWizardActive = true;
   await bootApp();
   _nuAuth.busy = false; _nuAuth.suCheck = false;
-  if (!_nuAuth.suNameDefaulted) {
-    _nuAuth.suName = _nuSuSuggestName();
-    _nuAuth.suNameDefaulted = true;
-  }
   _nuAuth.suStep = 2;
   _nuAuthRender();
-}
-
-function _nuSuSuggestName() {
-  const email = window._rpUserEmail || '';
-  if (!email) return '';
-  const local = email.split('@')[0] || '';
-  const base = (local.split('.')[0] || local).replace(/[^a-zA-Z]/g, '');
-  const name = base ? base.charAt(0).toUpperCase() + base.slice(1).toLowerCase() : '';
-  return _NU_RESERVED_NAMES.includes(name.toLowerCase()) ? '' : name;
 }
 
 function _nuSuStep2() {
@@ -490,7 +480,7 @@ function _nuSuStep2() {
   return '<h1 class="nu-auth-title">What should<br>we call you?</h1>'
     + '<div class="nu-auth-sub">Friends see this in leagues.</div>'
     + '<div class="nu-auth-field"><label class="nu-auth-label" for="nu-su-name">Your name</label>'
-    + '<input id="nu-su-name" class="nu-auth-input" type="text" autocomplete="nickname" maxlength="24" value="' + esc(_nuAuth.suName) + '" '
+    + '<input id="nu-su-name" class="nu-auth-input" type="text" autocomplete="nickname" maxlength="24" placeholder="First name or nickname" value="' + esc(_nuAuth.suName) + '" '
     +   'oninput="_nuAuth.suName=this.value;_nuSuUpdateNamePreview();"></div>'
     + '<div id="nu-su-name-err" class="nu-auth-hint" style="display:none;color:#f08a9b;"></div>'
     + '<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;background:var(--nu-accent);color:var(--nu-card-fg);">'
@@ -498,7 +488,8 @@ function _nuSuStep2() {
     + '<span id="nu-su-name-preview" style="flex:1;font-size:16px;font-weight:700;">' + shown + '</span>'
     + '<span style="font-family:var(--font-display);font-size:24px;">£0.00</span></div>'
     + '<button class="nu-btn nu-btn-solid-accent" onclick="_nuSuNameNext()">Carry on</button>'
-    + '<div style="text-align:center;"><button class="nu-auth-link" onclick="_nuSuNamed()">Skip for now</button></div>';
+    // Joining a friend's league, they need something to call you
+    + (_nuAuthInviteCode ? '' : '<div style="text-align:center;"><button class="nu-auth-link" onclick="_nuSuNamed()">Skip for now</button></div>');
 }
 function _nuSuUpdateNamePreview() {
   const el = document.getElementById('nu-su-name-preview');
@@ -513,6 +504,10 @@ function _nuSuNameNext() {
     if (err) { err.style.display = 'block'; err.textContent = 'That name is reserved. Please choose a different one.'; }
     return;
   }
+  if (!val && _nuAuthInviteCode) {
+    if (err) { err.style.display = 'block'; err.textContent = 'Enter a name so your friends know it\u2019s you.'; }
+    return;
+  }
   if (val && val.length < 2) {
     if (err) { err.style.display = 'block'; err.textContent = 'Must be at least 2 characters.'; }
     return;
@@ -523,7 +518,7 @@ function _nuSuNameNext() {
 function _nuSuNamed() {
   _nuAuth.suStep = 3;
   _nuAuthRender();
-  if (_nuAuthInviteCode && !_nuAuth.joining) _nuAuth.joining = _nuInviteJoin(_nuAuth.suName.trim() || _nuSuSuggestName()).then(function(r) {
+  if (_nuAuthInviteCode && !_nuAuth.joining) _nuAuth.joining = _nuInviteJoin(_nuAuth.suName.trim()).then(function(r) {
     _nuAuth.suDoneLeagueName = r.league || '';
     _nuAuth.suLeagueErr = r.err || '';
     _nuAuth.joining = null;
@@ -615,14 +610,14 @@ async function _nuSuFinish() {
 }
 
 function _nuSuStep5() {
-  const name = esc(_nuAuth.suName.trim() || 'You');
+  const name = esc(_nuAuth.suName.trim());
   const joined = !!_nuAuth.suDoneLeagueName;
   const doneText = joined
     ? 'You’re in ' + esc(_nuAuth.suDoneLeagueName) + '. Make a pick on any race day.'
     : 'Start by tracking a horse you rate. You’ll see it on Today whenever it runs.';
   const btnText = joined ? 'Go to your league' : 'Track your first horse';
   return '<div class="nu-auth-ticket-accent"><div style="font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">You’re in</div>'
-    + '<div class="nu-auth-ticket-title" style="font-size:48px;margin-top:8px;">Welcome,<br>' + name + '</div>'
+    + '<div class="nu-auth-ticket-title" style="font-size:48px;margin-top:8px;">' + (name ? 'Welcome,<br>' + name : 'Welcome') + '</div>'
     + '<div class="nu-auth-ticket-divider"></div>'
     + '<div style="font-size:15px;line-height:1.45;font-weight:500;">' + doneText + '</div></div>'
     + (_nuAuth.suLeagueErr ? '<div class="nu-auth-err" role="alert"><span class="nu-auth-err-mark">!</span><span>' + _nuAuth.suLeagueErr + '</span></div>' : '')
@@ -631,6 +626,7 @@ function _nuSuStep5() {
 function _nuSuDone(destCard) {
   authHideLogin();
   navTo(destCard);
+  igAfterSignup(); // on top of the app, so closing it is how they arrive
 }
 
 // ═══════════════════════════════════════════════════════════

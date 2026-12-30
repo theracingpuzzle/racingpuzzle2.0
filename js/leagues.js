@@ -89,22 +89,15 @@ function _lgUid(){return SUPA_USER_ID||'anon';}
 function _lgToday(){return typeof td==='function'?td():new Date().toISOString().slice(0,10);}
 
 // ─── Load ────────────────────────────────────────────────────────────────────
-// Derive a friendly display name from the user's email (e.g. "pat.smith@…" → "Pat")
+// Never made from the email: friends would see it, and it's rarely what anyone
+// is called. 'Member' means they haven't given a name yet.
 const _LG_RESERVED_NAMES=['the racing puzzle','racing puzzle','racing puzzle admin'];
 function _lgDefaultDisplayName(){
-  // 1. User-chosen display name (set in onboarding or Settings)
   if(typeof D!=='undefined'&&D.settings&&D.settings.displayName){
     const chosen=D.settings.displayName.trim();
     if(chosen&&!_LG_RESERVED_NAMES.includes(chosen.toLowerCase()))return chosen;
   }
-  // 2. Fall back to email-derived name
-  const email=window._rpUserEmail||'';
-  if(!email)return'Member';
-  const local=email.split('@')[0]||'';
-  const base=(local.split('.')[0]||local).replace(/[^a-zA-Z]/g,'');
-  const name=base?base.charAt(0).toUpperCase()+base.slice(1).toLowerCase():'Member';
-  if(_LG_RESERVED_NAMES.includes(name.toLowerCase()))return'Member';
-  return name;
+  return'Member';
 }
 
 async function lgLoad(){
@@ -360,6 +353,7 @@ async function _nuLgQuickJoin(){
   if(errEl)errEl.textContent='';
   if(code.length!==6){if(errEl)errEl.textContent='Enter a 6-character code.';return;}
   const dname=_lgDefaultDisplayName();
+  if(dname==='Member'){_nuLgOpenJoin(code);return;} // asks for a name
   if(btn){btn.disabled=true;btn.textContent='…';}
   try{
     // Only members can read a private league, so the lookup has to go through

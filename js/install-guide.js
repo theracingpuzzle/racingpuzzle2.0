@@ -166,7 +166,16 @@ function igShow(fromSetup) {
   _igBuild(platform);
 }
 
+// The end of signing up, once, before they first see the app
+let _igSignup = false;
+function igAfterSignup() {
+  if (localStorage.getItem(_IG_KEY) || _igPlatform() === 'installed') return;
+  _igSignup = true;
+  igShow();
+}
+
 function igClose() {
+  _igSignup = false;
   const m = document.getElementById('ig-modal');
   if (m) m.style.display = 'none';
 }
@@ -176,6 +185,7 @@ function igDismiss() {
 }
 
 function igDismissPermanent() {
+  _igSignup = false;
   localStorage.setItem(_IG_KEY, '1');
   const m = document.getElementById('ig-modal');
   if (m) m.remove();
@@ -248,6 +258,7 @@ async function igNativeInstall() {
 function igMaybeShow() {
   // Don't show if already installed or permanently dismissed
   if (localStorage.getItem(_IG_KEY)) return;
+  if (window._nuSignupWizardActive) return; // it's the last thing they see instead
   if (obListOpen()) return; // it's one of the jobs on the list
   if (window.matchMedia('(display-mode: standalone)').matches) return;
   if (window.navigator.standalone === true) return;
@@ -293,7 +304,11 @@ function _igNuBuild(platform) {
         }).join('')
       + '<div id="ig-native-btn" style="display:' + (native ? 'flex' : 'none') + ';"><button type="button" class="nu-btn nu-btn-dark" onclick="igNativeInstall()">Install it for me</button></div>'
     + '</div>'
-    + (_igFromSetup
+    + (_igSignup
+        ? (/^ios/.test(platform) ? '<div class="nu-ig-sub">Then open it from there and sign in once more. It remembers you after that.</div>' : '')
+          + '<button type="button" class="nu-btn nu-btn-solid-accent" onclick="igDismissPermanent()">I\u2019ve added it</button>'
+          + '<button type="button" class="nu-btn nu-btn-outline-light" onclick="igDismiss()">Not now</button>'
+        : _igFromSetup
         ? '<button type="button" class="nu-btn nu-btn-solid-accent" onclick="igSetupDone()">I\u2019ve added it</button>'
         : '<div class="nu-ig-btns"><button type="button" class="nu-btn nu-btn-outline-light" onclick="igDismiss()">Remind me later</button>'
           + '<button type="button" class="nu-btn nu-btn-outline-light" onclick="igDismissPermanent()">Don\u2019t ask again</button></div>')

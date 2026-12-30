@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v801-odds';
+const CACHE_VERSION = 'rp-v802-muse';
 
 const APP_SHELL = [
   './',
@@ -36,6 +36,7 @@ const APP_SHELL = [
   './js/betting.js',
   './js/rules.js',
   './js/dashboard.js',
+  './js/stats-nu.js',
   './js/virtual.js',
   './js/watchlist.js',
   './js/review-nu.js',

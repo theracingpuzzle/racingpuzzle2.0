@@ -481,6 +481,10 @@ function rvEvidenceHTML(e){
   let h='<section class="nu-wlp-notes nu-ev"><div class="nu-wlp-notes-hdr"><h2 class="nu-list-title" style="font-size:30px;">Your evidence</h2>'
     +'<button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a run</button></div>';
   if(often.length)h+='<div class="nu-ev-often"><span>Seen more than once</span>'+often.map(function(w){return'<div>'+w+', '+n[w]+' runs</div>';}).join('')+'</div>';
+  // What you typed in "What do you know about it?", which belongs to no one run
+  const mine=(e.intelEntries||[]).find(function(x){return x&&x.mine;}),known=_frKnown(e);
+  if(known)h+='<div class="nu-ev-row"><div class="nu-ev-date">'+(mine&&mine.date?_rvShortDay(mine.date):'')+'</div><div class="nu-ev-main"><div class="nu-ev-race">Your note</div><div class="nu-ev-said">'+esc(known)+'</div>'
+    +'<div class="nu-wlp-note-actions"><button onclick="openWLForm(\''+e.id+'\')" aria-label="Edit your note">Edit</button></div></div></div>';
   let bare=0,held=0;
   const isBare=function(r){return!r.notes&&!r.verdict&&!r.mrAdjustment&&!(r.source==='first-sighting'&&e.reasonNote);};
   const over=_rvAllFor===e.id?0:runs.filter(isBare).length-RV_BARE;

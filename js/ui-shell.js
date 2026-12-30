@@ -74,6 +74,49 @@ function updNav(activeId){
 }
 
 
+// ─── NEW VERSIONS ───
+// The phone opens the copy it saved last time and fetches a new one behind it.
+// Once that's ready: swap straight over if you've only just opened the app and
+// haven't touched it, otherwise offer it, so nothing you're typing is lost.
+let _appTouched=false,_appUpdating=false;
+['pointerdown','keydown'].forEach(function(t){document.addEventListener(t,function(){_appTouched=true;},{capture:true,once:true});});
+async function appReload(){
+  if(_appUpdating)return;
+  _appUpdating=true;
+  // Loading reads the account back over this phone, so send anything unsaved first
+  try{if(window._rpAccessToken&&window._rpBooted)await Promise.race([_supaFlushSilent(),new Promise(function(r){setTimeout(r,4000);})]);}catch(e){}
+  location.reload();
+}
+function appNewVersion(){
+  if(!_appTouched&&performance.now()<15000){_appUpdating=true;location.reload();return;}
+  if(document.getElementById('nu-update'))return;
+  const d=document.createElement('div');
+  d.id='nu-update';d.setAttribute('role','status');
+  d.innerHTML='<span>A new version is ready</span><button onclick="this.textContent=\'Updating…\';appReload()">Update</button>';
+  document.body.appendChild(d);
+}
+async function appCheckUpdate(btn){
+  const say=function(t){if(btn&&btn.isConnected)btn.textContent=t;};
+  say('Checking…');
+  try{
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(!reg)throw new Error('none');
+    await reg.update();
+    say(reg.installing||reg.waiting||document.getElementById('nu-update')?'Getting the new one…':'You’ve got the latest');
+  }catch(e){say('Couldn’t check. Try again');}
+}
+if('serviceWorker' in navigator){
+  // Only a change of version: the first visit has none to change from
+  let had=!!navigator.serviceWorker.controller,at=Date.now();
+  navigator.serviceWorker.addEventListener('controllerchange',function(){if(had)appNewVersion();had=true;});
+  // An app left open never looks by itself
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState!=='visible'||Date.now()-at<1800000)return;
+    at=Date.now();
+    navigator.serviceWorker.getRegistration().then(function(r){return r&&r.update();}).catch(function(){});
+  });
+}
+
 // ─── SWIPE ENGINE ───
 let cur=0,drag=false,sx=0,dx=0,px=0,pt=0,vel=0;
 const swShell=document.getElementById('sw-shell');

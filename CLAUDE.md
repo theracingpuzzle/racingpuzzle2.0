@@ -222,6 +222,9 @@ Everyone gets these: accounts without the Puzzler call `rpc/shortlister_day_pric
 ### Virtual bets and the model's
 Both are in `D.vBank.bets`. `vBets()` is the user's own, `vBets(true)` the model's, and `vBankOf(model)` works out each bank; never total the whole list. `vIsSplit()` is true only where the model bets. Then `D.vBank.start` is the model's bank and `D.settings.myVirtualStart` the user's (500 if unset). `bank.virtual_current` in the DB still covers both, so don't show it. `bets` also holds followers' copies of the model's bets: filter by the model's account when measuring it.
 
+### Releasing
+Each release: `CACHE_VERSION` in `sw.js`, `APP_VERSION` in `config.js` (shown in Settings) and `?v=` in `index.html` for every changed file. The app swaps to a new version by itself on opening, or shows "A new version is ready" (`appNewVersion` in `ui-shell.js`).
+
 ### UI Modes
 Two parallel UI modes exist side by side:
 - **Swipe mode** — card-based swipe navigation (`#sw-shell` / `#deck`). Cards defined in `CARDS` array in `config.js`.

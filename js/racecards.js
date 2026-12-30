@@ -3115,7 +3115,7 @@ function _nuRenderLogbetOverlay(mode, prefill){
   const preSrc=bfs.source==='tip'?(bfs.tipSource||'Own Form Study'):'Own Form Study';
   const saved=(D.settings&&D.settings.sources&&D.settings.sources.length)?D.settings.sources:[];
   const savedLabels=saved.map(function(s){return typeof s==='object'?s.label:s;});
-  const allSources=['Own Form Study'].concat(canSeeModel()?['Model']:[],savedLabels.filter(function(s){return s!=='Own Form Study'&&s!=='Model'&&s!=='The Puzzler';}));
+  const allSources=['Own Form Study'].concat(canSeeModel()?['Model']:[],savedLabels.filter(function(s){return !/^own form study$/i.test(s)&&s!=='Model'&&s!=='The Puzzler';}));
   if(preSrc&&allSources.indexOf(preSrc)===-1)allSources.push(preSrc);
 
   function chip(group,value,label,selected){
@@ -4749,6 +4749,11 @@ async function _rcSlEnhanceSilks(course,race){
   }catch(e){/* enhancement only — never blocks the shortlist flow */}
 }
 
+// From a button that says "a race": the list, not a game left open earlier
+function rcFindRace(){
+  if(rcSwCurrentRaces.length){if(_rcDay!=='today')_rcGoDay('today');_rcMeet='';rcSwRenderUI();}
+  goTo(1);_rcScroller().scrollTop=0;
+}
 // "Another race" goes to the list of every race
 function rcSlAnotherRace(){const from=_pkFrom;_pkFrom=false;_rcAnotherRace();if(from){_nuStPickScope('picks');navTo('stats');}}
 function _rcAnotherRace(){if(_rcTmwBack(true))return;_rcMeet='';rcSwRenderUI();_rcScroller().scrollTop=0;}

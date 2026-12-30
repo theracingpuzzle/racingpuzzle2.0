@@ -1603,7 +1603,7 @@ function _nuOpenBetEdit(b,type){
   }).join('')+'</div><input type="hidden" id="'+id+'" value="'+v(sel)+'"></div>';};
   const src=b.source||'Own Form Study';
   const saved=((D.settings&&D.settings.sources)||[]).map(function(s){return typeof s==='object'?s.label:s;});
-  const sources=[...new Set(['Own Form Study'].concat(canSeeModel()?['Model']:[],saved.filter(function(s){return s!=='The Puzzler';}),src))].filter(Boolean);
+  const sources=[...new Set(['Own Form Study'].concat(canSeeModel()?['Model']:[],saved.filter(function(s){return s!=='The Puzzler'&&!/^own form study$/i.test(s);}),src))].filter(Boolean);
   const day=b.date?new Date(b.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}):'';
   const gaps=_nuBetGaps(b,virt),odds=String(b.oddsDisplay||b.odds||'');
   const frac=/^\d+(\.\d+)?$/.test(odds)&&fo(odds)>1?_rcFrac(fo(odds)):'';

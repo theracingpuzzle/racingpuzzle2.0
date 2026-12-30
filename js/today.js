@@ -1061,12 +1061,12 @@ function _nuSetHeadline(n,mode){
     shareBtn.innerHTML=_NU_SHARE_SVG+(_todaySelectMode?'Cancel':'Share');
   }
   if(!el)return;
-  // Quiet-day headline — "NONE OF YOURS RUN TODAY" — shown regardless of n
+  // Quiet-day headline — "NO TRACKED HORSES TODAY" — shown regardless of n
   // (there's nothing to count) and with no Share button (nothing to share).
   if(mode==='quiet'){
     if(!isNew){el.style.display='none';return;}
     el.style.display='block';
-    el.textContent='NONE OF YOURS RUN TODAY';
+    el.textContent='NO TRACKED HORSES TODAY';
     return;
   }
   // New accounts get a welcome here until their setup list is done
@@ -1177,10 +1177,10 @@ function _nuQuietCountdownHtml(tracking){
   }
   if(off)notes=['The next race today is at '+off+'.'];
   return'<div class="nu-tcard nu-tcard-hero nu-qt">'
-    +'<div class="nu-qt-lbl">'+(_nuPkShut()==='none'?_nuPkShutText().slice(0,-1):tracking?'None of yours run today':'Nothing on for you today')+'</div>'+main
+    +'<div class="nu-qt-lbl">'+(_nuPkShut()==='none'?_nuPkShutText().slice(0,-1):tracking?'No tracked horses run today':'Nothing on for you today')+'</div>'+main
     +(sub?'<div class="nu-qt-sub">'+esc(sub)+'</div>':'')
     +(notes.length?'<div class="nu-ticket-divider"></div><div class="nu-qt-note">'+esc(notes.join(' '))+'</div>':'')
-    +(off?'<div class="nu-qt-btns"><button class="nu-btn nu-btn-dark" onclick="goTo(1)">Shortlist a race</button></div>':'')
+    +(off?'<div class="nu-qt-btns"><button class="nu-btn nu-btn-dark" onclick="rcFindRace()">Shortlist a race</button></div>':'')
   +'</div>';
 }
 // The model's own overdue bets, if the server hasn't settled them yet
@@ -1601,10 +1601,14 @@ async function checkWatchlistRunners(races){
   }
 
   const todayStr2=td();
-  // Exclude horses added to the watchlist today — nothing to alert on yet
-  const watching2=watching.filter(function(w){
-    return !w.createdAt||new Date(w.createdAt).toISOString().slice(0,10)!==todayStr2;
-  });
+  // A horse you started tracking today counts, unless its race had already gone
+  // off: then you were tracking it for next time
+  const addedAfter=function(w,time,course){
+    const at=w.createdAt?new Date(w.createdAt):null;
+    if(!at||isNaN(at)||at.toLocaleDateString('en-CA',{timeZone:'Europe/London'})!==todayStr2)return false;
+    const hm=at.toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit'}).split(':'),off=timeToMins(time,course);
+    return off===9999||(+hm[0])*60+(+hm[1])>=off;
+  };
 
   const alerts=[];
   (races||[]).forEach(function(race){
@@ -1624,9 +1628,9 @@ async function checkWatchlistRunners(races){
     }).forEach(function(r){
       const horseName=(typeof stripCountrySuffix==='function'?stripCountrySuffix(r.horse||r.name||''):(r.horse||r.name||'')).toLowerCase().trim();
       const racecardOR=orNumber(r.ofr)||orNumber(r['or'])||orNumber(r.official_rating)||orNumber(r.officialRating);
-      watching2.forEach(function(w){
+      watching.forEach(function(w){
         const wlName=(typeof stripCountrySuffix==='function'?stripCountrySuffix(w.horse||''):(w.horse||'')).toLowerCase().trim();
-        if(horseName&&wlName&&horseName===wlName){
+        if(horseName&&wlName&&horseName===wlName&&!addedAfter(w,time,course)){
           // Auto-update OR if racecard has one and it differs from stored value — once per day only
           const storedOR=String(w.currentRating||'').trim();
           const alreadyUpdatedToday=w.orUpdatedDate===td();
@@ -3349,7 +3353,7 @@ function _tpBuildItems(races){
     if(!allRaces.length)return items;
 
     // Total races and meetings
-    items.push(allRaces.length+' races across '+courses.length+' meeting'+(courses.length!==1?'s':'')+' today');
+    items.push(allRaces.length+' races across '+courses.length+(courses.every(isHomeCourse)?' UK and Irish':'')+' meeting'+(courses.length!==1?'s':'')+' today');
 
     // Going — per course, concise
     var goingParts=Object.entries(courseGoings).slice(0,6).map(function(e){return e[0]+': '+e[1];});

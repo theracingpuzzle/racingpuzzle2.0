@@ -185,7 +185,7 @@ function _nuStOverviewHTML(all){
   if(scope==='real'&&!own){
     [true,false].forEach(function(isM){
       const v=vBets(isM).filter(_nuStSettled);
-      if(settled.length>=3&&v.length>=3)html+='<div class="nu-st-row"><span class="nu-st-row-main"><strong>You against '+(isM?'the model':'your virtual bets')+'</strong><span>Your return '+_nuStPct(_nuStRoi(settled))+', '+(isM?'the model':'virtual')+' '+_nuStPct(_nuStRoi(v))+'</span></span></div>';
+      if(settled.length>=3&&v.length>=3)html+='<div class="nu-st-row"><span class="nu-st-row-main"><strong>You against '+(isM?'the Puzzler':'your virtual bets')+'</strong><span>Your return '+_nuStPct(_nuStRoi(settled))+', '+(isM?'the Puzzler':'virtual')+' '+_nuStPct(_nuStRoi(v))+'</span></span></div>';
     });
   }
   if(!model&&(D.reviews||[]).some(function(r){return r.result&&!['nr','missed','pending'].includes(r.result);}))
@@ -267,7 +267,7 @@ function _nuStDayGraphHTML(bets,bank){
     return '<circle cx="'+x.toFixed(1)+'" cy="'+y(m.p.v).toFixed(1)+'" r="5"/><text class="v" x="'+(a==='start'?x-6:a==='end'?x+6:x).toFixed(1)+'" y="'+(y(m.p.v)+(m.under?21:-11)).toFixed(1)+'" text-anchor="'+a+'">'+money(m.p.v)+'</text>';
   }).join('');
   const clock=function(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
-  const whose=_nuStScope()==='model'?'The model’s ':'Your ';
+  const whose=_nuStScope()==='model'?'The Puzzler’s ':'Your ';
   return '<div class="nu-st-dg-h">'+whose+(bank?'bank':'profit')+', race by race'+(bank?', from '+_nuStCash(bank):'')+'</div>'
     +'<svg class="nu-st-dg" viewBox="0 0 '+W+' 212" role="img" aria-label="'+whose+(bank?'bank':'profit')+' through the day. Highest '+money(hi)+', lowest '+money(lo)+', finished on '+money(end.v)+'">'
       +'<path class="zero" d="M2 '+y(0).toFixed(1)+'H'+(W-2)+'"/><path class="run" d="'+d+'"/>'+svg
@@ -307,7 +307,7 @@ function _nuRenderStats(toTop){
   }
   const list=_nuStMonth!=='all'||_nuStAllBets;
   const split=vIsSplit();
-  let html='<div class="nu-seg">'+_nuSeg('Real money',scope==='real',"_nuStPickScope('real')")+(!split||vBets().length?_nuSeg(split?'My virtual':'Virtual',scope==='virt',"_nuStPickScope('virt')"):'')+(split?_nuSeg('The model',scope==='model',"_nuStPickScope('model')"):'')+_nuSeg('My picks'+_pkCountHTML(_pkAllNeeds().out.length),scope==='picks',"_nuStPickScope('picks')")+'</div>';
+  let html='<div class="nu-seg">'+_nuSeg('Real money',scope==='real',"_nuStPickScope('real')")+(!split||vBets().length?_nuSeg(split?'My virtual':'Virtual',scope==='virt',"_nuStPickScope('virt')"):'')+(split?_nuSeg('The Puzzler',scope==='model',"_nuStPickScope('model')"):'')+_nuSeg('My picks'+_pkCountHTML(_pkAllNeeds().out.length),scope==='picks',"_nuStPickScope('picks')")+'</div>';
   if(scope==='picks'){root.innerHTML=html+_pkPageHTML();if(box)box.scrollTop=toTop===true?0:y;return;}
   if(!all.length)html+=window._ownStudyOnly?'<div class="nu-empty-txt">No own study bets here. <button class="nu-st-link" onclick="toggleOwnStudy()">Show every bet</button></div>':_nuStEmptyHTML();
   else html+=_nuStMonthsHTML(all)+(list?_nuStPeriodHTML():_nuStOverviewHTML(all));
@@ -371,7 +371,8 @@ function _nuStGroups(bets,cut){
   // Two spellings of one person go under the one used most
   return Object.keys(map).map(function(id){
     const n={};map[id].forEach(function(b){const k=(b[cut]||(cut==='source'?'Unknown':'')).trim();n[k]=(n[k]||0)+1;});
-    return{label:Object.keys(n).sort(function(a,b){return n[b]-n[a];})[0],bets:map[id]};
+    const label=Object.keys(n).sort(function(a,b){return n[b]-n[a];})[0];
+    return{label:cut==='source'?srcName(label):label,bets:map[id]};
   });
 }
 function _nuCutRows(bets,cut){

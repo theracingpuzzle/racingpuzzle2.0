@@ -150,7 +150,7 @@ function _mdlRenderAdjust(cfg) {
     set.F.map(f => dial(f[1], f[2], f[0], 0, 60, 5, w[f[0]] != null ? w[f[0]] : 0)).join('') +
     '<div style="height:1px;background:var(--bdr);margin:10px 0;"></div>' +
     dial('Confidence', 'var(--mut)', 'k', 2, 16, 1, k != null ? k : 6) +
-    dial('Model vs market', 'var(--mut)', 'mix', 0, 100, 10, mix != null ? mix : 30) +
+    dial('Puzzler vs market', 'var(--mut)', 'mix', 0, 100, 10, mix != null ? mix : 30) +
     dial('Value flag at', 'var(--mut)', 'thr', 0, 80, 5, thr != null ? thr : 10) +
     '<div id="mdl-adjust-status" style="font-size:11px;color:var(--mut);margin-top:4px;"></div>' +
     '</div></details>';
@@ -278,7 +278,7 @@ function _mdlBuildFilters(facets) {
     sel('mdl-f-course', '<option value="">All courses</option>' + courses.map(c => '<option value="' + _mdlEsc(c) + '">' + _mdlEsc(c) + '</option>').join('')) +
     sel('mdl-f-code', '<option value="">Flat + Jumps</option><option value="flat">Flat</option><option value="jumps">Jumps</option><option value="hurdle">Hurdle</option><option value="chase">Chase</option>') +
     sel('mdl-f-handicap', '<option value="">Handicap + Non-hcap</option><option value="true">Handicap</option><option value="false">Non-handicap</option>') +
-    sel('mdl-f-version', '<option value="">All model versions</option>' + versions.map(v => '<option value="' + _mdlEsc(v) + '">' + _mdlEsc(v) + '</option>').join(''));
+    sel('mdl-f-version', '<option value="">All versions</option>' + versions.map(v => '<option value="' + _mdlEsc(v) + '">' + _mdlEsc(v) + '</option>').join(''));
 }
 
 function _mdlFilterChanged() {
@@ -334,14 +334,14 @@ function _mdlRenderBody(data) {
     tile('Level-stakes P&amp;L, price taken', _mdlPL(s.level_stakes_pl_price_taken), '£1 per bet', plColor(s.level_stakes_pl_price_taken)) +
     tile('Level-stakes P&amp;L, at SP', s.sp_coverage ? _mdlPL(s.level_stakes_pl_sp) : '—', s.sp_coverage ? s.sp_coverage + ' with SP' : 'no SP recorded yet', s.sp_coverage ? plColor(s.level_stakes_pl_sp) : null) +
     '<div style="grid-column:1/-1;background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:10px 12px;">' +
-    '<div style="font-family:var(--font-display);font-size:17px;color:var(--pur);">' + _mdlPct(s.model_pct_to_winners) + ' <span style="color:var(--mut);font-size:12px;">model</span> &nbsp;vs&nbsp; ' + _mdlPct(s.market_pct_to_winners) + ' <span style="color:var(--mut);font-size:12px;">market</span></div>' +
-    '<div style="font-size:10.5px;color:var(--mut);margin-top:2px;">Chance given to winners · log loss model ' + (s.model_log_loss == null ? '—' : s.model_log_loss) + ' vs market ' + (s.market_log_loss == null ? '—' : s.market_log_loss) + ' (lower is better)</div>' +
+    '<div style="font-family:var(--font-display);font-size:17px;color:var(--pur);">' + _mdlPct(s.model_pct_to_winners) + ' <span style="color:var(--mut);font-size:12px;">Puzzler</span> &nbsp;vs&nbsp; ' + _mdlPct(s.market_pct_to_winners) + ' <span style="color:var(--mut);font-size:12px;">market</span></div>' +
+    '<div style="font-size:10.5px;color:var(--mut);margin-top:2px;">Chance given to winners · log loss Puzzler ' + (s.model_log_loss == null ? '—' : s.model_log_loss) + ' vs market ' + (s.market_log_loss == null ? '—' : s.market_log_loss) + ' (lower is better)</div>' +
     '</div></div>';
 
   const cal = data.calibration || [];
   const calTable = !cal.length ? '<div style="font-size:12px;color:var(--mut);">No settled runners yet for this filter.</div>' :
     '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;">' +
-    '<tr><th style="text-align:left;color:var(--mut);padding:4px 6px;border-bottom:1px solid var(--bdr);">Model %</th><th style="text-align:right;color:var(--mut);padding:4px 6px;border-bottom:1px solid var(--bdr);">Runners</th><th style="text-align:right;color:var(--mut);padding:4px 6px;border-bottom:1px solid var(--bdr);">Model</th><th style="text-align:right;color:var(--mut);padding:4px 6px;border-bottom:1px solid var(--bdr);">Market</th><th style="text-align:right;color:var(--mut);padding:4px 6px;border-bottom:1px solid var(--bdr);">Actual</th></tr>' +
+    '<tr><th style="text-align:left;color:var(--mut);padding:4px 6px;border-bottom:1px solid var(--bdr);">Puzzler %</th><th style="text-align:right;color:var(--mut);padding:4px 6px;border-bottom:1px solid var(--bdr);">Runners</th><th style="text-align:right;color:var(--mut);padding:4px 6px;border-bottom:1px solid var(--bdr);">Puzzler</th><th style="text-align:right;color:var(--mut);padding:4px 6px;border-bottom:1px solid var(--bdr);">Market</th><th style="text-align:right;color:var(--mut);padding:4px 6px;border-bottom:1px solid var(--bdr);">Actual</th></tr>' +
     cal.map(r => '<tr><td style="padding:5px 6px;border-bottom:1px solid var(--bdr);">' + _mdlEsc(r.model_range) + '</td><td style="text-align:right;padding:5px 6px;border-bottom:1px solid var(--bdr);">' + r.runners + '</td><td style="text-align:right;padding:5px 6px;border-bottom:1px solid var(--bdr);">' + r.model_pct + '%</td><td style="text-align:right;padding:5px 6px;border-bottom:1px solid var(--bdr);">' + r.market_pct + '%</td><td style="text-align:right;padding:5px 6px;border-bottom:1px solid var(--bdr);">' + r.actual_win_pct + '%</td></tr>').join('') +
     '</table></div>';
 
@@ -384,7 +384,7 @@ function _mdlRenderOnesToNote(list) {
   const el = document.getElementById('mdl-otn');
   if (!el) return;
   const header = '<div class="card-sec-divider">Ones to note</div>' +
-    '<div style="font-size:11px;color:var(--mut);margin:-4px 0 10px;">Value the model isn\'t backing — not counted in the virtual bank</div>';
+    '<div style="font-size:11px;color:var(--mut);margin:-4px 0 10px;">Value the Puzzler isn\'t backing — not counted in the virtual bank</div>';
   if (!list.length) {
     el.innerHTML = header + '<div style="font-size:12px;color:var(--mut);">No other value runners today</div>';
     return;
@@ -406,7 +406,7 @@ function _mdlRenderOnesToNote(list) {
       '<span style="color:var(--grn);font-weight:700;">+' + Math.round((r.ev || 0) * 100) + '% value</span>' +
       ' · fair price ' + _mdlFrac(r.fair_price_dec) +
       '</div>' +
-      (r.note ? '<div style="font-size:12.5px;color:var(--txt);margin-top:5px;line-height:1.45;">' + _mdlEsc(r.note) + '</div>' : '') +
+      (r.note ? '<div style="font-size:12.5px;color:var(--txt);margin-top:5px;line-height:1.45;">' + _mdlEsc(pzNote(r.note)) + '</div>' : '') +
       '</div>';
   }).join('');
   el.innerHTML = header + cards;

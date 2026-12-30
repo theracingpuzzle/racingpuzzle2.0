@@ -373,7 +373,7 @@ function _rcTmwAddForm(){
 let _rcTmwOn=false,_rcTmwY=0,_rcTmwId='';
 function _rcTmwRunner(x,to){
   return Object.assign(to||{horse:x.horse,number:x.cloth,jockey:x.jockey,trainer:x.trainer,ofr:x.official_rating,
-    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:x.note||'',_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth,_spot:x.spotlight_score},
+    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:pzNote(x.note),_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth,_spot:x.spotlight_score},
     {form:x.form||'',age:x.age||'',lbs:x.lbs||'',draw:x.draw,_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
 }
 function _rcTmwPlay(raceId,how){
@@ -708,7 +708,7 @@ function _nuTomorrowRunnerRow(x,raceId){
       +_nuPriceStripHtml({raceId:raceId,cloth:x.cloth,model:x.live_model_chance,market:x.live_market_chance,ev:x.live_ev,live:live,forecast:fc})
       +_nuSpotHtml(x.spotlight_score)
       +(ratings.length?'<div class="nu-tcard-rating-cols">'+ratings.map(function(r){return '<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+_rcEsc(r[1])+'</div><div class="nu-tcard-rating-lbl">'+r[0]+'</div></div>';}).join('')+'</div>':'')
-      +(x.note?'<div class="nu-runner-detail">'+_rcEsc(x.note)+'</div>':'')
+      +(x.note?'<div class="nu-runner-detail">'+_rcEsc(pzNote(x.note))+'</div>':'')
     +'</div></div>')
   +'</div>';
 }
@@ -725,7 +725,7 @@ function _rcTomorrowRunnerRow(x,raceId){
     +'<div style="flex:1;min-width:0;">'
       +'<div style="font-weight:600;font-size:14px;">'+(x.horse||'')+(x.non_runner?' <span style="font-size:10px;color:var(--red);">NR</span>':'')+(x.value_flag?' <span style="font-size:10px;color:#a78bfa;">VALUE</span>':'')+'</div>'
       +'<div style="font-size:11px;color:var(--mut);">'+(x.jockey||'')+' · '+(x.trainer||'')+(ratings?' · '+ratings:'')+'</div>'
-      +(x.note?'<div style="font-size:11px;color:var(--mut);">'+x.note+'</div>':'')
+      +(x.note?'<div style="font-size:11px;color:var(--mut);">'+pzNote(x.note)+'</div>':'')
     +'</div>'
     +(x.non_runner?'':'<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;">'
       +'<span style="font-family:var(--font-ui);font-size:13px;color:var(--mut);">fcst '+(x.forecast||'—')+'</span>'
@@ -2403,14 +2403,14 @@ function _rcNuAnalysisChart(runners){
     if(r.model_chance==null||r.market_chance==null)return;
     const val=!!r.value_flag;
     const cx=X(r.market_chance),cy=Y(r.model_chance);
-    g+='<g class="nu-dot" tabindex="0" role="button" aria-label="'+_rcEsc(r.horse)+', model '+_nuPct(r.model_chance)+', market '+_nuPct(r.market_chance)+'" data-x="'+cx+'" data-y="'+cy+'" data-no="'+_rcEsc(r.cloth)+'" data-horse="'+_rcEsc(r.horse)+'" data-model="'+_nuPct(r.model_chance)+'" data-market="'+_nuPct(r.market_chance)+'">'
+    g+='<g class="nu-dot" tabindex="0" role="button" aria-label="'+_rcEsc(r.horse)+', Puzzler '+_nuPct(r.model_chance)+', market '+_nuPct(r.market_chance)+'" data-x="'+cx+'" data-y="'+cy+'" data-no="'+_rcEsc(r.cloth)+'" data-horse="'+_rcEsc(r.horse)+'" data-model="'+_nuPct(r.model_chance)+'" data-market="'+_nuPct(r.market_chance)+'">'
       +'<circle cx="'+cx+'" cy="'+cy+'" r="'+(val?8:5)+'" fill="'+(val?'var(--nu-accent)':'var(--nu-quiet)')+'"/>'
       +(val?'<text x="'+cx+'" y="'+(cy-11)+'" text-anchor="middle" font-size="11" font-weight="700" fill="var(--nu-accent)">'+_rcEsc(r.horse)+'</text>':'')
       +'</g>';
   });
-  return '<svg class="nu-dots" viewBox="0 0 '+W+' '+H+'" width="100%" height="200" role="group" aria-label="Model chance against market chance for each runner." onclick="_rcDotTap(event,this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();_rcDotTap(event,this)}">'+g+'</svg>'
+  return '<svg class="nu-dots" viewBox="0 0 '+W+' '+H+'" width="100%" height="200" role="group" aria-label="The Puzzler’s chance against market chance for each runner." onclick="_rcDotTap(event,this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();_rcDotTap(event,this)}">'+g+'</svg>'
     +'<div class="nu-dot-out" role="status">Tap a dot to see the horse.</div>'
-    +'<div style="font-size:14px;color:var(--nu-quiet);margin-top:6px;">Above the line, the model thinks the price is too big.</div>';
+    +'<div style="font-size:14px;color:var(--nu-quiet);margin-top:6px;">Above the line, the Puzzler thinks the price is too big.</div>';
 }
 // Dots are small for a thumb, so a tap picks the nearest one. Horses whose dots
 // sit on top of each other are all named together.
@@ -2430,7 +2430,7 @@ function _rcDotShow(svg,near){
   const gap=function(d,x,y){return Math.hypot(d.dataset.x-x,d.dataset.y-y);};
   const on=dots.filter(function(d){return d===near||gap(d,near.dataset.x,near.dataset.y)<7;}).sort(function(a,b){return(a===near?-1:0)-(b===near?-1:0);});
   dots.forEach(function(d){d.classList.toggle('on',on.includes(d));});
-  svg.parentNode.querySelector('.nu-dot-out').innerHTML='<table><thead><tr><th scope="col">'+(on.length>1?on.length+' horses here':'')+'</th><th scope="col">Model</th><th scope="col">Market</th></tr></thead><tbody>'
+  svg.parentNode.querySelector('.nu-dot-out').innerHTML='<table><thead><tr><th scope="col">'+(on.length>1?on.length+' horses here':'')+'</th><th scope="col">Puzzler</th><th scope="col">Market</th></tr></thead><tbody>'
     +on.map(function(d){return'<tr><th scope="row">'+_rcEsc((d.dataset.no?d.dataset.no+'. ':'')+d.dataset.horse)+'</th><td>'+d.dataset.model+'</td><td>'+d.dataset.market+'</td></tr>';}).join('')+'</tbody></table>';
   svg.dataset.picked=near.dataset.no;
 }
@@ -2465,15 +2465,15 @@ function rcSwAnalysisChart(runners,opts){
     if(r.model_chance==null||r.market_chance==null)return;
     const val=!!r.value_flag;
     const cx=X(r.market_chance),cy=Y(r.model_chance);
-    g+='<g data-cloth="'+r.cloth+'"><title>'+_rcEsc(r.horse)+': model '+Math.round(r.model_chance*100)+'%, market '+Math.round(r.market_chance*100)+'%</title>'
+    g+='<g data-cloth="'+r.cloth+'"><title>'+_rcEsc(r.horse)+': Puzzler '+Math.round(r.model_chance*100)+'%, market '+Math.round(r.market_chance*100)+'%</title>'
       +'<circle cx="'+cx+'" cy="'+cy+'" r="11" fill="'+(val?'var(--pur)':'var(--sur)')+'" stroke="'+(val?'var(--pur)':'var(--bdr)')+'" stroke-width="2"/>'
       +'<text x="'+cx+'" y="'+(cy+3.5)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+(val?'#fff':'var(--txt)')+'">'+r.cloth+'</text>'
       +(showNames?'<text x="'+cx+'" y="'+(cy+24)+'" text-anchor="middle" font-size="11" fill="var(--txt)">'+_rcEsc(r.horse)+'</text>':'')
       +'</g>';
   });
   return '<div class="rc-sl-chart" style="background:var(--sur);border:1px solid var(--bdr);border-radius:10px;padding:8px 6px 4px;">'
-    +'<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+(opts.cssHeight||200)+'" role="img" aria-label="Model versus market chance">'+g+'</svg>'
-    +'<div style="font-size:10px;color:var(--mut);text-align:center;padding:2px 0 4px;">Shaded corner = model rates it higher than the market (value). Filled dots are value runners.</div>'
+    +'<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+(opts.cssHeight||200)+'" role="img" aria-label="Puzzler versus market chance">'+g+'</svg>'
+    +'<div style="font-size:10px;color:var(--mut);text-align:center;padding:2px 0 4px;">Shaded corner = the Puzzler rates it higher than the market (value). Filled dots are value runners.</div>'
     +'</div>';
 }
 
@@ -2485,7 +2485,7 @@ function rcSwAnalysisChart(runners,opts){
 function _rcChartSummaryBar(runners,onclickAttr){
   const valueCount=runners.filter(function(r){return r.value_flag;}).length;
   return '<button class="rc-chart-expand-btn" '+(onclickAttr?'onclick="'+onclickAttr+'" ':'')+'style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 12px;margin-bottom:10px;border-radius:9px;border:1px solid var(--bdr);background:var(--sur);color:var(--txt);font-size:12px;cursor:pointer;">'
-    +'<span>📊 Model vs Market'+(valueCount?' · <span style="color:var(--pur);font-weight:700;">'+valueCount+' value</span>':'')+'</span>'
+    +'<span>📊 Puzzler vs Market'+(valueCount?' · <span style="color:var(--pur);font-weight:700;">'+valueCount+' value</span>':'')+'</span>'
     +'<span style="color:var(--mut);">Expand ⤢</span>'
     +'</button>';
 }
@@ -2553,7 +2553,7 @@ function _rcOpenChartOverlay(runners,label){
   ov.innerHTML='<div id="_rc-chart-sheet" style="background:var(--sur);border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow-y:auto;box-sizing:border-box;transform:translateY(50px);transition:transform .28s cubic-bezier(.2,.8,.4,1),opacity .28s;opacity:0;">'
     +'<div style="display:flex;justify-content:center;padding:0 0 10px;"><div style="width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);"></div></div>'
     +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">'
-      +'<div style="font-weight:700;font-size:15px;">'+(label?_rcEsc(label):'Model vs Market')+'</div>'
+      +'<div style="font-weight:700;font-size:15px;">'+(label?_rcEsc(label):'Puzzler vs Market')+'</div>'
       +'<button id="_rc-chart-close" style="width:28px;height:28px;border-radius:50%;border:1px solid var(--bdr);background:rgba(255,255,255,.06);color:var(--mut);font-size:14px;cursor:pointer;">✕</button>'
     +'</div>'
     +chartHtml
@@ -2695,7 +2695,7 @@ function _nuPriceStripHtml(o){
   const col=function(key,val,lbl){return '<div><div class="nu-tcard-rating-num" data-f="'+key+'">'+val+'</div><div class="nu-tcard-rating-lbl">'+lbl+'</div></div>';};
   return '<div class="rc-sl-strip nu-price-strip" data-race-id="'+_rcEsc(o.raceId)+'" data-cloth="'+o.cloth+'" data-forecast="'+_rcEsc(o.forecast||'')+'">'
     +'<div class="nu-runner-chart-stats">'
-      +col('model',_nuPct(o.model),'Model')+col('market',_nuPct(o.market),'Market')+col('ev',_nuEvTxt(o.ev),'Value')
+      +col('model',_nuPct(o.model),'Puzzler')+col('market',_nuPct(o.market),'Market')+col('ev',_nuEvTxt(o.ev),'Value')
       +'<div><label class="nu-runner-live-lbl" for="'+id+'">Live price</label>'
       +'<input id="'+id+'" class="nu-runner-live-input" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="done" placeholder="'+_rcEsc(o.forecast||'9/2')+'" value="'+_rcEsc(o.live||'')+'" data-race-id="'+_rcEsc(o.raceId)+'" data-cloth="'+o.cloth+'"'
       +' onclick="event.stopPropagation()" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="rcSwSaveLivePrice(this,this.closest(\'.rc-sl-strip\'),this.value.trim())"></div>'
@@ -2764,7 +2764,7 @@ function rcSwInjectAnalysis(el,data,raceLabel){
     const wrap=document.createElement('div');
     wrap.style.cssText='margin-bottom:10px;';
     wrap.innerHTML='<button style="width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;padding:8px 0;color:#fff;font-size:15px;cursor:pointer;text-align:left;">'
-      +'<span>Model against market'+(valueCount?': '+valueCount+' value runner'+(valueCount!==1?'s':''):'')+'</span>'
+      +'<span>Puzzler against market'+(valueCount?': '+valueCount+' value runner'+(valueCount!==1?'s':''):'')+'</span>'
       +'<span class="nu-chart-toggle-lbl" style="font-weight:700;color:var(--nu-accent);flex-shrink:0;margin-left:8px;">Hide chart</span>'
     +'</button>'
     +'<div class="nu-chart-body" data-race-id="'+_rcEsc(data.race_id)+'">'+_rcNuAnalysisChart(plottable)+'</div>';
@@ -2825,7 +2825,7 @@ function rcSwInjectAnalysis(el,data,raceLabel){
     strip.dataset.fairPriceDec=r.fair_price_dec||'';
     strip.style.cssText='display:flex;align-items:center;gap:8px;margin-top:5px;padding:5px 8px;background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.18);border-radius:6px;font-size:11px;flex-wrap:wrap;cursor:pointer;';
     strip.innerHTML=
-      '<span class="rc-sl-model" style="color:var(--mut);">Model <b style="color:var(--txt);">'+Math.round((modelPct||0)*100)+'%</b></span>'
+      '<span class="rc-sl-model" style="color:var(--mut);">Puzzler <b style="color:var(--txt);">'+Math.round((modelPct||0)*100)+'%</b></span>'
       +'<span class="rc-sl-market" style="color:var(--mut);">Market <b style="color:var(--txt);">'+Math.round((marketPct||0)*100)+'%</b></span>'
       +(evVal!=null?'<span class="rc-sl-ev" style="font-weight:800;color:'+_rcEvColor3(evVal)+';">'+(evVal>=0?'+':'')+Math.round(evVal*100)+'% EV</span>':'')
       +'<span class="rc-sl-drift" style="margin-left:auto;">'+_rcDriftBadge(r.live_price_dec,r.forecast_price_dec)+'</span>'
@@ -3080,7 +3080,7 @@ function _nuRenderLogbetOverlay(mode, prefill){
   const preSrc=bfs.source==='tip'?(bfs.tipSource||'Own Form Study'):'Own Form Study';
   const saved=(D.settings&&D.settings.sources&&D.settings.sources.length)?D.settings.sources:[];
   const savedLabels=saved.map(function(s){return typeof s==='object'?s.label:s;});
-  const allSources=['Own Form Study','Model'].concat(savedLabels.filter(function(s){return s!=='Own Form Study'&&s!=='Model';}));
+  const allSources=['Own Form Study'].concat(canSeeModel()?['Model']:[],savedLabels.filter(function(s){return s!=='Own Form Study'&&s!=='Model'&&s!=='The Puzzler';}));
   if(preSrc&&allSources.indexOf(preSrc)===-1)allSources.push(preSrc);
 
   function chip(group,value,label,selected){
@@ -3132,7 +3132,7 @@ function _nuRenderLogbetOverlay(mode, prefill){
       // Everything else, folded into one row
       +'<button type="button" id="lbo-more-btn" class="nu-slip-more" aria-expanded="false" aria-controls="lbo-more" onclick="_nuLboToggle(this,\'lbo-more\')"><span><b>Add detail</b><span id="lbo-more-sum"></span></span><span aria-hidden="true" class="nu-slip-chev">›</span></button>'
       +'<div id="lbo-more" class="nu-lbo-fold" style="display:none;">'
-      +'<div id="lbo-src">'+block('Whose pick is it?','source',allSources.map(function(s){return[s,s==='Own Form Study'?'Mine':s];}),preSrc)
+      +'<div id="lbo-src">'+block('Whose pick is it?','source',allSources.map(function(s){return[s,s==='Own Form Study'?'Mine':srcName(s)];}),preSrc)
           .replace('</div><input type="hidden"','<button type="button" class="nu-auth-chip" aria-expanded="false" onclick="ckNewSource(this)">Someone else</button></div><input type="hidden"')
         +'<form id="lbo-newsrc" class="nu-bf-new" style="display:none;" onsubmit="ckAddSource();return false"><div><input id="lbo-newsrc-in" class="nu-auth-input" type="text" autocomplete="off" aria-label="Name of the tipster or paper" placeholder="Name of the tipster or paper"><button class="nu-btn nu-btn-outline-accent2">Add</button></div></form></div>'
       +'<div id="lbo-checks"></div>'
@@ -3255,7 +3255,7 @@ function _nuLboSummary(){
     const why=document.querySelectorAll('#lbo-more .nu-ck-why [aria-pressed="true"]').length;
     const note=val('prenotes','').trim();
     const res=val('result','pending');
-    const bits=[src==='Own Form Study'?'Mine':src,why?why+' reason'+(why>1?'s':''):(note?'note added':'no reasons yet')];
+    const bits=[src==='Own Form Study'?'Mine':srcName(src),why?why+' reason'+(why>1?'s':''):(note?'note added':'no reasons yet')];
     if(res&&res!=='pending')bits.push('result added');
     sum.textContent=bits.join(' · ');
   }
@@ -3585,7 +3585,7 @@ function _rcYoursInResult(race){
     const model=!rb.length&&!own.length&&vb.length>0&&!wl&&!picks.has(hn);
     if(!bets.length&&!wl&&!picks.has(hn))return;
     out.push({horse:stripCountrySuffix(r.horse||r.name),pos:pos,wl:wl,bets:bets,virtual:!rb.length&&bets.length>0,
-      who:model?'The model':'Yours',rank:rb.length?0:own.length?1:model?4:wl?2:3,runner:r});
+      who:model?'The Puzzler':'Yours',rank:rb.length?0:own.length?1:model?4:wl?2:3,runner:r});
   });
   return out.sort(function(a,b){return a.rank-b.rank;});
 }
@@ -3607,11 +3607,11 @@ function _rcDayBets(){
 }
 function _rcDaySoFarText(){
   const d=_rcDayBets();
-  return d?({real:'Today',virtual:'Virtual today',model:'The model today'})[d.who]+': '+d.wins+' winner'+(d.wins===1?'':'s')+' from '+d.n+' bet'+(d.n===1?'':'s')+', '+d.money+'.':'';
+  return d?({real:'Today',virtual:'Virtual today',model:'The Puzzler today'})[d.who]+': '+d.wins+' winner'+(d.wins===1?'':'s')+' from '+d.n+' bet'+(d.n===1?'':'s')+', '+d.money+'.':'';
 }
 function _rcDayShortText(){
   const d=_rcDayBets();
-  return d?({real:'You\'re ',virtual:'Virtual bets ',model:'The model is '})[d.who]+d.money:'';
+  return d?({real:'You\'re ',virtual:'Virtual bets ',model:'The Puzzler is '})[d.who]+d.money:'';
 }
 
 // The last finished race you had something in: a bet, a tracked horse or a
@@ -3630,7 +3630,7 @@ function _rcLatestResult(){
 // What one of yours did, and what it made
 function _rcYoursLine(y){
   const settled=y.bets.filter(function(b){return b.result&&b.result!=='pending';});
-  return{text:y.who+': '+_rcEsc(y.horse)+', '+_rcEsc(_rcFinishText(y.pos))+(y.virtual&&y.who!=='The model'?' (virtual)':''),
+  return{text:y.who+': '+_rcEsc(y.horse)+', '+_rcEsc(_rcFinishText(y.pos))+(y.virtual&&y.who!=='The Puzzler'?' (virtual)':''),
     money:!y.bets.length?'':settled.length<y.bets.length?'To settle':fmt(settled.reduce(function(s,b){return s+(pnl(b)||0);},0))};
 }
 function _rcReviewBtnHtml(race,y,cls,label){
@@ -3741,7 +3741,7 @@ function _rcReviewed(id){return (D.reviews||[]).some(function(r){return r.profil
 function _rcStakeText(y){
   if(!y)return'';
   if(!y.bets.length)return (_rcFilterHorseNames('league')||new Set()).has(y.horse.toLowerCase().trim())?'Your league pick':'';
-  return (y.who==='The model'?'The model’s bet':y.virtual?'Your virtual bet':'Your bet')+', '+(_rcYoursLine(y).money==='To settle'?'to settle':_rcYoursLine(y).money);
+  return (y.who==='The Puzzler'?'The Puzzler’s bet':y.virtual?'Your virtual bet':'Your bet')+', '+(_rcYoursLine(y).money==='To settle'?'to settle':_rcYoursLine(y).money);
 }
 function _rcResultCardHtml(race,course,inMeet){
   const time=_rcResTime(race)||'—',name=race.race_name||race.name||'Race';
@@ -3757,7 +3757,7 @@ function _rcResultCardHtml(race,course,inMeet){
     const btn=y&&y.wl
       ?'<button class="nu-res-act on" aria-label="Open '+_rcEsc(horse)+'’s profile" onclick="window._wlProfileSource=\'racecards\';openWLProfile(\''+esc(y.wl.id)+'\')">Profile</button>'
       :'<button class="nu-res-act" aria-label="Track '+_rcEsc(horse)+'" onclick="rcAddToWatchlist(\''+[horse,course,jock,trainer,name,ofr,race.going||race.going_description||'',time,race.date||td(),race.distance_f||race.distance_round||race.distance||race.dist||'',pos==='-'?'':pos,raceClass,r.silk_url||r.silk||'',r.age||''].map(esc).join('\',\'')+'\')">Track</button>';
-    return '<div class="nu-res-row'+(parseInt(pos)===1?' won':'')+(line&&y.who!=='The model'?' yours':'')+'">'
+    return '<div class="nu-res-row'+(parseInt(pos)===1?' won':'')+(line&&y.who!=='The Puzzler'?' yours':'')+'">'
       +'<span class="nu-res-pos">'+(num?ordinal(pos):_rcEsc(pos))+'</span>'
       +'<div class="nu-res-main"><div class="nu-res-name">'+_rcEsc(horse)+'</div>'
         +'<div class="nu-res-sub">'+_rcEsc([num?'':pos==='-'?'No finishing position':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean).join(', '))+'</div>'

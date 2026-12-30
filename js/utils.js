@@ -163,6 +163,10 @@ function ewOutlay(bet){
 // manually-logged pending bet double-counts the stake and leaves the
 // virtual bank short by however much is currently staked on model bets.
 function _vbWasPreDeducted(b){return !/model/i.test(b.source||'');}
+// On screen the model is "the Puzzler" (30 Dec 2026). Bets and settings still
+// store 'Model', so nothing saved had to change: show a source with srcName.
+function srcName(s){return s==='Model'?'The Puzzler':s;}
+function pzNote(t){return String(t||'').replace(/\bthe model\b/g,'the Puzzler').replace(/\bThe model\b/g,'The Puzzler').replace(/^Model\b/,'The Puzzler');}
 // A bet the shortlister model placed itself. Those are always virtual and carry
 // a link to its race analysis. Source alone isn't enough: "Model" can also be
 // picked as the source of a bet you log yourself, and that's still your bet.

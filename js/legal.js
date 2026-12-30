@@ -128,7 +128,7 @@ function _privacyContent() {
   + _ul([
     'Other users can’t see your bets, banks, horses, Knockout and shortlist picks, notes or reviews.',
     'People in the same league can see your league name, picks, results and reactions.',
-    'If you have the model’s bets switched on, a live price you type in is shared with the others who have them.',
+    'If you have the Puzzler’s bets switched on, a live price you type in is shared with the others who have them.',
     'The person who runs Racing Puzzle can reach the database, to keep the app working and help when something goes wrong.'
   ])
 

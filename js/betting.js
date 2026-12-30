@@ -64,7 +64,7 @@ function _clearRealBets(){
 function _clearVirtBets(){
   // The model's bets are its record, so they stay
   const kept=vBets(true);
-  if(!confirm(kept.length?'Clear all your own virtual bets? This cannot be undone.\n\nThe model\'s bets stay.':'Clear ALL virtual bets? This cannot be undone.'))return;
+  if(!confirm(kept.length?'Clear all your own virtual bets? This cannot be undone.\n\nThe Puzzler\'s bets stay.':'Clear ALL virtual bets? This cannot be undone.'))return;
   D.vBank.bets=kept;
   D.vBank.current=D.vBank.start||500;
   save();updHdr();renderVBMini();
@@ -75,7 +75,7 @@ function _clearVirtBets(){
 
 function _clearAllBets(){
   const kept=vBets(true);
-  if(!confirm('Clear ALL real AND virtual bets?\n\nThis cannot be undone. Your bank and watchlist are not affected.'+(kept.length?' The model\'s bets stay.':'')))return;
+  if(!confirm('Clear ALL real AND virtual bets?\n\nThis cannot be undone. Your bank and watchlist are not affected.'+(kept.length?' The Puzzler\'s bets stay.':'')))return;
   D.bets=[];
   D.bank.current=D.bank.start||0;
   D.vBank.bets=kept;
@@ -283,7 +283,7 @@ function getSourceOptions(){
   // shortlister model writes to every virtual bet it places (public.bets.source='Model')
   // — keep the case exact so the edit modal's select.value=b.source actually matches
   // this option and round-trips on save instead of silently clearing it.
-  return '<option value="Own Form Study">Own Form Study</option><option value="Model">Model</option>'
+  return '<option value="Own Form Study">Own Form Study</option><option value="Model">The Puzzler</option>'
     +custom.map(function(s){return'<option value="'+s+'">'+s+'</option>';}).join('');
 }
 function populateSourceDropdowns(){

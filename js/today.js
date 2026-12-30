@@ -1187,7 +1187,7 @@ function _nuQuietCountdownHtml(tracking){
 function _nuModelOverdueHtml(){
   const t=td();
   const list=(getVBank().bets||[]).filter(function(b){return isModelPlacedBet(b,true)&&_nuBetIsPending(b)&&b.date<t;}).map(function(b){return Object.assign({},b,{_type:'virt'});});
-  return list.length?_nuBetsSectionHtml('The Model, no result yet',list,'','',{showDate:true,status:'Settle'}):'';
+  return list.length?_nuBetsSectionHtml('The Puzzler, no result yet',list,'','',{showDate:true,status:'Settle'}):'';
 }
 // Bets already placed for a later day, yours and the model's together by day
 function _nuQuietUpcomingHtml(){
@@ -1306,12 +1306,12 @@ function _nuBetTicketHtml(b,opts){
   const p2=isPend?null:(isV?((b.result==='void'||b.result==='nr')?0:(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0)):pnl(b));
   const os=b.oddsDisplay||(b.odds||'—');
   let desc=(opts.showDate?fdate(b.date)+' · ':'')+fp(b.stake)+' '+(b.betType||'win')+' at '+os;
-  if(opts.upcoming)desc=_nuBetTerms(b)+(isModel?'. The Model':b.source?' · '+b.source:'');
+  if(opts.upcoming)desc=_nuBetTerms(b)+(isModel?'. The Puzzler':b.source?' · '+srcName(b.source):'');
   else if(!isPend){
     const resWord=b.result==='win'?'Won.':b.result==='place'?'Placed.':b.result==='loss'?'Lost.':'';
     desc=(resWord?resWord+' ':'')+desc;
   } else if(b.source&&!isModel){
-    desc+=' · '+b.source;
+    desc+=' · '+srcName(b.source);
   }
   const statusColor=p2===null?'':(p2>=0?'var(--nu-accent)':(isV?'var(--nu-quiet)':'var(--nu-card-fg)'));
   const statusHtml=isPend
@@ -1372,7 +1372,7 @@ function _nuQuietBetsHtml(){
     const virt=mine.filter(function(b){return b._type==='virt';});
     html+=_nuBetsSectionHtml('Your bets today',mine,_nuRunningNote(mine),(real.length?_nuBetsTotalHtml(real,'Real today'):'')+(virt.length?_nuBetsTotalHtml(virt,'Virtual today',true):''));
   }
-  if(model.length)html+=_nuBetsSectionHtml("The Model's bets today",model,_nuRunningNote(model),_nuBetsTotalHtml(model,'The Model today, virtual',true));
+  if(model.length)html+=_nuBetsSectionHtml("The Puzzler's bets today",model,_nuRunningNote(model),_nuBetsTotalHtml(model,'The Puzzler today, virtual',true));
   return html;
 }
 
@@ -2803,7 +2803,7 @@ function renderToday(){
   }
   // Name it for the model when every virtual bet today is the model's
   const virtLbl=document.querySelector('#t-pnl-tiles .t-pnl-tile:nth-child(2) .t-pnl-label');
-  if(virtLbl)virtLbl.textContent=(vtb.length&&vtb.every(function(b){return isModelPlacedBet(b,true);}))?'The Model Today':'Virtual Today';
+  if(virtLbl)virtLbl.textContent=(vtb.length&&vtb.every(function(b){return isModelPlacedBet(b,true);}))?'The Puzzler Today':'Virtual Today';
   const virtBankSub=document.getElementById('t-virt-bank-sub');
   if(virtBankSub)virtBankSub.textContent=fp(vb.current!=null?vb.current:500);
 
@@ -3037,7 +3037,7 @@ function renderTodayBets(tb, vtb){
   const mine=allBets.filter(function(b){return!isModelPlacedBet(b,b._type==='virt');});
   const model=allBets.filter(function(b){return isModelPlacedBet(b,b._type==='virt');});
   le.innerHTML=(mine.length?mine.map(rowHtml).join(''):'<div class="t-empty" style="padding:6px 0;">You have no bets today.</div>')
-    +(model.length?'<div class="t-section-lbl" style="margin-top:22px;">The Model\'s Bets</div>'+model.map(rowHtml).join(''):'');
+    +(model.length?'<div class="t-section-lbl" style="margin-top:22px;">The Puzzler\'s Bets</div>'+model.map(rowHtml).join(''):'');
 }
 
 // Position + gap-to-leader for a league, using the exact same scoring
@@ -3186,11 +3186,11 @@ function renderOutstanding(){
     if(uhdr)uhdr.style.display=isNew?'none':'';
     if(isNew){
       ulist.innerHTML=(mine.length?_nuBetsSectionHtml('Your upcoming bets',mine,'','',{showDate:true}):'')
-        +(model.length?_nuBetsSectionHtml("The Model's upcoming bets",model,'','',{showDate:true}):'');
+        +(model.length?_nuBetsSectionHtml("The Puzzler's upcoming bets",model,'','',{showDate:true}):'');
     } else {
       const row=function(b){return betRow(b,'<span class="bdg bpend">upcoming</span>');};
       ulist.innerHTML=mine.map(row).join('')
-        +(model.length?'<div class="t-section-lbl" style="margin-top:14px;">The Model</div>'+model.map(row).join(''):'');
+        +(model.length?'<div class="t-section-lbl" style="margin-top:14px;">The Puzzler</div>'+model.map(row).join(''):'');
     }
   }
 }

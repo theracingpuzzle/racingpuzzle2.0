@@ -73,7 +73,7 @@ function _pfMoney(n) {
 // The same figures as the app header
 function _pfBankNow(virt) {
   updHdr();
-  return parseFloat(document.getElementById(virt ? 'hvbank' : 'hbank').textContent) || 0;
+  return virt ? vBankOf(virt === 'model').free : parseFloat(document.getElementById('hbank').textContent) || 0;
 }
 function _pfSources() {
   return ((D.settings || {}).sources || []).map(function(s) { return typeof s === 'object' ? s.label : s; });
@@ -113,7 +113,7 @@ const _PF_PAGES = {
     return '<div class="nu-pf-close">' + _pfX() + '</div>'
       + '<div class="nu-pf-ticket"><div class="nu-pf-who"><div><h1' + (name.length > 9 || !name ? ' class="long"' : '') + '>' + esc(name || 'Your profile') + '</h1><div class="nu-pf-mail">' + esc(window._rpUserEmail || '') + '</div></div>'
       + '<img src="icons/icon-192.png" alt="" width="56" height="56"></div><div class="nu-tear"><span></span></div>'
-      + '<div class="nu-pf-stats">' + stat('Real bank', _pfMoney(_pfBankNow(false))) + stat('Virtual bank', _pfMoney(_pfBankNow(true)))
+      + '<div class="nu-pf-stats">' + stat('Real bank', _pfMoney(_pfBankNow(false))) + (vIsSplit() && !vBets().length ? stat('The model’s bank', _pfMoney(_pfBankNow('model'))) : stat(_pfVirtName(), _pfMoney(_pfBankNow(true))))
       + stat('Bets logged', (D.bets || []).length) + stat('Horses tracked', (D.watchlist || []).length) + '</div></div>'
       + '<div class="nu-pf-rows nu-pf-menu">' + _pfRow('Settings', "_pfGo('settings')", '', 'Banks, stakes, bet sources, alerts')
       + _pfRow('Coach', "_pfGo('coach')", '', 'Where your betting could be tighter')
@@ -124,7 +124,8 @@ const _PF_PAGES = {
   settings: function() {
     const s = D.settings || {}, n = _pfSources().length, ck = s.checklistEnabled !== false;
     return _pfHead('Settings')
-      + _pfGroup('Money', _pfRow('Real bank', "_pfGo('real')", _pfCash(_pfBankNow(false))) + _pfRow('Virtual bank', "_pfGo('virt')", _pfCash(_pfBankNow(true)))
+      + _pfGroup('Money', _pfRow('Real bank', "_pfGo('real')", _pfCash(_pfBankNow(false))) + _pfRow(_pfVirtName(), "_pfGo('virt')", _pfCash(_pfBankNow(true)))
+        + (vIsSplit() ? _pfRow('The model’s bank', "_pfGo('modelbank')", _pfCash(_pfBankNow('model'))) : '')
         + _pfRow('One point', "_pfGo('point')", _pfCash(getPointValue())))
       + _pfGroup('Betting', _pfRow('Bet sources', "_pfGo('sources')", _pfVal(n ? n + ' added' : 'None yet'))
         + _pfTog('Checks on the bet form', '_pfChecklist()', ck) + (ck ? _pfRow('Change your checks', "_pfGo('checklist')") : '')
@@ -135,6 +136,7 @@ const _PF_PAGES = {
   },
   real: function() { return _pfBankPage(false); },
   virt: function() { return _pfBankPage(true); },
+  modelbank: function() { return _pfBankPage('model'); },
   point: function() {
     return _pfHead('One point') + '<p class="nu-pf-txt">Your stake comes from how sure you are. Set what one point is worth and the rest follows.</p>'
       + _pfField('nu-pf-pv', 'One point is worth', getPointValue().toFixed(2), 'type="number" min="0.5" step="0.5" inputmode="decimal" oninput="_pfStakes()"', '', true)
@@ -160,7 +162,7 @@ const _PF_PAGES = {
       + _pfGroup('Keep a copy', '<div class="nu-pf-btns"><button class="nu-btn nu-pf-line" onclick="exportData()">Export everything</button>'
         + '<button class="nu-btn nu-pf-line" onclick="importDataPrompt()">Import a copy</button></div><p class="nu-pf-hint">Importing replaces everything you have now.</p>')
       + _pfGroup('Clear bets', '<p class="nu-pf-txt">This can’t be undone. Your horses, sources and starting banks stay.</p>'
-        + '<div class="nu-pf-btns"><button class="nu-btn nu-pf-line" onclick="_pfClear(_clearRealBets)">Clear real bets</button><button class="nu-btn nu-pf-line" onclick="_pfClear(_clearVirtBets)">Clear virtual bets</button></div>');
+        + '<div class="nu-pf-btns"><button class="nu-btn nu-pf-line" onclick="_pfClear(_clearRealBets)">Clear real bets</button><button class="nu-btn nu-pf-line" onclick="_pfClear(_clearVirtBets)">Clear ' + (vIsSplit() ? 'my ' : '') + 'virtual bets</button></div>');
   },
   model: function() { return _pfHead('Model') + '<div id="nu-pf-lent"></div>'; },
   tools: function() {
@@ -171,22 +173,25 @@ const _PF_PAGES = {
 };
 
 // ── Banks ──
+// virt: false for real money, true for your virtual bank, 'model' for the model's
+function _pfVirtName() { return vIsSplit() ? 'My virtual bank' : 'Virtual bank'; }
 function _pfBankPage(virt) {
-  const b = virt ? getVBank() : D.bank, start = +b.start || 0, now = _pfBankNow(virt), diff = Math.round((now - start) * 100) / 100;
+  const model = virt === 'model', b = virt ? vBankOf(model) : D.bank, start = +b.start || 0, now = _pfBankNow(virt), diff = Math.round((now - start) * 100) / 100;
   const out = (virt ? b.bets : D.bets || []).filter(_nuStWaiting).reduce(function(a, x) { return a + (parseFloat(x.stake) || 0); }, 0);
   const line = !start && !diff ? 'Set what you started with below' : diff ? (diff > 0 ? 'Up ' : 'Down ') + _pfMoney(Math.abs(diff)) + ' from ' + _pfMoney(start) : 'Level with what you started with';
-  return _pfHead(virt ? 'Virtual bank' : 'Real bank')
-    + '<div class="nu-pf-bank"><span>' + (virt ? 'Pretend money, for testing ideas' : 'In your bank now') + '</span><strong>' + _pfMoney(now) + '</strong><span>' + line + '</span>'
+  return _pfHead(model ? 'The model’s bank' : virt ? _pfVirtName() : 'Real bank')
+    + '<div class="nu-pf-bank"><span>' + (model ? 'Pretend money, only for the model’s bets' : virt ? 'Pretend money, for testing ideas' : 'In your bank now') + '</span><strong>' + _pfMoney(now) + '</strong><span>' + line + '</span>'
     + (out ? '<span>' + _pfMoney(out) + ' is out on bets waiting for a result</span>' : '') + '</div>'
     + _pfField('nu-pf-start', 'Started with', start ? start.toFixed(2) : '', 'type="number" min="0" step="1" inputmode="decimal" placeholder="0.00"',
-      virt ? 'Your bets are added and taken off from here.' : 'Your bets are added and taken off from here. If the total doesn’t match your bookmaker, change this.', true)
-    + _pfSaveBtn('_pfSaveBank(' + virt + ')');
+      model ? 'Only the model’s bets are added and taken off from here.' : virt ? 'Your bets are added and taken off from here.' : 'Your bets are added and taken off from here. If the total doesn’t match your bookmaker, change this.', true)
+    + _pfSaveBtn('_pfSaveBank(' + (model ? '\'model\'' : virt) + ')');
 }
 function _pfSaveBank(virt) {
   const v = parseFloat(document.getElementById('nu-pf-start').value);
   if (!(v >= 0) || (virt && !v)) { _pfErr(virt ? 'Enter an amount above zero.' : 'Enter an amount, zero or more.'); return; }
   if (!D.bank) D.bank = { start: 0, current: 0 };
-  (virt ? getVBank() : D.bank).start = Math.round(v * 100) / 100;
+  if (virt) vSetStart(virt === 'model', Math.round(v * 100) / 100);
+  else D.bank.start = Math.round(v * 100) / 100;
   updHdr(); // works out the new total before it's saved
   renderBkCard();
   _pfDone('Bank saved');

@@ -19,7 +19,7 @@ function _nuPill(label,on,handler){
 // ═══════════════════════════════════════════════════════════
 
 window._nuStCut = 'odds';
-let _nuStScopePick='';    // 'real' | 'virt' | 'picks' (js/picks.js), '' until chosen
+let _nuStScopePick='';    // 'real' | 'virt' (yours) | 'model' | 'picks' (js/picks.js), '' until chosen
 let _nuStMonth='all';     // 'all' or YYYY-MM
 let _nuStTab='bets';      // which list: bets | win | place | loss | gaps | from
 let _nuStAllBets=false;   // All: the bets instead of the overview
@@ -80,10 +80,14 @@ function _nuStUpDown(v,cap){return Math.abs(v)<.005?(cap?'Level':'level'):(v>0?(
 
 // Real money, unless there are only virtual bets to show
 function _nuStScope(){
-  return _nuStScopePick||(!(D.bets||[]).length&&(getVBank().bets||[]).length?'virt':'real');
+  const p=_nuStScopePick;
+  if(p==='model'?vIsSplit():p==='virt'?!vIsSplit()||vBets().length:p)return p;
+  return (D.bets||[]).length?'real':vBets().length?'virt':vIsSplit()?'model':'real';
 }
 function _nuStBets(){
-  const bets=_nuStScope()==='virt'?getVBank().bets||[]:D.bets||[];
+  const scope=_nuStScope();
+  if(scope==='model')return vBets(true);
+  const bets=scope==='virt'?vBets():D.bets||[];
   return window._ownStudyOnly?bets.filter(function(b){return b.source==='Own Form Study';}):bets;
 }
 function _nuStPeriodBets(){
@@ -159,10 +163,10 @@ function _nuStRowHTML(key,title,sub,body){
 }
 
 function _nuStOverviewHTML(all){
-  const settled=all.filter(_nuStSettled),waiting=all.filter(_nuStWaiting),scope=_nuStScope(),own=!!window._ownStudyOnly;
+  const settled=all.filter(_nuStSettled),waiting=all.filter(_nuStWaiting),scope=_nuStScope(),model=scope==='model',own=!!window._ownStudyOnly&&!model;
   const odds=settled.map(function(b){return parseFloat(b.odds)||0;}).filter(Boolean);
   const avg=odds.length?odds.reduce(function(a,b){return a+b;},0)/odds.length:0;
-  const bank=scope==='virt'?getVBank():D.bank||{};
+  const bank=scope==='real'?D.bank||{}:vBankOf(model);
   let html=_nuStTopHTML(settled);
   if(settled.length&&!own&&bank.start)html+='<div class="nu-st-facts">Bank '+fp(bank.current)+', from '+_nuStCash(bank.start)+'.</div>';
   if(waiting.length)html+='<button class="nu-st-row" onclick="_nuStShowBets(true)"><span class="nu-st-row-main"><strong>'+waiting.length+' waiting for a result</strong><span>'+_nuStCash(_nuStStaked(waiting))+' staked</span></span>'+_RC_CHEV+'</button>';
@@ -173,18 +177,20 @@ function _nuStOverviewHTML(all){
   if(!settled.length)return html;
 
   const src=_nuCutRows(settled,'source').map(function(r){return Object.assign({k:r.label},r);});
-  const coach=_computeCoachInsights(scope,own,settled,scope==='real'?settled:[],settled,avg,src);
+  const coach=_computeCoachInsights(model?'virt':scope,own,settled,scope==='real'?settled:[],settled,avg,src);
   const best=src.filter(function(r){return r.n>=3&&r.p>0;}).sort(function(a,b){return b.p-a.p;})[0];
   const streak=(coach.alerts.join(' ').match(/\d+ losses in a row/)||[])[0];
   html+='<div class="nu-st-rows">'
     +_nuStRowHTML('coach','Coach',settled.length<5?'Too early to say':streak||(best&&!own?_rcEsc(best.k)+' is your best source':'See what’s working'),function(){return'<div class="nu-st-coach-card">'+_nuStCoachHTML(coach,settled.length)+'</div>';});
   if(scope==='real'&&!own){
-    const vs=_vSplit((getVBank().bets||[]).filter(_nuStSettled)),isM=vs.model.length>=3,v=isM?vs.model:vs.own;
-    if(settled.length>=3&&v.length>=3)html+='<div class="nu-st-row"><span class="nu-st-row-main"><strong>You against '+(isM?'the model':'your virtual bets')+'</strong><span>Your return '+_nuStPct(_nuStRoi(settled))+', '+(isM?'the model':'virtual')+' '+_nuStPct(_nuStRoi(v))+'</span></span></div>';
+    [true,false].forEach(function(isM){
+      const v=vBets(isM).filter(_nuStSettled);
+      if(settled.length>=3&&v.length>=3)html+='<div class="nu-st-row"><span class="nu-st-row-main"><strong>You against '+(isM?'the model':'your virtual bets')+'</strong><span>Your return '+_nuStPct(_nuStRoi(settled))+', '+(isM?'the model':'virtual')+' '+_nuStPct(_nuStRoi(v))+'</span></span></div>';
+    });
   }
-  if((D.reviews||[]).some(function(r){return r.result&&!['nr','missed','pending'].includes(r.result);}))
+  if(!model&&(D.reviews||[]).some(function(r){return r.result&&!['nr','missed','pending'].includes(r.result);}))
     html+=_nuStRowHTML('eye','How good is your eye?','From your race reviews',_nuStEyeHTML);
-  if(_ckEnabled()&&settled.length>=5)html+=_nuStRowHTML('prep','What pays for you','Your record with each check',function(){return ckPaysHTML(settled);});
+  if(!model&&_ckEnabled()&&settled.length>=5)html+=_nuStRowHTML('prep','What pays for you','Your record with each check',function(){return ckPaysHTML(settled);});
   html+='<button class="nu-st-row" onclick="_nuStShowBets(true)"><span class="nu-st-row-main"><strong>See all '+all.length+' bets</strong><span>Search and edit</span></span>'+_RC_CHEV+'</button></div>';
   return html;
 }
@@ -215,7 +221,7 @@ function _nuStDaysHTML(all){
   const sums=keys.map(function(k){const s=days[k].filter(_nuStSettled);return s.length?_nuStSum(s):null;}).filter(function(v){return v!==null;});
   const up=sums.filter(function(v){return v>.004;}).length,down=sums.filter(function(v){return v<-.004;}).length;
   const show=_nuStAllDays||keys.length<=8?keys:keys.slice(0,7);
-  return '<div class="nu-st-from-h"><h2 class="nu-list-title">Your days</h2></div>'
+  return '<div class="nu-st-from-h"><h2 class="nu-list-title">'+(_nuStScope()==='model'?'Day by day':'Your days')+'</h2></div>'
     +(sums.length>1?'<div class="nu-st-days-s">Up on '+up+', down on '+down+'.</div>'+(sums.length>2?_nuStLineHTML(all.filter(_nuStSettled)):''):'')
     +'<div class="nu-st-days">'+show.map(function(k){
       const bets=days[k],s=bets.filter(_nuStSettled),wait=bets.filter(_nuStWaiting).length,v=_nuStSum(s);
@@ -230,8 +236,9 @@ function _nuStDaysHTML(all){
 // The bank it started with, worked back from today's. Only when the bank is
 // what your bets make it: if you've changed it by hand it can't be known.
 function _nuStDayBank(day,all){
-  if(window._ownStudyOnly)return 0;
-  const bank=_nuStScope()==='virt'?getVBank():D.bank||{},start=parseFloat(bank.start)||0;
+  const scope=_nuStScope();
+  if(window._ownStudyOnly&&scope!=='model')return 0;
+  const bank=scope==='real'?D.bank||{}:vBankOf(scope==='model'),start=parseFloat(bank.start)||0;
   const settled=all.filter(_nuStSettled);
   if(!(start>0)||Math.abs(start+_nuStSum(settled)-(parseFloat(bank.current)||0))>.05)return 0;
   const was=start+_nuStSum(settled.filter(function(b){return(b.date||'')<day;}));
@@ -260,8 +267,9 @@ function _nuStDayGraphHTML(bets,bank){
     return '<circle cx="'+x.toFixed(1)+'" cy="'+y(m.p.v).toFixed(1)+'" r="5"/><text class="v" x="'+(a==='start'?x-6:a==='end'?x+6:x).toFixed(1)+'" y="'+(y(m.p.v)+(m.under?21:-11)).toFixed(1)+'" text-anchor="'+a+'">'+money(m.p.v)+'</text>';
   }).join('');
   const clock=function(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
-  return '<div class="nu-st-dg-h">'+(bank?'Your bank':'Your profit')+', race by race'+(bank?', from '+_nuStCash(bank):'')+'</div>'
-    +'<svg class="nu-st-dg" viewBox="0 0 '+W+' 212" role="img" aria-label="'+(bank?'Your bank':'Your profit')+' through the day. Highest '+money(hi)+', lowest '+money(lo)+', finished on '+money(end.v)+'">'
+  const whose=_nuStScope()==='model'?'The model’s ':'Your ';
+  return '<div class="nu-st-dg-h">'+whose+(bank?'bank':'profit')+', race by race'+(bank?', from '+_nuStCash(bank):'')+'</div>'
+    +'<svg class="nu-st-dg" viewBox="0 0 '+W+' 212" role="img" aria-label="'+whose+(bank?'bank':'profit')+' through the day. Highest '+money(hi)+', lowest '+money(lo)+', finished on '+money(end.v)+'">'
       +'<path class="zero" d="M2 '+y(0).toFixed(1)+'H'+(W-2)+'"/><path class="run" d="'+d+'"/>'+svg
       +(timed?'<text x="2" y="207">'+clock(first)+'</text><text x="'+(W-2)+'" y="207" text-anchor="end">'+clock(last)+'</text>':'')+'</svg>';
 }
@@ -298,7 +306,8 @@ function _nuRenderStats(toTop){
     _nuStDay='';
   }
   const list=_nuStMonth!=='all'||_nuStAllBets;
-  let html='<div class="nu-seg">'+_nuSeg('Real money',scope==='real',"_nuStPickScope('real')")+_nuSeg('Virtual',scope==='virt',"_nuStPickScope('virt')")+_nuSeg('My picks'+_pkCountHTML(_pkAllNeeds().out.length),scope==='picks',"_nuStPickScope('picks')")+'</div>';
+  const split=vIsSplit();
+  let html='<div class="nu-seg">'+_nuSeg('Real money',scope==='real',"_nuStPickScope('real')")+(!split||vBets().length?_nuSeg(split?'My virtual':'Virtual',scope==='virt',"_nuStPickScope('virt')"):'')+(split?_nuSeg('The model',scope==='model',"_nuStPickScope('model')"):'')+_nuSeg('My picks'+_pkCountHTML(_pkAllNeeds().out.length),scope==='picks',"_nuStPickScope('picks')")+'</div>';
   if(scope==='picks'){root.innerHTML=html+_pkPageHTML();if(box)box.scrollTop=toTop===true?0:y;return;}
   if(!all.length)html+=window._ownStudyOnly?'<div class="nu-empty-txt">No own study bets here. <button class="nu-st-link" onclick="toggleOwnStudy()">Show every bet</button></div>':_nuStEmptyHTML();
   else html+=_nuStMonthsHTML(all)+(list?_nuStPeriodHTML():_nuStOverviewHTML(all));
@@ -378,7 +387,7 @@ function _nuStFromHTML(settled){
   const cuts=_NU_ST_CUTS.filter(function(c){return c[0]!=='source'||(!own&&_nuCutRows(settled,'source').length>1);});
   const cur=cuts.some(function(c){return c[0]===window._nuStCut;})?window._nuStCut:cuts[0][0];
   const canOwn=own||(settled.some(function(b){return b.source==='Own Form Study';})&&settled.some(function(b){return b.source!=='Own Form Study';}));
-  let html='<div class="nu-st-from-h"><h2 class="nu-list-title">Where you win and lose</h2></div>'
+  let html='<div class="nu-st-from-h"><h2 class="nu-list-title">'+(_nuStScope()==='model'?'Where it wins and loses':'Where you win and lose')+'</h2></div>'
     +'<div class="nu-ftabs nu-st-tabs" role="group" aria-label="Group by">'+cuts.map(function(c){
       return '<button class="nu-ftab'+(cur===c[0]?' on':'')+'" aria-pressed="'+(cur===c[0])+'" onclick="_nuSetStCut(\''+c[0]+'\')">'+c[1]+'</button>';
     }).join('')+'</div>';
@@ -486,7 +495,7 @@ function _nuBetGaps(b,virt){
   return[['odds',!(parseFloat(b.odds)>1)],['stake',!(parseFloat(b.stake)>0)],['source',none(b.source)],['track',none(b.track)],['jockey',none(b.jockey)],['trainer',none(b.trainer)]]
     .filter(function(x){return x[1];}).map(function(x){return x[0];});
 }
-function _nuStHasGaps(b){return _nuBetGaps(b,_nuStScope()==='virt').length>0;}
+function _nuStHasGaps(b){return _nuBetGaps(b,_nuStScope()!=='real').length>0;}
 function _nuListWords(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
 
 function _nuStBetListHTML(bets){
@@ -517,13 +526,13 @@ function _nuStBetListHTML(bets){
 
 // On a day's page every row starts with its time instead of the result
 function _nuStBetRowHTML(b,byTime){
-  const virt=_nuStScope()==='virt',v=pnl(b),good=b.result==='win'||b.result==='place';
+  const virt=_nuStScope()!=='real',v=pnl(b),good=b.result==='win'||b.result==='place';
   const res=({win:'Won',place:'Placed',loss:'Lost',unplaced:'Lost',void:'Void',nr:'Void'})[b.result]||'Waiting';
   const shown=String(b.oddsDisplay||'').trim();
   const odds=/^\d+(\.\d+)?$/.test(shown)||!shown?(parseFloat(b.odds)?_rcFrac(parseFloat(b.odds)):''):shown;
   const stake=parseFloat(b.stake)||0;
   const how=b.betType==='ew'?_nuStCash(stake/2)+' each way':_nuStCash(stake)+(b.betType==='place'?' to place':'');
-  const sub=[byTime&&good&&b.result==='place'?'Placed':'',b.track,how+(odds?' at '+odds:''),isModelPlacedBet(b,virt)?'model':''].filter(Boolean).join(', ');
+  const sub=[byTime&&good&&b.result==='place'?'Placed':'',b.track,how+(odds?' at '+odds:'')].filter(Boolean).join(', ');
   const gaps=_nuBetGaps(b,virt);
   return '<button class="nu-bl-row" onclick="_nuBlOpenFromRoot(\''+b.id+'\','+virt+')">'
     +''+(byTime===true?'<span class="nu-st-dtime">'+(b.time?_rcEsc(clock24(b.time,b.track)):'')+'</span>':'<span class="nu-bl-row-res'+(good?' good':'')+'">'+res+'</span>')

@@ -460,7 +460,7 @@ function _obJobDraw(id) {
     const money = { money: true, html: 'type="number" min="0" step="1" inputmode="decimal" placeholder="0.00"' };
     title = 'Set your<br>banks'; sub = 'Your profit and stats are worked out from these. Change them any time in Settings.';
     body = field('nu-job-real', 'Real bank', v(D.bank), 'The money you actually bet with.', money)
-      + field('nu-job-virt', 'Virtual bank', v(D.vBank), 'Pretend money for testing ideas.', money);
+      + field('nu-job-virt', 'Virtual bank', v(vBankOf(false)), 'Pretend money for testing ideas.', money);
   } else {
     title = 'Where do your<br>bets come from?'; sub = 'Pick any. Stats will show which one makes you money.';
     const base = _NU_SOURCE_CHIPS.filter(function(s) { return s !== 'The model' || canSeeModel(); });
@@ -509,7 +509,7 @@ function _obJobSave(id) {
       b.start = start; b.current = Math.round((start + moved) * 100) / 100;
     };
     D.bank = D.bank || {}; set(D.bank, real);
-    set(getVBank(), virt);
+    if (vIsSplit()) vSetStart(false, virt); else set(getVBank(), virt);
     _obSaveSetup({});
     updHdr(); renderBkCard();
   } else {

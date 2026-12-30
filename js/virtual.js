@@ -7,6 +7,25 @@ function getVBank(){
   return D.vBank;
 }
 
+// Your virtual bets and the model's sit in the same list, but never share a
+// bank or a total (30 Dec 2026). Only accounts the model bets for are split;
+// for everyone else every virtual bet is their own.
+// D.vBank.start is the model's bank once split, yours is D.settings.myVirtualStart.
+function vIsSplit(){return getVBank().bets.some(function(b){return isModelPlacedBet(b,true);});}
+function vBets(model){return getVBank().bets.filter(function(b){return isModelPlacedBet(b,true)===!!model;});}
+// free: what's left once stakes on bets still waiting are taken out
+function vBankOf(model){
+  const start=!model&&vIsSplit()?parseFloat((D.settings||{}).myVirtualStart)||500:parseFloat(getVBank().start)||0,bets=vBets(model);
+  const cash=function(v){return Math.round(v*100)/100;},stake=function(b){return parseFloat(b.stake)||0;};
+  const now=start+bets.filter(function(b){return b.result&&!['pending','void','nr'].includes(b.result);}).reduce(function(a,b){return a+(parseFloat(b.returns)||0)-stake(b);},0);
+  const free=now-bets.filter(function(b){return !b.result||b.result==='pending';}).reduce(function(a,b){return a+stake(b);},0);
+  return{start:start,settled:cash(now),current:cash(model?now:free),free:cash(free),bets:bets};
+}
+function vSetStart(model,v){
+  if(!model&&vIsSplit())(D.settings=D.settings||{}).myVirtualStart=v;
+  else getVBank().start=v;
+}
+
 function setVBank(){/* removed panel */}
 
 function calcVBStake(){

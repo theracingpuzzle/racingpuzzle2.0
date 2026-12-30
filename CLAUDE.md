@@ -213,6 +213,9 @@ Simple key/value and ordered text rows — no complex schema.
 
 `runners.finish_pos` is a number only; a horse that didn't finish has `runners.finish_code` (PU, F, UR, BD, NR...), both written by `shortlister_sync_results` from what the feed says. Never guess one: with nothing published it stays null and shows as "No finishing position".
 
+### Virtual bets and the model's
+Both are in `D.vBank.bets`. `vBets()` is the user's own, `vBets(true)` the model's, and `vBankOf(model)` works out each bank; never total the whole list. `vIsSplit()` is true only where the model bets. Then `D.vBank.start` is the model's bank and `D.settings.myVirtualStart` the user's (500 if unset). `bank.virtual_current` in the DB still covers both, so don't show it. `bets` also holds followers' copies of the model's bets: filter by the model's account when measuring it.
+
 ### UI Modes
 Two parallel UI modes exist side by side:
 - **Swipe mode** — card-based swipe navigation (`#sw-shell` / `#deck`). Cards defined in `CARDS` array in `config.js`.

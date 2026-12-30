@@ -1192,6 +1192,14 @@ body.ui-new {
   background: var(--nu-accent);
   color: var(--nu-card-fg);
 }
+.ui-new .nu-past-day { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 8px; }
+.ui-new .nu-past-day h2 { margin: 0; font-size: 17px; font-weight: 600; color: #fff; text-align: center; }
+.ui-new .nu-past-step { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; background: none; color: var(--nu-accent); cursor: pointer; }
+.ui-new .nu-past-step:disabled { opacity: .3; cursor: default; }
+.ui-new .nu-past-find { width: 100%; box-sizing: border-box; min-height: 48px; margin-bottom: 8px; padding: 0 14px; border: 1px solid var(--nu-quiet); border-radius: 10px; background: transparent; color: #fff; font-family: var(--font); font-size: 16px; }
+.ui-new .nu-past-find::placeholder { color: var(--nu-quiet); }
+.ui-new .nu-past-meet { width: 100%; border-left: 0; border-right: 0; border-bottom: 0; background: none; color: inherit; text-align: left; font-family: var(--font); cursor: pointer; }
+.ui-new .nu-past-race { margin-bottom: 18px; }
 .ui-new .nu-seg-sm .nu-seg-btn { min-height: 38px; font-size: 13px; }
 
 /* ── Filter pills — used by Stats and Tracker ─────────────────────────────── */

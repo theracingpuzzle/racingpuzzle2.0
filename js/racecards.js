@@ -239,8 +239,14 @@ function rcSwSetDay(day){
   _rcDay=day;
   const btn=document.getElementById('rc-day-btn');
   if(btn)btn.textContent=day==='tomorrow'?'← Today':_rcNextDayLbl()+' →';
-  const uiEl=document.getElementById('sw-rc-ui'),tomEl=document.getElementById('sw-rc-tomorrow'),statusEl=document.getElementById('sw-rc-status');
-  if(day==='tomorrow'){
+  const uiEl=document.getElementById('sw-rc-ui'),tomEl=document.getElementById('sw-rc-tomorrow'),statusEl=document.getElementById('sw-rc-status'),pastEl=document.getElementById('sw-rc-past');
+  if(pastEl)pastEl.style.display=day==='past'?'block':'none';
+  if(day==='past'){
+    if(uiEl)uiEl.style.display='none';
+    if(tomEl)tomEl.style.display='none';
+    if(statusEl)statusEl.style.display='none';
+    rcPastDay(_rcDayPlus(-1));
+  } else if(day==='tomorrow'){
     if(uiEl)uiEl.style.display='none';
     if(statusEl)statusEl.style.display='none';
     if(tomEl){tomEl.style.display='block';_rcRenderTomorrow();}
@@ -435,6 +441,78 @@ function _rcToPick(){
     });
   });
   return out.sort(function(a,b){return timeToMins(a.time,a.course)-timeToMins(b.time,b.course);});
+}
+// ── Yesterday, and back from there ────────────────────────────
+// The feed only gives today's results, so these come from the shortlister's own
+// record (runners.finish_pos): the days whose cards were loaded, for its viewers.
+let _rcPast={day:'',races:null,state:'',open:'',find:''},_rcPastKept={};
+const RC_PAST_DAYS=14;
+async function rcPastDay(day){
+  if(day<_rcDayPlus(-RC_PAST_DAYS)||day>=td())return;
+  _rcPast={day:day,races:_rcPastKept[day]||null,state:_rcPastKept[day]?'':'loading',open:'',find:''};
+  _rcPastRender();
+  if(_rcPast.races)return;
+  let races=null,failed=false;
+  try{races=_rcPastRaces(await _rcFetchDayPreview(day),day);}catch(e){failed=true;}
+  if(races&&races.length&&races.every(_rcHasResult))_rcPastKept[day]=races; // a late result can still come in
+  if(_rcPast.day!==day)return;
+  _rcPast.races=races||[];
+  _rcPast.state=failed?'failed':'';
+  _rcPastRender();
+}
+// In the shape of the feed's results, so the same cards and Track buttons work
+function _rcPastRaces(data,day){
+  return((data&&data.races)||[]).map(function(r){
+    raceTo24(r);
+    const bits=String(r.meta||'').split(' · '),d=(bits[0]||'').match(/^(?:(\d+)m)?(?:(\d+)?(½)?f)?(?:(\d+)y)?$/);
+    const f=d?(+d[1]||0)*8+(+d[2]||0)+(d[3]?.5:0)+(+d[4]||0)/220:0,cls=(bits[1]||'').match(/class (\d)|(?:group|grade) \d|listed|premier/i);
+    const pos=function(x){return +x.finish_pos||999;};
+    return{_past:true,date:day,course:r.venue||'',off_time:_rcRaceTime(r),race_name:r.race_name||'',
+      distance_f:f?String(Math.round(f*2)/2):'',going:bits.length>3?bits[bits.length-2]:'',race_class:cls?cls[1]||cls[0]:'',
+      runners:(r.runners||[]).filter(function(x){return !x.non_runner;}).sort(function(a,b){return pos(a)-pos(b)||a.cloth-b.cloth;})
+        .map(function(x){return{horse:x.horse,jockey:x.jockey,trainer:x.trainer,ofr:x.official_rating,position:x.finish_pos?String(x.finish_pos):'-'};})};
+  });
+}
+function _rcPastRender(){
+  const el=document.getElementById('sw-rc-past'),p=_rcPast;
+  if(!el||!p.day)return;
+  const t1=document.querySelector('#c1 .card-title');if(t1)t1.textContent='Races';
+  const step=function(n,lbl,d){
+    const d2=new Date(p.day+'T12:00:00Z');d2.setUTCDate(d2.getUTCDate()+n);const to=d2.toISOString().slice(0,10);
+    const off=to>=td()||to<_rcDayPlus(-RC_PAST_DAYS);
+    return '<button class="nu-past-step" aria-label="'+lbl+'"'+(off?' disabled':'')+' onclick="rcPastDay(\''+to+'\')"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg></button>';
+  };
+  el.innerHTML=_rcDayToggleHtml('past')
+    +'<div class="nu-past-day">'+step(-1,'The day before','M15 6l-6 6 6 6')+'<h2>'+new Date(p.day+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})+'</h2>'+step(1,'The day after','M9 6l6 6-6 6')+'</div>'
+    +(p.races&&p.races.length?'<input class="nu-past-find" type="search" aria-label="Find a horse" placeholder="Find a horse" autocomplete="off" value="'+_rcEsc(p.find)+'" oninput="_rcPast.find=this.value;_rcPastList()">':'')
+    +'<div id="rc-past-list"></div>';
+  _rcPastList();
+}
+function _rcPastList(){
+  const el=document.getElementById('rc-past-list'),p=_rcPast;
+  if(!el)return;
+  const say=function(t){el.innerHTML='<div class="nu-empty-txt" role="status" style="border-top:none;">'+t+'</div>';};
+  if(p.state==='loading')return say('Getting the results…');
+  if(p.state==='failed')return say('Couldn’t get the results. <button class="nu-btn nu-btn-outline" style="margin-top:12px;" onclick="rcPastDay(_rcPast.day)">Try again</button>');
+  if(!p.races.length)return say('No cards were loaded for this day, so there are no results.');
+  const q=_rcHorseKey(p.find),race=function(r,only){
+    const i=p.races.indexOf(r);
+    return '<div class="nu-past-race"><div class="nu-res-hdr"><span class="nu-res-time">'+_rcEsc(r.off_time)+'</span><span class="nu-res-hdr-main"><span class="nu-res-course">'+_rcEsc(only?r.course:r.race_name)+'</span><span class="nu-res-info">'+_rcEsc(_rcResFacts(r))+'</span></span></div>'
+      +(_rcHasResult(r)?_rcResultCardHtml(only?Object.assign({},r,{runners:only}):r,r.course,true):'<div class="nu-empty-txt">No result saved for this race.</div>')+'</div>';
+  };
+  if(q.length>1){
+    const hits=p.races.map(function(r){return[r,r.runners.filter(function(x){return _rcHorseKey(x.horse).includes(q);})];}).filter(function(h){return h[1].length;});
+    if(!hits.length)return say('No horse like that ran.');
+    el.innerHTML=hits.map(function(h){return race(h[0],h[1]);}).join('');
+    return;
+  }
+  const by={};
+  p.races.forEach(function(r){(by[r.course]=by[r.course]||[]).push(r);});
+  el.innerHTML=Object.keys(by).map(function(c){
+    const open=p.open===c;
+    return '<button class="nu-meeting-hdr nu-past-meet" aria-expanded="'+open+'" data-c="'+_rcEsc(c)+'" onclick="_rcPast.open=_rcPast.open===this.dataset.c?\'\':this.dataset.c;_rcPastList()"><span class="nu-meeting-course">'+_rcEsc(c)+'</span><span class="nu-meeting-sub">'+by[c].length+' race'+(by[c].length===1?'':'s')+'</span></button>'
+      +(open?by[c].sort(function(a,b){return timeToMins(a.off_time,c)-timeToMins(b.off_time,c);}).map(function(r){return race(r);}).join(''):'');
+  }).join('');
 }
 function _rcToggleTomorrowVenue(v){ _rcTomorrowOpenVenue=_rcTomorrowOpenVenue===v?'':v; _rcRenderTomorrow(); }
 function _rcToggleTomorrowRace(raceId){
@@ -692,7 +770,7 @@ function _rcDayToggleHtml(activeKey){
   // The next day with cards, or Tomorrow with nothing built for it yet —
   // _rcRenderTomorrow renders its own "nothing yet" state rather than this
   // hiding the tab entirely.
-  const segs=[{k:'today',lbl:'Today'},{k:'tomorrow',lbl:_rcNextDayLbl()}];
+  const segs=(canSeeModel()&&document.body.classList.contains('ui-new')?[{k:'past',lbl:'Yesterday'}]:[]).concat([{k:'today',lbl:'Today'},{k:'tomorrow',lbl:_rcNextDayLbl()}]);
   return _rcSegHtml(segs.map(function(s){return{lbl:s.lbl,on:activeKey===s.k,onclick:'_rcGoDay(\''+s.k+'\')'};}),'nu-seg-sm');
 }
 function _rcGoDay(key){
@@ -844,6 +922,7 @@ async function _rcLoadResults(){
 // Redraws Races where you are. Leaves it alone while a runner is open, so a
 // price being typed isn't lost, or while a shortlist is on screen.
 function _rcRedrawRaces(){
+  if(_rcDay==='past'&&_rcPast.races&&!(document.activeElement&&document.activeElement.classList.contains('nu-past-find')))_rcPastList();
   if(!document.body.classList.contains('ui-new'))return;
   const el=document.getElementById('rc-meet');
   if(el?el.querySelector('.nu-runner-row[aria-expanded="true"]'):!(_rcCardsFailed&&_rcResults().length))return;
@@ -910,6 +989,7 @@ function _rcMeetTabsHtml(meetings){
 }
 
 function rcPickMeeting(course){
+  if(_rcDay!=='today')rcSwSetDay('today'); // opened from another page while Yesterday or Tomorrow was showing
   if(!_rcMeet)_rcAllScroll=_rcScroller().scrollTop;
   _rcMeet=course||'';
   _rcFullCard=null;
@@ -3487,12 +3567,12 @@ function _rcFinishText(pos){
 // Everything of yours in a race: your own bets first, then tracked horses and
 // league picks, then the model's bets. One line per horse.
 function _rcYoursInResult(race){
-  const today=td();
+  const today=race._past?race.date:td();
   const norm=function(s){return stripCountrySuffix(s||'').toLowerCase().trim();};
   const course=_rcValNormCourse(race.course||race.venue||'');
   const mine=function(b){return b.date===today&&(!b.track||_rcValNormCourse(b.track)===course);};
   const real=(D.bets||[]).filter(mine),virt=(getVBank().bets||[]).filter(mine);
-  const picks=_rcFilterHorseNames('league')||new Set();
+  const picks=!race._past&&_rcFilterHorseNames('league')||new Set();
   const out=[];
   (race.runners||[]).forEach(function(r){
     const hn=norm(r.horse||r.name),pos=r.position||r.place||'';
@@ -3665,7 +3745,7 @@ function _rcStakeText(y){
 }
 function _rcResultCardHtml(race,course,inMeet){
   const time=_rcResTime(race)||'—',name=race.race_name||race.name||'Race';
-  const yours=_rcYoursInResult(race),runners=race.runners||[],places=runners.slice(0,5);
+  const yours=_rcYoursInResult(race),runners=race.runners||[],places=race._past?runners:runners.slice(0,5);
   const late=yours.filter(function(y){return !places.includes(y.runner);}).sort(function(a,b){return runners.indexOf(a.runner)-runners.indexOf(b.runner);});
   const esc=function(s){return(s+'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');};
   const raceClass=String(race.race_class||race.class||'').trim().replace(/^class\s*/i,'');
@@ -3676,11 +3756,11 @@ function _rcResultCardHtml(race,course,inMeet){
     const y=yours.find(function(x){return x.runner===r;}),line=_rcStakeText(y);
     const btn=y&&y.wl
       ?'<button class="nu-res-act on" aria-label="Open '+_rcEsc(horse)+'’s profile" onclick="window._wlProfileSource=\'racecards\';openWLProfile(\''+esc(y.wl.id)+'\')">Profile</button>'
-      :'<button class="nu-res-act" aria-label="Track '+_rcEsc(horse)+'" onclick="rcAddToWatchlist(\''+[horse,course,jock,trainer,name,ofr,race.going||race.going_description||'',time,race.date||td(),race.distance_f||race.distance_round||race.distance||race.dist||'',pos,raceClass,r.silk_url||r.silk||'',r.age||''].map(esc).join('\',\'')+'\')">Track</button>';
+      :'<button class="nu-res-act" aria-label="Track '+_rcEsc(horse)+'" onclick="rcAddToWatchlist(\''+[horse,course,jock,trainer,name,ofr,race.going||race.going_description||'',time,race.date||td(),race.distance_f||race.distance_round||race.distance||race.dist||'',pos==='-'?'':pos,raceClass,r.silk_url||r.silk||'',r.age||''].map(esc).join('\',\'')+'\')">Track</button>';
     return '<div class="nu-res-row'+(parseInt(pos)===1?' won':'')+(line&&y.who!=='The model'?' yours':'')+'">'
       +'<span class="nu-res-pos">'+(num?ordinal(pos):_rcEsc(pos))+'</span>'
       +'<div class="nu-res-main"><div class="nu-res-name">'+_rcEsc(horse)+'</div>'
-        +'<div class="nu-res-sub">'+_rcEsc([num?'':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean).join(', '))+'</div>'
+        +'<div class="nu-res-sub">'+_rcEsc([num?'':pos==='-'?'No finishing position':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean).join(', '))+'</div>'
         +(line?'<div class="nu-res-bet">'+line+'</div>':'')
       +'</div>'+btn+'</div>';
   };

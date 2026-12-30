@@ -5083,7 +5083,8 @@ function _nuWlCalendarHTML(){
   const today=td();
   // Today's come from the cards, as Today shows them
   (window._wlAlerts||[]).forEach(function(a){ensure(td());dateMap[td()].runs=(dateMap[td()].runs||[]).concat(a);});
-  const selected=_nuWlCalSelected||(dateMap[today]?today:null);
+  const selected=_nuWlCalSelected||(dateMap[today]||getFixtureForDate(today).length?today:null);
+  const big=fixturesInMonth(y,m);
 
   let h='<div class="nu-wl-cal-hdr">'
     +'<button aria-label="Last month" onclick="_nuWlCalMove(-1)" class="nu-wl-cal-nav">‹</button>'
@@ -5095,11 +5096,12 @@ function _nuWlCalendarHTML(){
   for(let i=0;i<firstDay;i++)h+='<span></span>';
   for(let d=1;d<=daysInMonth;d++){
     const dateStr=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-    const has=!!dateMap[dateStr];
+    const has=!!dateMap[dateStr],fx=getFixtureForDate(dateStr);
     const isSel=dateStr===selected;
-    h+='<button aria-label="'+d+' '+new Date(y,m,1).toLocaleDateString('en-GB',{month:'long'})+'" onclick="_nuWlCalSelect(\''+dateStr+'\')" class="nu-wl-cal-cell'+(has?' has-event':'')+(isSel?' sel':'')+'">'+d+'</button>';
+    h+='<button aria-label="'+d+' '+new Date(y,m,1).toLocaleDateString('en-GB',{month:'long'})+(has?', your horses':'')+(fx.length?', '+esc(fx.map(function(f){return f.name;}).join(', ')):'')+'" aria-pressed="'+isSel+'" onclick="_nuWlCalSelect(\''+dateStr+'\')" class="nu-wl-cal-cell'+(has?' has-event':'')+(fx.length?' big':'')+(isSel?' sel':'')+'">'+d+'</button>';
   }
   h+='</div>';
+  h+='<div class="nu-wl-cal-key"><span class="mine">Your horses</span><span class="big">Big meeting</span></div>';
 
   h+='<div class="nu-wl-cal-day">';
   if(selected){
@@ -5109,13 +5111,24 @@ function _nuWlCalendarHTML(){
     (day.runs||[]).forEach(function(a){if(!day.reviews.some(function(x){return a.wlEntry&&x.r.profileId===a.wlEntry.id;}))lines.push(esc(stripCountrySuffix(a.horse||''))+(_nuRaceMinsPast(a.time,a.course)?' ran':' runs')+' at '+esc(a.course)+', '+esc(clock24(a.time,a.course))+'.');});
     day.targets.forEach(function(x){if(x.e)lines.push(esc(x.e.horse||'')+' has a target at '+esc(x.t.track||x.t.race||'')+'.');});
     day.reviews.forEach(function(x){if(x.e)lines.push(esc(x.e.horse||'')+' — '+(x.r.result||'ran')+(x.r.course?' at '+esc(x.r.course):'')+'.');});
-    h+='<div class="nu-wl-cal-day-text">'+(lines.length?lines.join(' '):'Nothing planned.')+'</div>';
+    const on=getFixtureForDate(selected);
+    h+=on.map(function(f){return'<div class="nu-wl-cal-fx"><b>'+esc(f.name)+'</b><span>'+esc(f.course)+(f.dates.length>1?', day '+(f.dates.indexOf(selected)+1)+' of '+f.dates.length:'')+'</span></div>';}).join('');
+    h+=lines.length||!on.length?'<div class="nu-wl-cal-day-text">'+(lines.length?lines.join(' '):'Nothing planned.')+'</div>':'';
   }
   h+='</div>';
+  if(big.length)h+='<h2 class="nu-wl-cal-big">Big meetings in '+new Date(y,m,1).toLocaleDateString('en-GB',{month:'long'})+'</h2><div class="nu-wl-cal-list">'
+    +big.map(function(f){
+      // A tap opens its first day in the month on screen
+      const first=f.dates.find(function(d){return d.slice(0,7)===y+'-'+String(m+1).padStart(2,'0');});
+      return'<button type="button" onclick="_nuWlCalSelect(\''+first+'\',true)"'+(f.dates[f.dates.length-1]<today?' class="past"':'')+'><span class="d">'+fixtureWhen(f,true)+'</span><span class="n"><b>'+esc(f.name)+'</b><span>'+esc(f.course)+'</span></span></button>';
+    }).join('')+'</div>';
   return h;
 }
 function _nuWlCalMove(dir){wlCalDate=new Date(wlCalDate.getFullYear(),wlCalDate.getMonth()+dir,1);_nuWlCalSelected=null;_nuRenderWatchlist();}
-function _nuWlCalSelect(d){_nuWlCalSelected=d;_nuRenderWatchlist();}
+function _nuWlCalSelect(d,show){
+  _nuWlCalSelected=d;_nuRenderWatchlist();
+  if(show){const g=document.querySelector('.nu-wl-cal-hdr');if(g)g.scrollIntoView({block:'start'});}
+}
 
 // Before the first horse: an album with an example card and an empty slot for
 // each reason to follow one. A slot opens the form with that reason chosen.

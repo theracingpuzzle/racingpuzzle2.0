@@ -434,7 +434,14 @@ let _flowCkAnswers={};
 let _flowActiveCKS=[];
 
 // price: {odds, fc} when the page it came from shows one; fc means it's a forecast
+// With nothing in the real bank a new bet starts as virtual; Real is one tap away
+function _betStartMode(mode){
+  if(mode==='virt')return mode;
+  updHdr();
+  return Math.abs(parseFloat((D.bank||{}).current)||0)<.005?'virt':'real';
+}
 function openBetFlow(mode,horse,course,time,jockey,trainer,raceName,price){
+  if(document.body.classList.contains('ui-new'))mode=_betStartMode(mode);
   _betFlowState={mode:mode||'real',horse,course,time,jockey,trainer,raceName,source:'own',tipSource:''};
   if(document.body.classList.contains('ui-new')){openLogbetOverlay(_betFlowState.mode,Object.assign({},_betFlowState,{source:'own',odds:price?price.odds:'',oddsFc:!!(price&&price.fc)}));return;}
   const existing=document.getElementById('_bflow-ov');

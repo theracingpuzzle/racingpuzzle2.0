@@ -135,7 +135,7 @@ function _privacyContent() {
   + _h('5. Coach and Other AI Features')
   + _p('Three features use Claude, an AI service made by Anthropic. Nothing is sent to Claude unless you use one of them.')
   + _ul([
-    '<strong style="color:var(--txt);">Coach:</strong> each message sends what you typed and the recent chat, your bank and profit figures, your last five bets, your rules, some of the horses you track with their ratings, and your latest race reviews.',
+    '<strong style="color:var(--txt);">Coach:</strong> only on the account that runs the app. Each message sends what you typed and the recent chat, your bank and profit figures, your last five bets, your rules, some of the horses you track with their ratings, and your latest race reviews.',
     '<strong style="color:var(--txt);">Horse reports:</strong> sends that horse’s details, including your ratings, notes, reviews and observations.',
     '<strong style="color:var(--txt);">Fill in from a screenshot:</strong> sends the picture you choose.'
   ])

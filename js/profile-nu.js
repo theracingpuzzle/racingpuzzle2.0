@@ -51,6 +51,7 @@ function _pfReturn() {
 function _pfGo(page, keep) {
   const el = document.getElementById('nu-prof');
   if (!el) return;
+  if (page === 'coach' && !canCoach()) page = 'home';
   const top = keep ? el.scrollTop : 0;
   _pfReturn();
   _pfPage = page;
@@ -116,7 +117,7 @@ const _PF_PAGES = {
       + '<div class="nu-pf-stats">' + stat('Real bank', _pfMoney(_pfBankNow(false))) + (vIsSplit() && !vBets().length ? stat('The Puzzler’s bank', _pfMoney(_pfBankNow('model'))) : stat(_pfVirtName(), _pfMoney(_pfBankNow(true))))
       + stat('Bets logged', (D.bets || []).length + vBets().length) + stat('Horses tracked', (D.watchlist || []).length) + '</div></div>'
       + '<div class="nu-pf-rows nu-pf-menu">' + _pfRow('Settings', "_pfGo('settings')", '', 'Banks, stakes, bet sources, alerts')
-      + _pfRow('Coach', "_pfGo('coach')", '', 'Where your betting could be tighter')
+      + (canCoach() ? _pfRow('Coach', "_pfGo('coach')", '', 'Where your betting could be tighter') : '')
       + _pfRow('Guide', "_pfGo('guide')", '', 'How everything works') + '</div>'
       + '<div class="nu-pf-end"><button class="nu-btn nu-pf-line" onclick="authSignOut()">Sign out</button>'
       + '<div class="nu-pf-small"><button onclick="authDeleteAccountPrompt()">Delete account</button><button onclick="showToS()">Terms and privacy</button></div></div>';

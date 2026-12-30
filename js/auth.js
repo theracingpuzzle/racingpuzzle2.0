@@ -145,6 +145,7 @@ function profileOpen() {
   if (document.body.classList.contains('ui-new')) { _pfOpen(); return; }
   const overlay = document.getElementById('profile-overlay');
   if (!overlay) return;
+  document.getElementById('prof-coach-btn').style.display = canCoach() ? 'flex' : 'none';
 
   // Populate email + avatar initials
   const email    = window._rpUserEmail || '—';

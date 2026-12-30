@@ -1003,15 +1003,6 @@
             <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:1px;">UK &amp; Irish racing, updated in real time</div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:13px;">
-          <div style="flex-shrink:0;width:36px;height:36px;border-radius:10px;background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.2);display:flex;align-items:center;justify-content:center;">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a5 5 0 0 1 5 5c0 2.05-1.23 3.81-3 4.58V13a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1.42C8.23 10.81 7 9.05 7 7a5 5 0 0 1 5-5z"/><path d="M9 17h6"/><path d="M10 20h4"/></svg>
-          </div>
-          <div>
-            <div style="font-family:var(--font);font-size:13px;font-weight:800;color:#fff;letter-spacing:.03em;">AI Coaching</div>
-            <div style="font-size:11px;color:rgba(255,255,255,.4);margin-top:1px;">Get disciplined feedback on your betting</div>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -1167,7 +1158,7 @@
           </span>
         </button>
         <!-- The Coach -->
-        <button onclick="profileClose();coachDrawerOpen();" style="width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--bdr);background:transparent;color:var(--txt);text-align:left;cursor:pointer;margin-bottom:10px;font-family:inherit;">
+        <button id="prof-coach-btn" onclick="profileClose();coachDrawerOpen();" style="width:100%;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--bdr);background:transparent;color:var(--txt);text-align:left;cursor:pointer;margin-bottom:10px;font-family:inherit;">
           <span style="flex-shrink:0;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;background:rgba(168,85,247,.1);color:#a855f7;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a5 5 0 0 1 5 5c0 2.05-1.23 3.81-3 4.58V13a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1.42C8.23 10.81 7 9.05 7 7a5 5 0 0 1 5-5z"/><path d="M9 17h6"/><path d="M10 20h4"/></svg>
           </span>
@@ -1385,11 +1376,11 @@
 </div>
 
 <!-- ── JS modules — load order: config → state → utils → supabase → ui → features → init ── -->
-<script src="js/config.js?v=1798618502"></script>
+<script src="js/config.js?v=1798626082"></script>
 <script src="js/state.js?v=1798601193"></script>
 <script src="js/utils.js?v=1798598663"></script>
 <script src="js/supabase.js?v=1798500553"></script>
-<script src="js/auth.js?v=1798103000"></script>
+<script src="js/auth.js?v=1798626082"></script>
 <script src="js/racing-api.js?v=1798070209"></script>
 <script src="js/racecards.js?v=1798618523"></script>
 <script src="js/knockout.js?v=1798618502"></script>
@@ -1407,19 +1398,19 @@
 <script src="js/fresh-nu.js?v=1798502207"></script>
 <script src="js/horse-nu.js?v=1798502207"></script>
 <script src="js/checks-nu.js?v=1798131926"></script>
-<script src="js/coach.js?v=1798598663"></script>
-<script src="js/leagues.js?v=1798599028"></script>
+<script src="js/coach.js?v=1798626082"></script>
+<script src="js/leagues.js?v=1798626082"></script>
 <script src="js/auth-nu.js?v=1798600643"></script>
 <script src="js/onboarding.js?v=1798598663"></script>
-<script src="js/legal.js?v=1798598663"></script>
+<script src="js/legal.js?v=1798626082"></script>
 <script>window._VAPID_PUBLIC_KEY = 'BC7c5IlhQYZj68dgxNJVVYYlllx9gs8-ZuvsehMqSeyN7oi-76c1K_YRFPLBA9G29Askp91wK-LvZgWHqE_RLyU';</script>
 <script src="js/notifications.js?v=1798067314"></script>
-<script src="js/help.js?v=1798132213"></script>
+<script src="js/help.js?v=1798626082"></script>
 <script src="js/install-guide.js?v=1798598291"></script>
 <script src="js/model.js?v=1798598663"></script>
-<script src="js/profile-nu.js?v=1798600643"></script>
-<script src="js/coach-nu.js?v=1798499263"></script>
-<script src="js/guide-nu.js?v=1798601193"></script>
+<script src="js/profile-nu.js?v=1798626082"></script>
+<script src="js/coach-nu.js?v=1798626082"></script>
+<script src="js/guide-nu.js?v=1798626082"></script>
 <script src="js/init.js?v=1798103000"></script>
 
 

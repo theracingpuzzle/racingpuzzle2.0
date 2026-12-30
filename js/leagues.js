@@ -81,8 +81,33 @@ async function _lgFetch(path, opts){
   const res=await _rpFetch(SUPA_URL+'/rest/v1/'+path,mergedOpts);
   if(!res.ok){const e=await res.text();throw new Error(e);}
   const txt=await res.text();
-  return txt?JSON.parse(txt):[];
+  return txt?_lgClean(JSON.parse(txt)):[];
 }
+// Everything in a league is typed by other people, and anyone can write to the
+// database without using the app. So what comes back is checked here, before any
+// of it reaches the page. The database refuses the same things
+// (supabase/migrations/20261230_league_safety.sql).
+const _LG_IDS=['id','league_id','user_id','created_by','pick_id','invite_code'];
+const _LG_ID_OK=/^[\w-]{1,64}$/,_LG_BAD=/[<>"`\\]/g;
+function _lgClean(d){
+  if(!Array.isArray(d))return d;
+  return d.filter(function(r){
+    if(!r||typeof r!=='object')return false;
+    if(_LG_IDS.some(function(k){return r[k]!=null&&!_LG_ID_OK.test(r[k]);}))return false;
+    ['name','display_name','horse','course','emoji'].forEach(function(k){if(r[k]!=null)r[k]=String(r[k]).replace(_LG_BAD,'');});
+    if(r.emoji!=null)r.emoji=r.emoji.replace(/['&]/g,'');
+    const only=function(k,ok,or){if(r[k]!=null&&!ok.test(r[k]))r[k]=or;};
+    only('scoring',/^(wins|stakes)$/,'stakes');
+    only('pick_days',/^[a-z]{3}(,[a-z]{3}){0,6}$/,null);
+    only('result',/^(pending|win|loss|void)$/,'pending');
+    only('race_time',/^\d{1,2}[:.]\d{2}$/,'');
+    only('odds_display',/^[\w/. +-]{1,20}$/,null);
+    ['end_date','pick_date'].forEach(function(k){only(k,/^\d{4}-\d{2}-\d{2}/,null);});
+    return true;
+  });
+}
+// A name someone's about to save, without the characters the database refuses
+function _lgTidyName(v,max){return String(v||'').replace(_LG_BAD,'').replace(/\s+/g,' ').trim().slice(0,max);}
 // Joining yourself to a league. It can't ask for the row back: reading a league
 // needs you to be in it, and you aren't until this has saved, so asking makes
 // the database refuse the whole thing (17-30 Dec 2026: no one could start one).
@@ -489,10 +514,10 @@ function _nuLgPickRow(l, p, member, uid, isAdmin, isHistory){
     +'<div style="display:flex;align-items:center;gap:8px;width:100%;">'
       +'<span class="nu-lg-row-info">'
         +'<span class="nu-lg-row-name">'+name+'</span>'
-        +'<span class="nu-lg-row-sub">'+_nuLgPickSub(p)+'</span>'
+        +'<span class="nu-lg-row-sub">'+_lgEsc(_nuLgPickSub(p))+'</span>'
       +'</span>'
-      +(canEditOdds||canOverrideOdds?'<span id="lg-odds-edit-'+p.id+'"><button class="nu-lg-edit-odds-btn" onclick="lgShowOddsEdit(\''+p.id+'\',\''+_lgEsc(p.odds_display||p.odds||'')+'\')">'+(p.odds?'Edit price':'Add price')+'</button></span>':'')
-      +'<span class="nu-lg-row-score">'+_nuLgPickValue(l,p)+'</span>'
+      +(canEditOdds||canOverrideOdds?'<span id="lg-odds-edit-'+p.id+'"><button class="nu-lg-edit-odds-btn" onclick="lgShowOddsEdit(\''+p.id+'\',\''+_lgJs(p.odds_display||p.odds||'')+'\')">'+(p.odds?'Edit price':'Add price')+'</button></span>':'')
+      +'<span class="nu-lg-row-score">'+_lgEsc(_nuLgPickValue(l,p))+'</span>'
       +(isMe&&_lgPickOpen(p)?'<button class="nu-lg-row-remove" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" title="Remove pick">\u2715</button>':'')
     +'</div>'
     +(showReact?'<div id="lg-react-'+p.id+'" style="padding-left:2px;margin-top:4px;">'+_lgReactionBar(p.id,l.id)+'</div>':'')
@@ -672,7 +697,7 @@ function _nuLgInviteCard(l){
       +'<button class="nu-lg-invite-copy" onclick="lgCopyCode(\''+l.invite_code+'\')">Copy code</button>'
     +'</div>'
     +'<div class="nu-lg-invite-actions">'
-      +'<button class="nu-btn nu-btn-dark" onclick="lgShareWhatsApp(\''+_lgEsc(l.name).replace(/'/g,"\\'")+'\',\''+l.invite_code+'\')">WhatsApp invite</button>'
+      +'<button class="nu-btn nu-btn-dark" onclick="lgShareWhatsApp(\''+_lgJs(l.name)+'\',\''+l.invite_code+'\')">WhatsApp invite</button>'
       +'<button class="nu-btn nu-btn-outline" onclick="lgShareTable(\''+l.id+'\')">Share the table</button>'
     +'</div>'
   +'</div>';
@@ -1017,7 +1042,7 @@ function lgRenderDetail(el){
             +'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
             +'Copy'
           +'</button>'
-          +'<button onclick="lgShareWhatsApp(\''+_lgEsc(l.name)+'\',\''+l.invite_code+'\')" style="display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:7px;border:1px solid rgba(37,211,102,.4);background:rgba(37,211,102,.08);color:#25d366;font-family:var(--font);font-size:10px;font-weight:700;letter-spacing:.05em;cursor:pointer;">'
+          +'<button onclick="lgShareWhatsApp(\''+_lgJs(l.name)+'\',\''+l.invite_code+'\')" style="display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:7px;border:1px solid rgba(37,211,102,.4);background:rgba(37,211,102,.08);color:#25d366;font-family:var(--font);font-size:10px;font-weight:700;letter-spacing:.05em;cursor:pointer;">'
             +'<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg>'
             +'WhatsApp'
           +'</button>'
@@ -1089,11 +1114,11 @@ function lgRenderDetail(el){
           +'<div style="display:flex;align-items:center;gap:10px;padding:2px 0;">'
             +'<div style="flex:1;min-width:0;">'
               +'<div style="font-size:16px;font-weight:700;color:var(--txt);">'+_lgEsc(p.horse)+'</div>'
-              +'<div style="font-size:12px;color:var(--mut);">'+clock24(p.race_time,p.course)+(p.course?' · '+p.course:'')+(p.odds?' · <span style="color:var(--gld);font-weight:700;">'+(p.odds_display||p.odds)+'</span>':'')+'</div>'
+              +'<div style="font-size:12px;color:var(--mut);">'+_lgEsc(clock24(p.race_time,p.course)+(p.course?' · '+p.course:''))+(p.odds?' · <span style="color:var(--gld);font-weight:700;">'+_lgEsc(p.odds_display||p.odds)+'</span>':'')+'</div>'
             +'</div>'
             +'<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'
               +(canEditOdds||canOverrideOdds?'<div id="lg-odds-edit-'+p.id+'">'
-                +'<button onclick="lgShowOddsEdit(\''+p.id+'\',\''+_lgEsc(p.odds_display||p.odds||'')+'\')" style="display:flex;align-items:center;gap:3px;padding:3px 8px;border-radius:6px;border:1px solid var(--bdr);background:var(--sur2);color:var(--mut);font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;">'
+                +'<button onclick="lgShowOddsEdit(\''+p.id+'\',\''+_lgJs(p.odds_display||p.odds||'')+'\')" style="display:flex;align-items:center;gap:3px;padding:3px 8px;border-radius:6px;border:1px solid var(--bdr);background:var(--sur2);color:var(--mut);font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;">'
                   +'<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>'
                   +(p.odds?'Edit Odds':'Add Odds')
                 +'</button>'
@@ -1176,11 +1201,11 @@ function lgRenderDetail(el){
           h+='<div style="display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:8px;background:var(--bg);border:1px solid var(--bdr);">'
             +'<div style="flex:1;min-width:0;">'
               +'<div style="font-size:16px;font-weight:700;color:var(--txt);">'+_lgEsc(p.horse)+(isAdmin&&memberName?' <span style="font-size:11px;color:var(--mut);font-weight:500;">'+_lgEsc(memberName)+'</span>':'')+'</div>'
-              +'<div style="font-size:12px;color:var(--mut);">'+clock24(p.race_time,p.course)+(p.course?' · '+p.course:'')+(p.odds?' · <span style="color:var(--gld);font-weight:700;">'+(p.odds_display||p.odds)+'</span>':'')+(res==='win'&&p.returns?' · <span style="color:var(--grn);">+'+Number(p.returns).toFixed(2)+'</span>':'')+'</div>'
+              +'<div style="font-size:12px;color:var(--mut);">'+_lgEsc(clock24(p.race_time,p.course)+(p.course?' · '+p.course:''))+(p.odds?' · <span style="color:var(--gld);font-weight:700;">'+_lgEsc(p.odds_display||p.odds)+'</span>':'')+(res==='win'&&p.returns?' · <span style="color:var(--grn);">+'+Number(p.returns).toFixed(2)+'</span>':'')+'</div>'
             +'</div>'
             +'<div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">'
               +(canEdit?'<div id="lg-odds-edit-'+p.id+'">'
-                +'<button onclick="lgShowOddsEdit(\''+p.id+'\',\''+_lgEsc(p.odds_display||p.odds||'')+'\')" style="display:flex;align-items:center;gap:3px;padding:3px 8px;border-radius:6px;border:1px solid var(--bdr);background:var(--sur2);color:var(--mut);font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;">'
+                +'<button onclick="lgShowOddsEdit(\''+p.id+'\',\''+_lgJs(p.odds_display||p.odds||'')+'\')" style="display:flex;align-items:center;gap:3px;padding:3px 8px;border-radius:6px;border:1px solid var(--bdr);background:var(--sur2);color:var(--mut);font-family:var(--font);font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;">'
                   +'<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>'
                   +(p.odds?'Edit':'Add Odds')
                 +'</button>'
@@ -1268,8 +1293,8 @@ function lgShowCreate(){
   }
   const dayBtnStyle='flex:1;padding:8px 2px;border-radius:8px;border:1px solid var(--bdr);background:var(--bg);color:var(--mut);font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;transition:all .15s;';
   _lgOpenModal('Create League',
-    '<div class="fg"><label>League Name</label><input id="lg-new-name" type="text" placeholder="e.g. Friday Night Punters" autocomplete="off" style="width:100%;box-sizing:border-box;"></div>'
-    +'<div class="fg"><label>Your Display Name</label><input id="lg-new-dname" type="text" placeholder="e.g. Dan" autocomplete="off" style="width:100%;box-sizing:border-box;"></div>'
+    '<div class="fg"><label>League Name</label><input id="lg-new-name" maxlength="60" type="text" placeholder="e.g. Friday Night Punters" autocomplete="off" style="width:100%;box-sizing:border-box;"></div>'
+    +'<div class="fg"><label>Your Display Name</label><input id="lg-new-dname" maxlength="40" type="text" placeholder="e.g. Dan" autocomplete="off" style="width:100%;box-sizing:border-box;"></div>'
     +'<div class="fg"><label>End Date <span style="color:var(--mut);font-weight:400;">(optional)</span></label><input id="lg-new-end" type="date" style="width:100%;box-sizing:border-box;"></div>'
     +'<div class="fg"><label>Pick Days <span style="color:var(--mut);font-weight:400;">— which days are picks expected?</span></label>'
       +'<div style="display:flex;gap:5px;margin-top:6px;">'
@@ -1409,7 +1434,7 @@ function _nuLgCreateFormHTML(){
     +'<h1 class="nu-list-title" style="font-size:50px;margin:4px 0 18px;">Start a league</h1>'
     +'<div style="display:flex;flex-direction:column;gap:20px;">'
       +'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-new-name">League name</label>'
-        +'<input id="lg-new-name" class="nu-auth-input" type="text" placeholder="e.g. Friday Night Punters" autocomplete="off" value="'+_lgEsc(_lgCreateDraft.name)+'" oninput="_lgCreateDraft.name=this.value"></div>'
+        +'<input id="lg-new-name" maxlength="60" class="nu-auth-input" type="text" placeholder="e.g. Friday Night Punters" autocomplete="off" value="'+_lgEsc(_lgCreateDraft.name)+'" oninput="_lgCreateDraft.name=this.value"></div>'
       +'<div><div class="nu-auth-label" style="margin-bottom:8px;">How do you win?</div>'
         +'<div style="display:flex;flex-direction:column;gap:8px;">'
           +_nuLgScoreOptHTML('stakes','£1 level stakes','A pretend £1 on every pick. Bigger prices win you more.')
@@ -1423,7 +1448,7 @@ function _nuLgCreateFormHTML(){
       +'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-new-end">Ends on <span style="font-weight:400;color:var(--nu-quiet);">(optional)</span></label>'
         +'<input id="lg-new-end" class="nu-auth-input" type="date" value="'+_lgEsc(_lgCreateDraft.end)+'" oninput="_lgCreateDraft.end=this.value"></div>'
       +'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-new-dname">Your name in this league</label>'
-        +'<input id="lg-new-dname" class="nu-auth-input" type="text" placeholder="e.g. Dan" autocomplete="off" value="'+_lgEsc(_lgCreateDraft.dname)+'" oninput="_lgCreateDraft.dname=this.value"></div>'
+        +'<input id="lg-new-dname" maxlength="40" class="nu-auth-input" type="text" placeholder="e.g. Dan" autocomplete="off" value="'+_lgEsc(_lgCreateDraft.dname)+'" oninput="_lgCreateDraft.dname=this.value"></div>'
       +(showCommunity?'<label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:#fff;font-size:14px;"><input type="checkbox" id="lg-new-community" style="width:16px;height:16px;accent-color:var(--nu-accent);"><span>Community League <span style="color:var(--nu-quiet);font-weight:400;font-size:12px;">— all users auto-join</span></span></label>':'')
       +'<button id="lg-create-btn" class="nu-btn nu-btn-solid-accent" onclick="lgCreateSubmit()">Start the league</button>'
       +'<div id="lg-create-err" class="nu-auth-err" style="display:none;"></div>'
@@ -1440,7 +1465,7 @@ function _nuLgCreateDoneHTML(){
         +'<div class="nu-auth-ticket-divider"></div>'
         +'<div style="font-size:15px;font-weight:500;">'+_nuLgDetailSubtitle(l,_lgMembers[l.id])+'</div>'
       +'</div>'
-      +'<button class="nu-btn nu-btn-solid-accent" onclick="lgShareWhatsApp(\''+name.replace(/'/g,"\\'")+'\',\''+(l.invite_code||'')+'\')">Invite on WhatsApp</button>'
+      +'<button class="nu-btn nu-btn-solid-accent" onclick="lgShareWhatsApp(\''+_lgJs(l.name)+'\',\''+(l.invite_code||'')+'\')">Invite on WhatsApp</button>'
       +'<button class="nu-btn nu-btn-outline-light" onclick="lgCopyInviteLink(\''+(l.invite_code||'')+'\')">Copy invite link</button>'
       +'<button onclick="_nuLgCreateGoToLeague()" style="width:100%;min-height:44px;background:none;border:none;color:var(--nu-accent);font-family:var(--font);font-weight:600;font-size:15px;cursor:pointer;">Go to the league</button>'
     +'</div>';
@@ -1471,8 +1496,8 @@ function _lgSetBtnLoading(btnId, loading, label){
 
 async function lgCreateSubmit(){
   const isUiNew=document.body.classList.contains('ui-new');
-  const name=(document.getElementById('lg-new-name')||{value:''}).value.trim();
-  const dname=(document.getElementById('lg-new-dname')||{value:''}).value.trim();
+  const name=_lgTidyName((document.getElementById('lg-new-name')||{}).value,60);
+  const dname=_lgTidyName((document.getElementById('lg-new-dname')||{}).value,40);
   const endDate=(document.getElementById('lg-new-end')||{value:''}).value.trim()||null;
   const createLabel=isUiNew?'Start the league':'Create League';
   if(!name){_lgShowCreateErr('Please enter a league name.');return;}
@@ -1535,7 +1560,7 @@ function lgRenderJoin(el){
   if(open&&open.dataset.join===key)return;
   const back='<div class="nu-lg-detail-top" data-join="'+_lgEsc(key)+'"><button class="nu-lg-back" onclick="lgBack()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Leagues</button></div>';
   const name='<div class="nu-auth-field"><label class="nu-auth-label" for="lg-join-dname">Your name in this league</label>'
-    +'<input id="lg-join-dname" class="nu-auth-input" type="text" placeholder="e.g. Dan" autocomplete="off" value="'+_lgEsc(_lgJoinDraft.dname)+'" oninput="_lgJoinDraft.dname=this.value"></div>';
+    +'<input id="lg-join-dname" maxlength="40" class="nu-auth-input" type="text" placeholder="e.g. Dan" autocomplete="off" value="'+_lgEsc(_lgJoinDraft.dname)+'" oninput="_lgJoinDraft.dname=this.value"></div>';
   const err='<div id="lg-join-err" class="nu-auth-err" role="alert" style="display:none;"></div>';
   el.innerHTML=back
     +'<h1 class="nu-list-title" style="font-size:50px;margin:4px 0 18px;">'+(l?'Join<br>'+_lgEsc(l.name):'Join a league')+'</h1>'
@@ -1591,7 +1616,7 @@ function lgShowJoin(code){
   if(document.body.classList.contains('ui-new')){_nuLgOpenJoin(code);return;}
   _lgOpenModal('Join a League',
     '<div class="fg"><label>Invite Code</label><input id="lg-join-code" type="text" placeholder="ABC123" autocomplete="off" style="width:100%;box-sizing:border-box;text-transform:uppercase;letter-spacing:.15em;font-size:16px;" maxlength="6" oninput="this.value=this.value.toUpperCase()"></div>'
-    +'<div class="fg"><label>Your Display Name</label><input id="lg-join-dname" type="text" placeholder="e.g. Dan" autocomplete="off" style="width:100%;box-sizing:border-box;"></div>'
+    +'<div class="fg"><label>Your Display Name</label><input id="lg-join-dname" maxlength="40" type="text" placeholder="e.g. Dan" autocomplete="off" style="width:100%;box-sizing:border-box;"></div>'
     +'<button id="lg-join-btn" onclick="lgJoinSubmit()" style="width:100%;padding:12px;border-radius:10px;border:none;background:var(--navy);color:#fff;font-family:var(--font);font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;margin-top:8px;">Join League</button>'
     +'<div id="lg-join-err" style="color:var(--red);font-size:11px;margin-top:8px;text-align:center;"></div>'
   );
@@ -1599,7 +1624,7 @@ function lgShowJoin(code){
 
 async function lgJoinSubmit(){
   const code=(document.getElementById('lg-join-code')||{value:''}).value.trim().toUpperCase();
-  const dname=(document.getElementById('lg-join-dname')||{value:''}).value.trim();
+  const dname=_lgTidyName((document.getElementById('lg-join-dname')||{}).value,40);
   if(code.length!==6){_lgShowJoinErr('lg-join-err','Enter the 6-character invite code.');return;}
   if(!dname){_lgShowJoinErr('lg-join-err','Enter the name you want to use in this league.');return;}
   _lgSetBtnLoading('lg-join-btn', true, 'Joining…');
@@ -1623,14 +1648,14 @@ function lgJoinCommunity(leagueId){
   if(document.body.classList.contains('ui-new')){_nuLgOpenJoin('',leagueId);return;}
   const defaultName=_lgDefaultDisplayName();
   _lgOpenModal('Join '+_lgEsc(league.name),
-    '<div class="fg"><label>Your Display Name</label><input id="lg-cjoin-dname" type="text" placeholder="e.g. Dan" autocomplete="off" style="width:100%;box-sizing:border-box;" value="'+_lgEsc(defaultName)+'"></div>'
+    '<div class="fg"><label>Your Display Name</label><input id="lg-cjoin-dname" maxlength="40" type="text" placeholder="e.g. Dan" autocomplete="off" style="width:100%;box-sizing:border-box;" value="'+_lgEsc(defaultName)+'"></div>'
     +'<button id="lg-cjoin-btn" onclick="lgJoinCommunitySubmit(\''+leagueId+'\')" style="width:100%;padding:12px;border-radius:10px;border:none;background:var(--navy);color:#fff;font-family:var(--font);font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;margin-top:8px;">Join League</button>'
     +'<div id="lg-cjoin-err" style="color:var(--red);font-size:11px;margin-top:8px;text-align:center;"></div>'
   );
 }
 async function lgJoinCommunitySubmit(leagueId){
   const pre=document.getElementById('lg-cjoin-dname')?'lg-cjoin':'lg-join'; // classic popup or the new page
-  const dname=(document.getElementById(pre+'-dname')||{value:''}).value.trim();
+  const dname=_lgTidyName((document.getElementById(pre+'-dname')||{}).value,40);
   if(!dname){_lgShowJoinErr(pre+'-err','Enter the name you want to use in this league.');return;}
   _lgSetBtnLoading(pre+'-btn', true, 'Joining…');
   _lgShowJoinErr(pre+'-err','');
@@ -2147,7 +2172,9 @@ function lgHandleJoinLink(){
   setTimeout(_tryOpen, 2000);
 }
 
-function _lgEsc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function _lgEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// The same, for a word inside a button's onclick='...' text
+function _lgJs(s){return _lgEsc(String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));}
 function _lgFmtDate(d){if(!d)return'';try{const p=d.slice(0,10).split('-');return p[2]+'/'+p[1]+'/'+p[0];}catch(e){return d;}}
 function _lgFmtPickDays(s){
   if(!s)return'';
@@ -2158,7 +2185,7 @@ function _lgFmtPickDays(s){
   if(days.length===1&&days[0]==='sat')return'Saturdays only';
   if(days.length===1&&days[0]==='sun')return'Sundays only';
   const labels={mon:'Mon',tue:'Tue',wed:'Wed',thu:'Thu',fri:'Fri',sat:'Sat',sun:'Sun'};
-  return days.map(function(d){return labels[d]||d;}).join(', ')+' only';
+  return days.map(function(d){return labels[d]||'';}).filter(Boolean).join(', ')+' only';
 }
 function _lgIsEnded(l){if(!l||!l.end_date)return false;return _lgToday()>l.end_date;}
 
@@ -2302,7 +2329,7 @@ async function lgReact(pickId, emoji, leagueId){
       if(pick){
         const pickMember=members.find(function(m){return m.user_id===pick.user_id;});
         const pickName=pickMember?pickMember.display_name:'Member';
-        const msg=displayName+' reacted '+emoji+' to '+pickName+'\'s pick — '+_lgEsc(pick.horse);
+        const msg=displayName+' reacted '+emoji+' to '+pickName+'\'s pick — '+pick.horse;
         lgWriteActivity(leagueId,'reaction',msg,pickId,emoji);
       }
     }catch(e){console.warn('lgReact add',e);}
@@ -2340,7 +2367,7 @@ function _lgReactionBar(pickId, leagueId){
       const names=users.map(function(r){return r.display_name||'Member';}).join(', ');
       const active=count>0;
       return'<button onclick="lgReact(\''+pickId+'\',\''+emoji+'\',\''+leagueId+'\')" '
-        +'title="'+(names||emoji)+'" '
+        +'title="'+_lgEsc(names||emoji)+'" '
         +'style="display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:20px;'
         +'border:1px solid '+(iMine?'rgba(16,185,129,.6)':active?'rgba(255,255,255,.15)':'rgba(255,255,255,.06)')+';'
         +'background:'+(iMine?'rgba(30,58,95,.1)':active?'rgba(255,255,255,.05)':'transparent')+';'

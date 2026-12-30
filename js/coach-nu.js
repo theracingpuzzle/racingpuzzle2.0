@@ -86,7 +86,7 @@ function _coSend() {
   _coAsk({ t: t, msg: t });
 }
 async function _coAsk(a) {
-  if (_coBusy || !_coLeft()) return;
+  if (!canCoach() || _coBusy || !_coLeft()) return;
   const again = _coRetry === a, day = _coDay;
   _coBusy = true; _coRetry = null;
   if (!again) _coLog.push({ who: 'you', text: a.t });
@@ -94,11 +94,8 @@ async function _coAsk(a) {
   _coDraw(true);
   try {
     await coachCards();
-    const res = await fetch('https://racing-proxy.theracingpuzzle.workers.dev', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'coach', model: 'claude-sonnet-4-6', max_tokens: 1000, messages: coachHistory,
-        system: buildCoachContext() + '\n- Write in short plain paragraphs. No markdown, headings, bullet points or emoji.' }),
-    });
+    const res = await _coFetch({ model: 'claude-sonnet-4-6', max_tokens: 1000, messages: coachHistory,
+        system: buildCoachContext() + '\n- Write in short plain paragraphs. No markdown, headings, bullet points or emoji.' });
     const text = res.ok && (((await res.json()).content || [])[0] || {}).text;
     if (!text) throw new Error('Coach ' + res.status);
     trackAIUsage();

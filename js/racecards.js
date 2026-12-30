@@ -716,7 +716,7 @@ function _nuRowInner(o){
   const line=function(k,left,right){return'<span class="nu-rr-line"><span class="nu-rr-who">'+(left?'<b>'+k+'</b>'+left:'')+'</span><span class="nu-rr-fig">'+right+'</span></span>';};
   const has=o.mine&&o.mine!=='—';
   const ratings=(o.mine===undefined?'':'<span class="nu-rr-mine'+(has?'':' none')+'">Mine <b data-mine>'+o.mine+'</b></span>')+(o.off?'<span>Off. <b>'+o.off+'</b></span>':'');
-  const form=o.form===undefined?null:o.form?'<b class="nu-rr-form">'+o.form+'</b>':'No form';
+  const form=o.form===undefined?null:o.form?'<span>Form <b class="nu-rr-form">'+o.form+'</b></span>':'No form';
   return'<span class="nu-rr-no"><span class="nu-runner-plate" style="'+o.plate+'">'+o.no+'</span>'+(o.draw?'<span class="nu-rr-draw">Draw '+o.draw+'</span>':'')+'</span>'
     +'<span class="nu-runner-body">'
       +'<span class="nu-rr-line"><span class="nu-runner-name-row"><span class="nu-runner-name">'+o.name+'</span>'+(o.hg?'<span class="nu-runner-hg">'+o.hg+'</span>':'')+'</span>'

@@ -113,8 +113,13 @@ function clock24(t, course) {
 }
 // Puts a race from a card on the 24-hour clock. The full date settles morning or
 // afternoon, as long as it agrees with the printed time.
+// The feed keeps only the last few form figures, so a mark between two seasons
+// ("/" a season missed, "-" a new one) can be left at the front with nothing
+// before it, as in "/364-1".
+function tidyForm(f) { return String(f || '').trim().replace(/^[\/\-]+(?=.)/, ''); }
 function raceTo24(r) {
   if (r.races) r.races.forEach(raceTo24);
+  (r.runners || r.horses || []).forEach(function(h) { if (h && h.form) h.form = tidyForm(h.form); });
   const raw = r.off || r.off_time || r.time;
   if (!raw || r._rawOff) return r;
   let t = clock24(raw, r.course || r.venue);

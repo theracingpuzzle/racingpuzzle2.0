@@ -24,6 +24,7 @@ const _GD = [
     steps: [
       ['Pick a course', 'All lists every race in time order. Tap a course to go through its card.'],
       ['Open a horse', 'Tap a runner to rate it, log a bet or make it your league pick.'],
+      ['Read the form', 'Its last few finishes, newest on the right. 0 is tenth or worse, P pulled up, F fell and U unseated. A dash is a new season, a slash a season missed.'],
       ['Shortlist a race', 'You see one horse at a time. Keep it or pass, and you’re left with the ones worth a closer look.'],
       ['Play a knockout', 'Two horses at a time. Keep the one you like until there’s a winner. It’s saved in Stats, under My picks.'],
       ['Know the prices', 'Prices in grey are forecasts, made before the betting opens. Check your bookmaker for the real one.'],

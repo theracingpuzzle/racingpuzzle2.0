@@ -216,6 +216,9 @@ Simple key/value and ordered text rows — no complex schema.
 ### The model is "the Puzzler" on screen
 Every word people read says the Puzzler (30 Dec 2026). Code, the database and `bets.source='Model'` keep "model": show a source with `srcName(s)` and a day's note with `pzNote(t)`.
 
+### Prices and past results
+Everyone gets these: accounts without the Puzzler call `rpc/shortlister_day_prices` (today and the 14 days before), which leaves out its figures, notes, ratings and value. `_rcFetchDayPreview` picks the right one. Never add the model's columns to that function.
+
 ### Virtual bets and the model's
 Both are in `D.vBank.bets`. `vBets()` is the user's own, `vBets(true)` the model's, and `vBankOf(model)` works out each bank; never total the whole list. `vIsSplit()` is true only where the model bets. Then `D.vBank.start` is the model's bank and `D.settings.myVirtualStart` the user's (500 if unset). `bank.virtual_current` in the DB still covers both, so don't show it. `bets` also holds followers' copies of the model's bets: filter by the model's account when measuring it.
 

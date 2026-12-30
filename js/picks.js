@@ -187,7 +187,7 @@ function pkLoad(){
 // Only the price is sent, so it can't undo a result the server has just put in.
 const _pkPricedDays={};
 async function _pkPrices(s){
-  if(!canSeeModel())return;
+  if(!SUPA_USER_ID)return;
   const today=td(),recent=_rcDayPlus(-3),days=[...new Set(s.rows.filter(function(r){
     return r.horses.length===1&&!s.dirty[r.id]&&!_pkPricedDays[r.race_date]&&(r.race_date>=recent||!(r.odds>1));
   }).map(function(r){return r.race_date;}))];

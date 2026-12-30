@@ -3596,3 +3596,23 @@ body.ui-new {
 .ui-new #sk-save { width: 100%; margin-top: 14px; }
 @media (max-width: 350px) { .ui-new .nu-sk-cols i { width: 28px; height: 28px; } .ui-new .nu-sk-show { gap: 10px; padding: 12px 10px; } }
 .ui-new h1.nu-lg-detail-title { margin: 0; font-weight: 400; }
+
+/* Big meetings on the tracker calendar */
+.ui-new .nu-wl-cal-cell { position: relative; }
+.ui-new .nu-wl-cal-cell.big::after { content: ""; position: absolute; left: 7px; right: 7px; bottom: 4px; height: 3px; border-radius: 2px; background: #fff; }
+.ui-new .nu-wl-cal-cell.big.has-event::after { background: var(--nu-card-fg); }
+.ui-new .nu-wl-cal-key { display: flex; gap: 18px; margin-top: 10px; font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-wl-cal-key span { display: flex; align-items: center; gap: 7px; }
+.ui-new .nu-wl-cal-key span::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--nu-accent); }
+.ui-new .nu-wl-cal-key .big::before { width: 18px; height: 3px; border-radius: 2px; background: #fff; }
+.ui-new .nu-wl-cal-fx { margin-top: 8px; }
+.ui-new .nu-wl-cal-fx b { display: block; font-size: 17px; font-weight: 600; color: #fff; }
+.ui-new .nu-wl-cal-fx span { font-size: 15px; color: var(--nu-quiet); }
+.ui-new .nu-wl-cal-big { margin: 22px 0 4px; font-family: var(--font-display); font-size: 26px; font-weight: 400; line-height: 1; }
+.ui-new .nu-wl-cal-list button { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 56px; padding: 10px 0; border: 0; border-top: 1px solid var(--nu-divider); background: none; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-wl-cal-list button:first-child { border-top: 0; }
+.ui-new .nu-wl-cal-list .d { flex: 0 0 104px; font-size: 14px; font-weight: 600; color: var(--nu-accent); }
+.ui-new .nu-wl-cal-list .n { flex: 1; min-width: 0; }
+.ui-new .nu-wl-cal-list b { display: block; font-size: 16px; font-weight: 600; }
+.ui-new .nu-wl-cal-list .n span { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-wl-cal-list .past { opacity: .55; }

@@ -1153,7 +1153,7 @@ function _nuSettledLineHtml(){
   return'<div class="nu-qt-done" id="nu-qt-done" role="status"><span>'+esc(b.horse)+(word?' '+word+', '+fmt(_nuBetsProfit([b])):' didn’t run, stake back')+'</span><button onclick="_nuUnsettle()">Undo</button></div>';
 }
 // Countdown to the next big meeting (FIXTURES in js/virtual.js)
-function _nuFixtureName(f){return(/^(Royal|Glorious|British|Irish|Sprint|Cesarewitch)/.test(f.name)?'':'the ')+f.name;}
+function _nuFixtureName(f){return(/^(Royal Ascot|Glorious|Super|Cheltenham Showcase)|(Day|Weekend)$/.test(f.name)?'':'the ')+f.name;}
 function _nuQuietCountdownHtml(tracking){
   const t=td(),noon=function(d){return new Date(d+'T12:00:00');};
   const cap=function(x){return x.charAt(0).toUpperCase()+x.slice(1);};
@@ -1165,12 +1165,13 @@ function _nuQuietCountdownHtml(tracking){
     const day=now.dates.indexOf(t)+1;
     main='<div class="nu-qt-name">'+esc(now.name)+'</div>';
     sub=now.dates.length>1?'Day '+day+' of '+now.dates.length+' at '+now.course:'Today at '+now.course;
+    getFixtureForDate(t).slice(1,3).forEach(function(g){notes.push(cap(_nuFixtureName(g))+(/Festivals$/.test(g.name)?' are':' is')+' on today too.');});
   }else if(next.length){
     const f=next[0],n=Math.round((noon(f.dates[0])-noon(t))/86400000);
     main='<div class="nu-qt-count"><span class="nu-qt-n">'+n+'</span><span class="nu-qt-to">'+(n===1?'Day':'Days')+' to '+esc(_nuFixtureName(f))+'</span></div>';
     sub=f.course+', '+noon(f.dates[0]).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
     next.slice(1).filter(function(g){return(noon(g.dates[0])-noon(f.dates[0]))/86400000<=2;}).slice(0,2).forEach(function(g){
-      notes.push(cap(_nuFixtureName(g))+(g.dates[0]===f.dates[0]?' starts the same day.':' is on '+noon(g.dates[0]).toLocaleDateString('en-GB',{weekday:'long'})+'.'));
+      notes.push(cap(_nuFixtureName(g))+(g.dates[0]===f.dates[0]?(g.dates.length>1?' starts the same day.':' is the same day.'):' is on '+noon(g.dates[0]).toLocaleDateString('en-GB',{weekday:'long'})+'.'));
     });
   }else{
     main='<div class="nu-qt-name">Nothing on yet</div>';sub='';

@@ -262,7 +262,7 @@ function _pkPageHTML(){
   return note+need+_pkTicketHTML(s)+_pkGoodHTML(s)+_pkListHTML(s.picks);
 }
 function _pkTicketHTML(s){
-  const n=s.done.length,name=_lgDefaultDisplayName(),pct=n?Math.round(100*s.won/n)+'%':'';
+  const n=s.done.length,named=_lgDefaultDisplayName(),name=named==='Member'?'You':named,pct=n?Math.round(100*s.won/n)+'%':'';
   const stat=function(v,l){return '<div><div class="nu-vs-pick-n">'+v+'</div><div class="nu-vs-pick-l">'+l+'</div></div>';};
   return '<div class="nu-vs-pick"><div class="nu-vs-pick-top"><div style="min-width:0;"><div class="nu-vs-tag">How you’re running</div>'
       +'<div class="nu-vs-pick-name" style="font-size:'+_vsFit(name,Math.min(window.innerWidth,480)-34-36-12-(pct?110:0),56)+'px;">'+_rcEsc(name)+'</div></div>'

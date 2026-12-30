@@ -211,6 +211,8 @@ Simple key/value and ordered text rows — no complex schema.
 
 `runners.spotlight_score` is the Racing Post Spotlight verdict's view of each horse: 1 its pick, 0.6 main danger, 0.3 mentioned positively, 0 nothing. `_rcSpot(v,short)` words it. Never store or show Spotlight's own text.
 
+`runners.finish_pos` is a number only; a horse that didn't finish has `runners.finish_code` (PU, F, UR, BD..., or NR), both written by `shortlister_sync_results`.
+
 ### UI Modes
 Two parallel UI modes exist side by side:
 - **Swipe mode** — card-based swipe navigation (`#sw-shell` / `#deck`). Cards defined in `CARDS` array in `config.js`.

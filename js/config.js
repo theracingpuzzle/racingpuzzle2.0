@@ -1,6 +1,6 @@
 // ─── CONFIG ───
 // Shown in Settings. Bump it with CACHE_VERSION in sw.js, every release.
-const APP_VERSION = '804';
+const APP_VERSION = '805';
 // ─── CARD ACCENT COLOURS ───
 // Single source of truth for JS-generated inline styles.
 // Must match --clr-watch (and siblings) in app.css :root.
@@ -29,6 +29,9 @@ const MODEL_OWNER_IDS = [
 ];
 // The account that runs the community leagues
 const COMMUNITY_OWNER_ID = MODEL_OWNER_IDS[1];
+// Coach costs money for every question, so only this account has it. This hides
+// it; supabase/functions/coach is what refuses everyone else.
+function canCoach() { return SUPA_USER_ID === COMMUNITY_OWNER_ID; }
 
 // ─── SWIPE CARDS ───
 const CARDS = [

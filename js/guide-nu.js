@@ -78,11 +78,11 @@ let _gdOn = 1;
 _PF_PAGES.guide = function() {
   return _pfHead('Guide')
     + '<button class="nu-gd-start" onclick="_gdOpen(0)"><strong>' + _GD[0].name + '</strong><span>' + _GD[0].sub + '</span></button>'
-    + '<div class="nu-pf-rows nu-pf-menu">' + _GD.slice(1).map(function(g, i) { return _pfRow(g.name, '_gdOpen(' + (i + 1) + ')', '', g.sub); }).join('') + '</div>';
+    + '<div class="nu-pf-rows nu-pf-menu">' + _GD.slice(1).map(function(g, i) { return g.id === 'coach' && !canCoach() ? '' : _pfRow(g.name, '_gdOpen(' + (i + 1) + ')', '', g.sub); }).join('') + '</div>';
 };
 _PF_PAGES.topic = function() {
   const g = _GD[_gdOn], to = g.go[1];
-  const turn = function(i, word) { return i < 0 || !_GD[i] ? '<span></span>' : '<button class="nu-pf-link" onclick="_gdOpen(' + i + ')">' + word + ': ' + (_GD[i].title || _GD[i].name) + '</button>'; };
+  const turn = function(i, word) { return i < 0 || !_GD[i] || (_GD[i].id === 'coach' && !canCoach()) ? '<span></span>' : '<button class="nu-pf-link" onclick="_gdOpen(' + i + ')">' + word + ': ' + (_GD[i].title || _GD[i].name) + '</button>'; };
   return _pfHead(g.title || g.name) + '<p class="nu-gd-say">' + g.say + '</p>'
     + '<ol class="nu-gd-steps">' + g.steps.map(function(s) { return '<li><strong>' + s[0] + '</strong><span>' + s[1] + '</span></li>'; }).join('') + '</ol>'
     + '<button class="nu-btn nu-btn-solid-accent" onclick="' + (to === 'coach' ? "_pfGo('coach')" : "_pfThen(function(){navTo('" + to + "')})") + '">' + g.go[0] + '</button>'

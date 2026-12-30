@@ -1,6 +1,16 @@
 // ─── COACH ─── AI coach floating drawer
 
+// Coach's own server job checks who's asking. Until its Claude key is in place it
+// answers 503 "not_ready", and the old route is used instead.
+async function _coFetch(body){
+  if(!canCoach())throw new Error('Coach isn\u2019t on this account');
+  const res=await fetch(SUPA_URL+'/functions/v1/coach',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPA_ANON,Authorization:'Bearer '+(window._rpAccessToken||'')},body:JSON.stringify({system:body.system,messages:body.messages,max_tokens:body.max_tokens})}).catch(function(){return null;});
+  if(res&&res.status!==503&&res.status!==404)return res;
+  return fetch('https://racing-proxy.theracingpuzzle.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({type:'coach'},body))});
+}
+
 function coachDrawerOpen(){
+  if(!canCoach())return;
   if(document.body.classList.contains('ui-new')){_pfOpen('coach');return;}
   const drawer=document.getElementById('coach-drawer');
   const overlay=document.getElementById('coach-drawer-overlay');
@@ -344,17 +354,12 @@ async function autoMorningBrief(){
   try{
     await coachCards();
     trackAIUsage();
-    const res = await fetch('https://racing-proxy.theracingpuzzle.workers.dev', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({
-        type:'coach',
+    const res = await _coFetch({
         model:'claude-sonnet-4-6',
         max_tokens:300,
         system: buildCoachContext(),
         messages: coachHistory
-      })
-    });
+      });
     if(!res.ok){const err=await res.json().catch(()=>({}));throw new Error(err.error?.message||'API error '+res.status);}
     const data = await res.json();
     const reply = data.content?.[0]?.text || '(no response)';
@@ -385,17 +390,12 @@ async function sendCoach(){
   try{
     await coachCards();
     trackAIUsage();
-    const res = await fetch('https://racing-proxy.theracingpuzzle.workers.dev', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({
-        type:'coach',
+    const res = await _coFetch({
         model:'claude-sonnet-4-6',
         max_tokens:1000,
         system: buildCoachContext(),
         messages: coachHistory
-      })
-    });
+      });
 
     if(!res.ok){
       const err = await res.json().catch(()=>({}));

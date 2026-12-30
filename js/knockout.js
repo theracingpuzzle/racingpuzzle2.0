@@ -67,6 +67,53 @@ function _vsTicket(a,b,tagA,tagB){
     +'</div></div>';
 }
 
+// Swipe the ticket towards the horse you want: the same as tapping its button
+// underneath. The other side fades as you go, and letting go early changes nothing.
+const _VS_SWIPE=64;
+function _vsBindSwipe(pick){
+  const el=document.querySelector('#sw-rc-ui .nu-vs'),acts=el&&el.parentElement.querySelector('.nu-sl-actions');
+  if(!el)return;
+  const who=function(){return [...document.querySelectorAll('#sw-rc-ui .nu-vs-name')].map(function(n){return n.textContent;}).join('|');},was=who();
+  let x0=0,y0=0,t0=0,on=false,way='',done=false;
+  const lean=function(dx){
+    el.style.transform=dx?'translateX('+Math.round(dx*.5)+'px) rotate('+(dx*.012).toFixed(2)+'deg)':'';
+    const side=Math.abs(dx)<16?'':dx<0?'0':'1';
+    [el,acts].forEach(function(n){if(n){if(side)n.dataset.lean=side;else delete n.dataset.lean;}});
+  };
+  const back=function(){on=false;el.classList.remove('dragging');lean(0);};
+  el.addEventListener('touchstart',function(e){
+    if(done)return;
+    if(e.touches.length>1){back();return;}
+    const t=e.touches[0];
+    if(t.clientX<20)return; // the phone's own swipe back
+    x0=t.clientX;y0=t.clientY;t0=e.timeStamp;way='';on=true;
+  },{passive:true});
+  el.addEventListener('touchmove',function(e){
+    if(!on)return;
+    const dx=e.touches[0].clientX-x0,dy=e.touches[0].clientY-y0;
+    if(!way){
+      if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+      way=Math.abs(dx)>Math.abs(dy)?'x':'y';
+      if(way==='y'){on=false;return;} // they're scrolling
+      el.classList.add('dragging');
+    }
+    lean(dx);
+  },{passive:true});
+  el.addEventListener('touchend',function(e){
+    if(!on)return;
+    const dx=e.changedTouches[0].clientX-x0,flick=Math.abs(dx)>30&&Math.abs(dx)/Math.max(1,e.timeStamp-t0)>.5;
+    if(way!=='x'||(Math.abs(dx)<_VS_SWIPE&&!flick)){back();return;}
+    on=false;done=true;el.classList.remove('dragging');
+    const side=dx<0?0:1;
+    lean(side?90:-90);
+    // Late colours or prices can redraw the ticket and the pick still stands,
+    // but not if a button got there first
+    setTimeout(function(){if(who()===was)pick(side);},160);
+  },{passive:true});
+  el.addEventListener('touchcancel',back,{passive:true});
+}
+const _VS_SWIPE_HINT='Or swipe towards the one you want';
+
 // The yellow ticket a single horse ends up on
 let _vsPicked=null;
 function _vsPickTicket(r,label){
@@ -122,6 +169,7 @@ function _slFinalHtml(){
   return _vsHead('Final two',_vsRaceLabel(),'rcSlUndo()')
     +_vsTicket(pair[0],pair[1])
     +'<div class="nu-sl-actions">'+b(0)+b(1)+'</div>'
+    +'<div class="nu-sl-swipe-hint">'+_VS_SWIPE_HINT+'</div>'
     +'<div class="nu-vs-links"><button class="nu-vs-link" onclick="rcSlKeepBoth(true)">I like them both</button>'
       +(_rcSlRounds.length?'<button class="nu-vs-link" onclick="rcSlLastList()">Back to your last '+_rcSlRunners.length+'</button>':'')
     +'</div>';
@@ -245,6 +293,7 @@ function rcKoRender(){
   if(!el)return;
   const g=_rcKoGame(),st=g&&_rcKoPlay(g);
   el.innerHTML=!st||!st.leader?_rcKoStartHtml():st.next?_rcKoMatchHtml(st):_rcKoWinnerHtml(st);
+  if(st&&st.next)_vsBindSwipe(rcKoPick);
 }
 
 function _rcKoStartHtml(){
@@ -286,6 +335,7 @@ function _rcKoMatchHtml(st){
     +'<div class="nu-sl-dots" aria-hidden="true">'+dots+'</div>'
     +_vsTicket(st.by[st.leader],st.by[st.next],lead,st.streak?'Challenger':'Up against')
     +'<div class="nu-sl-actions">'+btn(0,st.leader)+btn(1,st.next)+'</div>'
+    +(st.done?'':'<div class="nu-sl-swipe-hint">'+_VS_SWIPE_HINT+'</div>')
     +'<div class="nu-sl-swipe-hint">'+(after?'Next up: '+_rcEsc(st.after)+(price?', '+_rcEsc(price):''):'Last match-up')+'</div>';
 }
 function rcKoPick(side){

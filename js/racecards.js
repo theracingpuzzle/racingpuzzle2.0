@@ -5182,6 +5182,7 @@ function rcSlRenderSummary(){
     const left=_rcSlShortlist.length;
     if(left===1||(left===2&&!_rcSlBoth)){
       uiEl.innerHTML=left===1?_slPickHtml():_slFinalHtml();
+      if(left!==1)_vsBindSwipe(rcSlFinalPick);
       return;
     }
     const _slBackFnNew2=_rcSlReturnCourse?'rcSlBackToRace()':'rcSwView=\'course\';rcSwRenderUI();';

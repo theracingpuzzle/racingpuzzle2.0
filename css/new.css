@@ -1668,6 +1668,13 @@ body.ui-new {
 
 /* Two horses side by side: the last two of a shortlist, and Knockout (js/knockout.js) */
 .ui-new .nu-vs { margin-top: 14px; border-radius: 12px; overflow: hidden; background: var(--nu-card); color: var(--nu-card-fg); }
+.ui-new .nu-sl-hdr-row ~ .nu-vs { touch-action: pan-y; transition: transform .16s ease-out; }
+.ui-new .nu-vs.dragging { transition: none; }
+.ui-new .nu-vs-plate, .ui-new .nu-vs-val, .ui-new .nu-sl-actions > button { transition: opacity .12s; }
+.ui-new .nu-vs[data-lean="1"] .nu-vs-plate:first-child, .ui-new .nu-vs[data-lean="0"] .nu-vs-plate:last-child,
+.ui-new .nu-vs[data-lean="1"] .nu-vs-val:first-child, .ui-new .nu-vs[data-lean="0"] .nu-vs-val:last-child,
+.ui-new .nu-sl-actions[data-lean="1"] > button:first-child, .ui-new .nu-sl-actions[data-lean="0"] > button:last-child { opacity: .28; }
+@media (prefers-reduced-motion: reduce) { .ui-new .nu-sl-hdr-row ~ .nu-vs { transition: none; } }
 .ui-new .nu-vs-plates { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 2px; border-bottom: 1px solid rgba(18,35,61,.18); }
 .ui-new .nu-vs-plate { box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; min-width: 0; }
 .ui-new .nu-vs-plate + .nu-vs-plate { text-align: right; }

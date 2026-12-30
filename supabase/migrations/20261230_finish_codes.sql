@@ -1,6 +1,7 @@
 -- Fallers, pulled up and the rest on past results. finish_pos only holds a number,
 -- so the results job dropped every letter the feed sent. They go in finish_code:
--- PU, F, UR, BD, RO, REF, SU..., or NR for a horse the feed's result leaves out.
+-- PU, F, UR, BD, RO, REF, SU, NR... Only what a result says: a horse with
+-- nothing published stays blank.
 alter table shortlister.runners add column if not exists finish_code text;
 
 do $mig$
@@ -29,20 +30,6 @@ begin
           = regexp_replace(lower(regexp_replace(r_runner.horse, '\([^)]*\)', '', 'g')), '[^a-z0-9]', '', 'g')$x$);
     if d = b then raise exception 'names: no place found'; end if;
     b := d;
-    -- 3. a horse missing from a full result didn't run. Only when every horse in the
-    --    result was matched, so a name that didn't match is never called a non-runner
-    d := replace(b, '  insert into shortlister.results (race_id, placings, source, recorded_at)', $x$  update shortlister.runners ru set finish_code = 'NR'
-  from _match m
-  where ru.race_id = m.race_id and ru.finish_pos is null and ru.finish_code is null
-    and exists (select 1 from _finish f where f.race_id = m.race_id)
-    and not exists (select 1 from jsonb_array_elements(m.api_race->'runners') rn
-      where regexp_replace(lower(regexp_replace(rn->>'horse', '\([^)]*\)', '', 'g')), '[^a-z0-9]', '', 'g') = regexp_replace(lower(regexp_replace(ru.horse, '\([^)]*\)', '', 'g')), '[^a-z0-9]', '', 'g'))
-    and not exists (select 1 from jsonb_array_elements(m.api_race->'runners') rn
-      where not exists (select 1 from shortlister.runners r2 where r2.race_id = m.race_id
-        and regexp_replace(lower(regexp_replace(r2.horse, '\([^)]*\)', '', 'g')), '[^a-z0-9]', '', 'g') = regexp_replace(lower(regexp_replace(rn->>'horse', '\([^)]*\)', '', 'g')), '[^a-z0-9]', '', 'g')));
-
-  insert into shortlister.results (race_id, placings, source, recorded_at)$x$);
-    if d = b then raise exception 'non-runners: no place found'; end if;
     execute d;
   end if;
 
@@ -127,7 +114,6 @@ from (values
   ('Daily Present','UR'),
   ('Hunt Away','UR'),
   ('Dinner Dance','UR'),
-  ('Green Splendour','SU'),
   ('Trinity Street','NR'),
   ('Minella Missile','NR'),
   ('Diamond Ri','NR'),

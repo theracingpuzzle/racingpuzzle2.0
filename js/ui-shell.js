@@ -331,7 +331,8 @@ function updHdr(){
   // so it also nets out stake sitting in pending model bets, even though
   // that stake was never literally removed from the ledger above.
   const virtPendingStakeAll=virtPendingBets.reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
-  const vAvail=vs+virtSettledPnl-virtPendingStakeAll;
+  // With the model betting in this account, only its own bets move this figure
+  const vAvail=vIsSplit()?vBankOf(true).free:vs+virtSettledPnl-virtPendingStakeAll;
   const vdiff=vAvail-vs;
   const varrow=!vs?'':vdiff>0?'<span style="color:#4ade80;font-size:9px;">▲</span>':vdiff<0?'<span style="color:#f87171;font-size:9px;">▼</span>':'';
   const hvbank=document.getElementById('hvbank');

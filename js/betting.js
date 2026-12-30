@@ -62,9 +62,10 @@ function _clearRealBets(){
 }
 
 function _clearVirtBets(){
-  if(!confirm('Clear ALL virtual bets? This cannot be undone.'))return;
-  if(!D.vBank||typeof D.vBank!=='object')D.vBank={start:500,current:500,bets:[]};
-  D.vBank.bets=[];
+  // The model's bets are its record, so they stay
+  const kept=vBets(true);
+  if(!confirm(kept.length?'Clear all your own virtual bets? This cannot be undone.\n\nThe model\'s bets stay.':'Clear ALL virtual bets? This cannot be undone.'))return;
+  D.vBank.bets=kept;
   D.vBank.current=D.vBank.start||500;
   save();updHdr();renderVBMini();
   const st=document.getElementById('set-vbk-status');
@@ -73,11 +74,11 @@ function _clearVirtBets(){
 }
 
 function _clearAllBets(){
-  if(!confirm('Clear ALL real AND virtual bets?\n\nThis cannot be undone. Your bank and watchlist are not affected.'))return;
+  const kept=vBets(true);
+  if(!confirm('Clear ALL real AND virtual bets?\n\nThis cannot be undone. Your bank and watchlist are not affected.'+(kept.length?' The model\'s bets stay.':'')))return;
   D.bets=[];
   D.bank.current=D.bank.start||0;
-  if(!D.vBank||typeof D.vBank!=='object')D.vBank={start:500,current:500,bets:[]};
-  D.vBank.bets=[];
+  D.vBank.bets=kept;
   D.vBank.current=D.vBank.start||500;
   save();updHdr();renderBkCard();renderRealBankMini();renderVBMini();
   const st=document.getElementById('set-bk-status');

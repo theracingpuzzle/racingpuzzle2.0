@@ -1903,6 +1903,7 @@ function wlBackfillInference(){
 
 
 async function wlAIAssess(){
+  if(!canCoach())return;
   const horse=(document.getElementById('wlf-horse')||{value:''}).value.trim();
   if(!horse){alert('Enter a horse name first.');return;}
 
@@ -1975,16 +1976,11 @@ Respond with ONLY a JSON object:
 UK racing context: OR 0-59 = sellers/claimers, 60-79 = lower handicaps (Class 4-6), 80-94 = solid handicapper (Class 2-3), 95-109 = Listed/Group 3 potential, 110+ = Group 1-2. Return ONLY the JSON.`;
 
   try{
-    const resp=await fetch('https://racing-proxy.theracingpuzzle.workers.dev',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        type:'screenshot',
+    const resp=await _coFetch({
         model:'claude-sonnet-4-6',
         max_tokens:600,
         messages:[{role:'user',content:prompt}]
-      })
-    });
+      },'report');
     const data=await resp.json();
     const text=data.content&&data.content[0]&&data.content[0].text;
     if(!text)throw new Error('No response');
@@ -2069,6 +2065,7 @@ function wlAIApplyToNotes(){
 // ── SCREENSHOT → HORSE PROFILE EXTRACTION ──
 
 function wlScanScreenshot(){
+  if(!canCoach())return;
   const input=document.createElement('input');
   input.type='file';input.accept='image/*';
   input.onchange=async function(){
@@ -2101,19 +2098,14 @@ Extract every field you can find and return ONLY a JSON object with these keys (
 
 Return ONLY the JSON object, no explanation.`;
 
-      const resp=await fetch('https://racing-proxy.theracingpuzzle.workers.dev',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          type:'screenshot',
+      const resp=await _coFetch({
           model:'claude-haiku-4-5-20251001',
           max_tokens:512,
           messages:[{role:'user',content:[
             {type:'image',source:{type:'base64',media_type:mediaType,data:base64}},
             {type:'text',text:prompt}
           ]}]
-        })
-      });
+      },'screenshot');
       const data=await resp.json();
       if(data.error)throw new Error(typeof data.error==='object'?(data.error.message||JSON.stringify(data.error)):data.error);
       const text=data.content&&data.content[0]&&data.content[0].text;
@@ -2299,7 +2291,7 @@ function openWLForm(id,prefill){
     return'<div id="wlft-horse" class="wlf-tab-panel" style="display:none;">'
       +'<div class="wlf-section">'
         +'<div style="padding:12px 13px 0;">'
-          +'<button type="button" id="wlf-scan-btn" onclick="wlScanScreenshot()" style="width:100%;padding:11px;border-radius:9px;border:1.5px dashed rgba(250,204,21,.4);background:rgba(250,204,21,.06);color:var(--gld);font-size:13px;font-weight:700;cursor:pointer;letter-spacing:.02em;">📷 Scan Screenshot — fill from Racing Post / ATR</button>'
+          +(canCoach()?'<button type="button" id="wlf-scan-btn" onclick="wlScanScreenshot()" style="width:100%;padding:11px;border-radius:9px;border:1.5px dashed rgba(250,204,21,.4);background:rgba(250,204,21,.06);color:var(--gld);font-size:13px;font-weight:700;cursor:pointer;letter-spacing:.02em;">📷 Scan Screenshot — fill from Racing Post / ATR</button>':'')
           +'<div id="wlf-scan-notice" style="display:none;font-size:12px;color:var(--grn);padding:6px 2px 0;"></div>'
         +'</div>'
         +'<div class="wlf-sec-hdr" style="margin-top:12px;"><span class="wlf-sec-title">Identity &amp; Ratings</span></div>'
@@ -2444,7 +2436,7 @@ function openWLForm(id,prefill){
         +'</div>'
       +'</div>'
       // Puzzle Report
-      +'<div class="wlf-section" style="border:1px solid rgba(168,85,247,.2);border-radius:12px;background:rgba(168,85,247,.03);">'
+      +'<div class="wlf-section" style="border:1px solid rgba(168,85,247,.2);border-radius:12px;background:rgba(168,85,247,.03);'+(canCoach()?'':'display:none;')+'">'
         +'<div class="wlf-sec-hdr" style="border-color:rgba(168,85,247,.15);">'
           +'<span class="wlf-sec-title" style="color:#a855f7;">Puzzle Report</span>'
           +(e.aiAssessment?'<span style="font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:5px;background:rgba(168,85,247,.12);color:#a855f7;">Generated</span>':'')
@@ -2503,7 +2495,7 @@ function openWLForm(id,prefill){
       '<div id="wlf-step-1" class="wlf-body">'
         +'<div class="wlf-section">'
           +'<div style="padding:12px 13px 0;">'
-            +'<button type="button" id="wlf-scan-btn" onclick="wlScanScreenshot()" style="width:100%;padding:11px;border-radius:9px;border:1.5px dashed rgba(250,204,21,.4);background:rgba(250,204,21,.06);color:var(--gld);font-size:13px;font-weight:700;cursor:pointer;letter-spacing:.02em;">📷 Scan Screenshot — fill from Racing Post / ATR</button>'
+            +(canCoach()?'<button type="button" id="wlf-scan-btn" onclick="wlScanScreenshot()" style="width:100%;padding:11px;border-radius:9px;border:1.5px dashed rgba(250,204,21,.4);background:rgba(250,204,21,.06);color:var(--gld);font-size:13px;font-weight:700;cursor:pointer;letter-spacing:.02em;">📷 Scan Screenshot — fill from Racing Post / ATR</button>':'')
             +'<div id="wlf-scan-notice" style="display:none;font-size:12px;color:var(--grn);padding:6px 2px 0;"></div>'
           +'</div>'
           +'<div class="wlf-sec-body" style="display:flex;flex-direction:column;gap:10px;">'
@@ -2817,7 +2809,7 @@ function _nuWlEditHTML(e){
   const aiHtml=(ai
       ?'<div class="nu-wle-ai" id="wle-ai-saved">'+_nuWlReportHTML(ai)+'</div>'
       :'<div class="nu-wle-hint">An AI view of this horse\'s form, best conditions and race targets.</div>')
-    +'<button type="button" id="wlf-ai-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlAIAssess()">'+(ai?'Update report':'Create report')+'</button>'
+    +(canCoach()?'<button type="button" id="wlf-ai-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlAIAssess()">'+(ai?'Update report':'Create report')+'</button>':'')
     +'<div id="wlf-ai-result" class="nu-wle-ai" style="display:none;"></div>';
 
   return'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
@@ -2825,7 +2817,7 @@ function _nuWlEditHTML(e){
       +'<button class="nu-auth-back accent" type="button" onclick="_nuWlCancelCreate()"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Cancel</button>'
     +'</div>'
     +'<h1 class="nu-lbo-title">Edit '+esc(e.horse||'horse')+'</h1>'
-    +'<button type="button" id="wlf-scan-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlScanScreenshot()">Fill in from a screenshot</button>'
+    +(canCoach()?'<button type="button" id="wlf-scan-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlScanScreenshot()">Fill in from a screenshot</button>':'')
     +'<div id="wlf-scan-notice" class="nu-wle-hint" style="display:none;"></div>'
     +'<div id="wle-detail" class="nu-fr-detail"></div>'
     +'<div class="nu-lbo-grid2">'
@@ -2864,7 +2856,7 @@ function _nuWlEditHTML(e){
         +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-intel-new-text">What did you hear?</label><textarea id="wlf-intel-new-text" class="nu-auth-textarea"></textarea></div>'
         +'<div class="nu-lbo-grid2"><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="wlCancelIntelEntry()">Cancel</button><button type="button" class="nu-btn nu-btn-solid-accent" onclick="wlSaveIntelEntry()">Add</button></div>'
       +'</div>')
-    +section('wle-ai','Puzzle report',ai?'Ready':'Create',aiHtml)
+    +(ai||canCoach()?section('wle-ai','Puzzle report',ai?'Ready':'Create',aiHtml):'')
     +'</div>'
     +'<button type="button" class="nu-wle-delete" onclick="delWLEntry(\''+e.id+'\')">Delete this horse</button>'
   +'</div>'

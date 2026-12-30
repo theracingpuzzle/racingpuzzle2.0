@@ -150,7 +150,7 @@ function _helpBuildHTML(activeSection) {
     + _card('Calendar View', 'Switch to Calendar (top right of Tracker) to see all targets, reviews and observations on a monthly timeline. Past unreviewed targets show a red dot.', '#f59e0b')
     + _card('Running Today', 'If any profiler horses are in today\'s declared runners, a green <strong>Running Today</strong> panel appears at the top of the list automatically.', '#10b981')
     + _tip('The Needs Attention filter finds profiles with no reviews, past targets not written up, or missing race data. Clear these regularly to keep your data clean.')
-    + _tip('Use the Puzzle Report (Coach tab in profile) to get an AI assessment of a horse\'s form, level and race targets.')
+    + (canCoach() ? _tip('Use the Puzzle Report (Coach tab in profile) to get an AI assessment of a horse\'s form, level and race targets.') : '')
     + '</div>';
 
   // ── PANE: BET LOG ─────────────────────────────────────────────────────────

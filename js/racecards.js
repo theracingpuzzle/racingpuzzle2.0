@@ -469,8 +469,8 @@ function _rcPastRaces(data,day){
     const pos=function(x){return +x.finish_pos||999;};
     return{_past:true,date:day,course:r.venue||'',off_time:_rcRaceTime(r),race_name:r.race_name||'',
       distance_f:f?String(Math.round(f*2)/2):'',going:bits.length>3?bits[bits.length-2]:'',race_class:cls?cls[1]||cls[0]:'',
-      runners:(r.runners||[]).filter(function(x){return !x.non_runner;}).sort(function(a,b){return pos(a)-pos(b)||a.cloth-b.cloth;})
-        .map(function(x){return{horse:x.horse,jockey:x.jockey,trainer:x.trainer,ofr:x.official_rating,position:x.finish_pos?String(x.finish_pos):'-'};})};
+      runners:(r.runners||[]).filter(function(x){return !x.non_runner&&(x.finish_pos||x.finish_code!=='NR');}).sort(function(a,b){return pos(a)-pos(b)||(a.finish_code?0:1)-(b.finish_code?0:1)||a.cloth-b.cloth;})
+        .map(function(x){return{horse:x.horse,jockey:x.jockey,trainer:x.trainer,ofr:x.official_rating,position:x.finish_pos?String(x.finish_pos):x.finish_code||'-'};})};
   });
 }
 function _rcPastRender(){
@@ -4185,7 +4185,7 @@ function rcAddToWatchlist(horse, course, jockey, trainer, raceName, ofr, going, 
   horse=_unesc(horse);trainer=_unesc(trainer);jockey=_unesc(jockey);
   raceName=_unesc(raceName);course=_unesc(course);silkUrl=_unesc(silkUrl);
   var posNum=parseInt(position)||0;
-  var resultVal=posNum===1?'win':posNum>=2&&posNum<=3?'place':posNum>3?'unplaced':'watched';
+  var resultVal=posNum===1?'win':posNum>=2&&posNum<=3?'place':posNum>3||isNonFinisher(position)?'unplaced':'watched';
   var cleanClass=String(raceClass||'').trim().replace(/^class\s*/i,'');
   var cleanGoing=(going||'').replace(/ To /g,' to ').replace(/ to firm/i,' to Firm').replace(/ to soft/i,' to Soft').replace(/ to slow/i,' to Slow');
   (_rvUi()?rvTrack:openWLForm.bind(null,null))({

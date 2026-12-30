@@ -328,7 +328,7 @@ function _nuStEmptyHTML(){
   return '<div class="nu-empty-card" style="margin-top:14px;"><div class="nu-empty-card-title">No '+(virt?'virtual':'real money')+' bets yet</div>'
     +'<div class="nu-empty-card-body">'+(virt?'Virtual bets are practice, with pretend money. Log one and see how you’d have done.':'Log your bets and see where you make money, and where you don’t.')+'</div>'
     +'<div class="nu-st-start-btns"><button class="nu-btn nu-btn-solid-accent" onclick="navTo(\'races\')">Find a horse in today’s races</button>'
-    +'<button class="nu-btn nu-btn-outline-white" onclick="openBetFlow(\''+(virt?'virt':'real')+'\')">Log one by hand</button></div></div>';
+    +'<button class="nu-btn nu-btn-outline-white" onclick="openLogbetOverlay(\''+(virt?'virt':'real')+'\',{source:\'own\'})">Log one by hand</button></div></div>';
 }
 
 function _nuStCoachHTML(coach,statBetsN){

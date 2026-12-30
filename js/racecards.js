@@ -196,7 +196,43 @@ function _rcNextDayLbl(){
   if(d.slice(5)==='12-26')return 'Boxing Day';
   return new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'long',timeZone:'UTC'});
 }
+// Everyone gets prices and past results (30 Dec 2026). Only accounts with the
+// Puzzler get the rest of the card, so the others ask a function that leaves it out.
+const _rcPriceDays={};
+async function _rcFetchDayPrices(day){
+  if(!window._rpAccessToken||day>td())return null;
+  const kept=_rcPriceDays[day];
+  if(kept&&Date.now()-kept.at<120000)return kept.data;
+  const get=fetch(SUPA_URL+'/rest/v1/rpc/shortlister_day_prices',{method:'POST',headers:{'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'},body:JSON.stringify({p_race_date:day})})
+    .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+    .then(function(data){return data&&data.races&&data.races.length?data:null;});
+  _rcPriceDays[day]={at:Date.now(),data:get};
+  get.catch(function(){delete _rcPriceDays[day];});
+  return get;
+}
+// Prices on the rows of an open race, without the Puzzler's figures
+async function _rcRowPrices(course,race,el){
+  const run=await _rcDayRunners(course,race);
+  if(!run)return;
+  el.querySelectorAll('.nu-runner-card[data-horse]').forEach(function(card){
+    const x=run[_rcTmwKey(card.dataset.horse)];
+    if(x)_nuSetRowPrice(card,x.live_price,x.forecast);
+  });
+}
+async function _rcDayRunners(course,race){
+  try{
+    const day=await _rcFetchDayPreview(td()),off=race.off_dt?new Date(race.off_dt).getTime():0,time=timeToMins(_rcRaceTime(race),course);
+    const r=((day&&day.races)||[]).find(function(x){
+      return _rcValNormCourse(x.venue)===_rcValNormCourse(course)&&Math.abs(off&&x.off_at?(new Date(x.off_at).getTime()-off)/60000:timeToMins(x.off_time,course)-time)<=5;
+    });
+    if(!r)return null;
+    const by={};(r.runners||[]).forEach(function(x){by[_rcTmwKey(x.horse)]=x;});
+    return by;
+  }catch(e){return null;} // the card is fine without them
+}
 async function _rcFetchDayPreview(day){
+  // A copy each: callers change the times on theirs
+  if(!canSeeModel()){const d=await _rcFetchDayPrices(day);return d&&JSON.parse(JSON.stringify(d));}
   const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
   const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-day-preview',{method:'POST',headers:hdrs,body:JSON.stringify({race_date:day})});
   const data=await resp.json().catch(function(){return null;});
@@ -444,7 +480,7 @@ function _rcToPick(){
 }
 // ── Yesterday, and back from there ────────────────────────────
 // The feed only gives today's results, so these come from the shortlister's own
-// record (runners.finish_pos): the days whose cards were loaded, for its viewers.
+// record (runners.finish_pos): the days whose cards were loaded.
 let _rcPast={day:'',races:null,state:'',open:'',find:''},_rcPastKept={};
 const RC_PAST_DAYS=14;
 async function rcPastDay(day){
@@ -770,7 +806,7 @@ function _rcDayToggleHtml(activeKey){
   // The next day with cards, or Tomorrow with nothing built for it yet —
   // _rcRenderTomorrow renders its own "nothing yet" state rather than this
   // hiding the tab entirely.
-  const segs=(canSeeModel()&&document.body.classList.contains('ui-new')?[{k:'past',lbl:'Yesterday'}]:[]).concat([{k:'today',lbl:'Today'},{k:'tomorrow',lbl:_rcNextDayLbl()}]);
+  const segs=(SUPA_USER_ID&&document.body.classList.contains('ui-new')?[{k:'past',lbl:'Yesterday'}]:[]).concat([{k:'today',lbl:'Today'},{k:'tomorrow',lbl:_rcNextDayLbl()}]);
   return _rcSegHtml(segs.map(function(s){return{lbl:s.lbl,on:activeKey===s.k,onclick:'_rcGoDay(\''+s.k+'\')'};}),'nu-seg-sm');
 }
 function _rcGoDay(key){
@@ -2194,9 +2230,8 @@ function rcSwRenderRunners(idx, course, el){
     +'</div>';
   }
   el.innerHTML=html;
-  if(canSeeModel()){
-    rcSwEnhanceWithAnalysis(course,race,el);
-  }
+  if(canSeeModel())rcSwEnhanceWithAnalysis(course,race,el);
+  else if(isNewUI)_rcRowPrices(course,race,el);
 }
 
 // ─── Blend in the Shortlister's full race analysis (Dan-only) ─────────────────
@@ -4671,9 +4706,7 @@ function _rcSlLoadRace(course,raceIdx){
       &&(''+r.jockey).toUpperCase()!=='NON-RUNNER';
   });
   _rcSlLoad();
-  if(canSeeModel()){
-    _rcSlEnhanceSilks(course,race);
-  }
+  _rcSlEnhanceSilks(course,race);
   return true;
 }
 
@@ -4683,6 +4716,17 @@ function _rcSlLoadRace(course,raceIdx){
 // rcSwEnhanceWithAnalysis, just feeding rcSlRenderCard's silk resolution
 // instead of the racecard runner row.
 async function _rcSlEnhanceSilks(course,race){
+  if(!canSeeModel()){
+    const run=await _rcDayRunners(course,race);
+    if(!run||race!==_rcSlRace)return;
+    _rcSlAll.forEach(function(r){
+      const x=run[_rcTmwKey(r.horse||r.name||'')];
+      if(x){r._slLive=x.live_price||'';r._slPrice=x.live_price||x.forecast||'';}
+    });
+    if(document.body.classList.contains('ui-new')&&!document.querySelector('#sw-rc-ui .nu-sl-hdr-row'))return;
+    if(_rcKoOn)rcKoRender();else rcSlRenderCard();
+    return;
+  }
   try{
     const hdrs={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken(),'Content-Type':'application/json'};
     const resp=await fetch(SUPA_URL+'/functions/v1/shortlister-race-analysis',{method:'POST',headers:hdrs,body:JSON.stringify({course:course,off_at:race.off_dt||null})});
@@ -4743,9 +4787,7 @@ function rcSlStartRace(idx){
       &&(''+r.jockey).toUpperCase()!=='NON-RUNNER';
   });
   _rcSlResume();
-  if(canSeeModel()){
-    _rcSlEnhanceSilks(item.course,item.race);
-  }
+  _rcSlEnhanceSilks(item.course,item.race);
 }
 
 // ── Step 3: Render the current runner card ─────────────────────────

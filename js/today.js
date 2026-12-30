@@ -806,7 +806,7 @@ function _tdPriceInner(a,info){
 // tickets where they are, so nothing you have open moves.
 async function _tdLoadPrices(){
   const p=_tdPrices;
-  if(!canSeeModel()||p.busy||(p.day===td()&&Date.now()-p.at<120000))return;
+  if(!SUPA_USER_ID||p.busy||(p.day===td()&&Date.now()-p.at<120000))return;
   p.busy=true;
   try{
     const day=td(),data=await _rcFetchDayPreview(day),by={};

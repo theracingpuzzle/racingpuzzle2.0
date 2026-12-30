@@ -336,7 +336,7 @@ async function _rvPriceFor(horse,date){
   const name=function(n){return stripCountrySuffix(n||'').toLowerCase();},hn=name(horse);
   if(!hn||!date)return '';
   let run=null;
-  if(canSeeModel()){
+  if(SUPA_USER_ID){
     try{
       const day=_rvDayCards[date]||await _rcFetchDayPreview(date);
       if(day&&date<td())_rvDayCards[date]=day;

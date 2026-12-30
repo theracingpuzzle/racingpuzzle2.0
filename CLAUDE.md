@@ -191,6 +191,9 @@ The horse landed on in Knockout or a shortlist, one row per user, race and kind 
 ### `league_picks`
 Settled by `functions/push-alerts` (`result` win/loss/void), never by the app. The `league_pick_guard` trigger locks a pick when its race goes off; only the league's creator can change its price or result after that.
 
+### `player_silks`
+One row per person (user_id uuid PK, `silk` text): their league silks as a code of set patterns and colours, never typed text. Read with `skParse` in `js/silks-nu.js`. The `silk` check in the database lists every pattern and colour, so adding one needs a migration first.
+
 ### `rules` / `settings`
 Simple key/value and ordered text rows — no complex schema.
 
@@ -201,7 +204,7 @@ Simple key/value and ordered text rows — no complex schema.
 
 ### External APIs
 - **Racing API** — proxied through `https://racing-proxy.theracingpuzzle.workers.dev` (Cloudflare Worker). Credentials stored in `D.settings.racingCreds` (Supabase-synced) and cached in `localStorage` under `RACING_CREDS_KEY`. `callRacingAPI(endpoint, params)` in `racing-api.js` is the single call site.
-- **Claude API** (Coach): only the account in `canCoach()` (config.js) has it. `_coFetch` in `coach.js` calls `supabase/functions/coach`, which checks the login and holds the key (`ANTHROPIC_API_KEY`); until that key is set it answers 503 and the old Cloudflare route is used.
+- **Claude API** (Coach, horse reports, filling in from a screenshot): only the account in `canCoach()` (config.js) has them. `_coFetch` in `coach.js` calls `supabase/functions/coach`, which checks the login and holds the key (`ANTHROPIC_API_KEY`); until that key is set it answers 503 and the old Cloudflare route is used.
 - **League rows are other people's typing**: `_lgClean` checks every row in `_lgFetch`; use `_lgEsc` in HTML and `_lgJs` inside an `onclick`. The database refuses the same characters.
 
 ### Alerts

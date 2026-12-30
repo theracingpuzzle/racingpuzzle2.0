@@ -37,6 +37,7 @@ const _GD = [
       ['Make your pick', 'Pick from inside the league, or open a horse on its racecard and tap League pick.'],
       ['Know how it’s scored', 'Some leagues count winners. Others put a pretend £1 on every pick, so bigger prices win you more.'],
       ['Put the price in', 'A £1 league needs the price of your pick. You can add it later.'],
+      ['Wear your silks', 'Design your own colours and they show beside your name in every league. Tap Your silks on the Leagues page.'],
     ], go: ['Open Leagues', 'leagues'] },
   { id: 'tracker', name: 'Tracker', sub: 'The horses you’re following',
     say: 'A page for every horse you want to follow, so you know what you thought last time.',

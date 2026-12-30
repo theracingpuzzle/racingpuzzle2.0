@@ -1,12 +1,15 @@
 // ─── COACH ─── AI coach floating drawer
 
-// Coach's own server job checks who's asking. Until its Claude key is in place it
+// Everything that asks Claude goes through here: Coach, horse reports ('report')
+// and filling in from a screenshot ('screenshot'). The server job checks who's
+// asking and picks the model. Until its Claude key is in place it
 // answers 503 "not_ready", and the old route is used instead.
-async function _coFetch(body){
-  if(!canCoach())throw new Error('Coach isn\u2019t on this account');
-  const res=await fetch(SUPA_URL+'/functions/v1/coach',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPA_ANON,Authorization:'Bearer '+(window._rpAccessToken||'')},body:JSON.stringify({system:body.system,messages:body.messages,max_tokens:body.max_tokens})}).catch(function(){return null;});
+async function _coFetch(body,kind){
+  kind=kind||'coach';
+  if(!canCoach())throw new Error('This isn\u2019t on your account');
+  const res=await fetch(SUPA_URL+'/functions/v1/coach',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPA_ANON,Authorization:'Bearer '+(window._rpAccessToken||'')},body:JSON.stringify({kind:kind,system:body.system,messages:body.messages,max_tokens:body.max_tokens})}).catch(function(){return null;});
   if(res&&res.status!==503&&res.status!==404)return res;
-  return fetch('https://racing-proxy.theracingpuzzle.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({type:'coach'},body))});
+  return fetch('https://racing-proxy.theracingpuzzle.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({type:kind==='coach'?'coach':'screenshot'},body))});
 }
 
 function coachDrawerOpen(){

@@ -115,7 +115,7 @@ function _privacyContent() {
     '<strong style="color:var(--txt);">Your betting:</strong> bets, stakes, odds, results, notes, banks and your daily log.',
     '<strong style="color:var(--txt);">Your horses:</strong> the horses you track, with your ratings, notes, targets and race reviews.',
     '<strong style="color:var(--txt);">Your picks:</strong> the horses you end up with in Knockout and shortlists, and how they ran.',
-    '<strong style="color:var(--txt);">Leagues:</strong> your league name, picks, results and reactions.',
+    '<strong style="color:var(--txt);">Leagues:</strong> your league name, silks, picks, results and reactions.',
     '<strong style="color:var(--txt);">Settings:</strong> bet sources, rules, checklist answers and preferences.',
     '<strong style="color:var(--txt);">Alerts:</strong> if you turn them on, the address your phone gives us for sending them, and a record of what was sent.',
     '<strong style="color:var(--txt);">Technical logs:</strong> our hosting services record things like your IP address and browser, for security and fixing faults.'
@@ -127,19 +127,19 @@ function _privacyContent() {
   + _h('4. Who Can See It')
   + _ul([
     'Other users can’t see your bets, banks, horses, Knockout and shortlist picks, notes or reviews.',
-    'People in the same league can see your league name, picks, results and reactions.',
+    'People in the same league can see your league name, silks, picks, results and reactions.',
     'If you have the Puzzler’s bets switched on, a live price you type in is shared with the others who have them.',
     'The person who runs Racing Puzzle can reach the database, to keep the app working and help when something goes wrong.'
   ])
 
   + _h('5. Coach and Other AI Features')
-  + _p('Three features use Claude, an AI service made by Anthropic. Nothing is sent to Claude unless you use one of them.')
+  + _p('Three features use Claude, an AI service made by Anthropic. They’re only on the account that runs the app, and nothing is sent to Claude unless one of them is used.')
   + _ul([
-    '<strong style="color:var(--txt);">Coach:</strong> only on the account that runs the app. Each message sends what you typed and the recent chat, your bank and profit figures, your last five bets, your rules, some of the horses you track with their ratings, and your latest race reviews.',
+    '<strong style="color:var(--txt);">Coach:</strong> each message sends what you typed and the recent chat, your bank and profit figures, your last five bets, your rules, some of the horses you track with their ratings, and your latest race reviews.',
     '<strong style="color:var(--txt);">Horse reports:</strong> sends that horse’s details, including your ratings, notes, reviews and observations.',
     '<strong style="color:var(--txt);">Fill in from a screenshot:</strong> sends the picture you choose.'
   ])
-  + _p('We don’t add your name or email address, so leave personal details out of what you type and out of screenshots. These requests go through our Cloudflare server to Anthropic, which handles them under its own <a href="https://www.anthropic.com/legal/privacy" target="_blank" style="color:var(--gld2);">privacy policy</a>.')
+  + _p('We don’t add your name or email address, so leave personal details out of what you type and out of screenshots. These requests go through our server to Anthropic, which handles them under its own <a href="https://www.anthropic.com/legal/privacy" target="_blank" style="color:var(--gld2);">privacy policy</a>.')
 
   + _h('6. Services We Rely On')
   + _ul([

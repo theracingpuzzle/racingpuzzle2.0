@@ -5089,6 +5089,8 @@ function _nuWlCalendarHTML(){
   const firstDay=(rawFirst+6)%7;
   const daysInMonth=new Date(y,m+1,0).getDate();
   const today=td();
+  // Today's come from the cards, as Today shows them
+  (window._wlAlerts||[]).forEach(function(a){ensure(td());dateMap[td()].runs=(dateMap[td()].runs||[]).concat(a);});
   const selected=_nuWlCalSelected||(dateMap[today]?today:null);
 
   let h='<div class="nu-wl-cal-hdr">'
@@ -5112,6 +5114,7 @@ function _nuWlCalendarHTML(){
     const day=dateMap[selected]||{targets:[],reviews:[],entries:[]};
     h+='<div class="nu-wl-cal-day-title">'+new Date(selected+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long'})+'</div>';
     const lines=[];
+    (day.runs||[]).forEach(function(a){if(!day.reviews.some(function(x){return a.wlEntry&&x.r.profileId===a.wlEntry.id;}))lines.push(esc(stripCountrySuffix(a.horse||''))+(_nuRaceMinsPast(a.time,a.course)?' ran':' runs')+' at '+esc(a.course)+', '+esc(clock24(a.time,a.course))+'.');});
     day.targets.forEach(function(x){if(x.e)lines.push(esc(x.e.horse||'')+' has a target at '+esc(x.t.track||x.t.race||'')+'.');});
     day.reviews.forEach(function(x){if(x.e)lines.push(esc(x.e.horse||'')+' — '+(x.r.result||'ran')+(x.r.course?' at '+esc(x.r.course):'')+'.');});
     h+='<div class="nu-wl-cal-day-text">'+(lines.length?lines.join(' '):'Nothing planned.')+'</div>';

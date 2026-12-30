@@ -42,7 +42,7 @@ let _nuAuth = {
   errSignIn: false,     // the error is that they already have an account
 };
 
-const _NU_SOURCE_CHIPS = ['Own form study', 'Racing Post', 'Racing TV', 'Tipster', 'Trainer intel', 'Paddock watch', 'A friend', 'The Puzzler'];
+const _NU_SOURCE_CHIPS = ['Own Form Study', 'Racing Post', 'Racing TV', 'Tipster', 'Trainer intel', 'Paddock watch', 'A friend', 'The Puzzler'];
 const _NU_RESERVED_NAMES = ['the racing puzzle', 'racing puzzle', 'racing puzzle admin'];
 
 // ── Invite link capture — read ?join=CODE before the auth screen even

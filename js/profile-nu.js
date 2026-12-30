@@ -114,7 +114,7 @@ const _PF_PAGES = {
       + '<div class="nu-pf-ticket"><div class="nu-pf-who"><div><h1' + (name.length > 9 || !name ? ' class="long"' : '') + '>' + esc(name || 'Your profile') + '</h1><div class="nu-pf-mail">' + esc(window._rpUserEmail || '') + '</div></div>'
       + '<img src="icons/icon-192.png" alt="" width="56" height="56"></div><div class="nu-tear"><span></span></div>'
       + '<div class="nu-pf-stats">' + stat('Real bank', _pfMoney(_pfBankNow(false))) + (vIsSplit() && !vBets().length ? stat('The Puzzler’s bank', _pfMoney(_pfBankNow('model'))) : stat(_pfVirtName(), _pfMoney(_pfBankNow(true))))
-      + stat('Bets logged', (D.bets || []).length) + stat('Horses tracked', (D.watchlist || []).length) + '</div></div>'
+      + stat('Bets logged', (D.bets || []).length + vBets().length) + stat('Horses tracked', (D.watchlist || []).length) + '</div></div>'
       + '<div class="nu-pf-rows nu-pf-menu">' + _pfRow('Settings', "_pfGo('settings')", '', 'Banks, stakes, bet sources, alerts')
       + _pfRow('Coach', "_pfGo('coach')", '', 'Where your betting could be tighter')
       + _pfRow('Guide', "_pfGo('guide')", '', 'How everything works') + '</div>'
@@ -132,7 +132,8 @@ const _PF_PAGES = {
         + _pfTog('Warn me after ' + (s.dailyLimit || 5) + ' bets in a day', '_pfBetWarn()', s.betWarn !== false))
       + _pfGroup('App', _pfRow('Name in leagues', "_pfGo('name')", _pfVal(esc((s.displayName || '').trim() || 'Not set'))) + _pfAlertsRow()
         + _pfRow('Add to Home Screen', 'igShow()') + _pfRow('Your data', "_pfGo('data')", _pfVal('Export, import, clear'))
-        + (MODEL_OWNER_IDS.includes(SUPA_USER_ID) ? _pfRow('The Puzzler', "_pfGo('model')") + _pfRow('Tools', "_pfGo('tools')", _pfVal('Racing feed, recording')) : ''));
+        + (MODEL_OWNER_IDS.includes(SUPA_USER_ID) ? _pfRow('The Puzzler', "_pfGo('model')") + _pfRow('Tools', "_pfGo('tools')", _pfVal('Racing feed, recording')) : ''))
+      + '<div class="nu-pf-small nu-pf-ver"><span>Version ' + APP_VERSION + '</span><button onclick="appCheckUpdate(this)">Check for updates</button></div>';
   },
   real: function() { return _pfBankPage(false); },
   virt: function() { return _pfBankPage(true); },

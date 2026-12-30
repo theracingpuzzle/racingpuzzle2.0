@@ -3093,6 +3093,9 @@ body.ui-new {
 .ui-new #nu-prof .nu-btn { min-height: 52px; font-size: 16px; }
 .ui-new #nu-prof .nu-pf-line { border: 2px solid var(--nu-divider); background: transparent; color: #fff; }
 .ui-new .nu-pf-small { display: flex; justify-content: space-between; margin-top: 6px; }
+.ui-new .nu-pf-ver { align-items: center; margin-top: 18px; color: var(--nu-quiet); font: 500 14px var(--font); }
+.ui-new #nu-update { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 9400; max-width: 456px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 10px; background: #fff; color: #12233d; font: 600 15px var(--font); box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+.ui-new #nu-update button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: #12233d; color: #fff; font: 700 15px var(--font); cursor: pointer; }
 .ui-new .nu-pf-small button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--nu-quiet); font: 500 14px var(--font); text-decoration: underline; cursor: pointer; }
 .ui-new .nu-pf-link { min-height: 44px; padding: 0 0 0 10px; border: 0; background: none; color: var(--nu-accent); font: 600 15px var(--font); cursor: pointer; }
 .ui-new .nu-pf-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }

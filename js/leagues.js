@@ -181,6 +181,7 @@ async function lgLoadDetail(leagueId){
     ]);
     _lgMembers[leagueId]=members;
     _lgPicks[leagueId]=picks;
+    await skLoad(members.map(function(m){return m.user_id;}));
   }catch(e){console.warn('lgLoadDetail',e);}
 }
 
@@ -438,7 +439,7 @@ function _nuLgRenderList(el){
 
   if(!_lgMyLeagues.length){
     h+=_nuLgStartHtml();
-  }
+  }else h+=skCard();
 
   const myJoinedIds=new Set(_lgMyLeagues.map(function(l){return l.id;}));
   const availableCommunity=(_lgAllCommunity||[]).filter(function(l){return !myJoinedIds.has(l.id)&&!_lgIsEnded(l);});
@@ -512,6 +513,7 @@ function _nuLgPickRow(l, p, member, uid, isAdmin, isHistory){
   const showReact=isHistory?((Date.now()-new Date(p.pick_date).getTime())<2*24*60*60*1000):true;
   return '<div class="nu-lg-row nu-lg-row-pick'+(isMe?' me':'')+'">'
     +'<div style="display:flex;align-items:center;gap:8px;width:100%;">'
+      +skFor(p.user_id,34)
       +'<span class="nu-lg-row-info">'
         +'<span class="nu-lg-row-name">'+name+'</span>'
         +'<span class="nu-lg-row-sub">'+_lgEsc(_nuLgPickSub(p))+'</span>'
@@ -545,8 +547,9 @@ function _nuLgBoardTab(l, members, allPicks, uid){
   if(!board.length)return'<div class="nu-empty-txt">No members yet</div>';
   let h='<div>';
   board.forEach(function(entry,i){
-    h+='<div class="nu-lg-row'+(entry.isMe?' me':'')+'">'
-      +'<span class="nu-lg-row-pos">'+(i+1)+'</span>'
+    const silk=skFor(entry.m.user_id,42);
+    h+='<div class="nu-lg-row'+(silk?' silks':'')+(entry.isMe?' me':'')+'">'
+      +'<span class="nu-lg-row-pos">'+(i+1)+'</span>'+silk
       +'<span class="nu-lg-row-info">'
         +'<span class="nu-lg-row-name">'+_lgEsc(entry.m.display_name||'Member')+(entry.isMe?' (you)':'')+'</span>'
         +'<span class="nu-lg-row-sub">'+entry.s.wins+' winner'+(entry.s.wins===1?'':'s')+' from '+entry.s.settled+'</span>'
@@ -558,6 +561,7 @@ function _nuLgBoardTab(l, members, allPicks, uid){
   h+='</div>';
   const would=_nuLgWouldDoIt(l);
   if(would)h+='<div class="nu-lg-would">'+would+'</div>';
+  h+=skCard();
   // Your own leagues have this on the invite card below
   if(l.is_community)h+='<button class="nu-btn nu-btn-outline" style="width:100%;margin-top:16px;" onclick="lgShareTable(\''+l.id+'\')">Share the table</button>';
   return h;
@@ -574,7 +578,7 @@ function _nuLgTodayTab(l, members, allPicks, uid, isAdmin, isArchived){
   members.forEach(function(m){
     const mp=todayPicks.filter(function(p){return p.user_id===m.user_id;});
     if(!mp.length){
-      rows.push('<div class="nu-lg-row'+(m.user_id===uid?' me':'')+'"><span class="nu-lg-row-info"><span class="nu-lg-row-name">'+_lgEsc(m.display_name||'Member')+'</span><span class="nu-lg-row-sub">'+(_nuPkShut()==='none'?'No racing today':'No pick yet')+'</span></span></div>');
+      rows.push('<div class="nu-lg-row'+(m.user_id===uid?' me':'')+'">'+skFor(m.user_id,34)+'<span class="nu-lg-row-info"><span class="nu-lg-row-name">'+_lgEsc(m.display_name||'Member')+'</span><span class="nu-lg-row-sub">'+(_nuPkShut()==='none'?'No racing today':'No pick yet')+'</span></span></div>');
       return;
     }
     mp.forEach(function(p){ rows.push(_nuLgPickRow(l,p,m,uid,isAdmin,false)); });
@@ -611,7 +615,8 @@ function _nuLgRenderFeedItems(items){
   return items.map(function(a){
     const count=a.pick_id?_nuLgReactCount(a.pick_id):0;
     const label=count>0?count+' reaction'+(count===1?'':'s'):'React';
-    return '<div class="nu-lg-feed-item">'
+    const silk=skFor(a.user_id,30);
+    return '<div class="nu-lg-feed-item'+(silk?' silks':'')+'">'+silk
       +'<div class="nu-lg-feed-text">'+_lgEsc(a.message||'')+'</div>'
       +'<div class="nu-lg-feed-row">'
         +'<span class="nu-lg-feed-when">'+timeAgo(a.created_at)+'</span>'
@@ -626,6 +631,8 @@ function _nuLgTablePicture(l){
   const all=_nuLgRanked(l,_lgMembers[l.id]||[],_lgPicks[l.id]||[],_lgUid()),board=all.slice(0,10);
   const NAVY='#12233d',YEL='#ffb938',WHITE='#fff',QUIET='#b4c4db',LINE='#2f4d78',W=1080,M=64,ROW=184;
   const ended=_lgIsEnded(l),code=!ended&&!l.is_community&&l.invite_code;
+  // Silks go on once anyone in the picture has some
+  const silks=board.some(function(r){return _skAll[r.m.user_id];}),nx=M+(silks?196:110);
   const top=420,foot=code?250:130,H=top+board.length*ROW+(all.length>10?64:0)+foot;
   const c=document.createElement('canvas');c.width=W;c.height=H;
   const x=c.getContext('2d');
@@ -656,11 +663,12 @@ function _nuLgTablePicture(l){
     if(lead)box(M-24,y-8,W-(M-24)*2,ROW-8,20,YEL);
     else if(i>1){x.fillStyle=LINE;x.fillRect(M,y-10,W-M*2,2);}
     text(i+1,M+8,y+104,big(84),lead?NAVY:YEL);
+    if(silks)skCanvas(x,_skAll[r.m.user_id]||null,M+78,y+24,100);
     const score=_nuLgFmtScore(l,r.s),sw=text(score,W-M-8,y+104,big(76),fg,'right');
-    text(r.m.display_name||'Member',M+110,y+54,body(42,700),fg,'left',W-M*2-150-sw);
-    text(r.s.wins+' winner'+(r.s.wins===1?'':'s')+' from '+r.s.settled,M+110,y+97,body(30),sub);
+    text(r.m.display_name||'Member',nx,y+54,body(42,700),fg,'left',W-M-40-nx-sw);
+    text(r.s.wins+' winner'+(r.s.wins===1?'':'s')+' from '+r.s.settled,nx,y+97,body(30),sub);
     r.form.forEach(function(p,k){
-      const win=p.result==='win',bx=M+110+k*46;
+      const win=p.result==='win',bx=nx+k*46;
       box(bx+2,y+115,36,34,7,win?fg:null,win?fg:sub);
       text(win?'W':'L',bx+20,y+140,body(23,700),win?(lead?WHITE:NAVY):fg,'center');
     });
@@ -784,6 +792,7 @@ function lgRender(){
   if(_lgView==='create')              {lgRenderCreate(el);return;}
   if(_lgView==='join')                {lgRenderJoin(el);return;}
   if(_lgView==='pick')                {lgRenderPick(el);return;}
+  if(_lgView==='silks'&&document.body.classList.contains('ui-new')){skRender(el);return;}
   lgRenderList(el);
 }
 
@@ -1471,6 +1480,7 @@ function _nuLgCreateDoneHTML(){
     +'</div>';
 }
 function _nuLgCreateGoToLeague(){
+  if(skShouldOffer()){skOpen(true);return;}
   _lgView=_lgCurrent?'detail':'list';
   lgRender();
 }
@@ -1595,8 +1605,10 @@ async function _lgOpenJoined(leagueId){
     _lgCurrent=joined;_lgView='detail';
     try{localStorage.setItem('rp-lg-last-opened',joined.id);}catch(e){}
   }else _lgView='list';
+  if(joined)await skLoad([_lgUid()]);
   _lgCloseModal();
-  lgRender();
+  if(joined&&skShouldOffer())skOpen(true);
+  else lgRender();
   if(joined)_lgToast('Joined '+joined.name);
 }
 // An invite link opened by someone already signed in

@@ -131,7 +131,7 @@ const _PF_PAGES = {
       + _pfGroup('Betting', _pfRow('Bet sources', "_pfGo('sources')", _pfVal(n ? n + ' added' : 'None yet'))
         + _pfTog('Checks on the bet form', '_pfChecklist()', ck) + (ck ? _pfRow('Change your checks', "_pfGo('checklist')") : '')
         + _pfTog('Warn me after ' + (s.dailyLimit || 5) + ' bets in a day', '_pfBetWarn()', s.betWarn !== false))
-      + _pfGroup('App', _pfRow('Name in leagues', "_pfGo('name')", _pfVal(esc((s.displayName || '').trim() || 'Not set'))) + _pfAlertsRow()
+      + _pfGroup('App', _pfRow('Name in leagues', "_pfGo('name')", _pfVal(esc((s.displayName || '').trim() || 'Not set'))) + _pfRow('Your silks', 'skOpenFromProfile()') + _pfAlertsRow()
         + _pfRow('Add to Home Screen', 'igShow()') + _pfRow('Your data', "_pfGo('data')", _pfVal('Export, import, clear'))
         + (MODEL_OWNER_IDS.includes(SUPA_USER_ID) ? _pfRow('The Puzzler', "_pfGo('model')") + _pfRow('Tools', "_pfGo('tools')", _pfVal('Racing feed, recording')) : ''))
       + '<div class="nu-pf-small nu-pf-ver"><span>Version ' + APP_VERSION + '</span><button onclick="appCheckUpdate(this)">Check for updates</button></div>';

@@ -191,6 +191,9 @@ The horse landed on in Knockout or a shortlist, one row per user, race and kind 
 ### `league_picks`
 Settled by `functions/push-alerts` (`result` win/loss/void), never by the app. The `league_pick_guard` trigger locks a pick when its race goes off; only the league's creator can change its price or result after that.
 
+### `player_silks`
+One row per person (user_id uuid PK, `silk` text): their league silks as a code of set patterns and colours, never typed text. Read with `skParse` in `js/silks-nu.js`. The `silk` check in the database lists every pattern and colour, so adding one needs a migration first.
+
 ### `rules` / `settings`
 Simple key/value and ordered text rows — no complex schema.
 

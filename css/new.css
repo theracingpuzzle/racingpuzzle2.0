@@ -3567,3 +3567,32 @@ body.ui-new {
 .ui-new .nu-fr-detail .nu-fr-tip button, .ui-new .nu-fr-detail .more { min-height: 44px; padding: 0; border: 0; background: none; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ui-new .nu-fr-detail .more { color: var(--nu-quiet); }
 .ui-new button.nu-fr-detail u { display: inline-block; margin-top: 8px; }
+
+/* ── Your silks (silks-nu.js) ── */
+.ui-new .nu-silk { display: block; flex-shrink: 0; }
+.ui-new .nu-lg-row.silks { gap: 10px; }
+.ui-new .nu-lg-row.silks .nu-lg-row-pos { width: 26px; }
+.ui-new .nu-lg-feed-item.silks { position: relative; min-height: 36px; padding-left: 42px; }
+.ui-new .nu-lg-feed-item.silks > .nu-silk { position: absolute; left: 0; top: 13px; }
+.ui-new .nu-sk-card { display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; margin-top: 18px; padding: 12px; border: 1px solid var(--nu-divider); border-radius: 12px; background: none; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-sk-card .t { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.ui-new .nu-sk-card small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--nu-quiet); }
+.ui-new .nu-sk-card .go { font-size: 15px; font-weight: 700; color: var(--nu-accent); }
+.ui-new .nu-sk-show { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 14px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); }
+.ui-new .nu-sk-show > div { flex: 1; min-width: 0; max-width: 170px; }
+.ui-new .nu-sk-show p { min-height: 80px; margin: 0 0 10px; font-size: 14px; line-height: 1.4; }
+.ui-new .nu-sk-show button { width: 100%; min-height: 44px; border: 2px solid var(--nu-card-fg); border-radius: 10px; background: none; color: var(--nu-card-fg); font-family: var(--font); font-size: 15px; font-weight: 700; cursor: pointer; }
+.ui-new .nu-sk-twin { margin: 10px 0 14px; font-size: 14px; line-height: 1.4; color: var(--nu-quiet); }
+.ui-new .nu-sk-twin:empty { margin: 0 0 14px; }
+.ui-new .nu-sk-lab { margin: 16px 0 8px; font-size: 14px; font-weight: 600; color: var(--nu-quiet); }
+.ui-new .nu-sk-pats { display: flex; gap: 8px; overflow-x: auto; touch-action: pan-x pan-y; overscroll-behavior-x: contain; scrollbar-width: none; }
+.ui-new .nu-sk-pats::-webkit-scrollbar { display: none; }
+.ui-new .nu-sk-pats button { flex: 0 0 78px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 2px 6px; border: 2px solid var(--nu-divider); border-radius: 12px; background: none; color: #fff; font-family: var(--font); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ui-new .nu-sk-pats button[aria-pressed="true"] { border-color: var(--nu-accent); }
+.ui-new .nu-sk-cols { display: grid; grid-template-columns: repeat(8, 1fr); margin: 0 -4px; }
+.ui-new .nu-sk-cols button { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ui-new .nu-sk-cols i { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); }
+.ui-new .nu-sk-cols button[aria-pressed="true"] i { box-shadow: inset 0 0 0 1px rgba(255,255,255,.4), 0 0 0 2px var(--nu-bg), 0 0 0 5px var(--nu-accent); }
+.ui-new #sk-save { width: 100%; margin-top: 14px; }
+@media (max-width: 350px) { .ui-new .nu-sk-cols i { width: 28px; height: 28px; } .ui-new .nu-sk-show { gap: 10px; padding: 12px 10px; } }
+.ui-new h1.nu-lg-detail-title { margin: 0; font-weight: 400; }

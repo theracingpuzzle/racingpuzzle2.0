@@ -83,6 +83,12 @@ async function _lgFetch(path, opts){
   const txt=await res.text();
   return txt?JSON.parse(txt):[];
 }
+// Joining yourself to a league. It can't ask for the row back: reading a league
+// needs you to be in it, and you aren't until this has saved, so asking makes
+// the database refuse the whole thing (17-30 Dec 2026: no one could start one).
+function _lgAddMe(leagueId,dname){
+  return _lgFetch('league_members',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:_lgGid(),league_id:leagueId,user_id:_lgUid(),display_name:dname})});
+}
 function _lgGid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function _lgCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
 function _lgUid(){return SUPA_USER_ID||'anon';}
@@ -1481,7 +1487,12 @@ async function lgCreateSubmit(){
     const isCommunityChk=document.getElementById('lg-new-community');
     const isCommunity=isCommunityChk?isCommunityChk.checked:false;
     await _lgFetch('leagues',{method:'POST',body:JSON.stringify({id:leagueId,name,created_by:uid,invite_code:code,scoring:_lgScoring,end_date:endDate,pick_days:pickDays,is_community:isCommunity,one_pick_a_day:isUiNew&&_lgOnePick})});
-    await _lgFetch('league_members',{method:'POST',body:JSON.stringify({id:_lgGid(),league_id:leagueId,user_id:uid,display_name:dname})});
+    try{await _lgAddMe(leagueId,dname);}
+    catch(e){
+      // Don't leave a league behind with nobody in it
+      try{await _lgFetch('leagues?id=eq.'+encodeURIComponent(leagueId),{method:'DELETE'});}catch(e2){}
+      throw e;
+    }
     await lgLoad();
     const l=_lgMyLeagues.find(function(x){return x.id===leagueId;});
     if(l)_lgCurrent=l;
@@ -1495,7 +1506,8 @@ async function lgCreateSubmit(){
     }
   }catch(e){
     _lgSetBtnLoading('lg-create-btn', false, createLabel);
-    _lgShowCreateErr('Error creating league: '+(e.message||e));
+    console.warn('[Leagues] create',e);
+    _lgShowCreateErr(/no_reserved_display_names/.test((e&&e.message)||'')?'That name is taken. Use a different one for yourself.':'We couldn’t start your league. Check your connection and try again.');
   }
 }
 
@@ -1626,7 +1638,7 @@ async function lgJoinCommunitySubmit(leagueId){
     const uid=_lgUid();
     const existing=await _lgFetch('league_members?league_id=eq.'+encodeURIComponent(leagueId)+'&user_id=eq.'+encodeURIComponent(uid));
     if(!existing.length){
-      await _lgFetch('league_members',{method:'POST',body:JSON.stringify({id:_lgGid(),league_id:leagueId,user_id:uid,display_name:dname})});
+      await _lgAddMe(leagueId,dname);
     }
     await _lgOpenJoined(leagueId);
   }catch(e){

@@ -456,7 +456,7 @@ function _obJobDraw(id) {
       + field('nu-job-virt', 'Virtual bank', v(vBankOf(false)), 'Pretend money for testing ideas.', money);
   } else {
     title = 'Where do your<br>bets come from?'; sub = 'Pick any. Stats will show which one makes you money.';
-    const base = _NU_SOURCE_CHIPS.filter(function(s) { return s !== 'The model' || canSeeModel(); });
+    const base = _NU_SOURCE_CHIPS.filter(function(s) { return s !== 'The Puzzler' || canSeeModel(); });
     body = '<div class="nu-setup-chips">' + [...new Set(base.concat(_obSources))].map(function(s) {
         const on = _obSources.includes(s);
         return '<button type="button" class="nu-auth-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" onclick="_obSourceTap(\'' + esc(jsq(s)) + '\')">' + esc(s) + '</button>';

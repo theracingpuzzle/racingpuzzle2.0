@@ -107,9 +107,9 @@ function renderCompare(set){
       if(set.length>=3&&vset.length>=3){
         const diff=vROI-roi;
         if(_vIsModelDominated(vset)){
-          if(diff>8)insight='The model is beating your real bets by '+diff.toFixed(0)+'% ROI — worth checking what it\'s backing that you\'re not.';
-          else if(diff<-8)insight='Your real bets are beating the model by '+Math.abs(diff).toFixed(0)+'% ROI — your own judgement is finding things it can\'t.';
-          else insight='You and the model are closely matched on ROI.';
+          if(diff>8)insight='The Puzzler is beating your real bets by '+diff.toFixed(0)+'% ROI — worth checking what it\'s backing that you\'re not.';
+          else if(diff<-8)insight='Your real bets are beating the Puzzler by '+Math.abs(diff).toFixed(0)+'% ROI — your own judgement is finding things it can\'t.';
+          else insight='You and the Puzzler are closely matched on ROI.';
         } else {
           if(diff>8)insight='Virtual ROI is beating real by '+diff.toFixed(0)+'% — you may be second-guessing yourself in real betting.';
           else if(diff<-8)insight='Real ROI is beating virtual by '+Math.abs(diff).toFixed(0)+'% — real stakes are sharpening your decisions.';
@@ -208,7 +208,7 @@ function renderVirtHist(){
     html+='<div class="mb '+(b.result||'pending')+'" data-id="'+b.id+'" data-virt="1" style="cursor:pointer;border-left-color:#fb923c;">'
       +'<div class="mbl"><div class="mh">'+b.horse+'</div>'
       +'<div class="mm">'+fdate(b.date)+' · '+(b.track||'—')+' · <span style="font-family:var(--font);">'+os+'</span></div>'
-      +'<div class="mm" style="margin-top:2px;">'+fp(b.stake)+' · '+(b.betType||'win').toUpperCase()+(b.source?' · '+b.source.split(' ')[0]:'')+' · '+_betPts(b)+'</div></div>'
+      +'<div class="mm" style="margin-top:2px;">'+fp(b.stake)+' · '+(b.betType||'win').toUpperCase()+(b.source?' · '+(b.source==='Model'?'Puzzler':b.source.split(' ')[0]):'')+' · '+_betPts(b)+'</div></div>'
       +'<div class="mbr"><span class="bdg '+(bg[b.result]||'bpend')+'">'+(b.result||'pend')+'</span>'
       +'<div class="mp '+(p2===null?'':p2>=0?'pos':'neg')+'" style="margin-top:3px;">'+(p2===null?'—':fmt(p2))+'</div></div></div>';
   }
@@ -262,7 +262,7 @@ function renderHist(){
       +'<div class="mbl">'
         +'<div class="mh">'+b.horse+'</div>'
         +'<div class="mm">'+fdate(b.date)+' · '+b.track+' · <span style="font-family:var(--font);">'+os+'</span></div>'
-        +'<div class="mm" style="margin-top:2px;">'+fp(b.stake)+' · '+(b.betType||'win').toUpperCase()+(b.source?' · '+b.source.split(' ')[0]:'')+' · '+_betPts(b)+'</div>'
+        +'<div class="mm" style="margin-top:2px;">'+fp(b.stake)+' · '+(b.betType||'win').toUpperCase()+(b.source?' · '+(b.source==='Model'?'Puzzler':b.source.split(' ')[0]):'')+' · '+_betPts(b)+'</div>'
       +'</div>'
       +'<div class="mbr">'
         +'<span class="bdg '+(bg[b.result]||'bpend')+'">'+(b.result||'pend')+'</span>'
@@ -372,7 +372,7 @@ const _STATS_ELS=['st-summary','st-coach','st-src-table','st-conf-table','st-typ
 function _computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBets,avg,srcArr){
   const alerts=[],working=[],notworking=[],explore=[];
   // Looking at the model's bets: talk about the model, not you
-  const mdl=scope==='virt'&&_vIsModelDominated(statBets),your=mdl?'the model\'s':'your';
+  const mdl=scope==='virt'&&_vIsModelDominated(statBets),your=mdl?'the Puzzler\'s':'your';
   // Virtual vs Real comparison — only in 'both' mode and NOT own study
   if(scope==='both'&&!ownStudyOnly){
     const v2=_vSplit(getVBank().bets.filter(b=>b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr'));
@@ -383,8 +383,8 @@ function _computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBet
     const rROI=roiOf(realBets);
     if(v2.model.length>=3&&realBets.length>=3){
       const vROI=roiOf(v2.model),diff=vROI-rROI;
-      if(diff>8)notworking.push('The model\'s picks are beating your own bets ('+Math.round(vROI)+'% vs '+Math.round(rROI)+'% ROI). Worth a look at what it\'s backing that you\'re not.');
-      else if(diff<-8)working.push('Your own bets are beating the model ('+Math.round(rROI)+'% vs '+Math.round(vROI)+'% ROI). Your judgement is adding something it can\'t see.');
+      if(diff>8)notworking.push('The Puzzler\'s picks are beating your own bets ('+Math.round(vROI)+'% vs '+Math.round(rROI)+'% ROI). Worth a look at what it\'s backing that you\'re not.');
+      else if(diff<-8)working.push('Your own bets are beating the Puzzler ('+Math.round(rROI)+'% vs '+Math.round(vROI)+'% ROI). Your judgement is adding something it can\'t see.');
     }
     if(v2.own.length>=3&&realBets.length>=3){
       const vROI=roiOf(v2.own),diff=vROI-rROI;
@@ -465,7 +465,7 @@ function _computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBet
     if(rows.length<2)return;
     const best=rows[0],worst=rows[rows.length-1];
     if(best.roi>15)working.push('<strong>'+best.k+'</strong> is '+your+' best '+label+' — '+Math.round(best.roi)+'% ROI from '+best.n+' bets.');
-    if(worst.roi<-15&&worst.k!==best.k)notworking.push('Bets involving <strong>'+worst.k+'</strong> ('+label+') are costing '+(mdl?'the model':'you')+' — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets.');
+    if(worst.roi<-15&&worst.k!==best.k)notworking.push('Bets involving <strong>'+worst.k+'</strong> ('+label+') are costing '+(mdl?'the Puzzler':'you')+' — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets.');
   }
   _fieldInsight('jockey',_topBottomByField('jockey'));
   _fieldInsight('trainer',_topBottomByField('trainer'));
@@ -496,7 +496,7 @@ function _computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBet
     if(worst.roi<-20&&worst.name!==best.name)explore.push(worst.name+' has been '+your+' weakest month so far — '+Math.round(worst.roi)+'% ROI from '+worst.n+' bets.');
   })();
   // Avg odds — a style note, not yet a verdict
-  if(mdl){if(avg>0)explore.push('The model\'s average odds are '+_rcFrac(avg)+'.');}
+  if(mdl){if(avg>0)explore.push('The Puzzler\'s average odds are '+_rcFrac(avg)+'.');}
   else if(avg>8)explore.push('Your average odds are '+_rcFrac(avg)+'. At that price you need a strike rate north of 12% to turn a profit — worth checking your form study backs that up.');
   else if(avg>0&&avg<2.5)explore.push('Average odds of '+_rcFrac(avg)+' — you\'re mostly backing short-priced horses. That needs a strike rate above 40% to show a profit.');
   // ── Right now — time-sensitive flags, shown above the three sections ──
@@ -670,7 +670,7 @@ function renderStats(){
   // section (_nuStCoachHTML) can reuse the exact same analysis. srcArr is
   // computed here (not inside it) because the By Source leaderboard further
   // down needs the same data. ──
-  const srcMap={};disciplineSet.forEach(b=>{const k=b.source||'Unknown';if(!srcMap[k])srcMap[k]={p:0,n:0,staked:0,wins:0};srcMap[k].p+=(pnl(b)||0);srcMap[k].n++;srcMap[k].staked+=(parseFloat(b.stake)||0);if(_statInFrame(b))srcMap[k].wins++;});
+  const srcMap={};disciplineSet.forEach(b=>{const k=srcName(b.source||'Unknown');if(!srcMap[k])srcMap[k]={p:0,n:0,staked:0,wins:0};srcMap[k].p+=(pnl(b)||0);srcMap[k].n++;srcMap[k].staked+=(parseFloat(b.stake)||0);if(_statInFrame(b))srcMap[k].wins++;});
   const srcArr=Object.entries(srcMap).map(([k,v])=>({k,roi:v.staked>0?v.p/v.staked*100:0,p:v.p,n:v.n,sr:v.n>0?(v.wins/v.n*100):0}));
   const _coach=_computeCoachInsights(scope,ownStudyOnly,disciplineSet,realBets,statBets,avg,srcArr);
   const alerts=_coach.alerts,working=_coach.working,notworking=_coach.notworking,explore=_coach.explore;
@@ -1549,15 +1549,15 @@ function _mdlBetExplanationHtml(b,data){
   if(data.value_flag){
     verdict='The market was underpricing this — backed for <strong>value</strong>.';
   }else if(evPct!=null&&evPct<0){
-    verdict='Not a value pick — this is the model\'s own <strong>top-rated runner</strong> in the race, backed as a banker since the price wasn\'t too far below fair.';
+    verdict='Not a value pick — this is the Puzzler\'s own <strong>top-rated runner</strong> in the race, backed as a banker since the price wasn\'t too far below fair.';
   }else{
-    verdict='The model\'s own <strong>top-rated runner</strong> in the race.';
+    verdict='The Puzzler\'s own <strong>top-rated runner</strong> in the race.';
   }
 
   if(document.body.classList.contains('ui-new')){
     const row=function(l,x){return x?'<div class="nu-em-why-row"><span>'+l+'</span><strong>'+x+'</strong></div>':'';};
     return '<p>'+verdict+'</p>'
-      +row('Model’s chance',pct(data.model_chance))+row('Market’s chance',pct(data.market_chance))+row('Fair price',fairFrac)
+      +row('Puzzler’s chance',pct(data.model_chance))+row('Market’s chance',pct(data.market_chance))+row('Fair price',fairFrac)
       +row('Expected return',evPct!=null?(evPct>=0?'+':'')+evPct+'%':'')
       +row('Official rating',data.official_rating)+row('Best RPR',data.rpr_best)+row('Last RPR',data.rpr_last)+row('Topspeed',data.topspeed);
   }
@@ -1569,7 +1569,7 @@ function _mdlBetExplanationHtml(b,data){
     +'</div>';
   };
   const chips='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">'
-    +chip('Model',pct(data.model_chance))
+    +chip('Puzzler',pct(data.model_chance))
     +chip('Market',pct(data.market_chance))
     +(fairFrac?chip('Fair Price',fairFrac):'')
     +chip('Backed At',backedAt)
@@ -1603,7 +1603,7 @@ function _nuOpenBetEdit(b,type){
   }).join('')+'</div><input type="hidden" id="'+id+'" value="'+v(sel)+'"></div>';};
   const src=b.source||'Own Form Study';
   const saved=((D.settings&&D.settings.sources)||[]).map(function(s){return typeof s==='object'?s.label:s;});
-  const sources=[...new Set(['Own Form Study','Model'].concat(saved,src))].filter(Boolean);
+  const sources=[...new Set(['Own Form Study'].concat(canSeeModel()?['Model']:[],saved.filter(function(s){return s!=='The Puzzler';}),src))].filter(Boolean);
   const day=b.date?new Date(b.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}):'';
   const gaps=_nuBetGaps(b,virt),odds=String(b.oddsDisplay||b.odds||'');
   const frac=/^\d+(\.\d+)?$/.test(odds)&&fo(odds)>1?_rcFrac(fo(odds)):'';
@@ -1631,8 +1631,8 @@ function _nuOpenBetEdit(b,type){
         +field('em-finish-pos','Finished',b.finishPosition||'','inputmode="numeric" placeholder="2"').replace('type="text"','type="number" min="1"')+'</div>'
       +'<button type="button" id="nu-em-more-btn" class="nu-slip-more" aria-expanded="false" aria-controls="nu-em-more" onclick="_nuLboToggle(this,\'nu-em-more\')"><span><b>Add detail</b><span id="nu-em-more-sum"></span></span><span aria-hidden="true" class="nu-slip-chev">›</span></button>'
       +'<div id="nu-em-more" class="nu-lbo-fold" style="display:none;">'
-        +'<div id="em-model-explain" style="display:none;"><div class="nu-auth-label">Why the model picked this</div><div id="em-model-explain-body"></div></div>'
-        +chips('em-source','Whose pick is it?',sources.map(function(s){return[s,s==='Own Form Study'?'Mine':s];}),src)
+        +'<div id="em-model-explain" style="display:none;"><div class="nu-auth-label">Why the Puzzler picked this</div><div id="em-model-explain-body"></div></div>'
+        +chips('em-source','Whose pick is it?',sources.map(function(s){return[s,s==='Own Form Study'?'Mine':srcName(s)];}),src)
         +area('em-prenotes','Why this horse?',b.notes)
         +area('emnotes','What happened?',b.postNotes)
       +'</div>'
@@ -1676,7 +1676,7 @@ function _nuEmSync(){
 // What's inside "Add detail", so it needn't be opened to check
 function _nuEmSum(){
   const g=function(id){return document.getElementById(id).value.trim();};
-  const src=g('em-source'),bits=[src==='Own Form Study'?'Mine':src];
+  const src=g('em-source'),bits=[src==='Own Form Study'?'Mine':srcName(src)];
   if(document.getElementById('em-model-explain').style.display!=='none')bits.push('why it was picked');
   if(g('em-prenotes'))bits.push('reason added');
   if(g('emnotes'))bits.push('review added');

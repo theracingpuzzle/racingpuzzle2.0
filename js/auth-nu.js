@@ -42,7 +42,7 @@ let _nuAuth = {
   errSignIn: false,     // the error is that they already have an account
 };
 
-const _NU_SOURCE_CHIPS = ['Own form study', 'Racing Post', 'Racing TV', 'Tipster', 'Trainer intel', 'Paddock watch', 'A friend', 'The model'];
+const _NU_SOURCE_CHIPS = ['Own form study', 'Racing Post', 'Racing TV', 'Tipster', 'Trainer intel', 'Paddock watch', 'A friend', 'The Puzzler'];
 const _NU_RESERVED_NAMES = ['the racing puzzle', 'racing puzzle', 'racing puzzle admin'];
 
 // ── Invite link capture — read ?join=CODE before the auth screen even
@@ -545,7 +545,7 @@ function _nuSuStep4() {
   return '<h1 class="nu-auth-title">Where do your<br>bets come from?</h1>'
     + '<div class="nu-auth-sub">Pick any. Stats will show which one makes you money.</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:8px;">'
-    + _NU_SOURCE_CHIPS.concat(_nuAuth.suOwn).map(function(label) {
+    + _NU_SOURCE_CHIPS.filter(function(s) { return s !== 'The Puzzler' || canSeeModel(); }).concat(_nuAuth.suOwn).map(function(label) {
         const on = _nuAuth.suSources.indexOf(label) !== -1;
         return '<button class="nu-auth-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-src="' + esc(label) + '" onclick="_nuSuToggleSource(this.dataset.src)">' + esc(label) + '</button>';
       }).join('')

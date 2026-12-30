@@ -113,7 +113,7 @@ const _PF_PAGES = {
     return '<div class="nu-pf-close">' + _pfX() + '</div>'
       + '<div class="nu-pf-ticket"><div class="nu-pf-who"><div><h1' + (name.length > 9 || !name ? ' class="long"' : '') + '>' + esc(name || 'Your profile') + '</h1><div class="nu-pf-mail">' + esc(window._rpUserEmail || '') + '</div></div>'
       + '<img src="icons/icon-192.png" alt="" width="56" height="56"></div><div class="nu-tear"><span></span></div>'
-      + '<div class="nu-pf-stats">' + stat('Real bank', _pfMoney(_pfBankNow(false))) + (vIsSplit() && !vBets().length ? stat('The model’s bank', _pfMoney(_pfBankNow('model'))) : stat(_pfVirtName(), _pfMoney(_pfBankNow(true))))
+      + '<div class="nu-pf-stats">' + stat('Real bank', _pfMoney(_pfBankNow(false))) + (vIsSplit() && !vBets().length ? stat('The Puzzler’s bank', _pfMoney(_pfBankNow('model'))) : stat(_pfVirtName(), _pfMoney(_pfBankNow(true))))
       + stat('Bets logged', (D.bets || []).length) + stat('Horses tracked', (D.watchlist || []).length) + '</div></div>'
       + '<div class="nu-pf-rows nu-pf-menu">' + _pfRow('Settings', "_pfGo('settings')", '', 'Banks, stakes, bet sources, alerts')
       + _pfRow('Coach', "_pfGo('coach')", '', 'Where your betting could be tighter')
@@ -125,14 +125,14 @@ const _PF_PAGES = {
     const s = D.settings || {}, n = _pfSources().length, ck = s.checklistEnabled !== false;
     return _pfHead('Settings')
       + _pfGroup('Money', _pfRow('Real bank', "_pfGo('real')", _pfCash(_pfBankNow(false))) + _pfRow(_pfVirtName(), "_pfGo('virt')", _pfCash(_pfBankNow(true)))
-        + (vIsSplit() ? _pfRow('The model’s bank', "_pfGo('modelbank')", _pfCash(_pfBankNow('model'))) : '')
+        + (vIsSplit() ? _pfRow('The Puzzler’s bank', "_pfGo('modelbank')", _pfCash(_pfBankNow('model'))) : '')
         + _pfRow('One point', "_pfGo('point')", _pfCash(getPointValue())))
       + _pfGroup('Betting', _pfRow('Bet sources', "_pfGo('sources')", _pfVal(n ? n + ' added' : 'None yet'))
         + _pfTog('Checks on the bet form', '_pfChecklist()', ck) + (ck ? _pfRow('Change your checks', "_pfGo('checklist')") : '')
         + _pfTog('Warn me after ' + (s.dailyLimit || 5) + ' bets in a day', '_pfBetWarn()', s.betWarn !== false))
       + _pfGroup('App', _pfRow('Name in leagues', "_pfGo('name')", _pfVal(esc((s.displayName || '').trim() || 'Not set'))) + _pfAlertsRow()
         + _pfRow('Add to Home Screen', 'igShow()') + _pfRow('Your data', "_pfGo('data')", _pfVal('Export, import, clear'))
-        + (MODEL_OWNER_IDS.includes(SUPA_USER_ID) ? _pfRow('Model', "_pfGo('model')") + _pfRow('Tools', "_pfGo('tools')", _pfVal('Racing feed, recording')) : ''));
+        + (MODEL_OWNER_IDS.includes(SUPA_USER_ID) ? _pfRow('The Puzzler', "_pfGo('model')") + _pfRow('Tools', "_pfGo('tools')", _pfVal('Racing feed, recording')) : ''));
   },
   real: function() { return _pfBankPage(false); },
   virt: function() { return _pfBankPage(true); },
@@ -164,7 +164,7 @@ const _PF_PAGES = {
       + _pfGroup('Clear bets', '<p class="nu-pf-txt">This can’t be undone. Your horses, sources and starting banks stay.</p>'
         + '<div class="nu-pf-btns"><button class="nu-btn nu-pf-line" onclick="_pfClear(_clearRealBets)">Clear real bets</button><button class="nu-btn nu-pf-line" onclick="_pfClear(_clearVirtBets)">Clear ' + (vIsSplit() ? 'my ' : '') + 'virtual bets</button></div>');
   },
-  model: function() { return _pfHead('Model') + '<div id="nu-pf-lent"></div>'; },
+  model: function() { return _pfHead('The Puzzler') + '<div id="nu-pf-lent"></div>'; },
   tools: function() {
     return _pfHead('Tools')
       + _pfGroup('Racing feed', '<p class="nu-pf-txt">Checks that racecards and results are coming through.</p><button class="nu-btn nu-pf-line" onclick="testRacingAPI()">Test the feed</button><div id="nu-pf-lent"></div>')
@@ -179,11 +179,11 @@ function _pfBankPage(virt) {
   const model = virt === 'model', b = virt ? vBankOf(model) : D.bank, start = +b.start || 0, now = _pfBankNow(virt), diff = Math.round((now - start) * 100) / 100;
   const out = (virt ? b.bets : D.bets || []).filter(_nuStWaiting).reduce(function(a, x) { return a + (parseFloat(x.stake) || 0); }, 0);
   const line = !start && !diff ? 'Set what you started with below' : diff ? (diff > 0 ? 'Up ' : 'Down ') + _pfMoney(Math.abs(diff)) + ' from ' + _pfMoney(start) : 'Level with what you started with';
-  return _pfHead(model ? 'The model’s bank' : virt ? _pfVirtName() : 'Real bank')
-    + '<div class="nu-pf-bank"><span>' + (model ? 'Pretend money, only for the model’s bets' : virt ? 'Pretend money, for testing ideas' : 'In your bank now') + '</span><strong>' + _pfMoney(now) + '</strong><span>' + line + '</span>'
+  return _pfHead(model ? 'The Puzzler’s bank' : virt ? _pfVirtName() : 'Real bank')
+    + '<div class="nu-pf-bank"><span>' + (model ? 'Pretend money, only for the Puzzler’s bets' : virt ? 'Pretend money, for testing ideas' : 'In your bank now') + '</span><strong>' + _pfMoney(now) + '</strong><span>' + line + '</span>'
     + (out ? '<span>' + _pfMoney(out) + ' is out on bets waiting for a result</span>' : '') + '</div>'
     + _pfField('nu-pf-start', 'Started with', start ? start.toFixed(2) : '', 'type="number" min="0" step="1" inputmode="decimal" placeholder="0.00"',
-      model ? 'Only the model’s bets are added and taken off from here.' : virt ? 'Your bets are added and taken off from here.' : 'Your bets are added and taken off from here. If the total doesn’t match your bookmaker, change this.', true)
+      model ? 'Only the Puzzler’s bets are added and taken off from here.' : virt ? 'Your bets are added and taken off from here.' : 'Your bets are added and taken off from here. If the total doesn’t match your bookmaker, change this.', true)
     + _pfSaveBtn('_pfSaveBank(' + (model ? '\'model\'' : virt) + ')');
 }
 function _pfSaveBank(virt) {
@@ -216,7 +216,7 @@ function _pfSavePoint() {
 function _pfAddSource() {
   const v = document.getElementById('nu-pf-src').value.trim();
   if (!v) { _pfErr('Type a name for it.'); return; }
-  if (_pfSources().concat('Own Form Study', 'Model').some(function(s) { return s.toLowerCase() === v.toLowerCase(); })) { _pfErr('You already have that one.'); return; }
+  if (_pfSources().concat('Own Form Study', 'Model', 'The Puzzler', 'Puzzler').some(function(s) { return s.toLowerCase() === v.toLowerCase(); })) { _pfErr('You already have that one.'); return; }
   (D.settings.sources = D.settings.sources || []).push({ label: v, type: 'tip' });
   _pfSourcesSaved();
   document.getElementById('nu-pf-src').focus();

@@ -3310,15 +3310,12 @@ body.ui-new {
 .ui-new .nu-em-res .nu-auth-chip { padding: 0 4px; }
 .ui-new .nu-slip-card .nu-auth-input::placeholder { color: #5b6b82; opacity: 1; }
 
-/* ── Track a horse, with more detail (js/watchlist.js _nuWlCreateModalHTML) ── */
+/* ── Track a horse, with more detail (js/watchlist.js _nuWlCreateOpen) ── */
 .ui-new .nu-wld-scroll { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .ui-new .nu-wlc-modal .nu-wld-scroll .nu-lbo-screen { height: auto; min-height: calc(100% - 61px - max(14px, env(safe-area-inset-bottom, 0px))); overflow: visible; padding: max(14px, calc(env(safe-area-inset-top, 0px) + 8px)) 17px 24px; }
 .ui-new .nu-wld-card { padding: 16px 17px 6px; border-radius: 14px; background: var(--nu-accent); color: var(--nu-card-fg); }
 .ui-new .nu-wld-card h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 42px; line-height: .95; overflow-wrap: anywhere; }
 .ui-new .nu-wld-card p { margin: 5px 0 0; font-size: 15px; }
-.ui-new .nu-wld-nums { display: flex; gap: 26px; margin-top: 13px; }
-.ui-new .nu-wld-nums b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 46px; line-height: .9; }
-.ui-new .nu-wld-nums span { display: block; margin-top: 4px; font-size: 14px; }
 .ui-new .nu-wld-why { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 10px; border-top: 2px dashed rgba(18,35,61,.45); font-size: 15px; line-height: 1.35; }
 .ui-new .nu-wld-why span { min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
 .ui-new .nu-wld-why button { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font-family: var(--font); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -3674,3 +3671,21 @@ body.ui-new {
 .ui-new .nu-ll-sheet .nu-ll-price.fc input { border-style: dashed !important; }
 .ui-new .nu-ll-sheet .nu-ll-price input[aria-invalid] { border-color: #a3233a !important; }
 .ui-new .nu-ll-sheet #nu-llp-go { width: 100%; margin-top: 12px; }
+
+/* ── Add a horse: finding it, and the reason and rating sheets (watchlist.js) ── */
+.ui-new .nu-wld-found { margin-top: -6px; padding: 2px 16px; border-radius: 12px; background: #fff; color: var(--nu-card-fg); }
+.ui-new .nu-wld-found button { display: block; width: 100%; min-height: 58px; padding: 10px 0; border: 0; border-top: 1px solid rgba(18,35,61,.18); background: none; color: inherit; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-wld-found button:first-child { border-top: 0; }
+.ui-new .nu-wld-found b { display: block; font-size: 17px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.ui-new .nu-wld-found .own b { font-size: 15px; }
+.ui-new .nu-wld-found span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; }
+.ui-new .nu-wld-h + .nu-wld-rows { margin-top: 10px; }
+.ui-new #wlf-about:empty { display: none; }
+.ui-new .nu-wld-sheet .nu-rv-chips button { border-color: #5f7da6; color: #fff; font-family: var(--font); }
+.ui-new .nu-wld-sheet .nu-rv-chips button[aria-pressed="true"] { background: var(--nu-accent); border-color: var(--nu-accent); color: var(--nu-bg); }
+.ui-new .nu-wld-sheet textarea.nu-rv-words { margin-top: 0; border-color: var(--nu-divider); background: #0c1a30; color: #fff; font-size: 16px; }
+.ui-new .nu-wld-sheet textarea.nu-rv-words::placeholder { color: var(--nu-quiet); }
+.ui-new .nu-wld-sheet .nu-rv-rate button { border: 0; background: #27426b; color: #fff; font-family: var(--font); }
+.ui-new .nu-wld-sheet .nu-rv-rate input { color: var(--nu-accent) !important; }
+.ui-new .nu-wld-sheet .nu-wld-tick { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; color: #fff; font: 400 15px var(--font); letter-spacing: 0; text-transform: none; cursor: pointer; }
+.ui-new .nu-wld-tick input { width: 22px; height: 22px; margin: 0; accent-color: var(--nu-accent); }

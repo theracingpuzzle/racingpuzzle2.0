@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v808-meetings';
+const CACHE_VERSION = 'rp-v809-leagues';
 
 const APP_SHELL = [
   './',
@@ -46,6 +46,7 @@ const APP_SHELL = [
   './js/coach.js',
   './js/silks-nu.js',
   './js/leagues.js',
+  './js/league-nu.js',
   './js/auth-nu.js',
   './js/onboarding.js',
   './js/install-guide.js',

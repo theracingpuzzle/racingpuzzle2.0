@@ -18,7 +18,7 @@ function _nuPill(label,on,handler){
 // STATS
 // ═══════════════════════════════════════════════════════════
 
-window._nuStCut = 'odds';
+window._nuStCut = 'discipline';
 let _nuStScopePick='';    // 'real' | 'virt' (yours) | 'model' | 'picks' (js/picks.js), '' until chosen
 let _nuStMonth='all';     // 'all' or YYYY-MM
 let _nuStTab='bets';      // which list: bets | win | place | loss | gaps | from
@@ -172,7 +172,7 @@ function _nuStOverviewHTML(all){
   if(waiting.length)html+='<button class="nu-st-row" onclick="_nuStShowBets(true)"><span class="nu-st-row-main"><strong>'+waiting.length+' waiting for a result</strong><span>'+_nuStCash(_nuStStaked(waiting))+' staked</span></span>'+_RC_CHEV+'</button>';
   const gaps=settled.filter(_nuStHasGaps).length;
   if(gaps)html+='<button class="nu-st-row" onclick="_nuStShowBets(true,\'gaps\')"><span class="nu-st-row-main"><strong>'+gaps+' bet'+(gaps===1?' has':'s have')+' details missing</strong><span>Fill them in so your stats count them properly</span></span>'+_RC_CHEV+'</button>';
-  if(settled.length)html+=_nuStFromHTML(settled);
+  if(settled.length)html+=_nuStFromHTML(settled)+_nuStYearHTML(settled);
   html+=_nuStDaysHTML(all);
   if(!settled.length)return html;
 
@@ -299,6 +299,7 @@ function _nuRenderStats(toTop){
   const old=root.querySelector('.nu-st-months'),x=old?old.scrollLeft:0;
   const tabsOld=root.querySelector('.nu-st-tabs'),tx=tabsOld?tabsOld.scrollLeft:0;
   const scope=_nuStScope(),all=_nuStBets();
+  all.forEach(raceFactsFor);
   if(_nuStMonth!=='all'&&!all.some(function(b){return(b.date||'').slice(0,7)===_nuStMonth;}))_nuStMonth='all';
   if(_nuStDay&&scope!=='picks'){
     const bets=all.filter(function(b){return b.date===_nuStDay;});
@@ -349,7 +350,30 @@ function _nuStCoachHTML(coach,statBetsN){
 }
 
 // ── Breakdown ──
-const _NU_ST_CUTS=[['odds','Odds'],['time','Time of day'],['track','Track'],['trainer','Trainer'],['jockey','Jockey'],['confidence','Confidence'],['type','Bet type'],['source','Source']];
+// What kind of race a bet was in: bets.race_facts, filled in by the database
+// (see its migration for the letters), or off today's racecard until it has been.
+const _ST_DISC=[['aw','All weather','#199e70'],['chase','Chases','#c98500'],['hurdle','Hurdles','#3987e5'],['flat','Flat','#d55181'],['bumper','Bumpers','#a9b8d0']];
+const _stFact=function(b,k){const f=b.raceFacts;return f&&f[k]!=null?f[k]:null;};
+function _stFactsKey(b){return[b.date,String(b.track||'').toLowerCase().replace(/\([^)]*\)/g,'').trim(),b.time?timeToMins(b.time,b.track):''].join('|');}
+function raceFactsFor(b){
+  // Moved to another race since: what was saved is about the old one
+  if(b.raceFacts&&b.raceFactsKey&&b.raceFactsKey!==_stFactsKey(b)){b.raceFacts=null;b.raceFactsKey='';}
+  if(b.raceFacts)return b.raceFacts;
+  if(b.date!==td()||!b.track||!b.time)return null;
+  const c=window._todayMeetingsCache||{},key=_stFactsKey(b);
+  const race=(c.racecards||c.races||[]).find(function(r){return _stFactsKey({date:b.date,track:r.course||r.course_name||'',time:_rcRaceTime(r)})===key;});
+  if(!race)return null;
+  const name=String(race.race_name||race.name||''),type=String(race.type||race.race_type||'')+' '+name;
+  const aw=/^aw$|all.?weather/i.test(String(race.surface||''))||/\(AW\)/i.test(race.course||'')||/^(standard|slow|fast)/i.test(race.going||'');
+  const f=parseFloat(race.distance_f),cls=String(race.race_class||race.class||'').match(/[1-7]/);
+  const facts={d:/bumper|n\.?h\.? flat|national hunt flat/i.test(type)?'bumper':/hurdle/i.test(type)?'hurdle':/chase/i.test(type)?'chase':aw?'aw':'flat',
+    c:cls?cls[0]:/\b(group|grade) [123]\b|\blisted\b/i.test(name)?'1':'',h:/handicap|nursery|h'?cap/i.test(name),n:(race.runners||[]).length||null};
+  if(f>0)facts.f=f;
+  b.raceFacts=facts;b.raceFactsKey=key;
+  return facts;
+}
+
+const _NU_ST_CUTS=[['discipline','Discipline'],['trip','Distance'],['class','Class'],['handicap','Handicaps'],['odds','Odds'],['time','Time of day'],['track','Track'],['trainer','Trainer'],['jockey','Jockey'],['confidence','Confidence'],['type','Bet type'],['source','Source']];
 function _nuStGroups(bets,cut){
   const pick=function(list){return list.map(function(g){return{label:g[0],bets:bets.filter(g[1])};});};
   if(cut==='confidence')return pick([[5,'Best Bet'],[4,'Strong'],[3,'Solid'],[2,'Interested'],[1,'Speculative']].map(function(c){return[c[0]+', '+c[1],function(b){return _statConf(b)===c[0];}];}));
@@ -357,6 +381,13 @@ function _nuStGroups(bets,cut){
   if(cut==='odds')return pick([['Under 2/1',0,3],['2/1 to 4/1',3,5.001],['Over 4/1 to 8/1',5.001,9.001],['Over 8/1',9.001,Infinity]].map(function(o){
     return[o[0],function(b){const d=parseFloat(b.odds)||0;return d>0&&d>=o[1]&&d<o[2];}];
   }));
+  if(cut==='discipline')return pick(_ST_DISC.map(function(o){return[o[1],function(b){return _stFact(b,'d')===o[0];}];}));
+  // To the nearest half furlong, so 1m7f216y is two miles
+  if(cut==='trip')return pick([['Under 1m',0,8],['1m to 1m4f',8,13],['1m5f to 2m2f',13,19],['2m3f to 2m5f',19,22],['2m6f and over',22,99]].map(function(o){
+    return[o[0],function(b){const f=Math.round((_stFact(b,'f')||0)*2)/2;return f>0&&f>=o[1]&&f<o[2];}];
+  }));
+  if(cut==='class')return pick([1,2,3,4,5,6,7].map(function(c){return['Class '+c,function(b){return _stFact(b,'c')===String(c);}];}).concat([['No class, mostly Irish',function(b){return _stFact(b,'c')==='';}]]));
+  if(cut==='handicap')return pick([['Handicaps',true],['Other races',false]].map(function(o){return[o[0],function(b){return _stFact(b,'h')===o[1];}];}));
   // By when the race was off, UK time
   if(cut==='time')return pick([['Before 13:00',0,780],['13:00 to 13:59',780,840],['14:00 to 14:59',840,900],['15:00 to 15:59',900,960],['16:00 to 16:59',960,1020],['17:00 to 18:59',1020,1140],['19:00 onwards',1140,1440]].map(function(o){
     return[o[0],function(b){const m=timeToMins(b.time,b.track);return m>=o[1]&&m<o[2];}];
@@ -386,7 +417,8 @@ function _nuStFromHTML(settled){
   const own=!!window._ownStudyOnly;
   // Everything from one source is one bar that says nothing
   const cuts=_NU_ST_CUTS.filter(function(c){return c[0]!=='source'||(!own&&_nuCutRows(settled,'source').length>1);});
-  const cur=cuts.some(function(c){return c[0]===window._nuStCut;})?window._nuStCut:cuts[0][0];
+  let cur=cuts.some(function(c){return c[0]===window._nuStCut;})?window._nuStCut:cuts[0][0];
+  if(cur==='discipline'&&!settled.some(function(b){return _stFact(b,'d');}))cur='odds';
   const canOwn=own||(settled.some(function(b){return b.source==='Own Form Study';})&&settled.some(function(b){return b.source!=='Own Form Study';}));
   let html='<div class="nu-st-from-h"><h2 class="nu-list-title">'+(_nuStScope()==='model'?'Where it wins and loses':'Where you win and lose')+'</h2></div>'
     +'<div class="nu-ftabs nu-st-tabs" role="group" aria-label="Group by">'+cuts.map(function(c){
@@ -394,8 +426,9 @@ function _nuStFromHTML(settled){
     }).join('')+'</div>';
   const rows=_nuCutRows(settled,cur);
   // Odds and confidence stay in order; the rest go best first
-  if(!['odds','time','confidence'].includes(cur))rows.sort(function(a,b){return b.p-a.p;});
-  if(!rows.length)html+='<div class="nu-empty-txt">None of these bets have this filled in.</div>';
+  if(!['odds','time','confidence','trip','class'].includes(cur))rows.sort(function(a,b){return b.p-a.p;});
+  const race=['discipline','trip','class','handicap'].includes(cur),none=settled.length-rows.reduce(function(a,o){return a+o.n;},0);
+  if(!rows.length)html+='<div class="nu-empty-txt">'+(race?'We don’t have the race details for these bets.':'None of these bets have this filled in.')+'</div>';
   const some=rows.length>7&&!_nuStAllRows;
   // Best four and worst two, so the losers aren't hidden
   const show=some?rows.slice(0,4).concat(rows.slice(-2)):rows;
@@ -408,8 +441,83 @@ function _nuStFromHTML(settled){
   }).join('');
   if(some)html+='<button class="nu-st-link" onclick="_nuStAllRows=true;_nuRenderStats()">Show all '+rows.length+'</button>';
   if(show.length)html+='<div class="nu-st-vs-key"><i></i><span>How many winners the prices expected. Match it and you about break even.'+(show.some(function(r){return r.n<10;})?' Under 10 bets is too few to judge.':'')+'</span></div>';
+  if(race&&rows.length&&none)html+='<div class="nu-st-facts">'+(none===1?'1 bet isn’t':none+' bets aren’t')+' here, as we don’t have the race details.</div>';
   if(canOwn)html+='<button class="nu-st-link" onclick="toggleOwnStudy()">'+(own?'Showing own study only. Show every bet':'Show own study only')+'</button>';
   return html;
+}
+
+// ── Through the year ──
+// Running profit for each kind of race, a point for every day so a line only
+// moves on days you had a result, then each month in words.
+let _stYear=null;
+function _nuStYearHTML(settled){
+  _stYear=null;
+  const bets=settled.filter(function(b){return _stFact(b,'d')&&/^\d{4}-\d\d-\d\d$/.test(b.date||'');});
+  const dates=[...new Set(bets.map(function(b){return b.date;}))].sort();
+  const kinds=_ST_DISC.filter(function(o){return bets.some(function(b){return _stFact(b,'d')===o[0];});});
+  if(dates.length<2||kinds.length<2)return'';
+  const days=[''];
+  for(let t=Date.parse(dates[0]+'T12:00Z'),end=Date.parse(dates[dates.length-1]+'T12:00Z');t<=end;t+=864e5)days.push(new Date(t).toISOString().slice(0,10));
+  const sets=kinds.map(function(o){
+    const by={};let run=0,n=0;
+    bets.forEach(function(b){if(_stFact(b,'d')===o[0])(by[b.date]=by[b.date]||[]).push(b);});
+    const v=[],c=[];
+    days.forEach(function(d){if(by[d]){run+=_nuStSum(by[d]);n+=by[d].length;}v.push(run);c.push(n);});
+    return{k:o[0],name:o[1],col:o[2],v:v,c:c};
+  });
+  const all=sets.reduce(function(a,o){return a.concat(o.v);},[0]),hi=Math.max.apply(null,all),lo=Math.min.apply(null,all),last=days.length-1;
+  const W=356,H=190,L=44,R=88,top=10,X=function(i){return L+i*(W-L-R)/last;},Y=function(v){return top+(hi-v)*(H-top-6)/((hi-lo)||1);};
+  // Two or three round amounts up the side
+  const raw=(hi-lo)/4||1,mag=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,5,10].map(function(m){return m*mag;}).find(function(m){return m>=raw;});
+  let grid='';
+  for(let g=Math.ceil(lo/step);g*step<=hi;g++){
+    const v=g*step,y=Y(v).toFixed(1);
+    grid+='<path class="'+(g===0?'zero':'grid')+'" d="M'+L+' '+y+'H'+(W-R)+'"/><text x="'+(L-6)+'" y="'+(+y+4)+'" text-anchor="end">'+(v<0?'-':v>0?'+':'')+'£'+String(Math.abs(+v.toFixed(2)))+'</text>';
+  }
+  const short=function(d,day){return new Date(d+'T12:00').toLocaleDateString('en-GB',day?{day:'numeric',month:'short'}:{month:'short'}).replace('Sept','Sep');};
+  let xl='';
+  if(days.length<=62)xl='<text x="'+L+'" y="'+(H+16)+'">'+short(days[1],true)+'</text><text x="'+(W-R)+'" y="'+(H+16)+'" text-anchor="end">'+short(days[last],true)+'</text>';
+  else{
+    let was=-99;
+    days.forEach(function(d,i){if(!d||d.slice(8)!=='01'||X(i)-was<38||X(i)>W-R-10)return;was=X(i);xl+='<text x="'+X(i).toFixed(1)+'" y="'+(H+16)+'">'+short(d)+'</text>';});
+  }
+  // Names at the ends of the lines, kept apart
+  const ends=sets.map(function(o){return{o:o,y:Y(o.v[last])};}).sort(function(a,b){return a.y-b.y;});
+  ends.forEach(function(e,i){if(i&&e.y<ends[i-1].y+16)e.y=ends[i-1].y+16;});
+  for(let i=ends.length-1,max=H;i>=0;i--){ends[i].y=Math.min(ends[i].y,max);max=ends[i].y-16;}
+  const lines=sets.map(function(o){return '<path class="ln" stroke="'+o.col+'"'+(o.k==='flat'||o.k==='bumper'?' stroke-dasharray="6 4"':'')+' d="M'+o.v.map(function(v,i){return X(i).toFixed(1)+' '+Y(v).toFixed(1);}).join(' L')+'"/><circle cx="'+X(last)+'" cy="'+Y(o.v[last]).toFixed(1)+'" r="4.5" fill="'+o.col+'"/>';}).join('');
+  const names=ends.map(function(e){return '<text class="nm" x="'+(W-R+10)+'" y="'+(e.y+4.5).toFixed(1)+'">'+e.o.name+'</text>';}).join('');
+  _stYear={days:days,sets:sets,L:L,R:R,W:W,X:X};
+  const months=[...new Set(dates.map(function(d){return d.slice(0,7);}))].reverse().slice(0,12);
+  const line=function(r,word){return '<div><b>'+word+'</b> '+r.label+', '+_nuStUpDown(r.p)+'. '+_nuStWinners(r.vs.won)+' from '+r.n+(r.vs.n?', prices said '+_nuStSaid(r.vs.said):'')+'</div>';};
+  return '<div class="nu-st-from-h"><h2 class="nu-list-title">Through the year</h2></div>'
+    +'<div class="nu-st-facts">Running profit for each kind of race. Slide along it to see any day.</div>'
+    +'<svg class="nu-st-yr" viewBox="0 0 '+W+' '+(H+22)+'" role="img" aria-label="Running profit by discipline. '+sets.map(function(o){return o.name+' '+_nuStUpDown(o.v[last]);}).join(', ')+'" onpointerdown="_nuStYearAt(this,event)" onpointermove="_nuStYearAt(this,event)" onpointerup="_nuStYearEnd(this)" onpointerleave="_nuStYearEnd(this)" onpointercancel="_nuStYearEnd(this)">'
+      +grid+lines+names+xl+'<path class="at" d=""/><rect x="0" y="0" width="'+W+'" height="'+(H+22)+'" fill="transparent"/></svg>'
+    +'<div id="nu-st-yr-key">'+_nuStYearKey(last)+'</div>'
+    +months.map(function(m){
+      // Under five bets isn't enough to call a kind of race your best or worst
+      const rows=_nuCutRows(bets.filter(function(b){return b.date.slice(0,7)===m;}),'discipline').filter(function(r){return r.n>=5;}).sort(function(a,b){return b.p-a.p;});
+      const name=new Date(m+'-15T12:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'}),b=rows[0],w=rows[rows.length-1];
+      return '<div class="nu-st-yr-m"><h3>'+name+'</h3>'+(!rows.length?'<div>Too few bets to say yet.</div>':(b.p>0?line(b,'Best:'):'<div>Nothing made a profit.</div>')+(w.p<0?line(w,'Worst:'):''))+'</div>';
+    }).join('');
+}
+function _nuStYearKey(i){
+  const y=_stYear,now=i===y.days.length-1;
+  return '<div class="nu-st-yr-d">'+(now?'Now':i?new Date(y.days[i]+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}):'Before you started')+'</div>'
+    +y.sets.map(function(o){return '<div class="nu-st-yr-r"><i style="background:'+o.col+'"></i><span>'+o.name+'</span><span>'+_nuStBetsN(o.c[i])+'</span><b>'+(Math.abs(o.v[i])<.005?'£0':fmt(o.v[i]))+'</b></div>';}).join('');
+}
+function _nuStYearAt(svg,e){
+  const y=_stYear;if(!y||(e.type==='pointermove'&&e.pointerType!=='mouse'&&!e.pressure&&!e.buttons))return;
+  const box=svg.getBoundingClientRect(),x=(e.clientX-box.left)*y.W/box.width,last=y.days.length-1;
+  const i=Math.max(0,Math.min(last,Math.round((x-y.L)/(y.W-y.L-y.R)*last)));
+  svg.querySelector('.at').setAttribute('d','M'+y.X(i).toFixed(1)+' 6V190');
+  document.getElementById('nu-st-yr-key').innerHTML=_nuStYearKey(i);
+}
+function _nuStYearEnd(svg){
+  if(!_stYear)return;
+  svg.querySelector('.at').setAttribute('d','');
+  document.getElementById('nu-st-yr-key').innerHTML=_nuStYearKey(_stYear.days.length-1);
 }
 
 // "How good is your eye?" — horse-profile review accuracy, same calc as

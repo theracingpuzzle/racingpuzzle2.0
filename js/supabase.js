@@ -300,6 +300,7 @@ async function _syncBets(){
     result:b.result||null,returns:b.returns||0,
     finish_position:b.finishPosition||null,
     bet_banked:!!b.betBanked,
+    race_facts:raceFactsFor(b),
     created_at:b.createdAt?new Date(b.createdAt).toISOString():new Date().toISOString()
   };});
   const virtBets=((D.vBank&&D.vBank.bets)||[]).map(function(b){return{
@@ -315,6 +316,7 @@ async function _syncBets(){
     result:b.result||null,returns:b.returns||0,
     finish_position:b.finishPosition||null,
     bet_banked:!!b.betBanked,
+    race_facts:raceFactsFor(b),
     created_at:b.createdAt?new Date(b.createdAt).toISOString():new Date().toISOString()
   };});
   const all=realBets.concat(virtBets);
@@ -561,6 +563,8 @@ async function supaLoad(){
         // bets_add_race_type_from_shortlister), read-only like ev/
         // shortlisterRaceId below, so omitted from _syncBets' upsert too.
         raceType:b.race_type||'',
+        raceFacts:b.race_facts||null,
+        raceFactsKey:b.race_facts?_stFactsKey({date:b.bet_date,track:b.track,time:b.race_time}):'',
         createdAt:new Date(b.created_at).getTime()
       };});
       D.vBank=D.vBank||{};
@@ -581,6 +585,8 @@ async function supaLoad(){
         shortlisterRaceId:b.shortlister_race_id||null,
         shortlisterCloth:b.shortlister_cloth!=null?Number(b.shortlister_cloth):null,
         raceType:b.race_type||'',
+        raceFacts:b.race_facts||null,
+        raceFactsKey:b.race_facts?_stFactsKey({date:b.bet_date,track:b.track,time:b.race_time}):'',
         createdAt:new Date(b.created_at).getTime()
       };});
     }

@@ -2295,6 +2295,25 @@ body.ui-new {
 
 /* Where your profit comes from */
 .ui-new .nu-st-from-h { margin-top: 20px; }
+/* Through the year: a line for each kind of race */
+.ui-new .nu-st-yr { display: block; width: 100%; margin-top: 10px; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.ui-new .nu-st-yr path { fill: none; }
+.ui-new .nu-st-yr .grid { stroke: rgba(120,150,190,.22); stroke-width: 1; }
+.ui-new .nu-st-yr .zero { stroke: #6d88b0; stroke-width: 1.5; }
+.ui-new .nu-st-yr .at { stroke: #fff; stroke-width: 1; }
+.ui-new .nu-st-yr .ln { stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.ui-new .nu-st-yr text { font-family: var(--font); font-size: 12px; font-weight: 500; fill: var(--nu-quiet); }
+.ui-new .nu-st-yr .nm { font-size: 14px; font-weight: 600; fill: #fff; }
+.ui-new #nu-st-yr-key { margin-top: 8px; }
+.ui-new .nu-st-yr-d { font-size: 14px; font-weight: 600; color: var(--nu-quiet); }
+.ui-new .nu-st-yr-r { display: grid; grid-template-columns: 14px 1fr auto 88px; gap: 10px; align-items: center; min-height: 32px; font-size: 15px; color: var(--nu-quiet); font-variant-numeric: tabular-nums; }
+.ui-new .nu-st-yr-r i { height: 3px; border-radius: 2px; }
+.ui-new .nu-st-yr-r i + span, .ui-new .nu-st-yr-r b { color: #fff; font-weight: 600; }
+.ui-new .nu-st-yr-r b { text-align: right; }
+.ui-new .nu-st-yr-m { padding: 12px 0; border-top: 1px solid var(--nu-divider); font-size: 15px; line-height: 1.45; color: var(--nu-quiet); }
+.ui-new #nu-st-yr-key + .nu-st-yr-m { margin-top: 12px; }
+.ui-new .nu-st-yr-m h3 { margin: 0 0 2px; font-size: 16px; font-weight: 600; color: #fff; }
+.ui-new .nu-st-yr-m b { color: #fff; font-weight: 600; }
 .ui-new .nu-st-tabs { margin-top: 4px; border-bottom: 1px solid var(--nu-divider); overflow-x: auto; touch-action: pan-x pan-y; overscroll-behavior-x: contain; scrollbar-width: none; }
 .ui-new .nu-st-tabs::-webkit-scrollbar { display: none; }
 .ui-new .nu-st-tabs .nu-ftab { flex-shrink: 0; }

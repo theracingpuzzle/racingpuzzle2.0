@@ -144,7 +144,7 @@ function _vsLeagueHtml(r){
 let _vsPickedRaw=null;
 function vsLeague(){
   if(!_vsPicked)return;
-  // A forecast price isn't one you could have taken, so the sheet asks instead
+  // Only a real price from here: the sheet fills in a forecast itself, and says so
   const r=_vsPickedRaw,price=r.sp||r.price||r.odds||r._slLive||'';
   lgPickFromRacecard(_vsPicked.name,_rcSlCourse,_rcRaceTime(_rcSlRace),String(price));
 }

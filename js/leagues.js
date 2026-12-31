@@ -1772,7 +1772,7 @@ async function lgPickFromRacecard(horse, course, time, odds){
   const active=_lgMyLeagues.filter(function(l){return !_lgIsEnded(l);});
   if(!active.length){_lgToast('All your leagues have ended.');return;}
   if(document.body.classList.contains('ui-new')){
-    // Start from the live price on the racecard, but not from a forecast
+    // A real price on the racecard first. Without one the sheet finds its own (_nuPkFill)
     const card=Array.from(document.querySelectorAll('.nu-runner-card')).find(function(c){return(c.dataset.horse||'').trim()===horse.toLowerCase().trim();});
     const own=card&&card.querySelector('[data-price]');
     const live=own&&!own.classList.contains('fc')?own.textContent:odds;
@@ -2462,6 +2462,24 @@ function _nuPkSheet(pk,leagues,fromPage){
       +(one&&!one.st.swap&&one.st.open.length===1?'<button type="button" class="nu-btn nu-btn-outline" onclick="_nuPkSave({swap:1})">Swap for '+_lgEsc(one.st.open[0].horse)+'</button>':'')
     +'</div>',_nuPkSave);
   _nuPkSync();
+  _nuPkFill(pk.horse);
+}
+// An empty price box starts at the price typed on the racecard, or failing that
+// the forecast, which the line under it says. Anything you type is left alone.
+async function _nuPkFill(horse){
+  const box=document.getElementById('nu-pk-price');
+  const put=function(){
+    const x=_tdPrices.day===td()&&_tdPrices.by[_rcTmwKey(horse)],p=x&&(_lgParseOdds(x.live)||_lgParseOdds(x.forecast));
+    if(!p||!box.isConnected||box.value||box.dataset.typed)return!!p;
+    box.value=p.text;
+    if(!_lgParseOdds(x.live))box.dataset.fc=p.text;
+    _nuPkSync();
+    return true;
+  };
+  if(!box||box.value||put())return;
+  _tdLoadPrices();
+  for(let n=0;n<60&&_tdPrices.busy;n++)await new Promise(function(r){setTimeout(r,100);});
+  put();
 }
 function _nuPkList(picks){
   const n=picks.map(function(p){return p.horse;});
@@ -2475,7 +2493,7 @@ function _nuPkHdr(lbl,horse,time,course){
     +'<button type="button" class="nu-qr-x" aria-label="Close" onclick="_nuPkClose()"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
 }
 function _nuPkPriceHtml(v){
-  return'<div><label class="nu-qr-lbl" for="nu-pk-price">Price you can get now</label><input id="nu-pk-price" class="nu-pk-price" type="text" autocomplete="off" autocapitalize="off" maxlength="9" value="'+_lgEsc(String(v))+'" oninput="_nuPkSync()"><div id="nu-pk-hint" class="nu-pk-note" aria-live="polite"></div></div>';
+  return'<div><label class="nu-qr-lbl" for="nu-pk-price">Price you can get now</label><input id="nu-pk-price" class="nu-pk-price" type="text" autocomplete="off" autocapitalize="off" maxlength="9" value="'+_lgEsc(String(v))+'" oninput="this.dataset.typed=1;_nuPkSync()"><div id="nu-pk-hint" class="nu-pk-note" aria-live="polite"></div></div>';
 }
 function _nuPkMount(html,onEnter){
   const old=document.getElementById('nu-pk-sheet');if(old)old.remove();
@@ -2508,6 +2526,8 @@ function _nuPkSync(err){
   hint.textContent=err||(p===false?'Type it like 5/1, evens or 6.0'
     :p?'£1 wins you '+fp(p.dec-1)+(on.length>1?' in each £1 stakes league':'')+'.'
     :'Type it like 5/1, evens or 6.0. A winner with no price scores nothing.');
+  const box=document.getElementById('nu-pk-price');
+  if(!err&&p&&box.dataset.fc===box.value)hint.textContent='This is the forecast. Change it to the price you can get. '+hint.textContent;
   if(!err&&!stakes&&p!==false)hint.textContent='Optional. '+(on.length>1?'These leagues only count':'This league only counts')+' winners.';
   const later=document.getElementById('nu-pk-later'),go=document.getElementById('nu-pk-go');
   if(later)later.style.display=stakes&&p===null?'':'none';
@@ -2562,6 +2582,7 @@ function _nuPkPriceSheet(pickId){
   document.querySelector('label[for="nu-pk-price"]').textContent='Price';
   document.getElementById('nu-pk-go').onclick=go;
   _nuPkSync();
+  if(pick.pick_date===_lgToday()&&(pick.result||'pending')==='pending')_nuPkFill(pick.horse);
 }
 async function _nuPkPriceSave(pickId){
   const s=_nuPks;if(!s||s.busy)return;

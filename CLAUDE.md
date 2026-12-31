@@ -14,7 +14,7 @@ Scripts are loaded in this exact order in `index.html` and must stay that way:
 config.js → state.js → utils.js → supabase.js → auth.js → racing-api.js →
 racecards.js → knockout.js → prices-nu.js → ui-shell.js → today.js → betting.js → rules.js →
 dashboard.js → stats-nu.js → picks.js → virtual.js → watchlist.js → review-nu.js → fresh-nu.js → horse-nu.js → checks-nu.js → coach.js → profile-nu.js →
-coach-nu.js → guide-nu.js → init.js
+coach-nu.js → guide-nu.js → morning-nu.js → init.js
 ```
 `init.js` is the entry point — it calls `authInit()` first, then `bootApp()` which calls `supaLoad()` then renders all cards. `auth.js` must come after `supabase.js` (uses `SUPA_URL`/`SUPA_ANON`) and before `init.js`.
 
@@ -237,6 +237,9 @@ Everyone gets these: accounts without the Puzzler call `rpc/shortlister_day_pric
 
 ### The race page, Prices and Knockout
 Prices (`js/prices-nu.js`, `prcOpen(raceId, day)`) is every runner's live price on one screen, for accounts with the Puzzler, today or tomorrow. `PRC_LADDER` holds the steps. Shortlist isn't a button any more: Knockout offers to cut the field first when there are `_RC_KO_BIG` runners or more, and the ones kept play off (`rcKoFromCut`). `_rcNotOnCard` finds horses the racing feed has and the Puzzler's card doesn't, and the race says so.
+
+### The Morning Read
+`js/morning-nu.js`: a card at the top of Today and the page it opens. `_mrStatStories` turns your settled bets (before today) into stories about today's cards, by jockey, trainer, course, discipline, class and trip; `_mrRec` measures winners against the prices. Nothing is a story under `MR_MIN` bets. `_mrNews` and `_mrTracker` fill the rest. The day's choice is kept in `D.settings.morning` (`d`, `k`, `seen`), and a story seen in the last `MR_REST` days gives way to a fresh one.
 
 ### Deleted bets
 `_dropDeletedBets` runs before every bet save: a bet this phone knew that's gone from the server was deleted somewhere else, so it goes from the phone too instead of being saved back.

@@ -363,13 +363,17 @@ function raceFactsFor(b){
   const c=window._todayMeetingsCache||{},key=_stFactsKey(b);
   const race=(c.racecards||c.races||[]).find(function(r){return _stFactsKey({date:b.date,track:r.course||r.course_name||'',time:_rcRaceTime(r)})===key;});
   if(!race)return null;
+  b.raceFacts=raceFactsOf(race);b.raceFactsKey=key;
+  return b.raceFacts;
+}
+// The same for a race off the racecard
+function raceFactsOf(race){
   const name=String(race.race_name||race.name||''),type=String(race.type||race.race_type||'')+' '+name;
   const aw=/^aw$|all.?weather/i.test(String(race.surface||''))||/\(AW\)/i.test(race.course||'')||/^(standard|slow|fast)/i.test(race.going||'');
   const f=parseFloat(race.distance_f),cls=String(race.race_class||race.class||'').match(/[1-7]/);
   const facts={d:/bumper|n\.?h\.? flat|national hunt flat/i.test(type)?'bumper':/hurdle/i.test(type)?'hurdle':/chase/i.test(type)?'chase':aw?'aw':'flat',
     c:cls?cls[0]:/\b(group|grade) [123]\b|\blisted\b/i.test(name)?'1':'',h:/handicap|nursery|h'?cap/i.test(name),n:(race.runners||[]).length||null};
   if(f>0)facts.f=f;
-  b.raceFacts=facts;b.raceFactsKey=key;
   return facts;
 }
 

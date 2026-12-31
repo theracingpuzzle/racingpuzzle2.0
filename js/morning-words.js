@@ -85,6 +85,13 @@ const MW_ASK={
   few:['Only {n} to get through. Who comes out on top?','{N} runners won’t take you long. Who’s your one?','Two minutes, {n} horses, one answer.'],
   some:['Take them two at a time and see who you land on.','Forget the favourite for a minute. Who would you pick?','Before you look at a price, who do you like?']};
 
+// How it's going lately, for a record that's still young
+const MW_FORM={
+  hot:['{W} of the last five have won. That’s a hot streak.','You’re on a run here: {won} of your last five.','Right time, right place. {W} winners from the last five.','While it’s hot, it’s hot: {won} of the last five.'],
+  going:['You’ve got a feel for it at the moment.','It’s going your way right now.','The timing’s been good lately.','You’re seeing these well just now.'],
+  cold:['None of the last five have won, so it may be one to sit out.','It’s gone quiet: nothing from the last five.','The last five all got beaten. No harm in waiting.'],
+  early:['It’s {n} bets so far, so there’s more to learn.','Early days, but worth watching.','Only {n} bets in. Let’s see how it goes.']};
+
 // What to use it for
 const MW_MODE={
   real:{t:'Worth a real look',s:['Your own record holds up here. If the price isn’t right, though, leave it alone.','You’ve earned an opinion on this one. Make the price earn your money.','This is your sort of race. Know why you’re backing it, or don’t.']},

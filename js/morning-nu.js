@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 const MR_MIN=10;         // bets before anything is a story
-const MR_EARLY=30;       // under this it says it's early days
+const MR_EARLY=30;       // under this a story says how it's going lately (_mrForm)
 const MR_REST=3;         // days a story takes a back seat after it's been in
 let _mr=null;            // {day, stories, races, ...} the read on screen
 let _mrPage=null;        // {from, y, list}
@@ -390,10 +390,19 @@ function mrDo(what,i){
     if(Date.now()<until&&CARDS[cur].id==='cards')setTimeout(go,100);
   })();
 }
+// A line about how it's going lately. Under MR_EARLY bets only: with more, the
+// record speaks for itself. A streak is only called one when the last few say so.
+function _mrForm(s){
+  if(!s.rec||s.rec.n>=MR_EARLY)return'';
+  const last=s.bets.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:timeToMins(a.time,a.track)-timeToMins(b.time,b.track);}).slice(-5);
+  const won=last.filter(function(b){return _statWon(b);}).length,recent=Date.parse(td())-Date.parse(last[last.length-1].date)<=14*864e5;
+  const k=s.good?(won>=3&&recent?'hot':won===2&&recent?'going':'early'):won===0&&recent?'cold':'early';
+  return' '+mwSay('form'+k,MW_FORM[k],{won:_mrN(won),W:_mrCap(_mrN(won)),n:s.rec.n});
+}
 function _mrStory(i,tag){
   const s=_mr.stories[i];
   if(s.race)return _mrKick(s)+'<h3>'+_rcEsc(s.head)+'</h3><div class="n">'+_rcEsc(s.race.course)+'</div><p>'+_rcEsc(s.short)+'</p><button type="button" class="go" onclick="'+(s.mode==='practice'?'mrDo(\'ko\','+i+')':'mrGo('+i+')')+'" aria-label="'+(s.mode==='practice'?'Start a Knockout':'See the race')+', '+_rcEsc(s.race.t+' '+s.race.course)+'">'+(s.mode==='practice'?'Start a Knockout':'See the race')+'</button>';
-  const early=s.rec&&s.rec.n<MR_EARLY?' It’s only '+s.rec.n+' bets, so early days.':'';
+  const early=_mrForm(s);
   return'<'+tag+'>'+_rcEsc(s.head)+'</'+tag+'>'+_mrFig(s,i===0)+'<p>'+_rcEsc((i===0&&s.money?s.money+' ':'')+s.text+early)+'</p><button type="button" class="go" onclick="mrGo('+i+')" aria-label="'+_rcEsc(s.link+'. '+s.head)+'">'+_rcEsc(s.link)+'</button>';
 }
 function _mrDraw(){

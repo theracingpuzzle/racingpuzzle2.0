@@ -268,25 +268,6 @@ function _nuLgDetailSubtitle(l, members){
   if(admin&&admin.display_name)sentence+=' Run by '+_lgEsc(admin.display_name)+'.';
   return sentence;
 }
-function _nuLgPickToday(leagueId){
-  const picks=_lgPicks[leagueId]||_lgMyPicks[leagueId]||[];
-  return picks.find(function(p){return p.user_id===_lgUid()&&p.pick_date===_lgToday();})||null;
-}
-function _nuLgNeedsPick(l){
-  if(_lgIsEnded(l))return false;
-  if(!_lgPickDayAllowed(l)||_nuPkShut())return false;
-  return !_nuLgPickToday(l.id);
-}
-function _nuLgChooseHero(){
-  const active=_lgMyLeagues.filter(function(l){return !_lgIsEnded(l);});
-  if(!active.length)return null;
-  const needing=active.find(function(l){return _nuLgNeedsPick(l);});
-  if(needing)return needing;
-  let lastId=null;
-  try{lastId=localStorage.getItem('rp-lg-last-opened');}catch(e){}
-  const last=lastId&&active.find(function(l){return l.id===lastId;});
-  return last||active[0];
-}
 function _nuLgGoPick(leagueId){
   const l=_lgMyLeagues.find(function(x){return x.id===leagueId;});
   if(!l)return;
@@ -295,83 +276,6 @@ function _nuLgGoPick(leagueId){
 }
 
 // ─── List screen ──────────────────────────────────────────────────────────
-function _nuLgOtherRow(l, dimmed){
-  const uid=_lgUid();
-  const myPicks=_lgMyPicks[l.id]||[];
-  const score=_lgCalcScore(myPicks,l.scoring);
-  const standing=typeof _lgComputeStanding==='function'?_lgComputeStanding(l):null;
-  const posTxt=standing?ordinal(standing.pos):'';
-  const members=_lgMembers[l.id];
-  const memberCount=members?members.length:null;
-  const isCommunity=!!l.is_community;
-  const subParts=[isCommunity?'Community':(memberCount!==null?memberCount+' player'+(memberCount===1?'':'s'):''),_nuLgScoringWord(l)];
-  let sub=subParts.filter(Boolean).join(', ');
-  sub+=_lgIsEnded(l)?' · Ended '+_nuLgFmtDateLong(l.end_date):(_nuLgPickToday(l.id)?'. Picked today':_nuPkShut()==='none'?'. No racing today':'. No pick yet');
-  return '<div class="nu-lg-row'+(dimmed?' dimmed':'')+'" onclick="lgOpenLeague(\''+l.id+'\')">'
-    +'<span class="nu-lg-row-pos">'+posTxt+'</span>'
-    +'<span class="nu-lg-row-info">'
-      +'<span class="nu-lg-row-name">'+_lgEsc(l.name)+'</span>'
-      +'<span class="nu-lg-row-sub">'+sub+'</span>'
-    +'</span>'
-    +'<span class="nu-lg-row-score">'+_nuLgFmtScore(l,score)+'</span>'
-  +'</div>';
-}
-
-function _nuLgHeroTicket(l){
-  const myPicks=_lgMyPicks[l.id]||[];
-  const score=_lgCalcScore(myPicks,l.scoring);
-  const standing=typeof _lgComputeStanding==='function'?_lgComputeStanding(l):null;
-  const posTxt=standing?ordinal(standing.pos):'';
-  const members=_lgMembers[l.id];
-  const memberCount=members?members.length:null;
-  const gapTxt=standing
-    ?(standing.isLeader?(standing.joint?'Level at the top':'Leading'):(standing.isWins?standing.gap+' win'+(standing.gap===1?'':'s')+' behind'+(standing.leaderName?' '+standing.leaderName:''):fp(standing.gap)+' behind'+(standing.leaderName?' '+standing.leaderName:'')))
-    :'';
-  const subParts=[];
-  if(memberCount!==null)subParts.push(memberCount+' player'+(memberCount===1?'':'s'));
-  subParts.push(_nuLgScoringWord(l));
-  if(l.end_date)subParts.push('ends '+_nuLgFmtDateLong(l.end_date));
-  const needsPick=_nuLgNeedsPick(l);
-  const todayPick=_nuLgPickToday(l.id);
-  const nextOff=typeof _nuNextRaceOffTime==='function'?_nuNextRaceOffTime():'';
-
-  let actionsHtml;
-  if(needsPick){
-    actionsHtml='<div class="nu-lg-hero-msg">You still need a pick.'+(nextOff?' First race is '+nextOff+'.':'')+'</div>'
-      +'<div class="nu-lg-hero-actions">'
-        +'<button class="nu-btn nu-btn-dark" onclick="_nuLgGoPick(\''+l.id+'\')">Make your pick</button>'
-        +'<button class="nu-btn nu-btn-outline" onclick="lgOpenLeague(\''+l.id+'\',\'board\')">See the table</button>'
-      +'</div>';
-  }else if(todayPick){
-    actionsHtml='<div class="nu-ticket-divider"></div>'
-      +'<div class="nu-lg-hero-actions">'
-        +'<div class="nu-lg-hero-pick"><strong>'+_lgEsc(todayPick.horse)+'</strong>'+(todayPick.odds?' · '+_lgEsc(todayPick.odds_display||todayPick.odds):'')+'</div>'
-        +'<button class="nu-btn nu-btn-outline" onclick="lgOpenLeague(\''+l.id+'\',\'board\')">See the table</button>'
-      +'</div>';
-  }else{
-    const shut=_lgPickDayAllowed(l)?_nuPkShutText():'';
-    actionsHtml='<div class="nu-ticket-divider"></div>'
-      +(shut?'<div class="nu-lg-hero-msg">'+shut+'</div>':'')
-      +'<div class="nu-lg-hero-actions">'
-        +'<button class="nu-btn nu-btn-outline" onclick="lgOpenLeague(\''+l.id+'\',\'board\')">See the table</button>'
-      +'</div>';
-  }
-
-  return '<div class="nu-rc-hero">'
-    +'<div class="nu-rc-hero-top">'
-      +'<div class="nu-lg-hero-pos">'+posTxt+'</div>'
-      +'<div class="nu-lg-hero-stats">'
-        +'<div class="nu-lg-hero-pnl">'+_nuLgFmtScore(l,score)+'</div>'
-        +(gapTxt?'<div class="nu-lg-hero-gap">'+gapTxt+'</div>':'')
-      +'</div>'
-    +'</div>'
-    +'<div class="nu-lg-hero-name">'+_lgEsc(l.name)+'</div>'
-    +'<div class="nu-lg-hero-sub">'+subParts.join(', ')+'</div>'
-    +(needsPick?'<div class="nu-ticket-divider"></div>':'')
-    +actionsHtml
-  +'</div>';
-}
-
 async function _nuLgQuickJoin(){
   const inp=document.getElementById('lg-nu-code');
   const errEl=document.getElementById('lg-nu-code-err');
@@ -419,18 +323,7 @@ function _nuLgRenderList(el){
 
   const active=_lgMyLeagues.filter(function(l){return !_lgIsEnded(l);});
   const archived=_lgMyLeagues.filter(function(l){return _lgIsEnded(l);});
-  const hero=_nuLgChooseHero();
-  const others=active.filter(function(l){return !hero||l.id!==hero.id;});
-
-  if(hero)h+=_nuLgHeroTicket(hero);
-
-  if(others.length){
-    h+='<div style="margin-top:18px;">'
-      +'<h2 class="nu-list-title">Your other leagues</h2>'
-      +'<div>';
-    others.forEach(function(l){ h+=_nuLgOtherRow(l); });
-    h+='</div></div>';
-  }
+  h+=_nuLgListHtml(active);
 
   if(!_lgMyLeagues.length){
     h+=_nuLgStartHtml();
@@ -454,7 +347,8 @@ function _nuLgRenderList(el){
     h+='</div></div>';
   }
 
-  h+='<div class="nu-lg-code-box" style="margin-top:18px;">'
+  // Once you're in a league, the Join button at the top does this
+  if(!_lgMyLeagues.length)h+='<div class="nu-lg-code-box" style="margin-top:18px;">'
     +'<div class="nu-lg-code-title">Got a code from a friend?</div>'
     +'<label for="lg-nu-code" class="nu-lg-code-lbl">Six letters or numbers</label>'
     +'<div class="nu-lg-code-row">'
@@ -471,7 +365,7 @@ function _nuLgRenderList(el){
     +'</button>';
     if(_lgShowArchived){
       h+='<div style="margin-top:4px;">';
-      archived.forEach(function(l){ h+=_nuLgOtherRow(l,true); });
+      archived.forEach(function(l){ h+=_nuLgListRow(l,true); });
       h+='</div>';
     }
   }
@@ -2468,18 +2362,25 @@ function _nuPkSheet(pk,leagues,fromPage){
 // the forecast, which the line under it says. Anything you type is left alone.
 async function _nuPkFill(horse){
   const box=document.getElementById('nu-pk-price');
-  const put=function(){
-    const x=_tdPrices.day===td()&&_tdPrices.by[_rcTmwKey(horse)],p=x&&(_lgParseOdds(x.live)||_lgParseOdds(x.forecast));
-    if(!p||!box.isConnected||box.value||box.dataset.typed)return!!p;
-    box.value=p.text;
-    if(!_lgParseOdds(x.live))box.dataset.fc=p.text;
-    _nuPkSync();
-    return true;
-  };
-  if(!box||box.value||put())return;
+  if(!box||box.value)return;
+  if(!_nuPkStartPrice(horse))await _nuPkPrices();
+  _nuPkPut(box,horse);
+  if(box.isConnected&&_nuPks)_nuPkSync();
+}
+// {text, fc}: the price typed on the racecard, or the forecast (fc)
+function _nuPkStartPrice(horse){
+  const x=_tdPrices.day===td()&&_tdPrices.by[_rcTmwKey(horse)],live=x&&_lgParseOdds(x.live),p=live||x&&_lgParseOdds(x.forecast);
+  return p?{text:p.text,fc:!live}:null;
+}
+async function _nuPkPrices(){
   _tdLoadPrices();
   for(let n=0;n<60&&_tdPrices.busy;n++)await new Promise(function(r){setTimeout(r,100);});
-  put();
+}
+function _nuPkPut(box,horse){
+  const p=_nuPkStartPrice(horse);
+  if(!p||!box.isConnected||box.value||box.dataset.typed)return;
+  box.value=p.text;
+  if(p.fc)box.dataset.fc=p.text;
 }
 function _nuPkList(picks){
   const n=picks.map(function(p){return p.horse;});

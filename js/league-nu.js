@@ -172,8 +172,9 @@ function _lgMyTicket(l,members,picks,mine,st,ended){
       +(live&&!ended?(st.swap&&st.swap.id===p.id?'<button type="button" class="act" onclick="lgShowPick()">Change horse</button>':'<button type="button" class="act" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" aria-label="Remove '+_lgEsc(p.horse)+'">Remove</button>'):'')
       +'</div>'+_lgFigure(l,p,true)+'</div>'+_lgReactBox(p,l,false);
   }).join('');
-  const need=open.find(function(p){return _lgNeedsPrice(l,p);});
-  const say=need?'Add a price, or a win won\u2019t count for anything':open.length===1?_lgIfWins(l,members,picks,open[0]):'';
+  const need=open.filter(function(p){return _lgNeedsPrice(l,p);});
+  const say=!need.length&&open.length===1?_lgIfWins(l,members,picks,open[0]):'';
+  if(need.length)h+='<div class="say">'+_lgNeedsPriceTxt(need)+'</div><button type="button" class="nu-btn nu-btn-dark" onclick="lgPrices(\''+l.id+'\')">'+(need.length>1?'Add the prices':'Add the price')+'</button>';
   return h+(say?'<div class="say">'+say+'</div>':'')+'</div>'
     +(!st.off&&!st.swap?'<button type="button" class="nu-btn nu-btn-outline nu-lgp-more" onclick="lgShowPick()">Add another pick</button>':'');
 }
@@ -316,11 +317,155 @@ function _nuLgRenderDetail(el){
     +'<button class="nu-lg-back" onclick="lgBack()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Leagues</button>'
     +(((!l.is_community||admin)&&!ended)?'<button class="nu-lg-leave" onclick="_nuLgActionSheet(\''+l.id+'\')">'+(admin?'League options':'Leave')+'</button>':'')
   +'</div>'
-  +'<h1 class="nu-lg-detail-title">'+_lgEsc(l.name)+'</h1>'
+  +'<h1 class="nu-lg-detail-title">'+(_lgSwitchList().length>1?'<button type="button" class="nu-ll-name" aria-haspopup="dialog" onclick="lgSwitch()">'+_lgEsc(l.name)+'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="nu-sr">Switch league</span></button>':_lgEsc(l.name))+'</h1>'
   +'<div class="nu-lg-detail-sub">'+_nuLgDetailSubtitle(l,members)+(ended?' Competition ended.':'')+'</div>'
   +'<div class="nu-seg nu-lgp-tabs">'+[['today','Today'],['board','Table'],['results','Results']].map(function(t){
     return'<button type="button" class="nu-seg-btn'+(tab===t[0]?' on':'')+'" aria-pressed="'+(tab===t[0])+'" onclick="lgDetailTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div>';
   if(!members||!picks)h+='<div class="nu-lgp-msg">Loading\u2026</div>';
   else h+=tab==='today'?_nuLgTodayTab(l,members,picks,ended):tab==='board'?_nuLgTableTab(l,members,picks,ended):_nuLgResultsTab(l,members,picks);
   el.innerHTML=h;
+}
+
+// ── Your leagues: the ones that need you first, then the rest ──
+function _lgNeedsPriceTxt(list){return list.length>1?list.length+' picks need a price':_lgEsc(list[0].horse)+' needs a price';}
+// The next day after today you can pick on, in words
+function _lgNextPickDay(l){
+  const d=new Date(_lgToday()+'T12:00:00'),days=['sun','mon','tue','wed','thu','fri','sat'];
+  for(let i=1;i<8;i++){
+    d.setDate(d.getDate()+1);
+    if(l.end_date&&_lgIso(d)>l.end_date.slice(0,10))return'No pick days left';
+    if(!l.pick_days||l.pick_days.split(',').includes(days[d.getDay()]))return'Next picks '+(i===1?'tomorrow':d.toLocaleDateString('en-GB',{weekday:'long'}));
+  }
+  return'';
+}
+function _lgIso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+// Where you are in a league today. need: 'pick', 'price' or ''. at: when it's
+// needed by, in minutes. say is safe to put in the page
+function _lgWhereYouAre(l){
+  if(_lgIsEnded(l))return{need:'',say:'Ended '+_nuLgFmtDateLong(l.end_date)};
+  const off=function(p){return timeToMins(p.race_time,p.course);};
+  const mine=_lgMineToday(l.id).slice().sort(function(a,b){return off(a)-off(b);}),open=mine.filter(_lgPickOpen);
+  const bare=open.filter(function(p){return _lgNeedsPrice(l,p);});
+  if(bare.length)return{need:'price',at:off(bare[0]),say:_lgNeedsPriceTxt(bare)+'. '+(bare.length>1?'First':'It')+'\u2019s off at '+_lgEsc(clock24(bare[0].race_time,bare[0].course))};
+  if(!mine.length){
+    if(!_lgPickDayAllowed(l))return{need:'',say:_lgNextPickDay(l)};
+    const shut=_nuPkShut();
+    if(shut)return{need:'',say:shut==='none'?'No racing today':'You didn\u2019t pick today'};
+    const next=_nuNextRaceOffTime();
+    return{need:'pick',at:next?timeToMins(next):0,say:'No pick yet.'+(next?' Next race is '+_lgEsc(next):'')};
+  }
+  if(open.length){
+    const p=open[0],st=_lgState(p);
+    return{need:'',say:_lgEsc(p.horse)+', '+(/^Off in/.test(st)?st.replace('Off','off'):_lgEsc(_lgWhere(p)))+(open.length>1?', then '+(open.length-1)+' more':'')};
+  }
+  const wait=mine.filter(function(p){return(p.result||'pending')==='pending';});
+  if(wait.length)return{need:'',say:'Waiting for '+(wait.length>1?wait.length+' results':_lgEsc(wait[0].horse)+'\u2019s result')};
+  const won=mine.filter(function(p){return p.result==='win';}).length;
+  if(mine.length>1)return{need:'',say:(won?_lgPlural(won,'winner'):'No winners')+' from '+mine.length+' picks today'};
+  return{need:'',say:_lgEsc(mine[0].horse)+(won?' won today':mine[0].result==='void'?' didn\u2019t run':' lost today')};
+}
+function _lgRowBits(l){
+  const st=_lgComputeStanding(l);
+  return{pos:st?ordinal(st.pos):'\u2013',score:_nuLgFmtScore(l,_lgCalcScore(_lgMyPicks[l.id]||[],l.scoring))};
+}
+function _nuLgListRow(l,dim){
+  const r=_lgRowBits(l);
+  return'<button type="button" class="nu-lg-row nu-ll-row'+(dim?' dimmed':'')+'" onclick="lgOpenLeague(\''+l.id+'\')"><span class="nu-lg-row-pos">'+r.pos+'</span><span class="nu-lg-row-info"><span class="nu-lg-row-name">'+_lgEsc(l.name)+'</span><span class="nu-lg-row-sub">'+_lgWhereYouAre(l).say+'</span></span><span class="nu-lg-row-score">'+r.score+'</span></button>';
+}
+function _nuLgListHtml(active){
+  const all=active.map(function(l){return{l:l,w:_lgWhereYouAre(l)};});
+  const need=all.filter(function(x){return x.w.need;}).sort(function(a,b){return a.w.at-b.w.at;}),rest=all.filter(function(x){return!x.w.need;});
+  return(need.length?'<h2 class="nu-list-title nu-ll-h">Needs you</h2>'+need.map(function(x){
+      const l=x.l,r=_lgRowBits(l),price=x.w.need==='price';
+      return'<div class="nu-ll-need"><button type="button" class="top" onclick="lgOpenLeague(\''+l.id+'\')"><span class="num">'+r.pos+'</span><span class="t"><strong>'+_lgEsc(l.name)+'</strong><span>'+x.w.say+'</span></span><span class="num">'+r.score+'</span></button>'
+        +'<button type="button" class="nu-btn nu-btn-dark" onclick="'+(price?'lgPrices':'_nuLgGoPick')+'(\''+l.id+'\')">'+(price?(/^\d/.test(x.w.say)?'Add the prices':'Add the price'):'Make your pick')+'</button></div>';
+    }).join(''):'')
+    +(rest.length?(need.length?'<h2 class="nu-list-title nu-ll-h">All set</h2>':'')+'<div class="nu-ll-rest">'+rest.map(function(x){return _nuLgListRow(x.l);}).join('')+'</div>':'');
+}
+
+// ── A sheet up from the bottom, for the two below ──
+function _lgSheet(id,title,body){
+  _lgSheetShut();
+  const m=document.createElement('div');
+  m.id=id;m.className='nu-qr nu-ll-sheet';m._from=document.activeElement;
+  m.innerHTML='<div class="nu-qr-sheet" role="dialog" aria-modal="true" aria-labelledby="'+id+'-h"><div class="nu-qr-hdr"><h2 id="'+id+'-h">'+title+'</h2><button type="button" class="nu-qr-x" aria-label="Close" onclick="_lgSheetShut()"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'+body+'</div>';
+  m.addEventListener('click',function(e){if(e.target===m)_lgSheetShut();});
+  m.addEventListener('keydown',function(e){if(e.key==='Escape')_lgSheetShut();});
+  document.body.appendChild(m);
+  m.querySelector('.nu-qr-x').focus({preventScroll:true});
+  return m;
+}
+function _lgSheetShut(){
+  const m=document.querySelector('.nu-ll-sheet');if(!m)return;
+  m.remove();
+  if(m._from&&m._from.isConnected)m._from.focus({preventScroll:true});
+}
+
+// ── Straight from one league to another, on the same tab ──
+function _lgSwitchList(){
+  return _lgMyLeagues.filter(function(l){return!_lgIsEnded(l)||(_lgCurrent&&l.id===_lgCurrent.id);});
+}
+function lgSwitch(){
+  const cur=_lgCurrent&&_lgCurrent.id;
+  _lgSheet('nu-ll-switch','Switch league',_lgSwitchList().map(function(l){
+    const on=l.id===cur;
+    return'<button type="button" class="nu-ll-opt"'+(on?' aria-current="true"':'')+' onclick="lgSwitchTo(\''+l.id+'\')"><span class="num">'+_lgRowBits(l).pos+'</span><span class="t"><strong>'+_lgEsc(l.name)+'</strong><span>'+_lgWhereYouAre(l).say+'</span></span>'
+      +(on?'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 7"/></svg>':'')+'</button>';
+  }).join(''));
+}
+function lgSwitchTo(id){
+  _lgSheetShut();
+  if(_lgCurrent&&_lgCurrent.id===id)return;
+  lgOpenLeague(id,_lgDetailTab);
+  _rcScroller().scrollTop=0;
+}
+
+// ── Every pick of yours with no price, on one sheet ──
+async function lgPrices(leagueId){
+  const l=_lgMyLeagues.find(function(x){return x.id===leagueId;});if(!l)return;
+  const list=_lgMineToday(leagueId).filter(function(p){return _lgNeedsPrice(l,p);}).sort(function(a,b){return timeToMins(a.race_time,a.course)-timeToMins(b.race_time,b.course);});
+  if(!list.length){lgRender();return;} // they've gone off since
+  const m=_lgSheet('nu-ll-prices',list.length>1?'Add the prices':'Add the price','<div class="nu-pk-note">'+_lgEsc(l.name)+'. The price you can get now.</div>'
+    +list.map(function(p){
+      return'<div class="nu-ll-price" data-id="'+p.id+'" data-horse="'+_lgEsc(p.horse)+'"><label for="nu-llp-'+p.id+'"><strong>'+_lgEsc(p.horse)+'</strong><span>'+_lgEsc(_lgWhere(p))+'</span></label><input id="nu-llp-'+p.id+'" type="text" autocomplete="off" autocapitalize="off" maxlength="9" placeholder="Price" oninput="this.dataset.typed=1;_lgPricesSync()"></div>';
+    }).join('')
+    +'<div class="nu-pk-note" id="nu-llp-say" role="status"></div><button type="button" class="nu-btn nu-btn-dark" id="nu-llp-go" onclick="_lgPricesSave()"></button>');
+  _lgPricesSync();
+  const fill=function(){m.querySelectorAll('.nu-ll-price').forEach(function(r){_nuPkPut(r.querySelector('input'),r.dataset.horse);});if(m.isConnected)_lgPricesSync();};
+  fill();
+  if(list.some(function(p){return!_nuPkStartPrice(p.horse);})){await _nuPkPrices();fill();}
+}
+function _lgPricesRows(){
+  return[...document.querySelectorAll('#nu-ll-prices .nu-ll-price')].map(function(r){const i=r.querySelector('input');return{r:r,i:i,p:_lgParseOdds(i.value)};});
+}
+function _lgPricesSync(err){
+  const rows=_lgPricesRows(),say=document.getElementById('nu-llp-say'),go=document.getElementById('nu-llp-go');
+  if(!say)return;
+  let fc=0;
+  rows.forEach(function(x){
+    const f=!!x.p&&x.i.dataset.fc===x.i.value;if(f)fc++;
+    x.r.classList.toggle('fc',f);x.i.toggleAttribute('aria-invalid',x.p===false);
+  });
+  const n=rows.filter(function(x){return x.p;}).length,bad=rows.some(function(x){return x.p===false;});
+  say.classList.toggle('err',!!err);
+  say.textContent=err||(bad?'Type it like 5/1, evens or 6.0':fc?(rows.length>1?'Prices with a dashed edge are forecasts. Change them':'This is the forecast. Change it')+' to the price you can get.':'');
+  go.disabled=!n||bad;
+  go.textContent=n>1?'Save '+n+' prices':'Save the price';
+}
+let _lgPricesBusy=false;
+async function _lgPricesSave(){
+  if(_lgPricesBusy)return;
+  const rows=_lgPricesRows().filter(function(x){return x.p;}),go=document.getElementById('nu-llp-go');
+  if(!rows.length)return;
+  _lgPricesBusy=true;go.disabled=true;go.textContent='Saving\u2026';
+  const failed=[];let done=0;
+  for(const x of rows){
+    if(await lgSaveOdds(x.r.dataset.id,x.p.text)){done++;x.r.remove();}else failed.push(x.r.dataset.horse);
+  }
+  _lgPricesBusy=false;
+  if(done){lgRender();renderToday();}
+  if(!document.getElementById('nu-ll-prices')){if(failed.length)_lgToast('Couldn\u2019t save every price');return;}
+  if(failed.length){_lgPricesSync('Couldn\u2019t save the price for '+_lgAnd(failed)+'. Its race may have gone off, or check your connection.');return;}
+  if(!_lgPricesRows().length)_lgSheetShut();else _lgPricesSync();
+  _lgToast(done>1?done+' prices saved':'Price saved');
 }

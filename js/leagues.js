@@ -1774,8 +1774,8 @@ async function lgPickFromRacecard(horse, course, time, odds){
   if(document.body.classList.contains('ui-new')){
     // Start from the live price on the racecard, but not from a forecast
     const card=Array.from(document.querySelectorAll('.nu-runner-card')).find(function(c){return(c.dataset.horse||'').trim()===horse.toLowerCase().trim();});
-    const own=card&&card.querySelector('[data-price]'),lbl=card&&card.querySelector('[data-price-lbl]');
-    const live=own&&lbl&&lbl.textContent==='Price'?own.textContent:odds;
+    const own=card&&card.querySelector('[data-price]');
+    const live=own&&!own.classList.contains('fc')?own.textContent:odds;
     _nuPkSheet({horse:horse,course:course,time:time,odds:_lgParseOdds(live)?live:''},active);
     return;
   }

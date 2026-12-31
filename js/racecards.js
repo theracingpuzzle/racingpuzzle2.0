@@ -396,6 +396,7 @@ function _rcTmwAddForm(){
   (_rcTomorrowData.races||[]).forEach(function(race){
     const now=_rcTmwForm.races.find(function(r){return _rcValNormCourse(r.course||r.venue)===_rcValNormCourse(race.venue)&&timeToMins(_rcRaceTime(r),race.venue)===timeToMins(race.off_time,race.venue);});
     if(now)_rcMarkOut(race.runners||[],now.runners||[]);
+    race._miss=now?_rcNotOnCard(race.runners||[],now.runners||now.horses||[]):[];
     (race.runners||[]).forEach(function(x){
       const h=_rcTmwForm.by[_rcTmwKey(x.horse)];
       if(h){x.form=h.form;x.age=h.age;x.lbs=h.lbs;x.draw=x.draw||h.draw;}
@@ -412,7 +413,7 @@ function _rcTmwRunner(x,to){
     silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:pzNote(x.note),_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth,_spot:x.spotlight_score},
     {form:x.form||'',age:x.age||'',lbs:x.lbs||'',draw:x.draw,_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
 }
-function _rcTmwPlay(raceId,how){
+function _rcTmwPlay(raceId){
   _pkFrom=false;
   const race=((_rcTomorrowData&&_rcTomorrowData.races)||[]).find(function(r){return r.race_id===raceId;});
   if(!race)return;
@@ -423,10 +424,9 @@ function _rcTmwPlay(raceId,how){
   _rcSlRace={_day:_rcTomorrowData.race_date,course:race.venue,off:race.off_time,off_dt:race.off_at||null,race_name:race.race_name||''};
   _rcSlRunners=(race.runners||[]).filter(function(x){return !x.non_runner;}).map(function(x){return _rcTmwRunner(x);});
   _rcSlLoad();
-  _rcKoOn=how==='ko';_rcKoFrom='all';
   _rcTmwId=raceId;
   const mine=_rcSlRace;
-  if(_rcKoOn){_rcKoSettle();rcKoRender();}else rcSlRenderCard();
+  _rcKoEnter();
   _rcScroller().scrollTop=0;
   _rcTmwLoadForm();
   _rcFetchTomorrowChances(raceId).then(function(){
@@ -457,13 +457,14 @@ function _rcTmwToolsHtml(r){
   if(!document.body.classList.contains('ui-new'))return'';
   const n=_rcSlActiveRunners(r).length;
   if(!n)return'';
-  const sl=_rcSlCount(r.venue,Object.assign({_day:_rcTomorrowData.race_date},r)),b=function(how,cls,txt){return '<button class="nu-race-head-btn'+cls+'" onclick="_rcTmwPlay(\''+_rcEsc(jsq(String(r.race_id)))+'\',\''+how+'\')">'+txt+'</button>';};
-  return '<div class="nu-race-tools">'+b('sl','','Shortlist'+(sl?' ('+sl+')':''))+(n>1?b('ko',' quiet','Knockout'):'')+'</div>';
+  const id=_rcEsc(jsq(String(r.race_id)));
+  return '<div class="nu-race-tools">'+(n>1?'<button class="nu-race-head-btn" onclick="_rcTmwPlay(\''+id+'\')">Knockout</button>':'')
+    +(canSeeModel()?'<button class="nu-race-head-btn quiet" onclick="prcOpen(\''+id+'\',_rcTomorrowData.race_date)">Prices</button>':'')+'</div>';
 }
 // Races still to come that you could pick in, for picks.js
 function _rcTmwToPick(){
   const d=_rcTomorrowData;
-  return((d&&d.races)||[]).map(function(r){return{day:d.race_date,course:r.venue||'',time:_rcRaceTime(r),field:_rcSlActiveRunners(r).map(_rcSlName),go:function(){_rcTmwPlay(r.race_id,'ko');}};})
+  return((d&&d.races)||[]).map(function(r){return{day:d.race_date,course:r.venue||'',time:_rcRaceTime(r),field:_rcSlActiveRunners(r).map(_rcSlName),go:function(){_rcTmwPlay(r.race_id);}};})
     .filter(function(x){return x.field.length>1;}).sort(function(a,b){return timeToMins(a.time,a.course)-timeToMins(b.time,b.course);});
 }
 function _rcToPick(){
@@ -582,6 +583,7 @@ function _rcMergeTomorrowChances(race,chances){
     x.live_model_chance=c.chance;
     x.live_market_chance=c.market_chance;
     x.live_ev=c.ev;
+    x._only=c.model_only;x._fair=c.fair_price_dec;
     if(c.value!=null)x.value_flag=c.value;
     x.is_live_price=c.is_live_price;
     // Without this the input you just typed into snaps back to blank on
@@ -637,6 +639,7 @@ function _rcTomorrowRaceRow(r){
   const nrCount=runners.filter(function(x){return x.non_runner;}).length;
   const mine=document.body.classList.contains('ui-new')?pkFor(_rcTomorrowData.race_date,r.venue,r.off_time):'';
   const goingLbl={s:'Soft',g:'Good',aw:'AW'}[r.going_class]||r.going_class||'';
+  const miss=document.body.classList.contains('ui-new')&&canSeeModel()&&r._miss||[];
   return '<div style="border-top:1px solid var(--bdr);">'
     +'<div onclick="_rcToggleTomorrowRace(\''+String(r.race_id).replace(/'/g,"\\'")+'\')" style="padding:10px 12px;cursor:pointer;">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;">'
@@ -647,7 +650,8 @@ function _rcTomorrowRaceRow(r){
       +(r.spotlight_pick?'<div style="font-size:11px;color:var(--mut);margin-top:2px;">Spotlight: '+r.spotlight_pick+'</div>':'')
       +(mine?'<div class="nu-tmw-pick">Your pick: '+_rcEsc(mine)+'</div>':'')
     +'</div>'
-    +(open?'<div style="padding:0 12px 10px;">'+_rcTmwToolsHtml(r)+_rcTomorrowSortToggleHtml()+_rcTomorrowChart(runners,r.race_id)+_rcSortTomorrowRunners(runners).map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+(document.body.classList.contains('ui-new')?_NU_FC_NOTE:'')+'</div>':'')
+    +(miss.length&&!open?'<div class="nu-pz-miss" style="margin:0 12px 10px;">'+_rcEsc(_rcMissTxt(miss))+'</div>':'')
+    +(open?'<div style="padding:0 12px 10px;">'+(miss.length?'<div class="nu-pz-miss" role="status">'+_rcEsc(_rcMissTxt(miss))+'</div>':'')+_rcTmwToolsHtml(r)+_rcTomorrowSortToggleHtml()+_rcTomorrowChart(runners,r.race_id)+_rcSortTomorrowRunners(runners).map(function(x){return _rcTomorrowRunnerRow(x,r.race_id);}).join('')+(document.body.classList.contains('ui-new')?_NU_FC_NOTE:'')+'</div>':'')
   +'</div>';
 }
 
@@ -732,7 +736,7 @@ function _nuTomorrowRunnerRow(x,raceId){
   const key=raceId+'|'+x.cloth,id='nu-tr-'+(++_rcRunnerRenderSeq);
   const nr=!!x.non_runner,open=!nr&&!!_rcTomorrowOpenRunners[key];
   const name=_rcEsc(x.horse||'');
-  const ratings=[['Official',x.official_rating],['RPR',x.rpr_best],['Topspeed',x.topspeed]].filter(function(r){return r[1];});
+  const ratings=[['RPR',x.rpr_best],['Topspeed',x.topspeed]].filter(function(r){return r[1];});
   const live=x.live_price||'',fc=x.forecast||'';
   return '<div class="nu-runner-card'+(open?' nu-runner-open':'')+'" id="'+id+'"'+(nr?' style="opacity:.5;"':'')+'>'
     +'<button class="nu-runner-row"'+(nr?' disabled':' onclick="_nuToggleTomorrowRunner(\''+id+'\',\''+_rcEsc(key)+'\')" aria-expanded="'+open+'"')+'>'
@@ -741,7 +745,7 @@ function _nuTomorrowRunnerRow(x,raceId){
           price:_rcEsc(live||fc||'—'),base:'—',forecast:!live&&!!fc,off:_rcEsc(x.official_rating||''),form:x.form===undefined?undefined:_rcEsc(x.form),extra:x.value_flag?'<span class="nu-runner-value">Value</span>':''}))
     +'</button>'
     +(nr?'':'<div class="nu-runner-panel-wrap" id="'+id+'-panel" style="display:'+(open?'block':'none')+';"><div class="nu-runner-panel">'
-      +_nuPriceStripHtml({raceId:raceId,cloth:x.cloth,model:x.live_model_chance,market:x.live_market_chance,ev:x.live_ev,live:live,forecast:fc})
+      +_nuPriceStripHtml({raceId:raceId,cloth:x.cloth,model:x.live_model_chance,market:x.live_market_chance,ev:x.live_ev,live:live,forecast:fc,only:x._only,fair:x._fair})
       +_nuSpotHtml(x.spotlight_score)
       +(ratings.length?'<div class="nu-tcard-rating-cols">'+ratings.map(function(r){return '<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+_rcEsc(r[1])+'</div><div class="nu-tcard-rating-lbl">'+r[0]+'</div></div>';}).join('')+'</div>':'')
       +(x.note?'<div class="nu-runner-detail">'+_rcEsc(pzNote(x.note))+'</div>':'')
@@ -881,8 +885,7 @@ function _rcOffIn(time,course){
 }
 function _rcTicketHtml(race,course,flatIdx){
   const yours=_rcHeroYoursText(race);
-  const sl=_rcSlCount(course,race);
-  const sub=[yours?'Yours: '+yours+'.':'',sl?sl+' shortlisted.':'',_rcLeaguePickNeededText()].filter(Boolean).join(' ')||_rcFactsText(race);
+  const sub=[yours?'Yours: '+yours+'.':'',_rcLeaguePickNeededText()].filter(Boolean).join(' ')||_rcFactsText(race);
   return '<button class="nu-rc-ticket" onclick="rcOpenFlatRace('+flatIdx+')">'
     +'<span class="nu-rc-ticket-time">'+_rcRaceTime(race)+'</span>'
     +'<span class="nu-rc-ticket-main"><strong>'+_rcEsc(course)+', '+_rcOffIn(_rcRaceTime(race),course)+'</strong><span>'+_rcEsc(sub)+'</span></span>'
@@ -1083,7 +1086,7 @@ function rcOpenFlatRace(idx){
   if(e)rcOpenRaceAt(e.course,_rcRaceTime(e.race));
 }
 
-// Runners and shortlists look races up by course and position
+// Runners and Knockout look races up by course and position
 function _rcRegisterRace(course,race){
   const list=rcSwRacesByMeeting[course]=rcSwRacesByMeeting[course]||[];
   let i=list.indexOf(race);
@@ -1109,7 +1112,6 @@ function _rcRenderMeeting(el,m){
   const time=_rcRaceTime(race),run=_rcIsRun(race,m.course),gone=_rcIsAbandoned(race);
   const res=gone?null:_rcResultFor(race,m.course),full=!!res&&_rcFullCard===race;
   const idx=_rcRegisterRace(m.course,race);
-  const sl=_rcSlCount(m.course,race);
   const facts=res?['Finished, '+(res.runners||[]).filter(function(h){return !_rcIsRunnerNR(h);}).length+' ran.',_rcResFacts(res)].filter(Boolean).join(' '):[gone?'Abandoned.':run?'Went off at '+time+'. Result to come.':_rcOffIn(time,m.course).replace(/^in /,'Off in ').replace(/^s/,'S')+'.',_rcCourseHitRateText(m.course)].filter(Boolean).join(' ');
   el.innerHTML='<div class="nu-time-strip" role="group" aria-label="Race times at '+_rcEsc(m.course)+'">'
       +m.races.map(function(r){
@@ -1117,12 +1119,13 @@ function _rcRenderMeeting(el,m){
         return '<button class="nu-time'+(on?' on':'')+(_rcIsRun(r,m.course)||_rcIsAbandoned(r)?' run':'')+'" aria-pressed="'+on+'" data-time="'+_rcEsc(_rcRaceTime(r))+'" onclick="rcPickRaceTime(this)"><span class="nu-time-t">'+_rcRaceTime(r)+'</span>'+(lbl?'<span class="nu-time-l">'+lbl+'</span>':'')+'</button>';
       }).join('')
     +'</div>'
-    +'<div class="nu-race-head"><div class="nu-race-head-main"><h2 class="nu-race-head-name">'+_rcEsc(race.race_name||race.name||race.title||'Race')+'</h2><div class="nu-race-head-sub">'+_rcEsc(facts)+'</div></div>'
+    +'<div class="nu-race-head"><div class="nu-race-head-main"><h2 class="nu-race-head-name">'+_rcEsc(race.race_name||race.name||race.title||'Race')+'</h2><div class="nu-race-head-sub">'+_rcEsc(facts)+'</div>'+(res&&!full?'':'<div class="nu-race-head-sub">'+_rcEsc(_rcCardFacts(race))+'</div>')+'</div>'
       +(gone||(run&&!full)?'':full?'<button class="nu-race-head-btn quiet" onclick="rcToggleFullCard()">Result</button>'
         :'')
     +'</div>'
-    +(gone||run||full?'':'<div class="nu-race-tools"><button class="nu-race-head-btn" onclick="rcSlStartFromExpanded(_rcMeet,'+idx+')">'+(sl?'Shortlist ('+sl+')':'Shortlist')+'</button>'
-      +(_rcSlActiveRunners(race).length>1?'<button class="nu-race-head-btn quiet" onclick="rcKoOpen(_rcMeet,'+idx+')">Knockout</button>':'')+'</div>')
+    +(gone||run||full?'':'<div class="nu-race-tools">'+(_rcSlActiveRunners(race).length>1?'<button class="nu-race-head-btn" onclick="rcKoOpen(_rcMeet,'+idx+')">Knockout</button>':'')
+      // Shown once the race is found on the Puzzler's card (rcSwInjectAnalysis)
+      +(canSeeModel()?'<button class="nu-race-head-btn quiet" id="rc-prices-btn" hidden onclick="prcOpen(this.dataset.raceId,td())">Prices</button>':'')+'</div>')
     +'<div id="rc-meet-card"></div>';
   _rcMeetRace=race;
   const box=el.querySelector('#rc-meet-card');
@@ -1130,6 +1133,11 @@ function _rcRenderMeeting(el,m){
   else rcSwRenderRunners(idx,m.course,box);
 }
 let _rcMeetRace=null;
+// Going, trip, class and prize on one line under the race's name
+function _rcCardFacts(r){
+  const cls=String(r.race_class||r.class||'').trim().replace(/^class\s*/i,''),prize=String(r.prize||r.total_prize_money||'').trim();
+  return [r.going||'',formatDist(r.distance_f||r.distance_round||r.distance||r.dist||r.distance_furlongs||r.distance_yards||''),cls?(/^\d$/.test(cls)?'Class '+cls:cls):'',prize].filter(Boolean).join(', ');
+}
 function rcToggleFullCard(){
   _rcFullCard=_rcFullCard===_rcMeetRace?null:_rcMeetRace;
   rcSwRenderUI();
@@ -1639,14 +1647,12 @@ function rcSwRaceCardPreview(r, course, isNext, isPast){
   const uid='rcr-'+idx;
   if(document.body.classList.contains('ui-new')){
     const betType=_rcRaceMatchesFilter(r,'bets')?getRaceBetType(course,time):'';
-    const slCount=_rcSlCount(course,r);
     const names=_rcFilterHorseNames('watchlist');
     const tracked=(r.runners||r.horses||[]).filter(function(h){return names.has((h.horse||h.name||'').toLowerCase().trim());}).length;
     const tag=function(txt,cls){return'<span class="nu-race-tag '+cls+'">'+txt+'</span>';};
     const tags=[
       _rcIsAbandoned(r)?tag('Abandoned','tag-off'):'',
       betType?tag(betType==='virt'?'Virtual bet':'Your bet','tag-bet'):'',
-      slCount?tag(slCount+' shortlisted','tag-hi'):'',
       tracked?tag(tracked+' tracked','tag-hi'):''
     ].filter(Boolean).join('');
     return '<button class="nu-race-row nu-race-link" onclick="rcOpenFlatRace('+idx+')">'
@@ -2005,21 +2011,16 @@ function rcSwRenderRunners(idx, course, el){
     prize        ? {lbl:'Prize',    val:prize}        : null,
   ].filter(Boolean);
   const isNewUI=document.body.classList.contains('ui-new');
-  let html=infoItems.length
-    ? (isNewUI
-        ? '<div class="nu-info-bar">'
-            +infoItems.map(function(item){
-              return '<div><div class="nu-info-lbl">'+item.lbl+'</div><div class="nu-info-val">'+item.val+'</div></div>';
-            }).join('')
-          +'</div>'
-        : '<div class="rc-info-bar">'
-            +infoItems.map(function(item){
-              return '<div class="rc-info-item">'
-                +'<div class="rc-info-lbl">'+item.lbl+'</div>'
-                +'<div class="rc-info-val">'+item.val+'</div>'
-                +'</div>';
-            }).join('')
-          +'</div>')
+  // The new design has these on one line in the race's heading (_rcCardFacts)
+  let html=infoItems.length&&!isNewUI
+    ? '<div class="rc-info-bar">'
+        +infoItems.map(function(item){
+          return '<div class="rc-info-item">'
+            +'<div class="rc-info-lbl">'+item.lbl+'</div>'
+            +'<div class="rc-info-val">'+item.val+'</div>'
+            +'</div>';
+        }).join('')
+      +'</div>'
     : '';
   if(!runners.length){el.innerHTML=html+'<div class="rc-no-runners">No runners listed yet.</div>';return;}
   // ui-new lists active runners first, non-runners last (redesign/screenshots/
@@ -2104,19 +2105,13 @@ function rcSwRenderRunners(idx, course, el){
         +'<div class="nu-runner-panel-wrap" id="'+panelId+'" style="display:none;">'
           +'<div class="nu-runner-panel">'
             +(cmt?'<div class="nu-runner-detail">'+cmt+'</div>':'')
-            +'<div class="nu-tcard-rating-cols">'
-              +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num" data-mine>'+(qr?qr.mr:'—')+'</div><div class="nu-tcard-rating-lbl">Mine</div></div>'
-              +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+(rpr||'—')+'</div><div class="nu-tcard-rating-lbl">Official</div></div>'
-              +'<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num" data-price>'+(r.sp||r.price||r.odds||'—')+'</div><div class="nu-tcard-rating-lbl" data-price-lbl>Price</div></div>'
-            +'</div>'
-            +_nuFactsHtml(r,runners,_wtRaw)
+            +_nuFactsHtml(r,runners,_wtRaw,'<button class="nu-fact nu-fact-btn" aria-label="Change my rating" onclick="rcQuickRate(event,\''+name.replace(/'/g,"\\'")+'\',\''+rpr+'\',\''+trainer.replace(/'/g,"\\'")+'\',\''+String(r.age||'')+'\')"><span class="nu-fact-num" data-mine>'+(qr?qr.mr:'—')+'</span><span class="nu-fact-lbl">My rating</span></button>')
             +'<div class="nu-tcard-hero-actions">'
               +'<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();rcRunnerBet('+_rdi+',this)">Log a bet</button>'
               +(typeof _lgMyLeagues!=='undefined'&&_lgMyLeagues.length?'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();lgPickFromRacecard(\''+name.replace(/'/g,"\\'")+'\',\''+course+'\',\''+time+'\',\''+(r.sp||r.price||r.odds||'')+'\')">League pick</button>':'')
-              +'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();rcQuickRate(event,\''+name.replace(/'/g,"\\'")+'\',\''+rpr+'\',\''+trainer.replace(/'/g,"\\'")+'\',\''+String(r.age||'')+'\')">Change my rating</button>'
               +(prof
                 ?'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();window._wlProfileSource=\'racecards\';openWLProfile(\''+prof.id+'\')">Full profile</button>'
-                :'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();rcRunnerWatch('+_rdi+')">Track this horse</button>')
+                :'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();rcRunnerWatch('+_rdi+')">Track</button>')
             +'</div>'
             +(prof?'<div class="nu-ticket-divider"></div><div data-pp="'+panelId+'-pp">'+rcProfilePanelHtml(prof,panelId+'-pp')+'</div>':'')
           +'</div>'
@@ -2474,6 +2469,8 @@ function _rcRedrawDots(raceId){
   document.querySelectorAll('.nu-chart-body[data-race-id="'+CSS.escape(raceId)+'"]').forEach(function(box){
     const old=box.querySelector('.nu-dots'),no=old&&old.dataset.picked;
     box.innerHTML=_rcNuAnalysisChart(_rcResolveLiveChanceRunners(raceId));
+    const says=document.querySelector('[data-pz-says="'+CSS.escape(raceId)+'"]');
+    if(says)says.textContent=_rcPzSays(_rcResolveLiveChanceRunners(raceId));
     const svg=box.querySelector('.nu-dots'),d=no&&[...svg.querySelectorAll('.nu-dot')].find(function(x){return x.dataset.no===no;});
     if(d)_rcDotShow(svg,d);
   });
@@ -2637,8 +2634,8 @@ function _rcResolveLiveChanceRunners(raceId){
 // ── ui-new: model figures and live price box inside an opened runner
 // (redesign/designs/Racecard.html). Shared by Today and Tomorrow. It is also an
 // .rc-sl-strip, so a saved price refreshes it through rcSwRefreshRaceChances.
-// ── ui-new: age / weight / days / draw inside an opened runner, laid out like
-// the Mine / Official / Price row above it. Weight is what's carried (less the
+// ── ui-new: age / weight / days / my rating inside an opened runner. The price,
+// draw and official rating are on its row, so they aren't repeated here. Weight is what's carried (less the
 // jockey's claim) and how it sits against the top weight in the race. Days
 // since the last run come from the racecard if it has them, otherwise from the
 // shortlister once its race analysis loads (_nuFillDaysOff).
@@ -2660,7 +2657,7 @@ function _nuDaysTxt(d){
 function _nuFact(num,lbl,attr){
   return '<div class="nu-fact"'+(attr||'')+'><div class="nu-fact-num">'+num+'</div><div class="nu-fact-lbl">'+lbl+'</div></div>';
 }
-function _nuFactsHtml(r,runners,wtRaw){
+function _nuFactsHtml(r,runners,wtRaw,mine){
   const cells=[];
   const sexMap={g:'gelding',m:'mare',f:'filly',c:'colt',h:'horse',r:'rig'};
   const sexRaw=String(r.sex_code||r.sex||'').trim();
@@ -2680,7 +2677,7 @@ function _nuFactsHtml(r,runners,wtRaw){
   }
   const dTxt=_nuDaysTxt(r.dslr!=null&&r.dslr!==''?r.dslr:r.last_run);
   cells.push(_nuFact(dTxt.num,dTxt.lbl,' data-days'+(dTxt.warn?' data-warn':'')+(dTxt.num==='—'?' data-empty':'')));
-  if(r.draw&&String(r.draw)!=='0')cells.push(_nuFact(String(r.draw),'Draw'));
+  cells.push(mine||'');
   const owner=r.owner?'<div class="nu-facts-owner"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>'+r.owner+'</div>':'';
   return '<div class="nu-facts"><div class="nu-facts-grid">'+cells.join('')+'</div>'+owner+'</div>';
 }
@@ -2725,6 +2722,13 @@ function _nuFillSpot(el,runners){
 }
 function _nuPct(v){return v==null?'—':Math.round(v*100)+'%';}
 function _nuEvTxt(ev){return ev==null?'—':(ev>=0?'+':'')+Math.round(ev*100)+'%';}
+// The price it needs to be, in a price you'd see on a board
+function _nuFairTxt(only,fair){
+  if(!(fair>1))return'';
+  if(only==null)return'No ratings, so this is the market’s view';
+  const p=PRC_LADDER.find(function(x){return _prcDec(x)>=fair-.005;});
+  return p?'Fair at '+p+' or bigger':'';
+}
 function _nuPriceStripHtml(o){
   const id='nu-lp-'+(++_rcRunnerRenderSeq);
   const col=function(key,val,lbl){return '<div><div class="nu-tcard-rating-num" data-f="'+key+'">'+val+'</div><div class="nu-tcard-rating-lbl">'+lbl+'</div></div>';};
@@ -2735,7 +2739,7 @@ function _nuPriceStripHtml(o){
       +'<input id="'+id+'" class="nu-runner-live-input" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="done" placeholder="'+_rcEsc(o.forecast||'9/2')+'" value="'+_rcEsc(o.live||'')+'" data-race-id="'+_rcEsc(o.raceId)+'" data-cloth="'+o.cloth+'"'
       +' onclick="event.stopPropagation()" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="rcSwSaveLivePrice(this,this.closest(\'.rc-sl-strip\'),this.value.trim())"></div>'
     +'</div>'
-    +'<div class="nu-price-note"><span class="nu-price-fcst">'+(o.live&&o.forecast?'Forecast was '+_rcEsc(o.forecast):'')+'</span><span class="rc-sl-status" role="status"></span></div>'
+    +'<div class="nu-price-note"><span class="nu-price-fair">'+_nuFairTxt(o.only,o.fair)+'</span><span class="nu-price-fcst">'+(o.live&&o.forecast?'Forecast was '+_rcEsc(o.forecast):'')+'</span><span class="rc-sl-status" role="status"></span></div>'
   +'</div>';
 }
 // The price on the runner's row: yours if you've typed one, else the forecast
@@ -2747,7 +2751,6 @@ function _nuSetRowPrice(card,live,forecast){
   const txt=live||base||forecast||'—';
   const fc=!live&&!base&&!!forecast;
   card.querySelectorAll('[data-price]').forEach(function(n){n.textContent=txt;if(n.classList.contains('nu-rr-price'))n.classList.toggle('fc',fc);});
-  card.querySelectorAll('[data-price-lbl]').forEach(function(n){n.textContent=fc?'Forecast':'Price';});
 }
 function _nuApplyChanceToStrip(strip,c){
   const set=function(k,v){const n=strip.querySelector('[data-f="'+k+'"]');if(n)n.textContent=v;};
@@ -2755,6 +2758,7 @@ function _nuApplyChanceToStrip(strip,c){
   const live=c.is_live_price?String(c.price||''):'',fc=strip.dataset.forecast;
   const inp=strip.querySelector('.nu-runner-live-input');
   if(inp&&document.activeElement!==inp)inp.value=live;
+  strip.querySelector('.nu-price-fair').textContent=_nuFairTxt(c.model_only,c.fair_price_dec);
   strip.querySelector('.nu-price-fcst').textContent=live&&fc?'Forecast was '+fc:'';
   _nuSetRowPrice(strip.closest('.nu-runner-card'),live,fc);
   _nuSetRowValue(strip.closest('.nu-runner-card'),c);
@@ -2773,6 +2777,31 @@ function _nuSetRowValue(card,c){
   tag.textContent='Value '+_nuEvTxt(c.ev)+' at '+(c.price||'');
 }
 
+// The chart starts closed so the horses come first. Open it once and it stays
+// open from race to race until the app is closed.
+let _rcChartOpen=false;
+function _rcChartToggle(btn){
+  _rcChartOpen=!_rcChartOpen;
+  btn.setAttribute('aria-expanded',_rcChartOpen);
+  btn.querySelector('.nu-pz-go').textContent=_rcChartOpen?'Hide chart':'See chart';
+  btn.nextElementSibling.hidden=!_rcChartOpen;
+}
+function _rcPzSays(runners){
+  const v=runners.filter(function(r){return r.value_flag;}).map(function(r){return r.horse;});
+  return 'Puzzler: '+(!v.length?'nothing at a value price':v.length>2?v.length+' at a value price':'value in '+v.join(' and '));
+}
+// Horses the racing feed has that the Puzzler's card doesn't, so its figures
+// leave them out (Bacha, 31 Dec 2026: the favourite). One with the same number
+// as a horse on the card is only spelt another way.
+function _rcNotOnCard(card,feed){
+  const names=new Set(card.map(function(x){return _rcHorseKey(x.horse);})),nos=new Set(card.map(function(x){return parseInt(x.cloth,10);}));
+  const off=feed.filter(function(h){return !_rcIsRunnerNR(h)&&!names.has(_rcHorseKey(h.horse||h.name))&&!nos.has(parseInt(h.number||h.saddle_cloth,10));});
+  return off.length*2>feed.length?[]:off.map(function(h){return stripCountrySuffix(h.horse||h.name||'');}).filter(Boolean); // too many missing: not the same race
+}
+function _rcMissTxt(names){
+  const n=names.length;
+  return (n>2?n+' horses aren’t':names.join(' and ')+(n>1?' aren’t':' isn’t'))+' on the Puzzler’s card, so its figures for this race are wrong.';
+}
 function rcSwInjectAnalysis(el,data,raceLabel){
   window._rcChanceRunnersCache[data.race_id]=data.runners;
   // ui-new gets the same "model vs market" scatter (redesign/screenshots/
@@ -2789,34 +2818,22 @@ function rcSwInjectAnalysis(el,data,raceLabel){
       panel.insertAdjacentHTML('afterbegin',_nuPriceStripHtml({raceId:data.race_id,cloth:r.cloth,
         model:r.live_model_chance!=null?r.live_model_chance:r.model_chance,
         market:r.live_market_chance!=null?r.live_market_chance:r.market_chance,
-        ev:r.live_ev!=null?r.live_ev:r.ev,live:r.live_price,forecast:r.forecast_price}));
+        ev:r.live_ev!=null?r.live_ev:r.ev,live:r.live_price,forecast:r.forecast_price,only:r.model_only,fair:r.fair_price_dec}));
       _nuSetRowPrice(card,r.live_price,r.forecast_price);
     });
+    const pb=document.getElementById('rc-prices-btn');
+    if(pb){pb.dataset.raceId=data.race_id;pb.hidden=false;}
+    const off=_rcMeetRace?_rcNotOnCard(data.runners,_rcMeetRace.runners||_rcMeetRace.horses||[]):[];
+    if(off.length)el.insertAdjacentHTML('afterbegin','<div class="nu-pz-miss" role="status">'+_rcEsc(_rcMissTxt(off))+'</div>');
     // The same live figures as the opened runner, not the ones from when the card went in
     const plottable=_rcResolveLiveChanceRunners(data.race_id).filter(function(r){return r.model_chance!=null&&r.market_chance!=null;});
     if(!plottable.length)return;
-    const valueCount=data.runners.filter(function(r){return r.value_flag;}).length;
     const wrap=document.createElement('div');
-    wrap.style.cssText='margin-bottom:10px;';
-    wrap.innerHTML='<button style="width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;padding:8px 0;color:#fff;font-size:15px;cursor:pointer;text-align:left;">'
-      +'<span>Puzzler against market'+(valueCount?': '+valueCount+' value runner'+(valueCount!==1?'s':''):'')+'</span>'
-      +'<span class="nu-chart-toggle-lbl" style="font-weight:700;color:var(--nu-accent);flex-shrink:0;margin-left:8px;">Hide chart</span>'
-    +'</button>'
-    +'<div class="nu-chart-body" data-race-id="'+_rcEsc(data.race_id)+'">'+_rcNuAnalysisChart(plottable)+'</div>';
-    // Sits below the Going/Trip/Class/Prize info bar when there is one
-    // (redesign/screenshots/racecard.png), else at the very top.
-    const infoBar=el.querySelector('.nu-info-bar');
-    if(infoBar&&infoBar.nextSibling)el.insertBefore(wrap,infoBar.nextSibling);
-    else if(infoBar)el.appendChild(wrap);
-    else el.insertBefore(wrap,el.firstChild);
-    const body=wrap.querySelector('.nu-chart-body');
-    const lbl=wrap.querySelector('.nu-chart-toggle-lbl');
-    let open=true;
-    wrap.querySelector('button').addEventListener('click',function(){
-      open=!open;
-      body.style.display=open?'block':'none';
-      lbl.textContent=open?'Hide chart':'See chart';
-    });
+    wrap.className='nu-pz-line';
+    wrap.innerHTML='<button class="nu-pz-btn" aria-expanded="'+_rcChartOpen+'" onclick="_rcChartToggle(this)"><span data-pz-says="'+_rcEsc(data.race_id)+'">'+_rcEsc(_rcPzSays(plottable))+'</span><span class="nu-pz-go">'+(_rcChartOpen?'Hide chart':'See chart')+'</span></button>'
+      +'<div class="nu-chart-body" data-race-id="'+_rcEsc(data.race_id)+'"'+(_rcChartOpen?'':' hidden')+'>'+_rcNuAnalysisChart(plottable)+'</div>';
+    const warn=el.querySelector('.nu-pz-miss');
+    el.insertBefore(wrap,warn?warn.nextSibling:el.firstChild);
     return;
   }
   const barWrap=document.createElement('div');
@@ -4455,7 +4472,7 @@ function rcSetStatus(msg){
 
 // One shortlist per race, kept on this device until the end of its day:
 // {days:{date:{key:{keep:[horse...], seen:[names decided on, kept or passed],
-//   rounds:[[names each extra round started with]...], both:kept the last two}}}
+//   }}} In the new design it's how a big field is cut before a Knockout
 var _RC_SL_KEY = 'rc-shortlists-v2';
 // The day a race is run: a race opened from Tomorrow carries its own date
 function _rcSlDay(race){return(race&&race._day)||td();}
@@ -4487,20 +4504,12 @@ function _rcSlSave(){
   if(!_rcSlRace)return;
   const s=_rcSlStore(_rcSlRace), key=_rcSlRaceKey(_rcSlCourse,_rcSlRace);
   const seen=_rcSlRunners.slice(0,_rcSlIdx).map(_rcSlName);
-  if(seen.length||_rcSlShortlist.length||_rcSlRounds.length)s.races[key]={keep:_rcSlShortlist,seen:seen,rounds:_rcSlRounds,both:_rcSlBoth};
+  if(seen.length||_rcSlShortlist.length)s.races[key]={keep:_rcSlShortlist,seen:seen};
   else delete s.races[key];
   _rcDayStoreSave(_RC_SL_KEY,s);
-  // Half way through the first round there's no list yet; after that there always is
-  const listed=_rcSlRounds.length||_rcSlIdx>=_rcSlRunners.length;
+  // Half way through there's no list yet
+  const listed=_rcSlIdx>=_rcSlRunners.length;
   pkSet('shortlist',listed?_rcSlShortlist.map(function(k){return k._raw;}):[]);
-}
-// How many horses are shortlisted in a race — ignores any that have since
-// become non-runners.
-function _rcSlCount(course,race){
-  const saved=_rcSlStore(race).races[_rcSlRaceKey(course,race)];
-  if(!saved||!saved.keep||!saved.keep.length)return 0;
-  const names=new Set(_rcSlActiveRunners(race).map(_rcSlName));
-  return saved.keep.filter(function(k){return names.has(k.name);}).length;
 }
 // Opens the current race where it was left: the next horse not yet decided on,
 // or the finished shortlist.
@@ -4514,48 +4523,15 @@ function _rcSlLoad(){
   const byName={};
   _rcSlAll=_rcSlRunners;
   _rcSlAll.forEach(function(r){byName[_rcSlName(r)]=r;});
-  _rcSlRounds=saved.rounds||[];
-  _rcSlBoth=!!saved.both;
-  _rcSlRunners=_rcSlPool();
   _rcSlShortlist=(saved.keep||[]).filter(function(k){return byName[k.name];})
     .map(function(k){return Object.assign({},k,{_raw:byName[k.name]});});
   const next=_rcSlRunners.findIndex(function(r){return !(saved.seen||[]).includes(_rcSlName(r));});
   _rcSlIdx=next===-1?_rcSlRunners.length:next;
 }
 
-// The runners in this round: the whole race first, then only the ones kept
-function _rcSlPool(){
-  const names=_rcSlRounds[_rcSlRounds.length-1];
-  return names?_rcSlAll.filter(function(r){return names.includes(_rcSlName(r));}):_rcSlAll;
-}
-// Go through just the horses still on the shortlist. They all stay on it until
-// passed, so leaving half way loses nothing.
-function rcSlGoAgain(){
-  _rcSlRounds=_rcSlRounds.concat([_rcSlShortlist.map(function(k){return k.name;})]);
-  _rcSlRunners=_rcSlPool();
-  _rcSlIdx=0;
-  _rcSlSave();
-  rcSlRenderCard();
-  _rcScroller().scrollTop=0;
-}
-// Undo a whole round: back to the list it started with
-function rcSlLastList(){
-  if(!_rcSlRounds.length)return;
-  _rcSlBoth=false;
-  _rcSlShortlist=_rcSlRunners.map(_rcSlEntry);
-  _rcSlRounds=_rcSlRounds.slice(0,-1);
-  _rcSlRunners=_rcSlPool();
-  _rcSlIdx=_rcSlRunners.length;
-  _rcSlSave();
-  rcSlRenderCard();
-  _rcScroller().scrollTop=0;
-}
-
 let _rcSlShortlist = [];          // horses kept in the current race
-let _rcSlRunners   = [];          // runners in the round being reviewed
+let _rcSlRunners   = [];          // runners being gone through
 let _rcSlAll       = [];          // every runner in the current race
-let _rcSlRounds    = [];          // names each extra round started with; empty on the first
-let _rcSlBoth      = false;       // down to two and happy with both
 let _rcSlIdx       = 0;           // current runner index
 let _rcSlRace      = null;        // current race object
 let _rcSlCourse    = '';          // current course name
@@ -4848,11 +4824,11 @@ function rcSlRenderCard(){
     const plateFg=(r.silk_1||(silk&&silk.silk_1))?_rcReadableTextOn(r.silk_1||silk.silk_1):'#fff';
     return '<div class="nu-sl-hdr-row">'
         +'<button class="nu-sl-back" onclick="'+_slBackFnNew+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>Racecard</button>'
-        +(_rcSlIdx>0||_rcSlRounds.length?'<button class="nu-sl-undo" onclick="rcSlUndo()">Undo</button>':'<span></span>')
+        +'<button class="nu-sl-undo" onclick="rcSlUndo()">Undo</button>'
       +'</div>'
       +'<div class="nu-sl-title-row">'
         +'<h1 class="nu-sl-title">Keep or pass?</h1>'
-        +'<span class="nu-sl-progress">'+(_rcSlRounds.length?'Round '+(_rcSlRounds.length+1)+', ':'')+(_rcSlIdx+1)+' of '+total+'</span>'
+        +'<span class="nu-sl-progress">'+(_rcSlIdx+1)+' of '+total+(_rcSlShortlist.length?', kept '+_rcSlShortlist.length:'')+'</span>'
       +'</div>'
       +'<div class="nu-sl-dots" aria-hidden="true">'+dots.map(function(s){return'<span class="nu-sl-dot" style="'+s+'"></span>';}).join('')+'</div>'
       +'<div class="nu-runner-card" id="rc-sl-card" style="margin-top:18px;overflow:hidden;">'
@@ -4881,13 +4857,9 @@ function rcSlRenderCard(){
       +'</div>'
       +'<div class="nu-sl-actions">'
         +'<button class="nu-sl-pass-btn" onclick="rcSlPass()">Pass</button>'
-        +(_rcSlRounds.length
-          ?'<button class="nu-sl-keep-btn" onclick="rcSlAdd()">Keep</button>'
-          :alreadyIn
-          ?'<button class="nu-sl-keep-btn nu-sl-added" onclick="rcSlUnshortlist()">Shortlisted</button>'
-          :'<button class="nu-sl-keep-btn" onclick="rcSlAdd()">Shortlist</button>')
+        +'<button class="nu-sl-keep-btn" onclick="rcSlAdd()">Keep</button>'
       +'</div>'
-      +'<div class="nu-sl-swipe-hint">Or swipe left to pass, right to '+(_rcSlRounds.length?'keep':'shortlist')+'</div>';
+      +'<div class="nu-sl-swipe-hint">Or swipe left to pass, right to keep</div>';
   }
 
   const _slBackFn=_rcSlReturnCourse?'rcSlBackToRace()':'rcSwView=\'course\';rcSwRenderUI();';
@@ -5130,23 +5102,19 @@ function rcSlAdd(){
 
 function rcSlPass(){
   const r=_rcSlRunners[_rcSlIdx];
-  if(r&&_rcSlRounds.length)_rcSlSet(r,false);
   _rcSlIdx++;
   _rcSlSave();
   rcSlRenderCard();
 }
 
 // Undo (ui-new only, redesign/designs/Shortlist.html) — steps back one runner
-// and reverses what was decided for it. On the first round that means off the
-// shortlist; on later ones everyone starts on it, so back on.
+// and reverses what was decided for it. Before the first it's the Knockout's start page.
 function rcSlUndo(){
-  _rcSlBoth=false;
-  // Between the last two there is only the one choice to take back
-  if(_rcSlIdx<=0||(_rcSlRounds.length&&_rcSlRunners.length===2&&document.body.classList.contains('ui-new'))){rcSlLastList();return;}
+  if(_rcSlIdx<=0){_rcKoOn=true;rcKoRender();return;}
   _rcSlIdx--;
   const r=_rcSlRunners[_rcSlIdx];
   if(r){
-    _rcSlSet(r,_rcSlRounds.length>0);
+    _rcSlSet(r,false);
     _rcSlSave();
   }
   rcSlRenderCard();
@@ -5167,9 +5135,6 @@ function rcSlUnshortlist(){
 function rcSlStartAgain(){
   _rcSlIdx=0;
   _rcSlShortlist=[];
-  _rcSlRounds=[];
-  _rcSlBoth=false;
-  _rcSlRunners=_rcSlPool();
   _rcSlSave();
   rcSlRenderCard();
 }
@@ -5179,61 +5144,13 @@ function rcSlRenderSummary(){
   if(!uiEl)return;
 
   if(document.body.classList.contains('ui-new')){
+    // Two or more go straight into the Knockout, one is the pick
     const left=_rcSlShortlist.length;
-    if(left===1||(left===2&&!_rcSlBoth)){
-      uiEl.innerHTML=left===1?_slPickHtml():_slFinalHtml();
-      if(left!==1)_vsBindSwipe(rcSlFinalPick);
-      return;
-    }
-    const _slBackFnNew2=_rcSlReturnCourse?'rcSlBackToRace()':'rcSwView=\'course\';rcSwRenderUI();';
-    const dots=_rcSlRunners.map(function(rr){
-      const kept=_rcSlShortlist.some(function(s){return s.name===stripCountrySuffix(rr.horse||rr.name||'—');});
-      return kept?'background:var(--nu-accent);':'background:var(--nu-neg);';
-    });
-    const hdr='<div class="nu-sl-hdr-row">'
-        +'<button class="nu-sl-back" onclick="'+_slBackFnNew2+'"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>Racecard</button>'
-        +'<button class="nu-sl-undo" onclick="rcSlUndo()">Undo</button>'
-      +'</div>'
-      +'<div class="nu-sl-title-row">'
-        +'<h1 class="nu-sl-title">Your shortlist</h1>'
-        +'<span class="nu-sl-progress">'+_rcSlShortlist.length+' of '+_rcSlRunners.length+'</span>'
-      +'</div>'
-      +'<div class="nu-sl-dots" aria-hidden="true">'+dots.map(function(s){return'<span class="nu-sl-dot" style="'+s+'"></span>';}).join('')+'</div>';
-
-    const n=_rcSlShortlist.length;
-    const lastList=_rcSlRounds.length?'<button class="nu-sl-pass-btn" onclick="rcSlLastList()">Back to your last '+_rcSlRunners.length+'</button>':'';
-    if(!n){
-      uiEl.innerHTML=hdr
-        +'<div style="font-size:17px;line-height:1.5;margin:18px 0 14px;">'+(_rcSlRounds.length?'You passed on all '+_rcSlRunners.length+' this time.':'You passed on everyone. That’s a fair answer too.')+'</div>'
-        +'<div class="nu-sl-actions">'
-          +(lastList||'<button class="nu-sl-pass-btn" onclick="rcSlStartAgain()">Start again</button>')
-          +'<button class="nu-sl-pass-btn" onclick="rcSlAnotherRace()">Another race</button>'
-        +'</div>';
-      return;
-    }
-
-    uiEl.innerHTML=hdr
-      +(n===2?'<button class="nu-sl-keep-btn nu-sl-again" onclick="rcSlKeepBoth(false)">Choose between them</button>'
-        :'<button class="nu-sl-keep-btn nu-sl-again" onclick="rcSlGoAgain()">Go again with these '+n+'</button>'
-          +'<button class="nu-sl-pass-btn nu-sl-again second" onclick="rcKoFromShortlist()">Or play them off in a knockout</button>')
-      +'<div style="margin-top:18px;">'
-      +_rcSlShortlist.map(function(s,idx){
-        return '<div class="nu-sl-summary-card">'
-          +'<div class="nu-sl-summary-hdr"><span class="nu-sl-summary-name">'+s.name+'</span><span class="nu-sl-summary-odds">'+(s.odds||'—')+'</span></div>'
-          +(s._raw&&s._raw.form?'<div class="nu-sl-summary-spot">Form <b>'+_rcEsc(s._raw.form)+'</b></div>':'')
-          +'<div class="nu-sl-summary-spot">'+((s._raw&&(s._raw.comment||s._raw.spotlight))||'').trim()+'</div>'
-          +'<div class="nu-sl-summary-actions">'
-            +(_rcSlAhead(_rcSlRace)?'':'<button class="nu-btn nu-btn-dark" onclick="rcSlBet('+idx+')">Place bet</button>')
-            +'<button class="nu-btn nu-btn-outline" onclick="rcSlAddToTracker('+idx+',this)">Track</button>'
-          +'</div>'
-        +'</div>';
-      }).join('')
-      +'<div class="nu-sl-actions">'
-        +'<button class="nu-sl-pass-btn" onclick="rcSlStartAgain()">Start again</button>'
-        +'<button class="nu-sl-pass-btn" onclick="rcSlAnotherRace()">Another race</button>'
-      +'</div>'
-      +(lastList?'<div class="nu-sl-actions" style="grid-template-columns:1fr;margin-top:10px;">'+lastList+'</div>':'')
-      +'</div>';
+    if(left>1){rcKoFromCut();return;}
+    uiEl.innerHTML=left?_slPickHtml()
+      :_vsHead('Nobody kept',_vsRaceLabel(),'rcSlUndo()')
+        +'<div style="font-size:17px;line-height:1.5;margin:18px 0 14px;">You passed on all '+_rcSlRunners.length+'. That’s a fair answer too.</div>'
+        +_vsFoot('rcKoAgain()');
     return;
   }
 
@@ -5278,10 +5195,6 @@ function rcSlRenderSummary(){
     +'</div>';
 }
 
-function rcSlBet(idx){
-  const s=_rcSlShortlist[idx];
-  if(s)_rcSlBetOn(s);
-}
 function _rcSlBetOn(s){openBetFlow('real',s.name,s.course,s.time,s.jockey,s.trainer,s.raceName);}
 function _rcSlTrack(s){
   getWL().push({
@@ -5292,33 +5205,5 @@ function _rcSlTrack(s){
     createdAt:Date.now()
   });
   save();
-}
-
-function rcSlAddToTracker(idx,nuBtn){
-  const s=_rcSlShortlist[idx];
-  if(!s)return;
-  if(nuBtn){
-    rvTrack({horse:s.name,trainer:s.trainer,currentRating:s.or,silkUrl:realSilk(s._raw&&(s._raw.silk_url||s._raw.silk))},function(){nuBtn.textContent='Tracked';nuBtn.classList.add('nu-added');});
-    return;
-  }
-  const wl=getWL();
-  const existing=wl.find(function(w){return(w.horse||'').toLowerCase().trim()===s.name.toLowerCase().trim();});
-  if(existing){
-    alert(s.name+' is already in your Tracker.');
-    return;
-  }
-  _rcSlTrack(s);
-  // Update button to show added
-  const btn=document.querySelectorAll('.rc-sl-summary-row')[idx];
-  if(btn){
-    const tBtn=btn.querySelectorAll('button')[1];
-    if(tBtn){tBtn.textContent='✓ Added';tBtn.style.color='var(--grn)';}
-  }
-}
-
-function rcSlRemove(idx){
-  _rcSlShortlist.splice(idx,1);
-  _rcSlSave();
-  rcSlRenderSummary();
 }
 

@@ -12,7 +12,7 @@ A single-page progressive web app (PWA) for horse racing bet tracking and analys
 Scripts are loaded in this exact order in `index.html` and must stay that way:
 ```
 config.js → state.js → utils.js → supabase.js → auth.js → racing-api.js →
-racecards.js → knockout.js → ui-shell.js → today.js → betting.js → rules.js →
+racecards.js → knockout.js → prices-nu.js → ui-shell.js → today.js → betting.js → rules.js →
 dashboard.js → stats-nu.js → picks.js → virtual.js → watchlist.js → review-nu.js → fresh-nu.js → horse-nu.js → checks-nu.js → coach.js → profile-nu.js →
 coach-nu.js → guide-nu.js → init.js
 ```
@@ -225,6 +225,12 @@ Every word people read says the Puzzler (30 Dec 2026). Code, the database and `b
 
 ### Prices and past results
 Everyone gets these: accounts without the Puzzler call `rpc/shortlister_day_prices` (today and the 14 days before), which leaves out its figures, notes, ratings and value. `_rcFetchDayPreview` picks the right one. Never add the model's columns to that function.
+
+### The race page, Prices and Knockout
+Prices (`js/prices-nu.js`, `prcOpen(raceId, day)`) is every runner's live price on one screen, for accounts with the Puzzler, today or tomorrow. `PRC_LADDER` holds the steps. Shortlist isn't a button any more: Knockout offers to cut the field first when there are `_RC_KO_BIG` runners or more, and the ones kept play off (`rcKoFromCut`). `_rcNotOnCard` finds horses the racing feed has and the Puzzler's card doesn't, and the race says so.
+
+### Deleted bets
+`_dropDeletedBets` runs before every bet save: a bet this phone knew that's gone from the server was deleted somewhere else, so it goes from the phone too instead of being saved back.
 
 ### Virtual bets and the model's
 Both are in `D.vBank.bets`. `vBets()` is the user's own, `vBets(true)` the model's, and `vBankOf(model)` works out each bank; never total the whole list. `vIsSplit()` is true only where the model bets. Then `D.vBank.start` is the model's bank and `D.settings.myVirtualStart` the user's (500 if unset). `bank.virtual_current` in the DB still covers both, so don't show it. `bets` also holds followers' copies of the model's bets: filter by the model's account when measuring it.

@@ -1,8 +1,8 @@
 // ═══════════════════════════════════════════════════════════════
 // knockout.js — two horses side by side (new design only)
-// 1. The end of a shortlist: "Final two", then "Your pick"
-// 2. Knockout: winner stays on, until every runner has had a go
-// Shares the race, runners and silks that racecards.js loads for a shortlist.
+// Winner stays on, until every runner has had a go. In a big field you can cut it
+// first, keep or pass on each horse (rcSl* in racecards.js, which also loads the
+// race, runners and silks).
 // ═══════════════════════════════════════════════════════════════
 
 const _KO_CROWN='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h16M4 15l-1-9 5 4 4-6 4 6 5-4-1 9z"></path></svg>';
@@ -161,58 +161,22 @@ function vsTrack(btn){
 }
 const _vsFoot=function(again){return '<div class="nu-sl-actions"><button class="nu-sl-pass-btn" onclick="'+again+'">Start again</button><button class="nu-sl-pass-btn" onclick="rcSlAnotherRace()">'+(_pkFrom?'My picks':'Another race')+'</button></div>';};
 
-// ── Shortlist: the last two, then the pick ─────────────────────
-
-function _slFinalHtml(){
-  const pair=_rcSlShortlist.map(function(k){return k._raw;});
-  const b=function(i){return '<button class="nu-sl-keep-btn" aria-label="Pick '+_rcEsc(_rcSlShortlist[i].name)+'" onclick="rcSlFinalPick('+i+')">Pick this one</button>';};
-  return _vsHead('Final two',_vsRaceLabel(),'rcSlUndo()')
-    +_vsTicket(pair[0],pair[1])
-    +'<div class="nu-sl-actions">'+b(0)+b(1)+'</div>'
-    +'<div class="nu-sl-swipe-hint">'+_VS_SWIPE_HINT+'</div>'
-    +'<div class="nu-vs-links"><button class="nu-vs-link" onclick="rcSlKeepBoth(true)">I like them both</button>'
-      +(_rcSlRounds.length?'<button class="nu-vs-link" onclick="rcSlLastList()">Back to your last '+_rcSlRunners.length+'</button>':'')
-    +'</div>';
-}
-// Picking one is a round of its own between the two, so Undo and Swap can
-// always bring the other one back.
-function rcSlFinalPick(i){
-  const other=_rcSlShortlist[1-i];
-  if(!other)return;
-  _rcSlRounds=_rcSlRounds.concat([_rcSlShortlist.map(function(k){return k.name;})]);
-  _rcSlRunners=_rcSlPool();
-  _rcSlIdx=_rcSlRunners.length;
-  _rcSlSet(other._raw,false);
-  _rcSlSave();
-  rcSlRenderSummary();
-  _rcScroller().scrollTop=0;
-}
-function rcSlKeepBoth(on){
-  _rcSlBoth=!!on;
-  _rcSlSave();
-  rcSlRenderSummary();
-  _rcScroller().scrollTop=0;
-}
-function _slMissed(){
-  const pick=_rcSlShortlist[0];
-  return _rcSlRounds.length&&_rcSlRunners.length===2?_rcSlRunners.find(function(r){return _rcSlName(r)!==pick.name;}):null;
-}
-function rcSlSwap(){
-  const other=_slMissed();
-  if(!other)return;
-  _rcSlSet(_rcSlShortlist[0]._raw,false);
-  _rcSlSet(other,true);
-  _rcSlSave();
-  rcSlRenderSummary();
-}
+// ── Cutting the field first ────────────────────────────────────
+// Keep or pass on each horse (racecards.js), then the ones kept play off. Only
+// one kept is the pick already.
 function _slPickHtml(){
-  const s=_rcSlShortlist[0],other=_slMissed();
-  const price=other?_rcSlPrice(other):'';
+  const s=_rcSlShortlist[0];
   return _vsHead('Your pick',_vsRaceLabel(),'rcSlUndo()')
     +_vsPickTicket(s._raw,['No. '+_rcEsc(s.no),_rcEsc(s.jockey)].filter(Boolean).join(', '))
-    +(other?'<div class="nu-vs-missed"><div style="min-width:0;"><div class="nu-vs-quiet">Just missed out</div><div class="nu-vs-strong">'+_rcEsc(_rcSlName(other))+(price?', '+_rcEsc(price):'')+'</div></div><button class="nu-vs-swap" onclick="rcSlSwap()">Swap</button></div>':'')
-    +_vsFoot('rcSlStartAgain()')
-    +(!other&&_rcSlRounds.length?'<div class="nu-sl-actions" style="grid-template-columns:1fr;margin-top:10px;"><button class="nu-sl-pass-btn" onclick="rcSlLastList()">Back to your last '+_rcSlRunners.length+'</button></div>':'');
+    +_pkNextHTML()
+    +_vsFoot('rcKoAgain()');
+}
+// The cut is done: straight into the Knockout with the ones kept
+function rcKoFromCut(){
+  _rcKoOn=true;
+  _rcKoFrom='list';
+  const g=_rcKoGame();
+  if(g&&_rcKoPlay(g).leader)rcKoRender();else rcKoStart();
 }
 
 // ── Knockout ───────────────────────────────────────────────────
@@ -221,8 +185,9 @@ function _slPickHtml(){
 // horse that becomes a non-runner simply drops out: a result only counts
 // while the horse it was against is still the leader.
 const _RC_KO_KEY='rc-knockout-v1';
-let _rcKoOn=false;          // Knockout, not the shortlist, is on screen
-let _rcKoFrom='all';        // 'all' | 'list'
+const _RC_KO_BIG=12;        // runners before it offers to cut the field
+let _rcKoOn=false;          // Knockout, not the cut before it, is on screen
+let _rcKoFrom='all';        // 'all' | 'list' (the ones kept) | 'cut' (about to choose them)
 let _rcKoOrder='best';      // 'best' (favourite or top rated last) | 'card'
 
 function _rcKoStore(){
@@ -239,11 +204,17 @@ function _rcKoSave(g){
 
 function rcKoOpen(course,raceIdx){
   if(!_rcSlLoadRace(course,raceIdx))return;
-  _rcKoOn=true;
-  _rcKoFrom='all';
+  _rcKoEnter();
+  _rcScroller().scrollTop=0;
+}
+// Where this race was left: the game, half way through a cut, or the start page
+function _rcKoEnter(){
+  const g=_rcKoGame(),k=_rcSlShortlist.length,cut=_rcSlIdx>=_rcSlRunners.length&&_rcSlRunners.length>0;
+  _rcKoFrom=k>1&&cut?'list':'all';
+  _rcKoOn=!!g||!(cut?k===1:_rcSlIdx>0);
+  if(!_rcKoOn){rcSlRenderCard();return;}
   _rcKoSettle();
   rcKoRender();
-  _rcScroller().scrollTop=0;
 }
 // A non-runner can leave a finished Knockout with a different winner: that's the pick now
 function _rcKoSettle(){
@@ -252,15 +223,6 @@ function _rcKoSettle(){
   const pick=pkFor(_rcSlDay(_rcSlRace),_rcSlCourse,_rcRaceTime(_rcSlRace));
   if(pick&&!st.by[pick])_rcKoSave(g);
 }
-// From a finished shortlist, straight in with those horses
-function rcKoFromShortlist(){
-  _rcKoSave(null);
-  _rcKoOn=true;
-  _rcKoFrom='list';
-  rcKoRender();
-  _rcScroller().scrollTop=0;
-}
-
 function _rcKoPlay(g){
   const by={};
   _rcSlAll.forEach(function(r){by[_rcSlName(r)]=r;});
@@ -297,8 +259,8 @@ function rcKoRender(){
 }
 
 function _rcKoStartHtml(){
-  const n=_rcSlAll.length,k=_rcSlShortlist.length;
-  if(k<2)_rcKoFrom='all';
+  const n=_rcSlAll.length,k=_rcSlIdx>=_rcSlRunners.length?_rcSlShortlist.length:0;
+  if(k<2&&_rcKoFrom==='list')_rcKoFrom='all';
   const opt=function(name,val,cur,t,sub){return '<button class="nu-ko-opt'+(val===cur?' on':'')+'" aria-pressed="'+(val===cur)+'" onclick="rcKoSet(\''+name+'\',\''+val+'\')"><span><span class="nu-vs-strong">'+t+'</span><span class="nu-ko-sub">'+sub+'</span></span><span class="nu-ko-radio" aria-hidden="true"></span></button>';};
   const m=function(x){return x+(x===2?' horses, 1 match-up':' horses, '+(x-1)+' match-ups');};
   const by=_rcKoOrderBy(_rcKoPool(_rcKoFrom));
@@ -306,7 +268,8 @@ function _rcKoStartHtml(){
     +'<div class="nu-ko-intro">Winner stays on. Two horses at a time, and the next one has to beat your last winner.</div>'
     +'<div class="nu-ko-ask">Who’s in?</div>'
     +opt('from','all',_rcKoFrom,'The whole field',m(n))
-    +(k>1?opt('from','list',_rcKoFrom,'Just your shortlist',m(k)):'')
+    +(k>1?opt('from','list',_rcKoFrom,'Just the '+k+' you kept',m(k)):'')
+    +(n>=_RC_KO_BIG||k>1?opt('from','cut',_rcKoFrom,k>1?'Cut the field again':'Cut the field first','Keep or pass on each horse, then the ones you kept play off'):'')
     +(by?'<div class="nu-ko-ask">Who goes first?</div>'
       +opt('order','best',_rcKoOrder,by.label,by.sub)
       +opt('order','card',_rcKoOrder,'Racecard order','Lowest number first'):'')
@@ -317,6 +280,7 @@ function rcKoSet(what,val){
   rcKoRender();
 }
 function rcKoStart(){
+  if(_rcKoFrom==='cut'){_rcKoSave(null);_rcKoOn=false;rcSlStartAgain();_rcScroller().scrollTop=0;return;}
   let pool=_rcKoPool(_rcKoFrom).slice();
   const by=_rcKoOrder==='best'&&_rcKoOrderBy(pool);
   pool.sort(by?function(a,b){return by.val(a)-by.val(b);}:function(a,b){return (+_rcSlEntry(a).no||0)-(+_rcSlEntry(b).no||0);});
@@ -353,7 +317,14 @@ function rcKoUndo(){
   else _rcKoSave(null);
   rcKoRender();
 }
-function rcKoAgain(){_rcKoSave(null);rcKoRender();_rcScroller().scrollTop=0;}
+function rcKoAgain(){
+  _rcKoSave(null);
+  // One horse kept, or none, has nothing left to play off
+  if(_rcSlShortlist.length<2){_rcSlIdx=0;_rcSlShortlist=[];_rcSlSave();}
+  _rcKoOn=true;
+  rcKoRender();
+  _rcScroller().scrollTop=0;
+}
 
 function _rcKoWinnerHtml(st){
   const past=st.past.slice(0,4);

@@ -1181,7 +1181,7 @@ function _nuQuietCountdownHtml(tracking){
     +'<div class="nu-qt-lbl">'+(_nuPkShut()==='none'?_nuPkShutText().slice(0,-1):tracking?'No tracked horses run today':'Nothing on for you today')+'</div>'+main
     +(sub?'<div class="nu-qt-sub">'+esc(sub)+'</div>':'')
     +(notes.length?'<div class="nu-ticket-divider"></div><div class="nu-qt-note">'+esc(notes.join(' '))+'</div>':'')
-    +(off?'<div class="nu-qt-btns"><button class="nu-btn nu-btn-dark" onclick="rcFindRace()">Shortlist a race</button></div>':'')
+    +(off?'<div class="nu-qt-btns"><button class="nu-btn nu-btn-dark" onclick="rcFindRace()">Play a Knockout</button></div>':'')
   +'</div>';
 }
 // The model's own overdue bets, if the server hasn't settled them yet
@@ -1410,7 +1410,7 @@ function _nuQuietUseTheDayHtml(races){
       });
     });
     if(racesLeft>0){
-      lines.push({title:bestTrack+', '+racesLeft+' race'+(racesLeft!==1?'s':'')+' left',meta:'You hit '+pct+'% here, your best track',cta:'Shortlist',onclick:'_nuOpenCourseInRaces(\''+jsq(bestTrack)+'\')'});
+      lines.push({title:bestTrack+', '+racesLeft+' race'+(racesLeft!==1?'s':'')+' left',meta:'You hit '+pct+'% here, your best track',cta:'See races',onclick:'_nuOpenCourseInRaces(\''+jsq(bestTrack)+'\')'});
     }
   }
 

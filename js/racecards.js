@@ -2634,7 +2634,7 @@ function _rcResolveLiveChanceRunners(raceId){
 // ── ui-new: model figures and live price box inside an opened runner
 // (redesign/designs/Racecard.html). Shared by Today and Tomorrow. It is also an
 // .rc-sl-strip, so a saved price refreshes it through rcSwRefreshRaceChances.
-// ── ui-new: age / weight / days / my rating inside an opened runner. The price,
+// ── ui-new: age / weight / days / my rating on one line inside an opened runner. The price,
 // draw and official rating are on its row, so they aren't repeated here. Weight is what's carried (less the
 // jockey's claim) and how it sits against the top weight in the race. Days
 // since the last run come from the racecard if it has them, otherwise from the
@@ -2649,10 +2649,10 @@ function _nuLbs(raw){
 function _nuStLb(n){return Math.floor(n/14)+'-'+(n%14);}
 function _nuClaim(j){const m=String(j||'').match(/\((\d{1,2})\)\s*$/);return m?+m[1]:0;}
 function _nuDaysTxt(d){
-  if(d==null||d===''||isNaN(+d))return{num:'—',lbl:'Days since run'};
+  if(d==null||d===''||isNaN(+d))return{num:'—',lbl:'Since last run'};
   d=+d;
   const flag=d>=100?'Long break':d<=7?'Quick return':'';
-  return{num:String(d),lbl:'Days since run'+(flag?' <span class="nu-fact-flag">'+flag+'</span>':''),warn:!!flag};
+  return{num:d+' day'+(d===1?'':'s'),lbl:flag||'Since last run',warn:!!flag};
 }
 function _nuFact(num,lbl,attr){
   return '<div class="nu-fact"'+(attr||'')+'><div class="nu-fact-num">'+num+'</div><div class="nu-fact-lbl">'+lbl+'</div></div>';
@@ -2662,7 +2662,7 @@ function _nuFactsHtml(r,runners,wtRaw,mine){
   const sexMap={g:'gelding',m:'mare',f:'filly',c:'colt',h:'horse',r:'rig'};
   const sexRaw=String(r.sex_code||r.sex||'').trim();
   const sex=sexMap[sexRaw.toLowerCase()]||(sexRaw.length>1?sexRaw.toLowerCase():'');
-  if(r.age)cells.push(_nuFact(r.age+'yo','Age'+(sex?' · '+sex:'')));
+  if(r.age)cells.push(_nuFact(r.age+'yo',sex?sex[0].toUpperCase()+sex.slice(1):'Age'));
   const lbs=_nuLbs(wtRaw);
   if(lbs){
     const claim=_nuClaim(r.jockey||r.jockeyName);
@@ -2670,10 +2670,7 @@ function _nuFactsHtml(r,runners,wtRaw,mine){
     const top=Math.max.apply(null,(runners||[]).filter(function(x){return !_rcIsRunnerNR(x);})
       .map(function(x){return _nuLbs(x.weight||x.lbs||x.stone_lbs||x.weight_lbs)||0;}).concat([lbs]));
     const diff=top-lbs;
-    const parts=[];
-    if(claim)parts.push('claims '+claim+'lb');
-    parts.push(diff>0?diff+'lb below top':'top weight');
-    cells.push(_nuFact(_nuStLb(carried),'Weight · '+parts.join(' · ')));
+    cells.push(_nuFact(_nuStLb(carried),diff>0?diff+'lb below top':'Top weight'));
   }
   const dTxt=_nuDaysTxt(r.dslr!=null&&r.dslr!==''?r.dslr:r.last_run);
   cells.push(_nuFact(dTxt.num,dTxt.lbl,' data-days'+(dTxt.warn?' data-warn':'')+(dTxt.num==='—'?' data-empty':'')));

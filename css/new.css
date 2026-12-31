@@ -3267,15 +3267,15 @@ body.ui-new {
 /* ── Racecards — age / weight / days / draw in an opened runner, laid out
    like the Mine / Official / Price row. A long break (100+ days) or quick
    return (7 or fewer) gets a navy tag; the owner sits underneath. ── */
-.ui-new .nu-facts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px 14px; }
+.ui-new .nu-facts-grid { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .ui-new .nu-spot { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--nu-card-fg); }
 .ui-new .nu-facts .nu-spot { margin-bottom: 12px; }
 .ui-new .nu-fact[data-empty] { display: none; }
 .ui-new .nu-fact-num { display: block; font-size: 17px; font-weight: 700; line-height: 1.2; color: var(--nu-card-fg); }
 .ui-new .nu-fact-lbl { display: block; margin-top: 1px; font-size: 13px; line-height: 1.3; color: var(--nu-card-fg); }
-.ui-new .nu-fact-btn { min-height: 44px; margin: -4px 0; padding: 4px 0; border: 0; background: none; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-fact-btn { flex-shrink: 0; min-height: 44px; margin: -4px 0; padding: 4px 0; border: 0; background: none; font-family: var(--font); text-align: left; cursor: pointer; }
 .ui-new .nu-fact-btn .nu-fact-lbl { text-decoration: underline; text-underline-offset: 2px; }
-.ui-new .nu-fact-flag { display: inline-block; margin-top: 4px; background: var(--nu-card-fg); color: var(--nu-accent); font-size: 13px; font-weight: 600; border-radius: 5px; padding: 1px 7px; white-space: nowrap; }
+.ui-new .nu-fact[data-warn] .nu-fact-lbl { font-weight: 700; }
 .ui-new .nu-facts-owner { display: flex; align-items: center; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(18,35,61,.4); font-size: 14px; color: var(--nu-card-fg); }
 
 /* ── Log a bet — quick slip (27 Dec 2026). Real/Virtual in the top bar,

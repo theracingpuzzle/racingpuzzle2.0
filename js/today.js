@@ -2830,7 +2830,7 @@ function renderToday(){
   } else {
     // Cache not yet loaded — fetch now so alerts get race data (going, distance, class)
     _nuTodayWait(true);
-    loadTodayMeetings().then(function(){_nuTodayWait(false);});
+    loadTodayMeetings().then(function(){_nuTodayWait(false);mrRender();});
   }
   _nuRenderLatestBet();
 
@@ -2855,6 +2855,7 @@ function renderToday(){
   // normal-day elements it just hid. Re-assert the hide last.
   if(document.body.classList.contains('nu-quiet-day'))_nuHideForQuietDay();
   obListRender();
+  mrRender();
 }
 
 function renderCheckIn(){

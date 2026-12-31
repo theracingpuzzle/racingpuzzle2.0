@@ -3078,7 +3078,9 @@ function _lgComputeStanding(l){
   const isWins=l.scoring==='wins';
   const leader=ranked[0],mine=ranked[myIdx];
   const gap=isWins?(leader.s.wins-mine.s.wins):Math.round((leader.s.score-mine.s.score)*100)/100;
-  return{pos:myIdx+1,total:ranked.length,leaderName:leader.name||'',leaderUid:leader.uid,gap:gap,isWins:isWins,isLeader:myIdx===0};
+  // Level players share a place
+  const val=function(r){return isWins?r.s.wins:r.s.score;},pos=1+ranked.filter(function(r){return val(r)>val(mine);}).length;
+  return{pos:pos,joint:ranked.some(function(r){return r!==mine&&val(r)===val(mine);}),total:ranked.length,leaderName:leader.name||'',leaderUid:leader.uid,gap:gap,isWins:isWins,isLeader:pos===1};
 }
 
 function renderLeagueReminder(){

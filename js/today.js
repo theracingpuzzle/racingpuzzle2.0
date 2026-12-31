@@ -1288,7 +1288,7 @@ function _nuQuietLeagueTicketData(l){
     +(unpriced?'<div class="nu-tcard-sub">No price on '+(others.length?esc(unpriced.horse):'it')+' yet. A winner with no price scores nothing.</div>':'')
     +(pickedLine?'<div class="nu-ticket-divider"></div><div class="nu-tcard-suits">'+pickedLine+'</div>':'')
     +'<div class="nu-tcard-hero-actions" style="margin-top:12px;">'
-      +'<button class="nu-btn nu-btn-dark" onclick="navTo(\'leagues\')">See the table</button>'
+      +'<button class="nu-btn nu-btn-dark" onclick="navTo(\'leagues\');lgOpenLeague(\''+l.id+'\',\'board\')">See the table</button>'
       +(unpriced?'<button class="nu-btn nu-btn-outline" onclick="_nuPkPriceSheet(\''+unpriced.id+'\')">Add the price</button>'
         :st.off?'':'<button class="nu-btn nu-btn-outline" onclick="navTo(\'leagues\');_nuLgGoPick(\''+l.id+'\')">'+(st.swap?'Change pick':'Add another')+'</button>')
     +'</div>'

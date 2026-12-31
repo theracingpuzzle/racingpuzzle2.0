@@ -133,7 +133,7 @@ function _lgDefaultDisplayName(){
 }
 
 async function lgLoad(){
-  const uid=_lgUid();
+  const uid=_lgUid(),first=!_lgLoaded;
   _lgFailed=false;
   try{
     // ── Fetch all community leagues (for the "join" discovery section) ──────
@@ -157,7 +157,7 @@ async function lgLoad(){
       _lgMyPicks[l.id]=picks.filter(function(p){return p.league_id===l.id;});
     });
     _lgLoaded=true;
-    lgRender();
+    if(!first||!_lgOpenOnly())lgRender();
     // Background-load full detail for each league so the list can show position
     Promise.all(_lgMyLeagues.map(function(l){return lgLoadDetail(l.id);})).then(function(){
       lgRender();
@@ -2239,7 +2239,17 @@ function _lgReactionBar(pickId, leagueId){
 function lgInit(){
   // Only hit Supabase on first open — avoids re-fetching on every swipe
   if(!_lgLoaded){lgRetry();return;}
-  lgRender();
+  if(!_lgOpenOnly())lgRender();
+}
+// With one league on the go there's nothing to choose, so open it. Back still
+// shows the list (starting, joining and finished leagues live there), and it
+// stays until you leave the page and come back.
+function _lgOpenOnly(){
+  if(!document.body.classList.contains('ui-new')||_lgView!=='list'||!(CARDS[cur]&&CARDS[cur].id==='leagues'))return false;
+  const on=_lgMyLeagues.filter(function(l){return!_lgIsEnded(l);});
+  if(on.length!==1)return false;
+  lgOpenLeague(on[0].id);
+  return true;
 }
 function lgRetry(){
   _lgFailed=false;

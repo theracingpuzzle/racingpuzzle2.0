@@ -127,6 +127,8 @@ DB-level view/aggregate — **read only, never written by JS**.
 | created_at | timestamptz | YES |
 | updated_at | timestamptz | YES |
 
+The `keep_horse_silks` trigger keeps `silk_url` when a save sends it blank, so an old copy on a phone can't wipe it. To clear one on purpose, drop the trigger for that change.
+
 ### `horse_reviews`
 Post-race reviews linked to a horse profile. Synced by `_syncReviews()` in `supabase.js`.
 | Column | Type | Nullable |

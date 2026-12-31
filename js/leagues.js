@@ -91,7 +91,8 @@ const _LG_IDS=['id','league_id','user_id','created_by','pick_id','invite_code'];
 const _LG_ID_OK=/^[\w-]{1,64}$/,_LG_BAD=/[<>"`\\]/g;
 function _lgClean(d){
   if(!Array.isArray(d))return d;
-  return d.filter(function(r){
+  // got: how many came, before any are thrown out
+  return Object.assign(d.filter(function(r){
     if(!r||typeof r!=='object')return false;
     if(_LG_IDS.some(function(k){return r[k]!=null&&!_LG_ID_OK.test(r[k]);}))return false;
     ['name','display_name','horse','course','emoji'].forEach(function(k){if(r[k]!=null)r[k]=String(r[k]).replace(_LG_BAD,'');});
@@ -104,7 +105,7 @@ function _lgClean(d){
     only('odds_display',/^[\w/. +-]{1,20}$/,null);
     ['end_date','pick_date'].forEach(function(k){only(k,/^\d{4}-\d{2}-\d{2}/,null);});
     return true;
-  });
+  }),{got:d.length});
 }
 // A name someone's about to save, without the characters the database refuses
 function _lgTidyName(v,max){return String(v||'').replace(_LG_BAD,'').replace(/\s+/g,' ').trim().slice(0,max);}
@@ -151,7 +152,7 @@ async function lgLoad(){
       return Object.assign({},l,{myDisplayName:m?m.display_name:'',myMem:m});
     });
     // My picks (all leagues, today)
-    const picks=await _lgFetch('league_picks?user_id=eq.'+encodeURIComponent(uid)+'&league_id=in.('+ids.map(encodeURIComponent).join(',')+')'+'&order=created_at.desc');
+    const picks=await _lgFetchAll('league_picks?user_id=eq.'+encodeURIComponent(uid)+'&league_id=in.('+ids.map(encodeURIComponent).join(',')+')'+'&order=created_at.desc,id.desc');
     _lgMyLeagues.forEach(function(l){
       _lgMyPicks[l.id]=picks.filter(function(p){return p.league_id===l.id;});
     });
@@ -170,14 +171,22 @@ async function lgLoad(){
   }
 }
 
-// Load full detail for a league (all members + last 90 days of picks)
+// Every row, however many: the database hands over 1,000 at most in one go
+async function _lgFetchAll(path){
+  const out=[];
+  for(let from=0;;from+=1000){
+    const rows=await _lgFetch(path+'&limit=1000&offset='+from);
+    out.push(...rows);
+    if(rows.got<1000)return out;
+  }
+}
+
+// Load full detail for a league: all its members, and every pick since it began
 async function lgLoadDetail(leagueId){
   try{
-    // 90-day window keeps payload small while covering a full season
-    const cutoff=new Date(Date.now()-90*24*60*60*1000).toISOString().slice(0,10);
     const [members,picks]=await Promise.all([
       _lgFetch('league_members?league_id=eq.'+encodeURIComponent(leagueId)+'&order=joined_at.asc'),
-      _lgFetch('league_picks?league_id=eq.'+encodeURIComponent(leagueId)+'&pick_date=gte.'+cutoff+'&order=pick_date.desc,created_at.desc'),
+      _lgFetchAll('league_picks?league_id=eq.'+encodeURIComponent(leagueId)+'&order=pick_date.desc,created_at.desc,id.desc'),
     ]);
     _lgMembers[leagueId]=members;
     _lgPicks[leagueId]=picks;
@@ -513,14 +522,14 @@ function _nuLgTablePicture(l){
   text(name,M,282,big(size),WHITE,'left',W-M*2);
   text((ended?'Final table':'Table on '+_nuLgFmtDateLong(_lgToday()))+(l.scoring==='wins'?', most winners':', \u00a31 on every pick'),M,344,body(34),QUIET);
   board.forEach(function(r,i){
-    const y=top+i*ROW,lead=i===0,fg=lead?NAVY:WHITE,sub=lead?NAVY:QUIET;
+    const y=top+i*ROW,lead=i===0&&!!r.place,fg=lead?NAVY:WHITE,sub=lead?NAVY:QUIET;
     if(lead)box(M-24,y-8,W-(M-24)*2,ROW-8,20,YEL);
     else if(i>1){x.fillStyle=LINE;x.fillRect(M,y-10,W-M*2,2);}
-    text(r.place+(r.level?'=':''),M+8,y+104,big(r.level?66:84),lead?NAVY:YEL);
+    text(r.place?r.place+(r.level?'=':''):'\u2013',M+8,y+104,big(r.level?66:84),lead?NAVY:YEL);
     if(silks)skCanvas(x,_skAll[r.m.user_id]||null,M+78,y+24,100);
-    const score=_nuLgFmtScore(l,r.s),sw=text(score,W-M-8,y+104,big(76),fg,'right');
+    const score=r.place?_nuLgFmtScore(l,r.s):'',sw=text(score,W-M-8,y+104,big(76),fg,'right');
     text(r.m.display_name||'Member',nx,y+54,body(42,700),fg,'left',W-M-40-nx-sw);
-    text(r.s.wins+' winner'+(r.s.wins===1?'':'s')+' from '+r.s.settled,nx,y+97,body(30),sub);
+    text(r.place?r.s.wins+' winner'+(r.s.wins===1?'':'s')+' from '+r.s.settled:'No results yet',nx,y+97,body(30),sub);
     r.form.forEach(function(p,k){
       const win=p.result==='win',bx=nx+k*46;
       box(bx+2,y+115,36,34,7,win?fg:null,win?fg:sub);
@@ -840,6 +849,7 @@ function lgRenderDetail(el){
     return{m,mp,s,todayCount,isMe:m.user_id===uid};
   });
   board.sort(function(a,b){
+    if(!a.s.settled!==!b.s.settled)return a.s.settled?-1:1;
     return l.scoring==='wins'?(b.s.wins-a.s.wins):(b.s.score-a.s.score);
   });
 

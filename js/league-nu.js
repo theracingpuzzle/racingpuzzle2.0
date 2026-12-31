@@ -1,6 +1,6 @@
 // ─── INSIDE A LEAGUE (new design): Today, Table, Results and a player's page ──
 // Reads what leagues.js has loaded (_lgMembers, _lgPicks, _lgReactions) and draws
-// it. Picks go back 90 days (lgLoadDetail), so every total here does too.
+// it. Every pick since the league began is there (lgLoadDetail).
 // Everything worked out about money comes from _lgCalcScore: the saved `returns`
 // includes the stake, so never show that.
 
@@ -15,7 +15,12 @@ function _lgPlural(n,w){return n+' '+w+(n===1?'':'s');}
 function _lgAnd(names){return names.length<2?names.join(''):names.slice(0,-1).join(', ')+' and '+names[names.length-1];}
 function _lgNameOf(members,userId){const m=members.find(function(x){return x.user_id===userId;});return m&&m.display_name||'Member';}
 function _lgSettled(p){return p.result==='win'||p.result==='loss';}
-function _lgDayWord(d){return new Date(d.slice(0,10)+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});}
+// With the year once it isn't this one
+function _lgDayWord(d,short){
+  const o=short?{day:'numeric',month:'short'}:{weekday:'long',day:'numeric',month:'long'};
+  if(d.slice(0,4)!==_lgToday().slice(0,4))o.year=short?'2-digit':'numeric';
+  return new Date(d.slice(0,10)+'T12:00:00').toLocaleDateString('en-GB',o);
+}
 
 // ── One pick ──
 // Its price can be put right by its owner until the off, and by whoever runs
@@ -71,17 +76,19 @@ function _lgReactBox(p,l,full){
 }
 
 // ── The order ──
-// Level players share a place. picks: only the ones that count
+// Level players share a place, and anyone with no results yet goes last with no
+// place (0). picks: only the ones that count
 function _lgOrder(l,members,picks){
   const by={};
   picks.forEach(function(p){(by[p.user_id]=by[p.user_id]||[]).push(p);});
   const rows=members.map(function(m){
     const mine=by[m.user_id]||[],s=_lgCalcScore(mine,l.scoring);
     return{m:m,s:s,v:l.scoring==='wins'?s.wins:s.score,form:_nuLgForm(mine),isMe:m.user_id===_lgUid()};
-  }).sort(function(a,b){return b.v-a.v||b.s.wins-a.s.wins||a.s.settled-b.s.settled;});
+  }).sort(function(a,b){return!a.s.settled-!b.s.settled||b.v-a.v||b.s.wins-a.s.wins||a.s.settled-b.s.settled;});
   rows.forEach(function(r){
-    r.place=1+rows.filter(function(x){return x.v>r.v;}).length;
-    r.level=rows.some(function(x){return x!==r&&x.v===r.v;});
+    const ranked=rows.filter(function(x){return x.s.settled;});
+    r.place=r.s.settled?1+ranked.filter(function(x){return x.v>r.v;}).length:0;
+    r.level=!!r.place&&ranked.some(function(x){return x!==r&&x.v===r.v;});
   });
   return rows;
 }
@@ -103,7 +110,9 @@ function _lgPriceFor(profit){
 }
 function _lgCatch(rows){
   const me=rows.find(function(r){return r.isMe;}),top=rows[0];
-  if(!me||me.place===1||!top)return'';
+  if(!me||me.place===1||!top||!top.place)return'';
+  // Not started yet: count from nothing
+  if(top.v<=me.v)return'';
   const n=Math.round((top.v-me.v)*100)/100,who=_lgEsc(top.m.display_name||'the leader');
   if(_lgCurrent.scoring==='wins')return _lgPlural(n,'more winner')+' would catch '+who+'.';
   const at=_lgPriceFor(n);
@@ -118,19 +127,19 @@ function _nuLgTableTab(l,members,picks,ended){
   if(both)h+='<div class="nu-lgp-chips" role="group" aria-label="Which picks count">'+[['all','Overall'],['month','This month']].map(function(c){
     return'<button type="button" aria-pressed="'+(_lgPeriod===c[0])+'" onclick="_lgPeriod=\''+c[0]+'\';lgRender()">'+c[1]+'</button>';}).join('')+'</div>';
   h+=rows.map(function(r){
-    const silk=skFor(r.m.user_id,42),up=was?was.place[r.m.user_id]-r.place:0;
+    const silk=skFor(r.m.user_id,42),old=was&&was.place[r.m.user_id],up=old&&r.place?old-r.place:0;
     return'<button type="button" class="nu-lg-row nu-lgp-tr'+(r.isMe?' me':'')+'" onclick="lgOpenPlayer(\''+r.m.user_id+'\')">'
-      +'<span class="nu-lg-row-pos">'+r.place+(r.level?'<span aria-hidden="true">=</span>':'')+'</span>'
-      +(was?'<span class="nu-lgp-mv"><span aria-hidden="true">'+(up>0?'\u25b2':up<0?'\u25bc':'\u2013')+(up?'<i>'+Math.abs(up)+'</i>':'')+'</span><span class="nu-sr">'+(up?(up>0?'up ':'down ')+Math.abs(up):'no change')+', </span></span>':'')
+      +'<span class="nu-lg-row-pos">'+(r.place?r.place+(r.level?'<span aria-hidden="true">=</span>':''):'<span aria-hidden="true">\u2013</span>')+'</span>'
+      +(was?'<span class="nu-lgp-mv"><span aria-hidden="true">'+(up>0?'\u25b2':up<0?'\u25bc':old&&r.place?'\u2013':'')+(up?'<i>'+Math.abs(up)+'</i>':'')+'</span><span class="nu-sr">'+(up?(up>0?'up ':'down ')+Math.abs(up)+', ':old&&r.place?'no change, ':'')+'</span></span>':'')
       +silk
       +'<span class="nu-lg-row-info"><span class="nu-lg-row-name">'+_lgEsc(r.m.display_name||'Member')+(r.isMe?' (you)':'')+'</span>'
         +'<span class="nu-lg-row-sub">'+(r.s.settled?_lgPlural(r.s.wins,'winner')+' from '+r.s.settled:'No results yet')+'</span>'+_nuLgFormHtml(r.form)+'</span>'
-      +'<span class="nu-lg-row-score">'+(l.scoring==='wins'?r.s.wins:fmt(r.s.score))+'</span>'
+      +'<span class="nu-lg-row-score">'+(!r.place?'':l.scoring==='wins'?r.s.wins:fmt(r.s.score))+'</span>'
       +'<svg class="nu-lgp-go" width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5L8 8l-6.5 6.5"/></svg></button>';
   }).join('');
   const notes=[];
   if(!ended&&use===picks){const c=_lgCatch(rows);if(c)notes.push(c);}
-  if(was&&rows.some(function(r){return was.place[r.m.user_id]!==r.place;}))notes.push('Arrows show who moved on '+_lgDayWord(was.day)+'.');
+  if(was&&rows.some(function(r){const o=was.place[r.m.user_id];return o&&r.place&&o!==r.place;}))notes.push('Arrows show who moved on '+_lgDayWord(was.day)+'.');
   if(notes.length)h+='<div class="nu-lg-would">'+notes.join(' ')+'</div>';
   if(!_skMine())h+=skCard();
   if(rows.some(function(r){return r.s.settled;}))h+='<button type="button" class="nu-btn nu-btn-outline nu-lgp-share" onclick="lgShareTable(\''+l.id+'\')">Share the table</button>';
@@ -146,7 +155,7 @@ function _lgIfWins(l,members,picks,p){
   const then=_lgOrder(l,members,picks.map(function(x){return x.id===p.id?Object.assign({},x,{result:'win'}):x;})).find(function(r){return r.isMe;});
   if(!now||!then)return'';
   if(then.place===1)return then.level?'A win takes you level at the top':now.place===1&&!now.level?'A win keeps you top of the table':'A win takes you top of the table';
-  return then.place<now.place?'A win takes you up to '+ordinal(then.place):l.scoring==='wins'?'':'A win takes you to '+fmt(then.s.score);
+  return!now.place||then.place<now.place?'A win takes you up to '+ordinal(then.place):l.scoring==='wins'?'':'A win takes you to '+fmt(then.s.score);
 }
 function _lgMyTicket(l,members,picks,mine,st,ended){
   const silk=function(){return skFor(_lgUid(),50);};
@@ -204,8 +213,8 @@ function _lgDays(l,members,picks){
   const today=_lgToday(),by={};
   picks.forEach(function(p){(by[p.pick_date]=by[p.pick_date]||[]).push(p);});
   const days=Object.keys(by).filter(function(d){return d<today||(by[d].every(function(p){return(p.result||'pending')!=='pending';})&&(_nuPkShut()==='done'));}).sort();
-  const young=l.created_at&&(Date.now()-new Date(l.created_at).getTime())<90*864e5;
-  let best=0,prev=null,run=0,seen=[],leader=null;
+  let best=0,prev=null,run=0,leader=null;
+  const total={};
   return days.map(function(d){
     const list=by[d],who=[...new Set(list.map(function(p){return p.user_id;}))];
     const tot=who.map(function(u){const s=_lgCalcScore(list.filter(function(p){return p.user_id===u;}),l.scoring);return{u:u,v:l.scoring==='wins'?s.wins:s.score,w:s.wins};});
@@ -219,10 +228,11 @@ function _lgDays(l,members,picks){
     if(list.some(_lgSettled)){
       run=won.length===1&&won[0]===prev?run+1:1;prev=won.length===1?won[0]:null;
     }
-    seen=seen.concat(list);
-    const order=_lgOrder(l,members,seen),first=order[0]&&!order[0].level&&order[0].v>0?order[0].m.user_id:null;
+    tot.forEach(function(t){total[t.u]=Math.round(((total[t.u]||0)+t.v)*100)/100;});
+    const inIt=Object.keys(total).filter(function(u){return members.some(function(m){return m.user_id===u;});}),high=Math.max.apply(null,inIt.map(function(u){return total[u];}).concat(0));
+    const tops=high>0?inIt.filter(function(u){return total[u]===high;}):[],first=tops.length===1?tops[0]:null;
     const name=function(u){return u===_lgUid()?'you':_lgNameOf(members,u);},cap=function(s){return s.charAt(0).toUpperCase()+s.slice(1);};
-    if(record)day.note='Biggest winner '+(young?'so far':'in 90 days')+', '+_lgPriceWord(big)+(won.includes(big.user_id)?'':' for '+name(big.user_id));
+    if(record)day.note='Biggest winner so far, '+_lgPriceWord(big)+(won.includes(big.user_id)?'':' for '+name(big.user_id));
     else if(run>1&&prev)day.note='That\u2019s '+(['','','two','three','four','five','six'][run]||run)+' days in a row';
     else if(first&&leader&&first!==leader)day.note=won.length===1&&won[0]===first?'And went top of the table':cap(name(first))+' went top of the table';
     if(first)leader=first;
@@ -289,7 +299,7 @@ function lgRenderPlayer(el){
   }
   if(mine.length){
     h+='<h2 class="nu-lgp-h">Picks</h2>'+mine.slice(0,_lgPlayerAll?999:10).map(function(p){
-      return'<div class="nu-lgp-row"><div class="r"><span class="d">'+(p.pick_date===_lgToday()?'Today':new Date(p.pick_date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+'</span><div class="t"><strong>'+_lgEsc(p.horse)+'</strong><span>'+_lgEsc([_lgWhere(p),_lgMade(l,p)?_lgPriceWord(p):''].filter(Boolean).join(', '))+(_lgSettled(p)?'':'. '+_lgState(p))+'</span></div>'+_lgFigure(l,p,false)+'</div></div>';
+      return'<div class="nu-lgp-row"><div class="r"><span class="d">'+(p.pick_date===_lgToday()?'Today':_lgDayWord(p.pick_date,true))+'</span><div class="t"><strong>'+_lgEsc(p.horse)+'</strong><span>'+_lgEsc([_lgWhere(p),_lgMade(l,p)?_lgPriceWord(p):''].filter(Boolean).join(', '))+(_lgSettled(p)?'':'. '+_lgState(p))+'</span></div>'+_lgFigure(l,p,false)+'</div></div>';
     }).join('')+(mine.length>10&&!_lgPlayerAll?'<button type="button" class="nu-lgp-all dark" onclick="_lgPlayerAll=true;lgRender()">Show all '+mine.length+'</button>':'');
   }
   el.innerHTML=h;

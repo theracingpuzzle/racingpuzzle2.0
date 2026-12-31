@@ -3067,20 +3067,10 @@ function _lgComputeStanding(l){
   const picks=_lgPicks[l.id];
   const uid=typeof _lgUid==='function'?_lgUid():null;
   if(!members||!members.length||!picks||!uid)return null;
-  const ranked=members.map(function(m){
-    const mp=picks.filter(function(p){return p.user_id===m.user_id;});
-    return{uid:m.user_id,name:m.display_name,s:_lgCalcScore(mp,l.scoring)};
-  }).sort(function(a,b){
-    return l.scoring==='wins'?(b.s.wins-a.s.wins):(b.s.score-a.s.score);
-  });
-  const myIdx=ranked.findIndex(function(r){return r.uid===uid;});
-  if(myIdx===-1)return null;
-  const isWins=l.scoring==='wins';
-  const leader=ranked[0],mine=ranked[myIdx];
-  const gap=isWins?(leader.s.wins-mine.s.wins):Math.round((leader.s.score-mine.s.score)*100)/100;
-  // Level players share a place
-  const val=function(r){return isWins?r.s.wins:r.s.score;},pos=1+ranked.filter(function(r){return val(r)>val(mine);}).length;
-  return{pos:pos,joint:ranked.some(function(r){return r!==mine&&val(r)===val(mine);}),total:ranked.length,leaderName:leader.name||'',leaderUid:leader.uid,gap:gap,isWins:isWins,isLeader:pos===1};
+  // The same order as the table. No results yet means no place in it
+  const ranked=_lgOrder(l,members,picks),leader=ranked[0],mine=ranked.find(function(r){return r.isMe;});
+  if(!mine||!mine.place)return null;
+  return{pos:mine.place,joint:mine.level,total:ranked.length,leaderName:leader.m.display_name||'',leaderUid:leader.m.user_id,gap:Math.round((leader.v-mine.v)*100)/100,isWins:l.scoring==='wins',isLeader:mine.place===1};
 }
 
 function renderLeagueReminder(){

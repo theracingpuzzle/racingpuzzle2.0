@@ -3573,12 +3573,6 @@ body.ui-new {
 .ui-new .nu-lgp-fig em { display: block; font-size: 14px; font-style: normal; font-weight: 700; color: var(--nu-accent); }
 .ui-new .nu-lgp-fig.edit { min-width: 44px; min-height: 44px; cursor: pointer; }
 .ui-new .nu-lgp-fig.edit b { text-decoration: underline dotted 1.5px; text-underline-offset: 4px; }
-.ui-new .nu-lgp-res { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-.ui-new .nu-lgp-re { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 34px; box-sizing: border-box; padding: 0 11px; border: 0; border-radius: 17px; background: var(--nu-raised); color: #fff; font-family: var(--font); font-size: 15px; line-height: 1; }
-.ui-new button.nu-lgp-re { cursor: pointer; }
-.ui-new button.nu-lgp-re::after { content: ""; position: absolute; inset: -5px -3px; }
-.ui-new .nu-lgp-re i { font-size: 14px; font-style: normal; font-weight: 700; }
-.ui-new .nu-lgp-re.on { background: #fff; color: var(--nu-card-fg); }
 .ui-new .nu-lgp-tk { padding: 13px 14px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); }
 .ui-new .nu-lgp-tk .r.next { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(18,35,61,.15); }
 .ui-new .nu-lgp-tk .t small { display: block; font-size: 14px; }
@@ -3590,8 +3584,6 @@ body.ui-new {
 .ui-new .nu-lgp-tk .nu-lgp-fig b { font-size: 34px; color: var(--nu-card-fg); }
 .ui-new .nu-lgp-tk .say { margin-top: 12px; padding-top: 10px; border-top: 2px dashed #c6cedb; font-size: 14px; font-weight: 600; }
 .ui-new .nu-lgp-tk .nu-btn { width: 100%; margin-top: 12px; }
-.ui-new .nu-lgp-tk .nu-lgp-re, .ui-new .nu-lgp-day .nu-lgp-re { background: #e8edf5; color: var(--nu-card-fg); }
-.ui-new .nu-lgp-day .nu-lgp-re.on { background: var(--nu-card-fg); color: #fff; }
 .ui-new .nu-btn.nu-lgp-more, .ui-new .nu-btn.nu-lgp-share { width: 100%; margin-top: 12px; border: 2px solid var(--nu-accent); background: none; color: var(--nu-accent); }
 .ui-new .nu-btn.nu-lgp-share { margin-top: 18px; }
 .ui-new .nu-lgp-wait { display: flex; align-items: center; gap: 10px; padding-top: 6px; }

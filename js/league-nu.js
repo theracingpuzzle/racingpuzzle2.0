@@ -1,10 +1,9 @@
 // ─── INSIDE A LEAGUE (new design): Today, Table, Results and a player's page ──
-// Reads what leagues.js has loaded (_lgMembers, _lgPicks, _lgReactions) and draws
+// Reads what leagues.js has loaded (_lgMembers, _lgPicks) and draws
 // it. Every pick since the league began is there (lgLoadDetail).
 // Everything worked out about money comes from _lgCalcScore: the saved `returns`
 // includes the stake, so never show that.
 
-const _LG_QUICK=['🔥','💰','😬','💥']; // always offered; any others still show once used
 let _lgPeriod='all';     // the table: 'all' or 'month'
 let _lgPlayer=null;      // whose page is open
 let _lgDaysShown=14;     // how many days of results
@@ -54,25 +53,6 @@ function _lgFigure(l,p,today){
   return can&&(price||ask)
     ?'<button type="button" class="nu-lgp-fig edit" onclick="lgShowOddsEdit(\''+p.id+'\')" aria-label="'+(price?'Change the price, '+_lgEsc(price):'Add a price')+' for '+_lgEsc(p.horse)+(made?'. '+_lgEsc(made):'')+'">'+inner+'</button>'
     :'<span class="nu-lgp-fig">'+inner+'</span>';
-}
-
-// ── Reactions ──
-// full: tap to add or take one off. Otherwise only the ones used, to read
-function _nuLgReacts(pickId,leagueId,full){
-  const got=_lgReactions[pickId]||{},uid=_lgUid();
-  const used=Object.keys(got).filter(function(e){return got[e].length;});
-  const list=full?_LG_QUICK.concat(used.filter(function(e){return!_LG_QUICK.includes(e);})):used;
-  return list.map(function(e){
-    const who=got[e]||[],mine=who.some(function(r){return r.user_id===uid;}),n=who.length;
-    const said=_lgEsc(who.map(function(r){return r.display_name||'Member';}).join(', '));
-    return full
-      ?'<button type="button" class="nu-lgp-re'+(mine?' on':'')+'" aria-pressed="'+mine+'" aria-label="'+e+(n?', '+n+': '+said:'')+'" onclick="lgReact(\''+pickId+'\',\''+e+'\',\''+leagueId+'\')">'+e+(n?'<i>'+n+'</i>':'')+'</button>'
-      :'<span class="nu-lgp-re"'+(said?' title="'+said+'"':'')+'>'+e+'<i>'+n+'</i></span>';
-  }).join('');
-}
-function _lgReactBox(p,l,full){
-  const h=_nuLgReacts(p.id,l.id,full);
-  return h?'<div class="nu-lgp-res" id="lg-react-'+p.id+'" data-full="'+(full?1:'')+'">'+h+'</div>':'';
 }
 
 // ── The order ──
@@ -170,7 +150,7 @@ function _lgMyTicket(l,members,picks,mine,st,ended){
     const live=_lgPickOpen(p);
     return'<div class="r'+(i?' next':'')+'">'+silk()+'<div class="t">'+(i?'':'<small>Your pick'+(mine.length>1?'s':'')+'</small>')+'<strong>'+_lgEsc(p.horse)+'</strong><span>'+_lgEsc(_lgWhere(p))+'</span>'
       +(live&&!ended?(st.swap&&st.swap.id===p.id?'<button type="button" class="act" onclick="lgShowPick()">Change horse</button>':'<button type="button" class="act" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" aria-label="Remove '+_lgEsc(p.horse)+'">Remove</button>'):'')
-      +'</div>'+_lgFigure(l,p,true)+'</div>'+_lgReactBox(p,l,false);
+      +'</div>'+_lgFigure(l,p,true)+'</div>';
   }).join('');
   const need=open.filter(function(p){return _lgNeedsPrice(l,p);});
   const say=!need.length&&open.length===1?_lgIfWins(l,members,picks,open[0]):'';
@@ -185,7 +165,7 @@ function _nuLgTodayTab(l,members,picks,ended){
   let h=_lgMyTicket(l,members,picks,today.filter(function(p){return p.user_id===uid;}).sort(byTime),st,ended);
   const others=today.filter(function(p){return p.user_id!==uid&&members.some(function(m){return m.user_id===p.user_id;});}).sort(byTime);
   if(others.length)h+='<h2 class="nu-lgp-h">Everyone else, by race time</h2>'+others.map(function(p){
-    return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,38)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+'</strong><span>'+_lgEsc([p.horse,_lgWhere(p)].filter(Boolean).join(', '))+'</span></div>'+_lgFigure(l,p,true)+'</div>'+_lgReactBox(p,l,true)+'</div>';
+    return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,38)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+'</strong><span>'+_lgEsc([p.horse,_lgWhere(p)].filter(Boolean).join(', '))+'</span></div>'+_lgFigure(l,p,true)+'</div>'+'</div>';
   }).join('');
   const none=members.filter(function(m){return m.user_id!==uid&&!today.some(function(p){return p.user_id===m.user_id;});});
   const shut=_nuPkShut();
@@ -250,16 +230,14 @@ function _lgDayTitle(day,members){
 function _nuLgResultsTab(l,members,picks){
   const days=_lgDays(l,members,picks);
   if(!days.length)return'<div class="nu-lgp-msg">No results yet. Each day\u2019s picks land here once racing is over.</div>';
-  const fresh=Date.now()-2*864e5;
   let h=days.slice(0,_lgDaysShown).map(function(day){
     const val=function(p){return p.result==='win'?_lgCalcScore([p],l.scoring).score+1000:p.result==='loss'?-1:p.result==='void'?-2:-3;};
     const list=day.list.slice().sort(function(a,b){return val(b)-val(a)||timeToMins(a.race_time,a.course)-timeToMins(b.race_time,b.course);});
-    const open=_lgDayOpen[day.d]||list.length<=8,canReact=new Date(day.d+'T12:00:00').getTime()>fresh;
+    const open=_lgDayOpen[day.d]||list.length<=8;
     return'<div class="nu-lgp-day"><div class="hd">'+(day.won.length===1?skFor(day.won[0],46):'')+'<div><small>'+_lgDayWord(day.d)+'</small><h2>'+_lgEsc(_lgDayTitle(day,members))+'</h2>'+(day.note?'<p>'+_lgEsc(day.note)+'</p>':'')+'</div></div>'
-      +list.slice(0,open?999:6).map(function(p,i){
+      +list.slice(0,open?999:6).map(function(p){
         const odd=p.result==='void'||!_lgSettled(p)?_lgState(p):'';
-        return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,30)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+(p.user_id===_lgUid()?' (you)':'')+'</strong><span>'+_lgEsc([p.horse,_lgWhere(p),_lgPriceWord(p)].filter(Boolean).join(', '))+(odd?'. '+odd:'')+'</span></div>'+_lgFigure(l,p,false)+'</div>'
-          +_lgReactBox(p,l,canReact&&i===0)+'</div>';
+        return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,30)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+(p.user_id===_lgUid()?' (you)':'')+'</strong><span>'+_lgEsc([p.horse,_lgWhere(p),_lgPriceWord(p)].filter(Boolean).join(', '))+(odd?'. '+odd:'')+'</span></div>'+_lgFigure(l,p,false)+'</div></div>';
       }).join('')
       +(open?'':'<button type="button" class="nu-lgp-all" onclick="_lgDayOpen[\''+day.d+'\']=true;lgRender()">Show all '+list.length+'</button>')+'</div>';
   }).join('');

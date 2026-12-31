@@ -212,12 +212,14 @@ function _mrRaceStory(x,taken){
   return{key:'race:'+r.raw+r.t,race:r,mode:mode,head:_mrCap(head),angles:x.a.slice(0,3),trip:trip,today:[{r:r}],
     text:mwSay('open',MW_OPEN,f)+(x.fix?' It’s part of the '+x.fix.name+'.':''),
     colour:[mwTrack(r.raw,r.d,r.f),mwGround(r.going,r.d==='aw')].filter(Boolean).join(' '),
+    brief:r.t+(trip?' over '+trip:'')+', '+_mrN(n)+' runners.',
     short:r.t+(trip?' over '+trip:'')+', '+_mrN(n)+' runners. '+mwPick('mode'+mode,MW_MODE[mode].s),
     ask:mwSay('ask',MW_ASK[many],f)};
 }
 // The lead, then up to two more that are good for something else
 function _mrLead(races,bets){
-  const open=races.filter(function(r){return r.run.length>1&&!_lgIsOff(r.t,r.raw);});
+  // Once they've all gone, look back at the pick of the whole day
+  const can=races.filter(function(r){return r.run.length>1;}),left0=can.filter(function(r){return!_lgIsOff(r.t,r.raw);}),over=!left0.length,open=over?can:left0;
   if(!open.length)return[];
   const fix=_mrFix(races),all=open.map(function(r){
     const p=_mrPat(r),a=_mrAngles(r,bets),n=r.run.length,here=!!fix&&fix.course.includes(r.course);
@@ -227,9 +229,9 @@ function _mrLead(races,bets){
   all.sort(function(a,b){return b.score-a.score||a.r.m-b.r.m;});
   // The same one until it's off, even if a horse comes out of another race
   let id='';
-  try{id=localStorage.getItem('rp-mr-race')||'';}catch(e){}
+  if(!over)try{id=localStorage.getItem('rp-mr-race')||'';}catch(e){}
   const key=function(x){return td()+'|'+x.r.raw+'|'+x.r.t;},x=all.find(function(y){return key(y)===id;})||all[0];
-  try{localStorage.setItem('rp-mr-race',key(x));}catch(e){}
+  if(!over)try{localStorage.setItem('rp-mr-race',key(x));}catch(e){}
   const out=[_mrRaceStory(x,[])],used=new Set([out[0].mode]),left=all.filter(function(y){return y!==x&&y.r.run.length>=5;});
   ['real','league','practice'].forEach(function(m){
     if(used.has(m)||out.length>2)return;
@@ -312,7 +314,7 @@ function _mrBuild(){
   stories.unshift.apply(stories,led);
   return{day:today,races:races,stories:stories.slice(0,6),bets:mine.bets.length,virt:mine.virt,stats:pick.length};
 }
-// Up until the last race has gone off
+// Racing's done: the card stays until midnight, as this morning's
 function _mrOver(r){return r.races.every(function(x){return _lgIsOff(x.t,x.raw);});}
 
 // ── On Today ──
@@ -320,10 +322,10 @@ function mrRender(){
   const el=document.getElementById('t-nu-morning');
   if(!el||_mrPage)return; // the page is open: leave what it's showing alone
   _mr=document.body.classList.contains('ui-new')&&!_todaySelectMode?_mrBuild():null;
-  if(!_mr||_mrOver(_mr)){el.style.display='none';el.innerHTML='';return;}
+  if(!_mr){el.style.display='none';el.innerHTML='';return;}
   const s=_mr.stories,a=s[0],more=s.slice(1).map(function(x){return x.head;});
   el.style.display='';
-  el.innerHTML='<button type="button" class="nu-mr-in" onclick="mrOpen()"><span class="k"><span>The Morning Read</span><span>'+(s.length===1?'1 story':s.length+' stories')+'</span></span>'
+  el.innerHTML='<button type="button" class="nu-mr-in" onclick="mrOpen()"><span class="k"><span>'+(_mrOver(_mr)?'This morning’s read':'The Morning Read')+'</span><span>'+(s.length===1?'1 story':s.length+' stories')+'</span></span>'
     +'<strong>'+_rcEsc(a.head)+'</strong><span class="s">'+(a.race?a.race.t+' '+_rcEsc(a.race.course)+', '+(a.trip?_rcEsc(a.trip)+', ':'')+a.race.run.length+' run. ':a.rec?a.rec.won+' from '+a.rec.n+' for you. ':'')+(more.length?'Also today: '+_rcEsc(more.slice(0,2).map(function(h){return/[?.]$/.test(h)?h:h+'.';}).join(' ')):'')+'</span></button>';
 }
 
@@ -374,7 +376,7 @@ function _mrRaceHTML(s){
     +(s.angles.length?'<h4>Where to start</h4><ul>'+s.angles.map(function(a){return'<li>'+_rcEsc(a.t)+'</li>';}).join('')+'</ul>':'')
     +'<h4>The runners</h4><div class="who">'+show.map(function(x){return'<div><b>'+_rcEsc(x.h)+'</b>'+(x.j?'<span>'+_rcEsc(x.j)+'</span>':'')+'</div>';}).join('')+'</div>'
     +(show.length<run.length?'<button type="button" class="go" onclick="_mrAllRun=true;_mrRedraw()">And '+_mrN(run.length-show.length)+' more</button>':'')
-    +'<p>'+_rcEsc(mwPick('mode'+s.mode,MW_MODE[s.mode].s))+'</p><p class="ask">'+_rcEsc(s.ask)+'</p><div class="do"><button type="button" class="nu-btn nu-btn-dark" onclick="mrDo(\'ko\',0)">Start a Knockout</button><button type="button" class="nu-btn nu-mr-alt" onclick="mrDo(\'value\',0)">'+(canSeeModel()?'See the value':'See the race card')+'</button></div>';
+    +(_lgIsOff(r.t,r.raw)?'<div class="do one"><button type="button" class="nu-btn nu-btn-dark" onclick="mrRace(0,0)">See the result</button></div>':'<p>'+_rcEsc(mwPick('mode'+s.mode,MW_MODE[s.mode].s))+'</p><p class="ask">'+_rcEsc(s.ask)+'</p><div class="do"><button type="button" class="nu-btn nu-btn-dark" onclick="mrDo(\'ko\',0)">Start a Knockout</button><button type="button" class="nu-btn nu-mr-alt" onclick="mrDo(\'value\',0)">'+(canSeeModel()?'See the value':'See the race card')+'</button></div>');
 }
 function _mrRedraw(){const el=document.getElementById('nu-mr'),y=el.scrollTop;_mrDraw();el.scrollTop=y;}
 // Opens the race, then the Knockout or the Puzzler's chart once the page has it
@@ -401,7 +403,10 @@ function _mrForm(s){
 }
 function _mrStory(i,tag){
   const s=_mr.stories[i];
-  if(s.race)return _mrKick(s)+'<h3>'+_rcEsc(s.head)+'</h3><div class="n">'+_rcEsc(s.race.course)+'</div><p>'+_rcEsc(s.short)+'</p><button type="button" class="go" onclick="'+(s.mode==='practice'?'mrDo(\'ko\','+i+')':'mrGo('+i+')')+'" aria-label="'+(s.mode==='practice'?'Start a Knockout':'See the race')+', '+_rcEsc(s.race.t+' '+s.race.course)+'">'+(s.mode==='practice'?'Start a Knockout':'See the race')+'</button>';
+  if(s.race){
+    const off=_lgIsOff(s.race.t,s.race.raw),ko=s.mode==='practice'&&!off,link=off?'See the result':ko?'Start a Knockout':'See the race';
+    return _mrKick(s)+'<h3>'+_rcEsc(s.head)+'</h3><div class="n">'+_rcEsc(s.race.course)+'</div><p>'+_rcEsc(off?s.brief:s.short)+'</p><button type="button" class="go" onclick="'+(ko?'mrDo(\'ko\','+i+')':'mrGo('+i+')')+'" aria-label="'+link+', '+_rcEsc(s.race.t+' '+s.race.course)+'">'+link+'</button>';
+  }
   const early=_mrForm(s);
   return'<'+tag+'>'+_rcEsc(s.head)+'</'+tag+'>'+_mrFig(s,i===0)+'<p>'+_rcEsc((i===0&&s.money?s.money+' ':'')+s.text+early)+'</p><button type="button" class="go" onclick="mrGo('+i+')" aria-label="'+_rcEsc(s.link+'. '+s.head)+'">'+_rcEsc(s.link)+'</button>';
 }
@@ -421,7 +426,7 @@ function _mrDraw(){
   }
   const where=_mrWhere(_mr.races),day=new Date(_mr.day+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
   const half=function(s){return s.rec||s.race;},pair=n>=3&&half(_mr.stories[1])&&half(_mr.stories[2]);
-  let h=back('mrClose','Today')+'<article class="nu-mr-p"><div class="mast"><h1>The Morning Read</h1><div><span>'+day+'</span><span>'+_mr.races.length+' races, '+where.length+' meeting'+(where.length===1?'':'s')+'</span></div></div>'
+  let h=back('mrClose','Today')+'<article class="nu-mr-p"><div class="mast"><h1>The Morning Read</h1><div><span>'+day+(_mrOver(_mr)?', this morning':'')+'</span><span>'+_mr.races.length+' races, '+where.length+' meeting'+(where.length===1?'':'s')+'</span></div></div>'
     +'<section class="lead">'+(_mr.stories[0].race?_mrRaceHTML(_mr.stories[0]):_mrStory(0,'h2'))+'</section>';
   if(pair)h+='<div class="two"><section>'+_mrStory(1,'h3')+'</section><section>'+_mrStory(2,'h3')+'</section></div>';
   for(let i=pair?3:1;i<n;i++)h+='<section class="wide">'+_mrStory(i,'h3')+'</section>';

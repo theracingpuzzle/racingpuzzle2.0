@@ -196,6 +196,8 @@ The new design's Today, Table, Results and player page are in `js/league-nu.js`;
 
 The price box on a league pick starts at the price typed on the racecard, else the forecast (`_nuPkFill`), and says when it's a forecast.
 
+`_lgWhereYouAre(l)` says where you are in a league today (`need`: 'pick', 'price' or ''); the leagues list, the switcher (`lgSwitch`) and the prices sheet (`lgPrices`) all come from it.
+
 ### `player_silks`
 One row per person (user_id uuid PK, `silk` text): their league silks as a code of set patterns and colours, never typed text. Read with `skParse` in `js/silks-nu.js`. The `silk` check in the database lists every pattern and colour, so adding one needs a migration first.
 

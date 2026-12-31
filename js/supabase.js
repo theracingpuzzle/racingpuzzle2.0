@@ -266,8 +266,27 @@ async function _syncBank(){
 }
 
 // ── Bets (real + virtual merged into one table, is_virtual flag) ──
+// Bets this phone holds that have been deleted somewhere else since it loaded
+// them. Without this an app left open saves them straight back (31 Dec 2026).
+// Only believed when the answer still has a bet this phone knows, so a bad or
+// empty reply can't clear anyone's list.
+async function _dropDeletedBets(){
+  const known=_knownGet('bets');
+  if(!known.length)return;
+  const rows=await _supaAll('bets','select=id&order=id.asc',{'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken()});
+  const on=new Set(rows.map(function(r){return String(r.id);}));
+  if(!known.some(function(id){return on.has(id);}))return;
+  const gone=new Set(known.filter(function(id){return !on.has(id);}));
+  const here=function(b){return gone.has(String(b.id));},vb=D.vBank||{};
+  if(!gone.size||!((D.bets||[]).some(here)||(vb.bets||[]).some(here)))return;
+  D.bets=(D.bets||[]).filter(function(b){return !here(b);});
+  if(vb.bets)vb.bets=vb.bets.filter(function(b){return !here(b);});
+  saveLocal();
+  if(typeof updHdr==='function')updHdr();
+}
 async function _syncBets(){
   const uid=SUPA_USER_ID;
+  await _dropDeletedBets();
   const realBets=(D.bets||[]).map(function(b){return{
     id:b.id,user_id:uid,is_virtual:false,
     bet_date:b.date,horse:b.horse,track:b.track||null,

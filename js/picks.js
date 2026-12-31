@@ -256,7 +256,7 @@ function _pkPageHTML(){
   if(!s.picks.length&&!s.lists.n){
     if(_pkBusy)return '<div class="nu-empty-txt" style="border-top:none;">Getting your picks…</div>';
     return note+'<div class="nu-empty-card" style="margin-top:14px;"><div class="nu-empty-card-title">No picks yet</div>'
-      +'<div class="nu-empty-card-body">Finish a Knockout, or get a shortlist down to one horse. Once the race is run, you’ll see how your pick got on here.</div>'
+      +'<div class="nu-empty-card-body">Finish a Knockout. Once the race is run, you’ll see how your pick got on here.</div>'
       +'<button class="nu-btn nu-btn-solid-accent" onclick="navTo(\'races\')">Find a race</button></div>';
   }
   return note+need+_pkTicketHTML(s)+_pkGoodHTML(s)+_pkListHTML(s.picks);
@@ -276,12 +276,12 @@ function _pkTicketHTML(s){
 }
 function _pkGoodHTML(s){
   const n=s.done.length;
-  let h=s.lists.n?'<div class="nu-pk-line">The winner was on your shortlist in <b>'+s.lists.w+' of '+s.lists.n+'</b> race'+(s.lists.n===1?'':'s')+'.</div>':'';
+  let h=s.lists.n?'<div class="nu-pk-line">After cutting the field, the winner was one you kept in <b>'+s.lists.w+' of '+s.lists.n+'</b> race'+(s.lists.n===1?'':'s')+'.</div>':'';
   if(n<_PK_ENOUGH)return h+(n?'<div class="nu-pk-line quiet">After '+_PK_ENOUGH+' results you’ll see what you’re best at. You’re on '+n+'.</div>':'');
   const a=s.small,b=s.big,ra=a.n?a.w/a.n:0,rb=b.n?b.w/b.n:0;
   if(a.n>2&&b.n>2&&Math.abs(ra-rb)>=.1)h+='<div class="nu-pk-line">You’re best in '+(ra>rb?'small fields: <b>'+a.w+' from '+a.n+'</b> with up to 8 runners, <b>'+b.w+' from '+b.n+'</b> in bigger ones':'big fields: <b>'+b.w+' from '+b.n+'</b> with 9 or more, <b>'+a.w+' from '+a.n+'</b> in smaller ones')+'.</div>';
   const bar=function(l,c){return c.n?'<div class="nu-pk-bar"><span>'+l+'</span><span class="nu-pk-track" aria-hidden="true"><span style="width:'+Math.round(100*c.w/c.n)+'%;"></span></span><span><b>'+c.w+'</b> from '+c.n+'</span></div>':'';};
-  return h+'<h2 class="nu-ko-h2">Where you’re good</h2>'+bar('Up to 8 runners',a)+bar('9 or more',b)+bar('Knockout',s.ko)+bar('Shortlist',s.sl);
+  return h+'<h2 class="nu-ko-h2">Where you’re good</h2>'+bar('Up to 8 runners',a)+bar('9 or more',b)+bar('Knockout',s.ko)+bar('Cut to one',s.sl);
 }
 function _pkListHTML(picks){
   if(!picks.length)return'';
@@ -289,7 +289,7 @@ function _pkListHTML(picks){
   const row=function(r){
     const p=String(r.position||'').toUpperCase();
     const badge=r.status==='pending'?r.race_time:r.status==='done'?(/^\d+$/.test(p)?ordinal(p):p):r.status==='void'?'NR':'–';
-    const how=r.kind==='knockout'?'Knockout'+(r.beat?', beat '+r.beat:''):'Shortlist';
+    const how=r.kind==='knockout'?'Knockout'+(r.beat?', beat '+r.beat:''):'Cut to one';
     const day=r.race_date===today?'Today':new Date(r.race_date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
     const extra=r.status==='void'?'Didn’t run, so it doesn’t count':r.status==='none'?'No result came through':how;
     const cash=r.status==='done'&&r.odds>1?fmt(r.won?r.odds-1:-1):r.status==='pending'&&r.odds_display?_rcEsc(r.odds_display):'';

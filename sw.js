@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v811-oneleague';
+const CACHE_VERSION = 'rp-v812-racepage';
 
 const APP_SHELL = [
   './',
@@ -29,6 +29,7 @@ const APP_SHELL = [
   './js/racing-api.js',
   './js/racecards.js',
   './js/knockout.js',
+  './js/prices-nu.js',
   './js/picks.js',
   './js/simulate.js',
   './js/ui-shell.js',

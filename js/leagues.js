@@ -716,7 +716,7 @@ async function lgOpenLeague(id,tab){
   _lgCurrent=_lgMyLeagues.find(function(l){return l.id===id;})||null;
   if(!_lgCurrent)return;
   _lgDetailTab=!document.body.classList.contains('ui-new')?'today':tab||_nuLgFirstTab(_lgCurrent);
-  _lgPeriod='all';_lgDaysShown=14;_lgDayOpen={};
+  _lgPeriod='all';_lgDaysShown=14;_lgDayOpen={};_lgManyOpen={};_lgEditing=false;
   _lgView='detail';
   try{localStorage.setItem('rp-lg-last-opened',id);}catch(e){}
   lgRender();

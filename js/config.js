@@ -1,6 +1,6 @@
 // ─── CONFIG ───
 // Shown in Settings. Bump it with CACHE_VERSION in sw.js, every release.
-const APP_VERSION = '819';
+const APP_VERSION = '820';
 // ─── CARD ACCENT COLOURS ───
 // Single source of truth for JS-generated inline styles.
 // Must match --clr-watch (and siblings) in app.css :root.

@@ -351,10 +351,23 @@ function mrGo(i){
   _mrPage.y=document.getElementById('nu-mr').scrollTop;_mrPage.list=i;_mrDraw();
   document.getElementById('nu-mr').scrollTop=0;
 }
+// What the Races page needs to show only this story's races, and find its way back
+function _mrReadOf(i){
+  const s=_mr.stories[i];
+  return{title:s.head,key:s.key,list:s.today.map(function(x){return{course:x.r.raw,t:x.r.t,horse:x.horse||''};})};
+}
+function mrReturn(){
+  const key=_rcRead&&_rcRead.key;
+  navTo('today');mrRender();
+  if(!_mr)return;
+  mrOpen();
+  const i=_mr.stories.findIndex(function(s){return s.key===key;});
+  if(i>-1&&_mr.stories[i].today.length>1){_mrPage.list=i;_mrDraw();}
+}
 function mrRace(i,j){
-  const x=_mr.stories[i].today[j];
+  const x=_mr.stories[i].today[j],read=_mrReadOf(i);
   mrShut();_mrPage=null;
-  _rcSeeRace(x.r.raw,x.r.t,x.horse||'');
+  _rcSeeRace(x.r.raw,x.r.t,x.horse||'',read);
 }
 function _mrFig(s,big){
   const r=s.rec;
@@ -381,9 +394,9 @@ function _mrRaceHTML(s){
 function _mrRedraw(){const el=document.getElementById('nu-mr'),y=el.scrollTop;_mrDraw();el.scrollTop=y;}
 // Opens the race, then the Knockout or the Puzzler's chart once the page has it
 function mrDo(what,i){
-  const s=_mr.stories[i],r=s.race;
+  const s=_mr.stories[i],r=s.race,read=_mrReadOf(i);
   mrShut();_mrPage=null;
-  _rcSeeRace(r.raw,r.t,'');
+  _rcSeeRace(r.raw,r.t,'',read);
   if(what==='value'&&!canSeeModel())return;
   const until=Date.now()+8000;
   (function go(){

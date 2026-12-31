@@ -81,6 +81,7 @@ Single table for real **and** virtual bets — distinguished by `is_virtual` boo
 | returns | numeric | YES (default 0) |
 | bet_banked | boolean | YES (default false) |
 | is_virtual | boolean | YES (default false) |
+| race_facts | jsonb | YES: the race it was in. `d` discipline (aw/flat/hurdle/chase/bumper), `f` furlongs, `c` class ('' for none), `h` handicap, `n` runners |
 | created_at | timestamptz | YES |
 
 ### `bet_stats`
@@ -235,6 +236,9 @@ Prices (`js/prices-nu.js`, `prcOpen(raceId, day)`) is every runner's live price 
 
 ### Deleted bets
 `_dropDeletedBets` runs before every bet save: a bet this phone knew that's gone from the server was deleted somewhere else, so it goes from the phone too instead of being saved back.
+
+### What race a bet was in
+`bets.race_facts` is filled in by the `set_bet_race_facts` trigger from the race records on every save. Where there's no record, it keeps what `raceFactsFor(b)` (`js/stats-nu.js`) read off today's racecard. Stats uses it for Discipline, Distance, Class and Handicaps, and for Through the year (`_nuStYearHTML`).
 
 ### Virtual bets and the model's
 Both are in `D.vBank.bets`. `vBets()` is the user's own, `vBets(true)` the model's, and `vBankOf(model)` works out each bank; never total the whole list. `vIsSplit()` is true only where the model bets. Then `D.vBank.start` is the model's bank and `D.settings.myVirtualStart` the user's (500 if unset). `bank.virtual_current` in the DB still covers both, so don't show it. `bets` also holds followers' copies of the model's bets: filter by the model's account when measuring it.

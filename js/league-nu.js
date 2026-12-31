@@ -168,7 +168,7 @@ function _lgMyTicket(l,members,picks,mine,st,ended){
   const open=mine.filter(_lgPickOpen);
   let h='<div class="nu-lgp-tk">'+mine.map(function(p,i){
     const live=_lgPickOpen(p);
-    return'<div class="r'+(i?' next':'')+'">'+(i?'<span class="gap"></span>':silk())+'<div class="t">'+(i?'':'<small>Your pick'+(mine.length>1?'s':'')+'</small>')+'<strong>'+_lgEsc(p.horse)+'</strong><span>'+_lgEsc(_lgWhere(p))+'</span>'
+    return'<div class="r'+(i?' next':'')+'">'+silk()+'<div class="t">'+(i?'':'<small>Your pick'+(mine.length>1?'s':'')+'</small>')+'<strong>'+_lgEsc(p.horse)+'</strong><span>'+_lgEsc(_lgWhere(p))+'</span>'
       +(live&&!ended?(st.swap&&st.swap.id===p.id?'<button type="button" class="act" onclick="lgShowPick()">Change horse</button>':'<button type="button" class="act" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" aria-label="Remove '+_lgEsc(p.horse)+'">Remove</button>'):'')
       +'</div>'+_lgFigure(l,p,true)+'</div>'+_lgReactBox(p,l,false);
   }).join('');

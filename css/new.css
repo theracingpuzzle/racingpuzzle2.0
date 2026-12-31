@@ -3575,7 +3575,6 @@ body.ui-new {
 .ui-new .nu-lgp-re.on { background: #fff; color: var(--nu-card-fg); }
 .ui-new .nu-lgp-tk { padding: 13px 14px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); }
 .ui-new .nu-lgp-tk .r.next { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(18,35,61,.15); }
-.ui-new .nu-lgp-tk .gap { flex: 0 0 50px; }
 .ui-new .nu-lgp-tk .t small { display: block; font-size: 14px; }
 .ui-new .nu-lgp-tk .t strong { display: block; font-family: var(--font-display); font-size: 30px; font-weight: 400; line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
 .ui-new .nu-lgp-tk .t span { display: block; margin-top: 3px; font-size: 14px; }

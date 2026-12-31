@@ -194,6 +194,8 @@ Settled by `functions/push-alerts` (`result` win/loss/void), never by the app. T
 ### Inside a league
 The new design's Today, Table, Results and player page are in `js/league-nu.js`; `leagues.js` loads and saves. Work out money with `_lgCalcScore`, never from `returns` (that includes the stake). `_lgOrder` gives places everywhere: level players share one, and anyone with no results is last with place 0. Every pick since the league began is loaded, 1,000 at a time (`_lgFetchAll`).
 
+The price box on a league pick starts at the price typed on the racecard, else the forecast (`_nuPkFill`), and says when it's a forecast.
+
 ### `player_silks`
 One row per person (user_id uuid PK, `silk` text): their league silks as a code of set patterns and colours, never typed text. Read with `skParse` in `js/silks-nu.js`. The `silk` check in the database lists every pattern and colour, so adding one needs a migration first.
 

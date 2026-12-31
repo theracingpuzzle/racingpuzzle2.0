@@ -30,6 +30,7 @@ const APP_SHELL = [
   './js/racecards.js',
   './js/knockout.js',
   './js/prices-nu.js',
+  './js/morning-words.js',
   './js/morning-nu.js',
   './js/picks.js',
   './js/simulate.js',

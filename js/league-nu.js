@@ -1,10 +1,9 @@
 // ─── INSIDE A LEAGUE (new design): Today, Table, Results and a player's page ──
-// Reads what leagues.js has loaded (_lgMembers, _lgPicks, _lgReactions) and draws
+// Reads what leagues.js has loaded (_lgMembers, _lgPicks) and draws
 // it. Every pick since the league began is there (lgLoadDetail).
 // Everything worked out about money comes from _lgCalcScore: the saved `returns`
 // includes the stake, so never show that.
 
-const _LG_QUICK=['🔥','💰','😬','💥']; // always offered; any others still show once used
 let _lgPeriod='all';     // the table: 'all' or 'month'
 let _lgPlayer=null;      // whose page is open
 let _lgDaysShown=14;     // how many days of results
@@ -54,25 +53,6 @@ function _lgFigure(l,p,today){
   return can&&(price||ask)
     ?'<button type="button" class="nu-lgp-fig edit" onclick="lgShowOddsEdit(\''+p.id+'\')" aria-label="'+(price?'Change the price, '+_lgEsc(price):'Add a price')+' for '+_lgEsc(p.horse)+(made?'. '+_lgEsc(made):'')+'">'+inner+'</button>'
     :'<span class="nu-lgp-fig">'+inner+'</span>';
-}
-
-// ── Reactions ──
-// full: tap to add or take one off. Otherwise only the ones used, to read
-function _nuLgReacts(pickId,leagueId,full){
-  const got=_lgReactions[pickId]||{},uid=_lgUid();
-  const used=Object.keys(got).filter(function(e){return got[e].length;});
-  const list=full?_LG_QUICK.concat(used.filter(function(e){return!_LG_QUICK.includes(e);})):used;
-  return list.map(function(e){
-    const who=got[e]||[],mine=who.some(function(r){return r.user_id===uid;}),n=who.length;
-    const said=_lgEsc(who.map(function(r){return r.display_name||'Member';}).join(', '));
-    return full
-      ?'<button type="button" class="nu-lgp-re'+(mine?' on':'')+'" aria-pressed="'+mine+'" aria-label="'+e+(n?', '+n+': '+said:'')+'" onclick="lgReact(\''+pickId+'\',\''+e+'\',\''+leagueId+'\')">'+e+(n?'<i>'+n+'</i>':'')+'</button>'
-      :'<span class="nu-lgp-re"'+(said?' title="'+said+'"':'')+'>'+e+'<i>'+n+'</i></span>';
-  }).join('');
-}
-function _lgReactBox(p,l,full){
-  const h=_nuLgReacts(p.id,l.id,full);
-  return h?'<div class="nu-lgp-res" id="lg-react-'+p.id+'" data-full="'+(full?1:'')+'">'+h+'</div>':'';
 }
 
 // ── The order ──
@@ -170,7 +150,7 @@ function _lgMyTicket(l,members,picks,mine,st,ended){
     const live=_lgPickOpen(p);
     return'<div class="r'+(i?' next':'')+'">'+silk()+'<div class="t">'+(i?'':'<small>Your pick'+(mine.length>1?'s':'')+'</small>')+'<strong>'+_lgEsc(p.horse)+'</strong><span>'+_lgEsc(_lgWhere(p))+'</span>'
       +(live&&!ended?(st.swap&&st.swap.id===p.id?'<button type="button" class="act" onclick="lgShowPick()">Change horse</button>':'<button type="button" class="act" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" aria-label="Remove '+_lgEsc(p.horse)+'">Remove</button>'):'')
-      +'</div>'+_lgFigure(l,p,true)+'</div>'+_lgReactBox(p,l,false);
+      +'</div>'+_lgFigure(l,p,true)+'</div>';
   }).join('');
   const need=open.filter(function(p){return _lgNeedsPrice(l,p);});
   const say=!need.length&&open.length===1?_lgIfWins(l,members,picks,open[0]):'';
@@ -178,14 +158,98 @@ function _lgMyTicket(l,members,picks,mine,st,ended){
   return h+(say?'<div class="say">'+say+'</div>':'')+'</div>'
     +(!st.off&&!st.swap?'<button type="button" class="nu-btn nu-btn-outline nu-lgp-more" onclick="lgShowPick()">Add another pick</button>':'');
 }
+// ── More than one pick each ──
+// A day where someone has two or more picks. Two players: race by race, as
+// they're racing each other. More than that: a card for each player.
+let _lgManyOpen={};      // whose picks are opened up today
+let _lgEditing=false;    // Remove showing beside your own picks
+function _lgIsMany(list){const n={};return list.some(function(p){return(n[p.user_id]=(n[p.user_id]||0)+1)>1;});}
+function _lgByTime(a,b){return timeToMins(a.race_time,a.course)-timeToMins(b.race_time,b.course);}
+function _lgOf(list,u){return list.filter(function(p){return p.user_id===u;}).sort(_lgByTime);}
+function _lgDone(p){return _lgSettled(p)||p.result==='void';}
+function _lgIsTwo(members,list){return members.length===2&&list.every(function(p){return members.some(function(m){return m.user_id===p.user_id;});});}
+// A player's day: the figure, and it in words
+function _lgDaySum(l,mine){
+  const s=_lgCalcScore(mine,l.scoring),left=mine.filter(function(p){return!_lgDone(p)&&p.pick_date===_lgToday();}).length;
+  return{v:l.scoring==='wins'?s.wins:s.score,fig:!s.settled?'':l.scoring==='wins'?_lgPlural(s.wins,'win'):Math.abs(s.score)<.005?'£0':fmt(s.score),
+    won:s.wins?_lgPlural(s.wins,'winner'):'No winners',settled:s.settled,left:left,
+    say:!mine.length?'No picks yet':!s.settled?_lgPlural(mine.length,'pick')+(left?', none finished':''):(s.wins?_lgPlural(s.wins,'winner'):'No winners')+' from '+s.settled+(left?', '+left+' to come':'')};
+}
+function _lgYouOr(members,u){return u===_lgUid()?'You':_lgEsc(_lgNameOf(members,u));}
+function _lgManyWord(p){return p.result==='void'?'Didn\u2019t run':_lgSettled(p)?_lgEsc(_lgPriceWord(p)):_lgState(p);}
+function _lgRemoveBtn(l,p){return _lgEditing&&p.user_id===_lgUid()&&_lgPickOpen(p)?'<button type="button" class="act" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" aria-label="Remove '+_lgEsc(p.horse)+'">Remove</button>':'';}
+// One player's picks, a line each
+function _lgLines(l,list){
+  const courses=new Set(list.map(function(p){return p.course;})).size>1;
+  return list.map(function(p){
+    const w=_lgManyWord(p);
+    return'<div class="nu-lgp-ln"><span class="tm">'+_lgEsc(clock24(p.race_time,p.course)||'')+'</span><div class="h"><strong>'+_lgEsc(p.horse)+'</strong>'+(w?' <small>'+w+'</small>':'')+(courses&&p.course?'<small class="c">'+_lgEsc(p.course)+'</small>':'')+_lgRemoveBtn(l,p)+'</div>'+_lgFigure(l,p,false)+'</div>';
+  }).join('');
+}
+// Race by race, whoever picked in it. Still to come first
+function _lgRaces(l,members,list){
+  const by={},uid=_lgUid();
+  list.slice().sort(_lgByTime).forEach(function(p){const k=_lgWhere(p).toLowerCase();(by[k]=by[k]||[]).push(p);});
+  const races=Object.keys(by).map(function(k){return by[k].sort(function(a,b){return(b.user_id===uid)-(a.user_id===uid);});});
+  const over=function(r){return r.every(_lgDone);};
+  return races.filter(function(r){return!over(r);}).concat(races.filter(over)).map(function(r){
+    const a=r[0],b=r[1],same=r.length===2&&a.user_id!==b.user_id&&_lgSameHorse(a.horse,b.horse);
+    const wait=r.find(function(p){return!_lgDone(p);});
+    // One line for the two of you, unless your prices make it worth different amounts
+    const one=same&&(_lgPriceWord(a)===_lgPriceWord(b)&&!!a.odds||a.result==='loss'&&b.result==='loss'||l.scoring==='wins');
+    return'<div class="nu-lgp-race"><div class="x"><span>'+_lgEsc(_lgWhere(a))+'</span>'+'<span>'+[same?'Both on it':'',wait?_lgState(wait):''].filter(Boolean).join('. ')+'</span>'+'</div>'+(one?[a]:r).map(function(p){
+      const who=one?r:[p],w=!_lgDone(p)||one&&_lgPriceWord(a)!==_lgPriceWord(b)?'':_lgManyWord(p);
+      const names=who.map(function(x){return _lgYouOr(members,x.user_id);}).join(' and ');
+      return'<div class="nu-lgp-ln"><span class="s">'+who.map(function(x){return skFor(x.user_id,28);}).join('')+'</span><div class="h">'+(_skOk?'<span class="nu-sr">'+names+': </span>':'<small class="c">'+names+'</small>')+'<strong>'+_lgEsc(p.horse)+'</strong>'+(w?' <small>'+w+'</small>':'')+_lgRemoveBtn(l,p)+'</div>'+_lgFigure(l,p,false)+'</div>';
+    }).join('')+'</div>';
+  }).join('');
+}
+function _lgManyHead(l,members,u,mine,n){
+  const s=_lgDaySum(l,mine);
+  return'<div class="nu-lgp-mh">'+skFor(u,n)+'<div class="t"><strong>'+_lgYouOr(members,u)+'</strong><span>'+s.say+'</span></div>'+(s.fig?'<b>'+s.fig+'</b>':'')+'</div>';
+}
+function _lgManyToday(l,members,list,st){
+  const uid=_lgUid(),mine=_lgOf(list,uid),open=mine.filter(_lgPickOpen);
+  if(!open.length)_lgEditing=false;
+  const need=open.filter(function(p){return _lgNeedsPrice(l,p);}),say=!need.length&&open.length===1?_lgIfWins(l,members,_lgPicks[l.id]||[],open[0]):'';
+  const tell=(need.length?'<div class="say">'+_lgNeedsPriceTxt(need)+'</div><button type="button" class="nu-btn nu-btn-dark" onclick="lgPrices(\''+l.id+'\')">'+(need.length>1?'Add the prices':'Add the price')+'</button>':'')+(say?'<div class="say">'+say+'</div>':'');
+  const edit=open.length?'<button type="button" class="nu-lgp-all" aria-pressed="'+_lgEditing+'" onclick="_lgEditing=!_lgEditing;lgRender()">'+(_lgEditing?'Done':'Remove a pick')+'</button>':'';
+  const more=mine.length&&!st.off?'<button type="button" class="nu-btn nu-btn-outline nu-lgp-more" onclick="lgShowPick()">Add another pick</button>':'';
+  const none=mine.length?'':_lgMyTicket(l,members,_lgPicks[l.id]||[],[],st,false);
+  const others=members.map(function(m){return m.user_id;}).filter(function(u){return u!==uid;});
+  if(_lgIsTwo(members,list)){
+    return none+'<div class="nu-lgp-many">'+'<div class="two">'+[uid].concat(others).map(function(u){
+      const s=_lgDaySum(l,_lgOf(list,u));
+      return'<div>'+skFor(u,40)+'<div><b>'+(s.fig||'\u2013')+'</b><span>'+_lgYouOr(members,u)+'</span></div></div>';
+    }).join('')+'</div>'+tell+edit+'</div>'+_lgRaces(l,members,list)+more;
+  }
+  const rest=others.filter(function(u){return _lgOf(list,u).length;}).map(function(u){return{u:u,p:_lgOf(list,u)};})
+    .sort(function(a,b){return _lgDaySum(l,b.p).v-_lgDaySum(l,a.p).v||_lgNameOf(members,a.u).localeCompare(_lgNameOf(members,b.u));});
+  return none+(mine.length?'<div class="nu-lgp-many">'+_lgManyHead(l,members,uid,mine,46)+_lgLines(l,mine)+tell+edit+'</div>'+more:'')
+    +(rest.length?'<h2 class="nu-lgp-h">Everyone else, best day first</h2>':'')+rest.map(function(o){
+      const on=!!_lgManyOpen[o.u],one=o.p.length===1;
+      return'<div class="nu-lgp-many">'+_lgManyHead(l,members,o.u,o.p,40)+(on||one?_lgLines(l,o.p):'')
+        +(one?'':'<button type="button" class="nu-lgp-all" aria-expanded="'+on+'" onclick="_lgManyOpen[\''+_lgJs(o.u)+'\']='+!on+';lgRender()">'+(on?'Hide picks':'Show '+o.p.length+' picks')+'</button>')+'</div>';
+    }).join('');
+}
+// The same for a day that's over, inside its card
+function _lgManyDay(l,members,day){
+  const on=!!_lgDayOpen[day.d],two=_lgIsTwo(members,day.list),who=[...new Set(day.list.map(function(p){return p.user_id;}))];
+  const rows=who.map(function(u){return{u:u,p:_lgOf(day.list,u)};}).sort(function(a,b){return _lgDaySum(l,b.p).v-_lgDaySum(l,a.p).v;});
+  return rows.map(function(o){return _lgManyHead(l,members,o.u,o.p,34)+(on&&!two?_lgLines(l,o.p):'');}).join('')
+    +(on&&two?_lgRaces(l,members,day.list):'')
+    +'<button type="button" class="nu-lgp-all" aria-expanded="'+on+'" onclick="_lgDayOpen[\''+day.d+'\']='+!on+';lgRender()">'+(on?'Hide picks':'Show all '+day.list.length+' picks')+'</button>';
+}
+
 function _nuLgTodayTab(l,members,picks,ended){
   const uid=_lgUid(),st=_lgPickState(l),today=picks.filter(function(p){return p.pick_date===_lgToday();});
   const byTime=function(a,b){return timeToMins(a.race_time,a.course)-timeToMins(b.race_time,b.course);};
   if(ended)return'<div class="nu-lgp-msg">This league has finished. The final table is under Table.</div>';
-  let h=_lgMyTicket(l,members,picks,today.filter(function(p){return p.user_id===uid;}).sort(byTime),st,ended);
-  const others=today.filter(function(p){return p.user_id!==uid&&members.some(function(m){return m.user_id===p.user_id;});}).sort(byTime);
+  const inIt=today.filter(function(p){return members.some(function(m){return m.user_id===p.user_id;});}),many=_lgIsMany(inIt);
+  let h=many?_lgManyToday(l,members,inIt,st):_lgMyTicket(l,members,picks,today.filter(function(p){return p.user_id===uid;}).sort(byTime),st,ended);
+  const others=many?[]:today.filter(function(p){return p.user_id!==uid&&members.some(function(m){return m.user_id===p.user_id;});}).sort(byTime);
   if(others.length)h+='<h2 class="nu-lgp-h">Everyone else, by race time</h2>'+others.map(function(p){
-    return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,38)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+'</strong><span>'+_lgEsc([p.horse,_lgWhere(p)].filter(Boolean).join(', '))+'</span></div>'+_lgFigure(l,p,true)+'</div>'+_lgReactBox(p,l,true)+'</div>';
+    return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,38)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+'</strong><span>'+_lgEsc([p.horse,_lgWhere(p)].filter(Boolean).join(', '))+'</span></div>'+_lgFigure(l,p,true)+'</div>'+'</div>';
   }).join('');
   const none=members.filter(function(m){return m.user_id!==uid&&!today.some(function(p){return p.user_id===m.user_id;});});
   const shut=_nuPkShut();
@@ -250,18 +314,17 @@ function _lgDayTitle(day,members){
 function _nuLgResultsTab(l,members,picks){
   const days=_lgDays(l,members,picks);
   if(!days.length)return'<div class="nu-lgp-msg">No results yet. Each day\u2019s picks land here once racing is over.</div>';
-  const fresh=Date.now()-2*864e5;
   let h=days.slice(0,_lgDaysShown).map(function(day){
     const val=function(p){return p.result==='win'?_lgCalcScore([p],l.scoring).score+1000:p.result==='loss'?-1:p.result==='void'?-2:-3;};
     const list=day.list.slice().sort(function(a,b){return val(b)-val(a)||timeToMins(a.race_time,a.course)-timeToMins(b.race_time,b.course);});
-    const open=_lgDayOpen[day.d]||list.length<=8,canReact=new Date(day.d+'T12:00:00').getTime()>fresh;
+    const open=_lgDayOpen[day.d]||list.length<=8;
+    const many=_lgIsMany(day.list);
     return'<div class="nu-lgp-day"><div class="hd">'+(day.won.length===1?skFor(day.won[0],46):'')+'<div><small>'+_lgDayWord(day.d)+'</small><h2>'+_lgEsc(_lgDayTitle(day,members))+'</h2>'+(day.note?'<p>'+_lgEsc(day.note)+'</p>':'')+'</div></div>'
-      +list.slice(0,open?999:6).map(function(p,i){
+      +(many?_lgManyDay(l,members,day):list.slice(0,open?999:6).map(function(p){
         const odd=p.result==='void'||!_lgSettled(p)?_lgState(p):'';
-        return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,30)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+(p.user_id===_lgUid()?' (you)':'')+'</strong><span>'+_lgEsc([p.horse,_lgWhere(p),_lgPriceWord(p)].filter(Boolean).join(', '))+(odd?'. '+odd:'')+'</span></div>'+_lgFigure(l,p,false)+'</div>'
-          +_lgReactBox(p,l,canReact&&i===0)+'</div>';
-      }).join('')
-      +(open?'':'<button type="button" class="nu-lgp-all" onclick="_lgDayOpen[\''+day.d+'\']=true;lgRender()">Show all '+list.length+'</button>')+'</div>';
+        return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,30)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+(p.user_id===_lgUid()?' (you)':'')+'</strong><span>'+_lgEsc([p.horse,_lgWhere(p),_lgPriceWord(p)].filter(Boolean).join(', '))+(odd?'. '+odd:'')+'</span></div>'+_lgFigure(l,p,false)+'</div></div>';
+      }).join(''))
+      +(open||many?'':'<button type="button" class="nu-lgp-all" onclick="_lgDayOpen[\''+day.d+'\']=true;lgRender()">Show all '+list.length+'</button>')+'</div>';
   }).join('');
   if(days.length>_lgDaysShown)h+='<button type="button" class="nu-btn nu-btn-outline nu-lgp-share" onclick="_lgDaysShown+=14;lgRender()">Show earlier days</button>';
   return h;

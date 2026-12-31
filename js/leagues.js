@@ -716,7 +716,7 @@ async function lgOpenLeague(id,tab){
   _lgCurrent=_lgMyLeagues.find(function(l){return l.id===id;})||null;
   if(!_lgCurrent)return;
   _lgDetailTab=!document.body.classList.contains('ui-new')?'today':tab||_nuLgFirstTab(_lgCurrent);
-  _lgPeriod='all';_lgDaysShown=14;_lgDayOpen={};
+  _lgPeriod='all';_lgDaysShown=14;_lgDayOpen={};_lgManyOpen={};_lgEditing=false;
   _lgView='detail';
   try{localStorage.setItem('rp-lg-last-opened',id);}catch(e){}
   lgRender();
@@ -2078,10 +2078,7 @@ async function lgReact(pickId, emoji, leagueId){
 function _lgReactDraw(pickId,leagueId){
   const bar=document.getElementById('lg-react-'+pickId);
   if(!bar)return;
-  if(!document.body.classList.contains('ui-new')){bar.innerHTML=_lgReactionBar(pickId,leagueId);return;}
-  const at=[...bar.children].indexOf(document.activeElement);
-  bar.innerHTML=_nuLgReacts(pickId,leagueId,!!bar.dataset.full);
-  if(at>-1&&bar.children[at])bar.children[at].focus({preventScroll:true});
+  bar.innerHTML=_lgReactionBar(pickId,leagueId);
 }
 
 function _lgMemberColour(name){

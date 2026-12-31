@@ -3573,12 +3573,6 @@ body.ui-new {
 .ui-new .nu-lgp-fig em { display: block; font-size: 14px; font-style: normal; font-weight: 700; color: var(--nu-accent); }
 .ui-new .nu-lgp-fig.edit { min-width: 44px; min-height: 44px; cursor: pointer; }
 .ui-new .nu-lgp-fig.edit b { text-decoration: underline dotted 1.5px; text-underline-offset: 4px; }
-.ui-new .nu-lgp-res { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-.ui-new .nu-lgp-re { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 34px; box-sizing: border-box; padding: 0 11px; border: 0; border-radius: 17px; background: var(--nu-raised); color: #fff; font-family: var(--font); font-size: 15px; line-height: 1; }
-.ui-new button.nu-lgp-re { cursor: pointer; }
-.ui-new button.nu-lgp-re::after { content: ""; position: absolute; inset: -5px -3px; }
-.ui-new .nu-lgp-re i { font-size: 14px; font-style: normal; font-weight: 700; }
-.ui-new .nu-lgp-re.on { background: #fff; color: var(--nu-card-fg); }
 .ui-new .nu-lgp-tk { padding: 13px 14px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); }
 .ui-new .nu-lgp-tk .r.next { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(18,35,61,.15); }
 .ui-new .nu-lgp-tk .t small { display: block; font-size: 14px; }
@@ -3590,8 +3584,6 @@ body.ui-new {
 .ui-new .nu-lgp-tk .nu-lgp-fig b { font-size: 34px; color: var(--nu-card-fg); }
 .ui-new .nu-lgp-tk .say { margin-top: 12px; padding-top: 10px; border-top: 2px dashed #c6cedb; font-size: 14px; font-weight: 600; }
 .ui-new .nu-lgp-tk .nu-btn { width: 100%; margin-top: 12px; }
-.ui-new .nu-lgp-tk .nu-lgp-re, .ui-new .nu-lgp-day .nu-lgp-re { background: #e8edf5; color: var(--nu-card-fg); }
-.ui-new .nu-lgp-day .nu-lgp-re.on { background: var(--nu-card-fg); color: #fff; }
 .ui-new .nu-btn.nu-lgp-more, .ui-new .nu-btn.nu-lgp-share { width: 100%; margin-top: 12px; border: 2px solid var(--nu-accent); background: none; color: var(--nu-accent); }
 .ui-new .nu-btn.nu-lgp-share { margin-top: 18px; }
 .ui-new .nu-lgp-wait { display: flex; align-items: center; gap: 10px; padding-top: 6px; }
@@ -3611,6 +3603,49 @@ body.ui-new {
 .ui-new .nu-lgp-tr.me .nu-lgp-mv, .ui-new .nu-lgp-tr.me .nu-lgp-go { color: var(--nu-card-fg); }
 .ui-new .nu-lgp-go { flex-shrink: 0; color: var(--nu-quiet); }
 .ui-new .nu-lgp-day { margin-bottom: 12px; padding: 13px 14px 5px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); }
+.ui-new .nu-lgp-many { margin-top: 12px; padding: 13px 14px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); }
+.ui-new .nu-lgp-tabs + .nu-lgp-many { margin-top: 0; }
+.ui-new .nu-lgp-h + .nu-lgp-many { margin-top: 8px; }
+.ui-new .nu-lgp-mh { display: flex; align-items: center; gap: 12px; }
+.ui-new .nu-lgp-mh .t { flex: 1; min-width: 0; }
+.ui-new .nu-lgp-mh strong { display: block; font-family: var(--font-display); font-size: 28px; font-weight: 400; line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
+.ui-new .nu-lgp-mh span { display: block; margin-top: 2px; font-size: 14px; }
+.ui-new .nu-lgp-mh > b { font-family: var(--font-display); font-size: 32px; font-weight: 400; line-height: 1; white-space: nowrap; }
+.ui-new .nu-lgp-many .two { display: grid; grid-template-columns: 1fr 1fr; }
+.ui-new .nu-lgp-many .two > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ui-new .nu-lgp-many .two > div + div { padding-left: 14px; border-left: 1px solid #dde2ea; }
+.ui-new .nu-lgp-many .two > div > div { min-width: 0; }
+.ui-new .nu-lgp-many .two b { display: block; font-family: var(--font-display); font-size: 32px; font-weight: 400; line-height: 1; }
+.ui-new .nu-lgp-many .two span { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.ui-new .nu-lgp-ln { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.ui-new .nu-lgp-ln .tm { flex: 0 0 42px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ui-new .nu-lgp-ln .s { display: flex; gap: 3px; }
+.ui-new .nu-lgp-ln .s:empty { display: none; }
+.ui-new .nu-lgp-ln .h { flex: 1; min-width: 0; padding: 4px 0; line-height: 1.3; }
+.ui-new .nu-lgp-ln strong { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.ui-new .nu-lgp-ln small { font-size: 14px; white-space: nowrap; }
+.ui-new .nu-lgp-ln small.c { display: block; white-space: normal; }
+.ui-new .nu-lgp-ln .act { display: block; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font-family: var(--font); font-size: 14px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.ui-new .nu-lgp-ln .nu-lgp-fig b { font-size: 24px; }
+.ui-new .nu-lgp-many .nu-lgp-mh + .nu-lgp-ln, .ui-new .nu-lgp-day .nu-lgp-mh + .nu-lgp-ln { margin-top: 10px; }
+.ui-new .nu-lgp-many .nu-lgp-ln, .ui-new .nu-lgp-day .nu-lgp-mh ~ .nu-lgp-ln { border-top: 1px solid #dde2ea; }
+.ui-new .nu-lgp-many .tm, .ui-new .nu-lgp-many .nu-lgp-ln small, .ui-new .nu-lgp-many .nu-lgp-fig b.dim, .ui-new .nu-lgp-day .tm, .ui-new .nu-lgp-day .nu-lgp-ln small { color: #4a5a73; }
+.ui-new .nu-lgp-many .nu-lgp-fig, .ui-new .nu-lgp-many .nu-lgp-fig small, .ui-new .nu-lgp-many .nu-lgp-fig em { color: var(--nu-card-fg); }
+.ui-new .nu-lgp-many .nu-lgp-fig em { text-decoration: underline; }
+.ui-new .nu-lgp-many .say { margin-top: 12px; padding-top: 10px; border-top: 2px dashed #c6cedb; font-size: 14px; font-weight: 600; }
+.ui-new .nu-lgp-many .nu-btn { width: 100%; margin-top: 12px; }
+.ui-new .nu-lgp-many .nu-lgp-all { margin: 12px 0 -13px; }
+.ui-new .nu-lgp-race { padding: 11px 0 7px; border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-lgp-many + .nu-lgp-race { border-top: 0; }
+.ui-new .nu-lgp-race .x { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-lgp-race .nu-lgp-ln { min-height: 40px; color: #fff; }
+.ui-new .nu-lgp-race .nu-lgp-ln small { color: var(--nu-quiet); }
+.ui-new .nu-lgp-day .nu-lgp-race { border-color: #dde2ea; }
+.ui-new .nu-lgp-day .nu-lgp-race .nu-lgp-ln small, .ui-new .nu-lgp-day .nu-lgp-race .x { color: #4a5a73; }
+.ui-new .nu-lgp-day .nu-lgp-race .nu-lgp-ln { border-top: 0; color: var(--nu-card-fg); }
+.ui-new .nu-lgp-day .nu-lgp-mh { padding: 7px 0; }
+.ui-new .nu-lgp-day .nu-lgp-mh strong { font-family: var(--font); font-size: 16px; font-weight: 700; text-transform: none; }
+.ui-new .nu-lgp-day .nu-lgp-mh > b { font-size: 26px; }
 .ui-new .nu-lgp-day .hd { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .ui-new .nu-lgp-day .hd small { display: block; font-size: 14px; color: #4a5a73; }
 .ui-new .nu-lgp-day h2 { margin: 3px 0 0; font-family: var(--font-display); font-size: 28px; font-weight: 400; line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }

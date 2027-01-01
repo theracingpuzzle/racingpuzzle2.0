@@ -1874,6 +1874,20 @@ function _wlTidyHistory(list,key){
     .forEach(function(x){if(!out.length||String(out[out.length-1][key])!==String(x.p[key]))out.push(x.p);});
   return out;
 }
+function _wlAddedOn(e){return e.createdAt?new Date(e.createdAt).toLocaleDateString('en-CA',{timeZone:'Europe/London'}):'';}
+// Ratings were first kept on 23 December 2026, when every horse's was dated that
+// day. It goes back to the day the horse was added, and the changes you made in
+// reviews before then go in where they happened. est marks one we've worked out;
+// was keeps the date it had. One you've put right yourself is never touched.
+function _wlRedate(e){
+  const h=e.mrHistory||[],p=h[0],added=_wlAddedOn(e);
+  if(!p||p.source||p.est||p.set||!['2026-12-23','2026-12-24'].includes(p.date)||!added||added>=p.date)return;
+  const by={};
+  (D.reviews||[]).forEach(function(r){if(r.profileId===e.id&&r.mrAdjustment&&r.date&&r.date>=added&&r.date<p.date&&!h.some(function(x){return x.reviewId===r.id;}))by[r.date]=(by[r.date]||0)+r.mrAdjustment;});
+  let v=parseFloat(p.mr);const back=[];
+  Object.keys(by).sort().reverse().forEach(function(d){back.unshift({mr:String(v),date:d,est:true,source:'review-adj',adj:by[d]});v-=by[d];});
+  e.mrHistory=_wlTidyHistory([{mr:String(v),date:added,est:true,was:p.date}].concat(back,h.slice(1)),'mr');
+}
 function wlTidyRatings(){
   let changed=0;
   getWL().forEach(function(e){
@@ -1881,8 +1895,9 @@ function wlTidyRatings(){
     e.orHistory=_wlTidyHistory(e.orHistory,'or');
     e.mrHistory=_wlTidyHistory(e.mrHistory,'mr');
     if(e.currentRating&&!orNumber(e.currentRating))e.currentRating=e.orHistory.length?String(e.orHistory[e.orHistory.length-1].or):'';
-    // The chart needs somewhere to start from for ratings set before they were kept
-    if(parseFloat(e.myRating)&&!e.mrHistory.length)e.mrHistory=[{mr:String(e.myRating),date:td()}];
+    // Ratings set before they were kept: from the day it was added, as near as we know
+    if(parseFloat(e.myRating)&&!e.mrHistory.length)e.mrHistory=[{mr:String(e.myRating),date:_wlAddedOn(e)||td(),est:true}];
+    _wlRedate(e);
     if(JSON.stringify([e.currentRating||'',e.orHistory,e.mrHistory])!==was)changed++;
   });
   if(changed)save();

@@ -377,11 +377,18 @@ async function _rvKeepOdds(r){
   if(any)save();
   return any;
 }
-// A horse with no official rating takes the one it last ran off
+// The mark it ran off belongs in its ratings log, on the day it ran
 function _rvMark(r){
   const e=_rvEntry(r.profileId);
-  if(!e||!orNumber(r.or)||orNumber(e.currentRating)||!_rvLatest({profileId:e.id,date:r.date}))return false;
-  e.currentRating=orNumber(r.or);(e.orHistory=e.orHistory||[]).push({or:e.currentRating,date:r.date});
+  const or=orNumber(r.or);
+  if(!e||!or||!r.date)return false;
+  // Flat and jumps ratings are separate scales
+  if(e.surface&&r.raceName&&/hurdle|chase|bumper|national hunt|nh flat/i.test(r.raceName)!==(e.surface==='jumps'))return false;
+  const was=JSON.stringify(e.orHistory||[]),h=(e.orHistory||[]).filter(function(p){return parseFloat(p.or);});
+  if(h.some(function(p){return String(p.date||'').slice(0,10)===r.date;}))return false;
+  e.orHistory=_wlTidyHistory(h.concat({or:or,date:r.date,auto:true}),'or');
+  if(JSON.stringify(e.orHistory)===was)return false;
+  e.currentRating=String(e.orHistory[e.orHistory.length-1].or);
   return true;
 }
 function _rvThin(r){return!(r.odds&&r.jockey&&r.or&&r.trainer&&r.time&&_rvNamed(r));}
@@ -405,7 +412,8 @@ function _rvMineThen(e,r){
   const off=_ckOffTs(r.date,r.time||'23:59',r.course);
   if(!r.date||!e.createdAt||e.createdAt>off)return'';
   const h=(e.mrHistory||[]).filter(function(p){return p&&p.date&&p.date.slice(0,10)<=r.date&&p.reviewId!==r.id&&parseFloat(p.mr);});
-  return h.length?String(parseFloat(h[h.length-1].mr)):'';
+  // one the app worked out isn't proof of what you thought
+  return h.length&&!h[h.length-1].est?String(parseFloat(h[h.length-1].mr)):'';
 }
 // Without the time it starts with or what's in brackets at the end
 function _rvShortName(s){s=String(s).trim();return s.replace(/^\d{1,2}[:.]\d\d\s+/,'').replace(/\s*\([^()]*\)\s*$/,'')||s;}

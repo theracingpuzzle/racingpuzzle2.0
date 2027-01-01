@@ -845,10 +845,7 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
     ?'<button id="'+selId+'" onclick="event.stopPropagation();_todayToggleSelect(\''+selId+'\')" class="nu-tcard-cb">'+(isSelected?_SVG_CHECK_SQUARE:_SVG_SQUARE)+'</button>'
     :'';
 
-  const timeCol='<div class="nu-tcard-compact-time">'
-      +'<div class="nu-tcard-time">'+(a.time||'—')+'</div>'
-      +'<div class="nu-tcard-course">'+(a.course||'')+'</div>'
-    +'</div>';
+  const timeCol=_tkTimeHtml(a.time,a.course);
 
   if(!isOpen){
     let subTxt;
@@ -1295,6 +1292,21 @@ function _nuQuietLeagueTicketData(l){
   return{hasPick:true,html:html,nextOff:null};
 }
 
+// The time and course on a ticket. Every ticket on the page gives them the same
+// width, enough for the longest course, so the dashes and names line up.
+let _tkW={key:'',w:54};
+function _tkWidth(){
+  const on=(D.bets||[]).concat((D.vBank&&D.vBank.bets)||[]).filter(function(b){return b.date>=td()||_nuBetIsPending(b);}).map(function(b){return b.track;}).concat((window._wlAlerts||[]).map(function(a){return a.course;}));
+  const words=[...new Set(on.map(_tkCourse).join(' ').split(/[\s-]+/))].filter(Boolean),key=words.join(' ');
+  if(key!==_tkW.key||!_tkW.w){
+    const x=document.createElement('canvas').getContext('2d');
+    x.font='600 13px '+getComputedStyle(document.body).fontFamily;
+    _tkW={key:key,w:Math.min(86,Math.max.apply(null,[54].concat(words.map(function(w){return Math.ceil(x.measureText(w).width)+3;}))))};
+  }
+  return _tkW.w;
+}
+function _tkCourse(c){return String(c||'').replace(/\s*\(AW\)\s*$/i,'');}
+function _tkTimeHtml(time,course){return'<div class="nu-tcard-compact-time nu-tk-time" style="width:'+_tkWidth()+'px"><div class="nu-tcard-time">'+(time||'—')+'</div><div class="nu-tcard-course"'+(/\w{12}/.test(course)?' style="font-size:12px;letter-spacing:-.02em"':'')+'>'+_rcEsc(_tkCourse(course)||'—')+'</div></div>';}
 // One bet as a ticket — used for every bet on Today under ui-new, so they look
 // the same whether or not a tracked horse is running.
 // opts.showDate puts the bet's date in the details; opts.status replaces "To run".
@@ -1305,7 +1317,7 @@ function _nuBetTicketHtml(b,opts){
   const isPend=!b.result||b.result==='pending';
   const p2=isPend?null:(isV?((b.result==='void'||b.result==='nr')?0:(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0)):pnl(b));
   const os=b.oddsDisplay||(b.odds||'—');
-  let desc=(opts.showDate?fdate(b.date)+' · ':'')+fp(b.stake)+' '+(b.betType||'win')+' at '+os;
+  let desc=(opts.showDate?fdate(b.date)+' · ':'')+fp(b.stake).replace(/\.00$/,'')+' '+(b.betType||'win')+' at '+os;
   if(opts.upcoming)desc=_nuBetTerms(b)+(isModel?'. The Puzzler':b.source?' · '+srcName(b.source):'');
   else if(!isPend){
     const resWord=b.result==='win'?'Won.':b.result==='place'?'Placed.':b.result==='loss'?'Lost.':'';
@@ -1315,19 +1327,18 @@ function _nuBetTicketHtml(b,opts){
   }
   const statusColor=p2===null?'':(p2>=0?'var(--nu-accent)':(isV?'var(--nu-quiet)':'var(--nu-card-fg)'));
   const statusHtml=isPend
-    ?(opts.status?'<span style="color:var(--nu-accent);">'+opts.status+'</span>':'<span style="opacity:.6;">To run</span>')
+    ?(opts.status?'<span style="color:var(--nu-accent);">'+opts.status+'</span>':'<span class="wait">To run</span>')
     :'<span style="color:'+statusColor+';">'+fmt(p2)+'</span>';
   // A long name gets smaller rather than run into what's beside it
-  const silk=betSilkImg(b),course=Math.max.apply(null,String(b.track||'').split(/\s+/).map(function(w){return w.length;}));
-  const room=Math.min(window.innerWidth,480)-86-Math.max(50,Math.min(104,course*7.4))-(silk?44:0)-(opts.upcoming?0:66);
+  const room=Math.min(window.innerWidth,480)-(window.innerWidth>350?124:86)-_tkWidth()-(isPend?46:68);
   return'<div class="nu-bet-ticket'+(isV?' nu-bet-ticket-virt':'')+'" onclick="'+(isV?'openVEM':'openEM')+'(\''+b.id+'\')">'
-    +'<div class="nu-tcard-compact-time"><div class="nu-tcard-time">'+(clock24(b.time,b.track)||'—')+'</div><div class="nu-tcard-course">'+esc(b.track||'—')+'</div></div>'
-    +'<div class="nu-bet-ticket-sep"></div>'+silk
+    +_tkTimeHtml(clock24(b.time,b.track),b.track)
+    +'<div class="nu-bet-ticket-sep"></div><div class="nu-tk-silk">'+betSilkImg(b)+'</div>'
     +'<div class="nu-bet-ticket-info">'
-      +'<div class="nu-bet-ticket-name-row"><span class="nu-bet-ticket-name" style="font-size:'+_vsFit(String(b.horse||''),room,25)+'px">'+esc(b.horse)+'</span>'+(isModel?'':'<span class="nu-bet-ticket-pill">'+(isV?'Virtual':'Real')+'</span>')+'</div>'
+      +'<div class="nu-bet-ticket-name" style="font-size:'+_vsFit(String(b.horse||''),room,25)+'px">'+esc(b.horse)+'</div>'
       +'<div class="nu-bet-ticket-desc">'+esc(desc)+'</div>'
     +'</div>'
-    +(opts.upcoming?'':'<div class="nu-bet-ticket-status">'+statusHtml+'</div>')
+    +(opts.upcoming&&isModel?'':'<div class="nu-bet-ticket-status">'+(opts.upcoming?'':statusHtml)+(isModel?'':'<small>'+(isV?'Virtual':'Real')+'</small>')+'</div>')
   +'</div>';
 }
 

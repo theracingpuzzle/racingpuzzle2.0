@@ -559,58 +559,95 @@ function rvTodayCard(){
 }
 
 // ── The horse's page: what the reviews add up to ───────────────────────────
-// Runs you wrote about show in full, the rest on one line each. Five of those
-// show to start with.
-const RV_BARE=5;
+// The newest eight lines show to start with.
+const RV_ROWS=8;
 let _rvAllFor='';
 function rvShowAll(id){
   _rvAllFor=id;_nuRenderWatchlist();
-  const b=document.querySelectorAll('.nu-ev-bare')[RV_BARE];
-  if(b)b.focus({preventScroll:true});
+  const b=document.querySelectorAll('.nu-ev-row')[RV_ROWS],f=b&&b.querySelector('button');
+  if(f)f.focus({preventScroll:true});
 }
 let _rvOpenNote=''; // a long note showing in full
 function rvNoteMore(id){_rvOpenNote=_rvOpenNote===id?'':id;_nuRenderWatchlist();}
+// Both ratings as they stood at the end of a day, and whether either moved that day
+// (runs, if given, moves a mark read off a card up to three days early onto the run)
+function _rvDayNo(s){return Date.parse(s+'T12:00:00Z')/864e5;}
+function _rvSoon(d,runs){return runs.filter(function(r){return r.date&&_rvDayNo(r.date)>_rvDayNo(d)&&_rvDayNo(r.date)-_rvDayNo(d)<=3;}).sort(function(a,b){return a.date.localeCompare(b.date);})[0];}
+function _rvRates(e,runs){
+  const list=function(l,k){return(l||[]).filter(function(p){return parseFloat(p[k])&&/^\d{4}-\d\d-\d\d/.test(p.date||'');}).map(function(p){return{d:p.date.slice(0,10),v:parseFloat(p[k]),p:p};}).sort(function(a,b){return a.d.localeCompare(b.d);});};
+  const mr=list(e.mrHistory,'mr'),or=list(e.orHistory,'or');
+  if(runs){
+    const on=new Set(runs.map(function(r){return r.date;})),went=runs.filter(function(r){return r.result!=='nr'&&r.result!=='missed';});
+    or.forEach(function(x){if(!x.p.auto||on.has(x.d))return;const r=_rvSoon(x.d,went);if(r)x.d=r.date;});
+  }
+  const at=function(l,d){const u=l.filter(function(x){return x.d<=d;}),x=u[u.length-1],was=u.filter(function(y){return x&&y.d<x.d;}).pop();
+    return x?{v:x.v,est:!!x.p.est,on:x.d===d,p:x.p,was:was?was.v:null,by:x.d===d&&was?x.v-was.v:0}:null;};
+  return{days:[...new Set(mr.concat(or).map(function(x){return x.d;}))],at:function(d){return{mr:at(mr,d),or:at(or,d)};}};
+}
+function _rvRatesHTML(e,d,x){
+  const one=function(r,mine){return'<span class="'+(mine?'mine':'')+(r&&!r.on?' same':'')+'"><b>'+(r?r.v:'–')+(mine&&r&&r.est?'<sup>*</sup>':'')+'</b>'+(r&&r.by?'<small>'+(r.by>0?'+':'−')+Math.abs(r.by)+'</small>':'')+'</span>';};
+  const say=function(n,r){return n+' '+(r?r.v:'not known');};
+  return'<button type="button" class="nu-ev-rates" onclick="hlOpen(\''+e.id+'\',\''+d+'\')" aria-label="'+say('Mine',x.mr)+', '+say('official',x.or)+'. Change the ratings on '+_rvShortDay(d)+'">'+one(x.mr,true)+one(x.or)+'</button>';
+}
+// A day a rating moved with no run beside it
+function _rvRateSay(e,d,x,runs){
+  const m=x.mr&&x.mr.on?x.mr:null,o=x.or&&x.or.on?x.or:null;
+  if(m&&m.est&&m.was===null)return'<div class="nu-ev-race">Started tracking it</div>';
+  const title=o&&m?'Both ratings changed':o?(o.was===null?'First official mark':'New official mark'):m.was===null?'Your first rating':'You changed your rating';
+  const next=_rvSoon(d,runs); // only a non-runner by now: a run has the mark on its own line
+  const sub=o&&o.p.auto?(next?'It didn’t run on '+_rvShortDay(next.date):'No run logged that day'):m&&!o&&m.p.reviewId?'From a review you did later':'';
+  return'<div class="nu-ev-race">'+title+'</div>'+(sub?'<div class="nu-ev-meta">'+sub+'</div>':'')
+    +(o&&o.p.auto&&!next?'<div class="nu-wlp-note-actions"><button onclick="rvAddOn(\''+e.id+'\',\''+d+'\')" aria-label="Add a run on '+_rvShortDay(d)+'">Add the run</button></div>':'');
+}
+function rvAddOn(id,d){
+  const e=_rvEntry(id);if(!e)return;
+  openWLPostRaceReview(id,e.horse,'','','');
+  const el=document.getElementById('rvw-date');if(el)el.value=d;
+}
+// Its runs and its ratings are one list, newest first: each run has both ratings
+// beside it, and a rating that moved on any other day has a line of its own
 function rvEvidenceHTML(e){
-  const runs=rvRuns(e),n={};
+  const runs=rvRuns(e),n={},rates=_rvRates(e,runs);
   runs.forEach(function(r){new Set(rvSplit(r.notes).tags).forEach(function(w){n[w]=(n[w]||0)+1;});});
   const often=Object.keys(n).filter(function(w){return n[w]>1&&w!=='Ran its race';}).sort(function(a,b){return n[b]-n[a];}).slice(0,3);
   _rvFillRuns(e);
-  let h='<section class="nu-wlp-notes nu-ev" data-id="'+e.id+'"><div class="nu-wlp-notes-hdr"><h2 class="nu-list-title" style="font-size:30px;">Its runs</h2>'
-    +'<button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a run</button></div>';
+  let h='<section class="nu-wlp-notes nu-ev" data-id="'+e.id+'"><h2 class="nu-list-title" style="font-size:30px;">Runs and ratings</h2>';
   if(often.length)h+='<div class="nu-ev-often"><span>Seen more than once</span>'+often.map(function(w){return'<div>'+w+', '+n[w]+' runs</div>';}).join('')+'</div>';
+  h+='<div class="nu-ev-top"><button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a run</button><button class="nu-wlp-add-note" onclick="hlOpen(\''+e.id+'\',\'\')">Add a rating</button><span class="mine">Mine</span><span>Official</span></div>';
   // What you typed in "What do you know about it?", which belongs to no one run
   const mine=(e.intelEntries||[]).find(function(x){return x&&x.mine;}),known=_frKnown(e);
-  if(known&&!_rvSame(known,e.reasonNote)&&!runs.some(function(r){return _rvSame(known,r.notes);}))h+='<div class="nu-ev-row"><div class="nu-ev-date">'+(mine&&mine.date?_rvShortDay(mine.date):'')+'</div><div class="nu-ev-main"><div class="nu-ev-race">Your note</div><div class="nu-ev-said">'+esc(known)+'</div>'
+  if(known&&!_rvSame(known,e.reasonNote)&&!runs.some(function(r){return _rvSame(known,r.notes);}))h+='<div class="nu-ev-row nu-ev-own"><div class="nu-ev-date">'+(mine&&mine.date?_rvShortDay(mine.date):'')+'</div><div class="nu-ev-main"><div class="nu-ev-race">Your note</div><div class="nu-ev-said">'+esc(known)+'</div>'
     +'<div class="nu-wlp-note-actions"><button onclick="openWLForm(\''+e.id+'\')" aria-label="Edit your note">Edit</button></div></div></div>';
-  const isBare=function(r){return!r.wait&&!_rvNoteOf(e,r)&&!r.verdict&&!r.mrAdjustment&&r.source!=='first-sighting';};
-  let bare=0,held=0;
-  const over=_rvAllFor===e.id?0:runs.filter(isBare).length-RV_BARE;
-  h+=runs.map(function(r){
-    const adj=r.mrAdjustment||0,note=_rvNoteOf(e,r),run=_rvRunSay(r,e);
+  const ran=new Set(runs.map(function(r){return r.date;})),all=runs.map(function(r){return{d:r.date||'',run:r};})
+    .concat(rates.days.filter(function(d){return!ran.has(d);}).map(function(d){return{d:d};})).sort(function(a,b){return b.d.localeCompare(a.d);});
+  const over=_rvAllFor===e.id?0:all.length-RV_ROWS,show=over>1?all.slice(0,RV_ROWS):all;
+  h+=show.map(function(it){
+    const r=it.run,x=rates.at(it.d);
+    if(!r){
+      return'<div class="nu-ev-row nu-ev-rate"><div class="nu-ev-date">'+_rvShortDay(it.d)+'</div><div class="nu-ev-main">'+_rvRateSay(e,it.d,x,runs)+'</div>'+_rvRatesHTML(e,it.d,x)+'</div>';
+    }
+    // The mark it ran off, where the run has one: a hurdler's can differ from its flat mark
+    if(orNumber(r.or)&&(!x.or||x.or.v!==+orNumber(r.or)))x.or={v:+orNumber(r.or),on:true,by:0,was:null,p:{}};
+    const note=_rvNoteOf(e,r),run=_rvRunSay(Object.assign({},r,{or:''}),null);
     const off=r.result==='nr'?'Non-runner':r.result==='missed'?'Missed its target':'';
-    const to=(e.mrHistory||[]).filter(function(p){return p.reviewId&&p.reviewId===r.id;}).pop();
     const verdict=(RV_VERDICTS.find(function(v){return v[0]===r.verdict;})||[])[1]||'';
     const open=r.wait?'rvOpenWait(\''+r.wait+'\')':off?'openWLEditReview(\''+r.id+'\',true)':'rvOpenReview(\''+r.id+'\')';
     const where=(r.course||r.raceName||'A run')+(r.time&&r.course?' '+clock24(r.time,r.course):'');
-    if(isBare(r)){
-      if(over>1&&++bare>RV_BARE)return held++?'':'<button class="nu-ev-more" onclick="rvShowAll(\''+e.id+'\')">Show '+over+' more</button>';
-      return'<button class="nu-ev-row nu-ev-bare" onclick="'+open+'">'+_rvPosHTML(r)
-        +'<span class="nu-ev-main"><span class="nu-ev-race">'+esc(where)+'</span><span class="nu-ev-meta">'+(off||[r.result==='watched'?'Watched':'',esc(run.facts),esc(run.price)].filter(Boolean).join(', '))+'</span></span>'
-        +'<span class="nu-ev-go">'+(off?'Edit':'Add note')+'</span></button>';
-    }
-    const long=note.length>130,full=_rvOpenNote===(r.id||r.wait);
+    const long=note.length>130,full=_rvOpenNote===(r.id||r.wait),done=note||off||verdict;
+    const act=r.wait?(_rvBefore(r)?'Add what you saw':'How did it run?'):done?'Edit':'Add what you saw';
     return'<div class="nu-ev-row">'+_rvPosHTML(r)
       +'<div class="nu-ev-main"><div class="nu-ev-race">'+esc([where,off||(r.result==='watched'?'watched':'')].filter(Boolean).join(', '))+(verdict?'<i class="'+r.verdict+'">'+verdict+'</i>':'')+'</div>'
-        +'<div class="nu-ev-meta">'+esc([r.course?run.race:run.facts,run.ride].filter(Boolean).map(function(x){return x.replace(/\.$/,'');}).join('. '))+'</div>'
-        +(note?'<div class="nu-ev-said'+(long&&!full?' cut':'')+'">'+esc(note)+'</div>':'')
+        +'<div class="nu-ev-meta">'+esc([r.course?run.race:run.facts,run.ride].filter(Boolean).map(function(x){return x.replace(/\.$/,'');}).join('. '))+'</div></div>'
+      +(off?'<span class="nu-ev-rates"></span>':_rvRatesHTML(e,it.d,x))
+      +'<div class="nu-ev-more2">'+(note?'<div class="nu-ev-said'+(long&&!full?' cut':'')+'">'+esc(note)+'</div>':'')
         +(r.backNextTime==='yes'?'<div class="nu-wlp-note-back">Back next time</div>':'')
-        +'<div class="nu-wlp-note-actions">'+(r.wait?'<button onclick="'+open+'">'+(_rvBefore(r)?'Add what you saw':'How did it run?')+'</button>':'<button onclick="'+open+'" aria-label="'+(note||off||verdict?'Edit':'Add what you saw in')+' the run on '+_wlpFmt(r.date)+'">'+(note||off||verdict?'Edit':'Add what you saw')+'</button>')
+        +'<div class="nu-wlp-note-actions"><button onclick="'+open+'"'+(r.wait?'':' aria-label="'+(done?'Edit':'Add what you saw in')+' the run on '+_wlpFmt(r.date)+'"')+'>'+act+'</button>'
           +(long?'<button onclick="rvNoteMore(\''+(r.id||r.wait)+'\')" aria-expanded="'+full+'">'+(full?'Show less':'Read it all')+'</button>':'')+'</div>'
-      +'</div>'
-      +(adj?'<div class="nu-ev-adj'+(adj>0?' up':'')+'"><b>'+(adj>0?'+':'−')+Math.abs(adj)+'</b>'+(to?'to '+esc(to.mr):'rating')+'</div>':'')
-    +'</div>';
+      +'</div></div>';
   }).join('');
+  if(over>1)h+='<button class="nu-ev-more" onclick="rvShowAll(\''+e.id+'\')">Show '+over+' more</button>';
   if(!runs.length)h+='<div class="nu-wlp-note-empty">It hasn’t run since you started tracking it. When it does, the result goes in here by itself.</div>';
+  if(show.some(function(it){const m=rates.at(it.d).mr;return m&&m.est;}))h+='<p class="nu-hp-gsub nu-ev-foot">* Worked out from the day you added it and your reviews, as the app wasn’t keeping your ratings until 23 December. Tap one to put it right.</p>';
   return h+'</section>';
 }
 function rvOpenWait(id){

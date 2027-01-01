@@ -19,6 +19,9 @@ function formatDist(d){
     if(miles)         return miles+'m';
     return s;
   }
+  // Results send it to the half furlong: "2m5½f"
+  const half = s.match(/^(?:(\d+)m)?\s*(\d*)½f$/i);
+  if(half) return formatDist((+half[1]||0)*8+(+half[2]||0)+.5+'f');
   const fo = s.match(/^(\d*\.?\d+)f$/i);
   if(fo){
     const fur = parseFloat(fo[1]);
@@ -3962,19 +3965,22 @@ function _rcResultCardHtml(race,course,inMeet){
     const ofr=r.ofr||r['or']||r.official_rating||r.officialRating||r.rpr||rcGetOFR(horse)||'';
     const y=yours.find(function(x){return x.runner===r;}),line=_rcStakeText(y),silk=_rcSilkSrc(r);
     const away=parseInt(pos)>1?parseFloat(r.ovr_btn||r.btn):0;
-    const ran=[r.sp,away>0?'beaten '+formatBeatenDistance(away):''].filter(Boolean).join(', ');
+    const ran=away>0?'Beaten '+formatBeatenDistance(away).replace(/^(nose|head|neck)$/,'a $1').replace('short-head','a short head').replace(/ ?1\/4/,'\u00bc').replace(/ ?1\/2/,'\u00bd').replace(/ ?3\/4/,'\u00be'):'';
+    // Each name stays whole, so a long line breaks between jockey and trainer
+    const who=[num?'':pos==='-'?'No finishing position':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean);
+    const size=parseInt(pos)===1?' style="font-size:'+_vsFit(horse,Math.min(window.innerWidth,480)-190,inMeet?40:30)+'px"':'';
     const btn=y&&y.wl
       ?'<button class="nu-res-act on" aria-label="Open '+_rcEsc(horse)+'’s profile" onclick="window._wlProfileSource=\'racecards\';openWLProfile(\''+esc(y.wl.id)+'\')">Profile</button>'
       :'<button class="nu-res-act" aria-label="Track '+_rcEsc(horse)+'" onclick="rcAddToWatchlist(\''+[horse,course,jock,trainer,name,ofr,race.going||race.going_description||'',time,race.date||td(),race.distance_f||race.distance_round||race.distance||race.dist||'',pos==='-'?'':pos,raceClass,r.silk_url||r.silk||'',r.age||''].map(esc).join('\',\'')+'\')">Track</button>';
     return '<div class="nu-res-row'+(parseInt(pos)===1?' won':'')+(line&&y.who!=='The Puzzler'?' yours':'')+'">'
-      +'<span class="nu-res-pos">'+(num?ordinal(pos):_rcEsc(pos))+'</span>'
-      +(silk?'<img class="nu-res-silk" src="'+silk+'" alt="" loading="lazy" onerror="this.remove()">':'')
-      +'<div class="nu-res-main"><div class="nu-res-name">'+_rcEsc(horse)+'</div>'
-        +'<div class="nu-res-sub">'+_rcEsc([num?'':pos==='-'?'No finishing position':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean).join(', '))+'</div>'
+      +'<div class="nu-res-lead"><span class="nu-res-pos">'+(num?ordinal(pos):_rcEsc(pos))+'</span>'
+      +(silk?'<img class="nu-res-silk" src="'+silk+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>'
+      +'<div class="nu-res-main"><div class="nu-res-name"'+size+'>'+_rcEsc(horse)+'</div>'
+        +'<div class="nu-res-sub">'+who.map(function(t,k){return'<span>'+_rcEsc(t)+(k<who.length-1?',':'')+'</span>';}).join(' ')+'</div>'
         +(ran?'<div class="nu-res-ran">'+_rcEsc(ran)+'</div>':'')
         +(line?'<div class="nu-res-bet">'+line+'</div>':'')
         +(inMeet&&y&&r.comment?'<div class="nu-res-say">'+_rcEsc(r.comment)+'</div>':'') // how your own horses ran
-      +'</div>'+btn+'</div>';
+      +'</div><div class="nu-res-side">'+(r.sp?'<span class="nu-res-sp">'+_rcEsc(r.sp)+'</span>':'')+btn+'</div></div>';
   };
   return (inMeet?'':'<button class="nu-res-hdr nu-res-open" data-course="'+_rcEsc(course)+'" data-time="'+_rcEsc(time)+'" onclick="rcOpenRaceAt(this.dataset.course,this.dataset.time)"><span class="nu-res-time">'+_rcEsc(time)+'</span><span class="nu-res-hdr-main"><span class="nu-res-course">'+_rcEsc(course)+'</span><span class="nu-res-info">'+_rcEsc(_rcResFacts(race)||name)+'</span></span>'+_RC_CHEV+'</button>')
     +'<div class="nu-res-card'+(inMeet?' big':'')+'">'+places.map(row).join('')

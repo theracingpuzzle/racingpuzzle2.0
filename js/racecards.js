@@ -1711,7 +1711,7 @@ function _rcCalledOff(course,time){
   if(!c||!key||at===9999)return false;
   return (c.racecards||c.races||[]).some(function(m){
     const mc=m.course||m.venue||'';
-    return _rcValNormCourse(mc)===key&&(m.runners?[m]:(m.races||[])).some(function(r){return _rcIsAbandoned(r)&&timeToMins(_rcRaceTime(r),mc)===at;});
+    return _rcValNormCourse(mc)===key&&(m.runners?[m]:(m.races||[])).some(function(r){return _rcIsAbandoned(r)&&Math.abs(timeToMins(_rcRaceTime(r),mc)-at)<=5;});
   });
 }
 function _rcAbandonedBadge(r){

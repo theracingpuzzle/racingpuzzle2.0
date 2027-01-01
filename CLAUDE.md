@@ -151,7 +151,7 @@ Post-race reviews linked to a horse profile. Synced by `_syncReviews()` in `supa
 | source | text | YES (default 'manual') |
 | race_class | text | YES: how good the race is (1-7, Group/Grade 1-3, Listed, 'No class' for Irish). Read with `_rvwLevelOf(r)` |
 | race_kind | text | YES: what type (Handicap, Novice, Maiden...). Read with `_rvwKindOf(r)` |
-| jockey / official_rating | text / smallint | YES: who rode it and the mark it ran off (`r.jockey`, `r.or`). `_rvKeepOdds` fills them and the price from the day's record; `_rvRunSay(r)` words a run |
+| race_time / jockey / trainer / official_rating | text, smallint | YES: the run's time, people and mark (`r.time`, `r.jockey`, `r.trainer`, `r.or`). `_rvKeepOdds` fills them and the price from the day's record |
 | created_at | timestamptz | YES |
 
 > ⚠️ The JS reads `r.needs_review` from this table but **`needs_review` does not exist** in `horse_reviews` — it only exists on `horse_profiles`. The JS fallback `||false` masks this silently.
@@ -296,6 +296,7 @@ Toggle via `setMode('sw'|'cmd')` in `ui-shell.js`.
 
 - **Tracker groups** (`fresh-nu.js`): `_frGroup(e, _frFacts())` gives active, rest or gone. The five to look at this week are in `D.settings.trackerFive`; `_frWhy` scores who's next. A horse let go (`cold`) gets no alerts and no reviews to do.
 - **Checks on a bet** (`checks-nu.js`) save to `bets.checklist_answers`: `tracker`, `rating`, `trip`, `ground` (yes/no), `time-of-day`, `betno`, `after` (logged once the race had gone off) and one yes/no per button. Your own buttons live in `D.settings.checks`; `D.cksOwn`/`D.cksTip` are the classic design's questions.
+- **A horse's page** (`horse-nu.js`, `review-nu.js`): `rvRuns(e)` is one entry a race, merging notes on the same day and adding runs still to review; always read runs through it. `_rvRunSay(r,e)` words a run. `_rvMineThen(e,r)` is your rating when it ran, blank if you weren't tracking it yet. `hpToday(e)` says Runs today, Ran today or how it finished. Why you track a horse is only ever on the card, never copied into a run.
 - **Race notes** start with the words tapped in a review ("Hampered, needs further. My own words"). `rvSplit(note)` / `rvJoin(tags, words)` in `review-nu.js` read and write them; `verdict` stays upgrade/hold/downgrade (Better/As expected/Worse on screen).
 
 ## Config Constants (`config.js`)

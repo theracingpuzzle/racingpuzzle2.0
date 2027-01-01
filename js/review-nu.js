@@ -1,7 +1,7 @@
 // ── Quick reviews (new design) ─────────────────────────────────────────────
 // One page for every tracked horse with a run to review, new or old: how it
-// ran, what you saw, your rating, what next. A review can't be saved without
-// something you saw. The tapped words lead the note itself ("Hampered, needs
+// ran is the only thing asked. What next, your rating and what you saw are there
+// if you want them. The tapped words lead the note itself ("Hampered, needs
 // further. My own words"), so the old design and the sync read them as text.
 
 const RV_SEEN={
@@ -10,7 +10,7 @@ const RV_SEEN={
   downgrade:['Hampered','Pulled hard','Weakened','Wrong trip','Wrong ground','No excuse'],
 };
 const RV_VERDICTS=[['upgrade','Better'],['hold','As expected'],['downgrade','Worse']];
-const RV_NEXT=[['back','Back it'],['watch','Watch it'],['drop','Drop it']];
+const RV_NEXT=[['watch','Keep'],['back','Back it'],['drop','Let go']];
 // Reasons to track a horse. The first group only makes sense once it has run.
 const RV_WHY=[
   ['How it ran',['Hampered','Finished strongly','Travelled well','Slowly away','Easy race']],
@@ -48,10 +48,10 @@ function _rvLower(s){return s.charAt(0).toLowerCase()+s.slice(1);}
 function _rvUi(){return document.body.classList.contains('ui-new');}
 function _rvEntry(id){return getWL().find(function(e){return e.id===id;});}
 function _rvDay(d){return d?new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'';}
-// The day over its month, with the year only when it isn't this one
+// The day over its month, with the year only once it's long enough ago to need it
 function _rvShortDay(d){
   if(!/^\d{4}-\d\d-\d\d$/.test(d||''))return'No date';
-  return(+d.slice(8))+' '+_wlpFmt(d).split(' ')[1]+(d.slice(0,4)===td().slice(0,4)?'':' '+d.slice(0,4));
+  return(+d.slice(8))+' '+_wlpFmt(d).split(' ')[1]+(Math.abs(_frDays(d))<200?'':' '+d.slice(0,4));
 }
 // Where it finished leads each run, with the day underneath
 function _rvPosHTML(r){
@@ -88,7 +88,7 @@ function rvDue(){
 }
 function _rvFromPending(p,e){
   return{pendingId:p.id,profileId:p.profileId,horse:e.horse||p.horse,date:p.date,course:p.course||'',time:p.time||'',raceName:p.raceName||'',
-    distance:p.raceDist||'',going:p.raceGoing||'',raceClass:_rvwClassFrom(p.raceName,p.raceClass,p.course),raceKind:_rvwKindFrom(p.raceName),result:_rvResult(p),position:p.position||'',beaten:p.beatenDistance||'',odds:p.sp||'',jockey:p.jockey||'',or:p.or||''};
+    distance:p.raceDist||'',going:p.raceGoing||'',raceClass:_rvwClassFrom(p.raceName,p.raceClass,p.course),raceKind:_rvwKindFrom(p.raceName),result:_rvResult(p),position:p.position||'',beaten:p.beatenDistance||'',odds:p.sp||'',jockey:p.jockey||'',or:p.or||'',trainer:p.trainer||''};
 }
 function _rvFromReview(r){
   const e=_rvEntry(r.profileId)||{};
@@ -147,7 +147,7 @@ function _rvState(it){
 }
 // Only a horse's latest run says what to do with it now
 function _rvLatest(it){return!(D.reviews||[]).some(function(r){return r.profileId===it.profileId&&(r.date||'')>it.date;});}
-function _rvReady(s){return!!s.verdict&&(s.tags.length>0||!!s.words.trim());}
+function _rvReady(s){return!!s.verdict;}
 
 function _rvBtns(group,list,cur){
   return'<div class="nu-rv-3">'+list.map(function(o){
@@ -190,18 +190,19 @@ function _rvCardHTML(it,i){
       +'<span class="nu-rv-line">'+esc(it.done||line)+'</span>'+(it.done?'':'<span class="nu-rv-line"><u>Review</u></span>')+'</button></div>';
   }
   const or=orNumber(e.currentRating);
+  const say=_rvRunSay(Object.assign({},it,{beatenDistance:''}),null);
   let h=band+'<div class="nu-rv-hd"><h1 class="nu-rv-top"><span>'+esc(it.horse)+'</span>'+(finish?'<span'+(finish.length>4?' class="words"':'')+'>'+esc(finish)+'</span>':'')+'</h1><div class="nu-rv-line">'+esc(line)+'</div>'
+    +(say.race?'<div class="nu-rv-line">'+esc(say.race)+'</div>':'')+(say.ride?'<div class="nu-rv-line">'+esc(say.ride)+'</div>':'')
     +(e.reasonNote?'<div class="nu-rv-said">You said: '+esc(_rvLower(e.reasonNote))+'</div>':'')+'</div>'
     +(!finish?'<button type="button" class="nu-rv-link" onclick="_rvDetails()">Add where it finished</button>':'')
     +_rvLbl('How did it run?')+_rvBtns('verdict',RV_VERDICTS,s.verdict);
   if(s.verdict){
     const words=RV_SEEN[s.verdict].filter(function(w){return w!=='Won easily'||it.result==='win'||parseInt(it.position)===1;});
-    h+=_rvLbl('What did you see?','Pick at least one')
-      +_rvChips(words.concat(s.tags.filter(function(w){return!words.includes(w);})),s.tags,'_rvTag')
-        +'<button type="button" aria-expanded="'+s.own+'" class="own" data-f="own" onclick="_rvOwn()">Your own words</button></div>'
-      +(s.own?'<textarea class="nu-rv-words" rows="3" aria-label="Your own words" data-f="words" oninput="_rvWords(this.value)">'+esc(s.words)+'</textarea>':'')
+    h+=(_rvLatest(it)?_rvLbl('What next?')+_rvBtns('next',RV_NEXT,s.next||(e.betReadiness==='ready'?'back':'watch')):'')
       +_rvLbl('Your rating',or?'Official '+or:'')+_rvRateHTML(s,or,'_rvRate')
-      +(_rvLatest(it)?_rvLbl('What next?')+_rvBtns('next',RV_NEXT,s.next):'');
+      +_rvLbl('What did you see?','If you want to')
+      +_rvChips(words.concat(s.tags.filter(function(w){return!words.includes(w);})),s.tags,'_rvTag')+'</div>'
+      +'<textarea class="nu-rv-words" rows="1" maxlength="300" aria-label="A short note" placeholder="A short note" data-f="words" oninput="_rvWords(this.value)">'+esc(s.words)+'</textarea>';
   }
   h+='<div class="nu-rv-links">'
     +(finish?'<button type="button" class="nu-rv-link" onclick="_rvDetails()">Change race details</button>':'')
@@ -214,7 +215,6 @@ function _rvCardHTML(it,i){
 function _rvSaveText(it,s){
   if(!it)return'Done';
   if(!s.verdict)return'Pick how it ran';
-  if(!_rvReady(s))return'Pick something you saw';
   return _rvNextIdx()>-1?'Save and next':'Save review';
 }
 // The next one waiting: after this one first, then any passed over earlier.
@@ -334,42 +334,56 @@ function _rvOdds(s){
 }
 const _rvDayCards={}; // past days only: today's prices can still change
 async function _rvPriceFor(horse,date){return(await _rvRunFacts(horse,date)).odds;}
-// What's on record about one run: {odds, jockey, or}, each '' when nothing has it
+// What's on record about one run, each '' when nothing has it
 async function _rvRunFacts(horse,date){
   const name=function(n){return stripCountrySuffix(n||'').toLowerCase();},hn=name(horse);
-  if(!hn||!date)return{odds:'',jockey:'',or:''};
-  let res=null;
-  if(date===td())_rcResults().forEach(function(r){(r.runners||[]).forEach(function(x){if(name(x.horse||x.name)===hn)res=x;});});
-  let run=null;
+  if(!hn||!date)return{};
+  let res=null,resRace=null;
+  if(date===td())_rcResults().forEach(function(r){(r.runners||[]).forEach(function(x){if(name(x.horse||x.name)===hn){res=x;resRace=r;}});});
+  let run=null,runRace=null;
   if(SUPA_USER_ID){
     try{
       const day=_rvDayCards[date]||await _rcFetchDayPreview(date);
       if(day&&date<td())_rvDayCards[date]=day;
       ((day&&day.races)||[]).forEach(function(race){
-        (race.runners||[]).forEach(function(x){if(!x.non_runner&&name(x.horse)===hn)run=x;});
+        (race.runners||[]).forEach(function(x){if(!x.non_runner&&name(x.horse)===hn){run=x;runRace=race;}});
       });
     }catch(e){/* no signal: the box stays blank to type in */}
   }
   const bet=(D.bets||[]).find(function(b){return b.date===date&&name(b.horse)===hn&&(b.oddsDisplay||b.odds);});
   return{odds:_rvOdds((res&&res.sp)||(run&&run.live_price)||(bet&&(bet.oddsDisplay||bet.odds))||(run&&run.forecast)),
-    jockey:_rvJockey((res&&res.jockey)||(run&&run.jockey)||(bet&&bet.jockey)),or:orNumber((res&&(res.ofr||res['or']))||(run&&run.official_rating))||''};
+    jockey:_rvJockey((res&&res.jockey)||(run&&run.jockey)||(bet&&bet.jockey)),or:orNumber((res&&(res.ofr||res['or']))||(run&&run.official_rating))||'',
+    trainer:String((res&&res.trainer)||(run&&run.trainer)||'').trim(),time:resRace?_rcRaceTime(resRace):runRace?clock24(runRace.off_time,runRace.venue):'',
+    name:String((resRace||runRace||{}).race_name||'').trim()};
 }
 function _rvJockey(s){s=String(s||'').trim();return/^(—|-|non.?runner|nr)$/i.test(s)?'':s;}
 // A review saved from the quick page never shows its price, jockey or rating, so fill them after
 async function _rvKeepOdds(r){
-  if((r.odds&&r.jockey&&r.or)||['nr','missed','watched'].includes(r.result))return false;
+  if(!_rvThin(r)||['nr','missed','watched'].includes(r.result))return false;
   const f=await _rvRunFacts((_rvEntry(r.profileId)||{}).horse,r.date);
   const now=(D.reviews||[]).find(function(x){return x.id===r.id;});
   let any=false;
-  if(now)['odds','jockey','or'].forEach(function(k){if(f[k]&&!now[k]){now[k]=f[k];any=true;}});
+  if(now)['odds','jockey','or','trainer','time'].forEach(function(k){if(f[k]&&!now[k]){now[k]=f[k];any=true;}});
+  if(now&&f.name&&!_rvNamed(now)){now.raceName=f.name;any=true;}
+  if(now&&_rvMark(now))any=true;
   if(any)save();
   return any;
 }
+// A horse with no official rating takes the one it last ran off
+function _rvMark(r){
+  const e=_rvEntry(r.profileId);
+  if(!e||!orNumber(r.or)||orNumber(e.currentRating)||!_rvLatest({profileId:e.id,date:r.date}))return false;
+  e.currentRating=orNumber(r.or);(e.orHistory=e.orHistory||[]).push({or:e.currentRating,date:r.date});
+  return true;
+}
+function _rvThin(r){return!(r.odds&&r.jockey&&r.or&&r.trainer&&r.time&&_rvNamed(r));}
+// The race's own name: some old runs hold the trip there instead
+function _rvNamed(r){const n=String(r.raceName||'').trim();return!!n&&n!==r.course&&!/^[\d.½\s]+(m|f|y)?[\d.½\s]*(f|y)?$/i.test(n);}
 // Runs in the last fortnight are still on record, so what's missing is filled in
 // the first time you open the horse
 const _rvFilled=new Set();
 async function _rvFillRuns(e){
-  const from=_rcDayPlus(-14),due=(D.reviews||[]).filter(function(r){return r.profileId===e.id&&r.date>=from&&r.date<=td()&&!_rvFilled.has(r.id)&&!(r.odds&&r.jockey&&r.or);});
+  const from=_rcDayPlus(-14),due=(D.reviews||[]).filter(function(r){return r.profileId===e.id&&r.date>=from&&r.date<=td()&&!_rvFilled.has(r.id)&&_rvThin(r);});
   due.forEach(function(r){_rvFilled.add(r.id);});
   let any=false;
   for(const r of due)any=await _rvKeepOdds(r)||any;
@@ -377,13 +391,49 @@ async function _rvFillRuns(e){
 }
 // ── A run in words ──
 function _rvTrip(s){return _distToFurlongs(formatDist(s))?formatDist(s).replace(/\b0\.5f/,'½f').replace('.5f','½f'):'';}
-// {race, facts, ride}: the race's name, "Class 4, 3m, Good to Soft", "Oscar Palmer (3) rode, off 113, at 13/2"
-function _rvRunSay(r){
-  const name=String(r.raceName||'').trim(),lvl=_rvwLevelOf(r),named=name&&name!==r.course&&!/^[\d.½\s]+(m|f|y)?[\d.½\s]*(f|y)?$/i.test(name),p=_rvOdds(r.odds);
-  const ride=[r.jockey?r.jockey+' rode':'',r.or?'off '+r.or:'',p?'at '+(p==='1/1'?'evens':p):''].filter(Boolean).join(', ');
-  return{race:named?name:_rvwKindOf(r)||'',facts:[lvl&&lvl!=='No class'?_rvwLevelName(lvl):'',_rvTrip(r.distance),String(r.going||'').replace(/ To /g,' to ')].filter(Boolean).join(', '),
-    ride:ride.charAt(0).toUpperCase()+ride.slice(1),price:p==='1/1'?'evens':p};
+// Your rating when it ran. Only if you were tracking it by then: one given since
+// isn't what you thought at the time
+function _rvMineThen(e,r){
+  const off=_ckOffTs(r.date,r.time||'23:59',r.course);
+  if(!r.date||!e.createdAt||e.createdAt>off)return'';
+  const h=(e.mrHistory||[]).filter(function(p){return p&&p.date&&p.date.slice(0,10)<=r.date&&p.reviewId!==r.id&&parseFloat(p.mr);});
+  return h.length?String(parseFloat(h[h.length-1].mr)):'';
 }
+// Without the time it starts with or what's in brackets at the end
+function _rvShortName(s){s=String(s).trim();return s.replace(/^\d{1,2}[:.]\d\d\s+/,'').replace(/\s*\([^()]*\)\s*$/,'')||s;}
+// {race, ride, price}: "Novices' Hurdle, Class 4, 3m, Good to Soft" and "Oscar Palmer (3) rode, off 113, at 13/2"
+function _rvRunSay(r,e){
+  const lvl=_rvwLevelOf(r),name=_rvNamed(r)?_rvShortName(r.raceName):_rvwKindOf(r)||'',p=_rvOdds(r.odds),price=p==='1/1'?'evens':p,mine=e?_rvMineThen(e,r):'',n=parseInt(r.position)||0;
+  const cls=lvl&&lvl!=='No class'&&!name.toLowerCase().includes(_rvwLevelName(lvl).toLowerCase())?_rvwLevelName(lvl):'',last=function(s){return personKey(s).split(' ').pop();},same=e&&r.trainer&&last(r.trainer)===last(e.trainer),by=parseFloat(normBeatenDistance(r.beatenDistance))||0;
+  const facts=[cls,_rvTrip(r.distance),String(r.going||'').replace(/ To /g,' to ')].filter(Boolean).join(', ');
+  const ride=[r.jockey?r.jockey+' rode'+(r.trainer&&!same&&e&&e.trainer?' for '+r.trainer:''):'',r.or?'off '+r.or:'',mine?'you had it '+mine:'',price?'at '+price:'',n>1&&by?'beaten '+_evLen(by):''].filter(Boolean).join(', ');
+  return{race:[name,facts].filter(Boolean).join(', '),facts:facts,ride:ride.charAt(0).toUpperCase()+ride.slice(1),price:price};
+}
+// ── One entry a race ──
+// Everything known about a horse's runs, newest first and one for each day it ran.
+// Two notes on one run are shown together; a run still to review is there too.
+function rvRuns(e){
+  const by={},out=[];
+  (D.reviews||[]).forEach(function(r){if(r.profileId===e.id)(by[r.date||r.id]=by[r.date||r.id]||[]).push(r);});
+  Object.keys(by).forEach(function(k){
+    const l=by[k],main=l.length>1&&l[0].date?_wlReviewFor(e.id,k):l[0];
+    if(l.length<2){out.push(main);return;}
+    const notes=[];
+    [main].concat(l.filter(function(r){return r!==main;})).forEach(function(r){const n=String(r.notes||'').trim();if(n&&!notes.some(function(x){return _rvSame(x,n);}))notes.push(n);});
+    const c=Object.assign({},main,{notes:notes.join(' '),mrAdjustment:l.reduce(function(a,r){return a+(r.mrAdjustment||0);},0)});
+    l.forEach(function(r){Object.keys(r).forEach(function(f){if(c[f]===''||c[f]==null)c[f]=r[f];});});
+    out.push(c);
+  });
+  (D.pendingReviews||[]).forEach(function(p){
+    if(p.profileId!==e.id||by[p.date]||p.result==='nr'||!_rvResult(p)||out.some(function(r){return r.date===p.date;}))return;
+    out.push(Object.assign({id:'',wait:p.id,profileId:e.id,date:p.date,time:p.time,notes:'',verdict:'',mrAdjustment:0,trainer:''},_rvFromPending(p,e),{beatenDistance:p.beatenDistance||''}));
+  });
+  return out.sort(function(a,b){return(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0);});
+}
+function _rvSame(a,b){const k=function(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'');};return!!k(a)&&(k(a)===k(b));}
+// Your note on a run, or '' where it only says again why you track it
+function _rvNoteOf(e,r){return _rvSame(r.notes,e.reasonNote)?'':String(r.notes||'').trim();}
+
 // The full form: fills the box while it's empty, and again if the date changes
 async function _rvwFillOdds(modal,horse){
   const box=modal.querySelector('#rvw-odds'),date=modal.querySelector('#rvw-date');
@@ -404,12 +454,12 @@ async function _rvwFillOdds(modal,horse){
 }
 
 function _rvNewReview(it){
-  const r={id:gid(),profileId:it.profileId,date:it.date||td(),raceName:it.raceName||it.distance||'',course:it.course,distance:it.distance||'',
+  const r={id:gid(),profileId:it.profileId,date:it.date||td(),raceName:it.raceName||'',course:it.course,distance:_rvTrip(it.distance)?formatDist(it.distance):'',
     going:it.going||'',groundConditions:it.going||'',raceClass:it.raceClass||'',raceKind:it.raceKind||'',result:it.result||'',position:String(it.position||''),
-    beatenDistance:normBeatenDistance(it.beaten||''),odds:_rvOdds(it.odds),jockey:_rvJockey(it.jockey),or:orNumber(it.or)||'',
+    beatenDistance:normBeatenDistance(it.beaten||''),odds:_rvOdds(it.odds),jockey:_rvJockey(it.jockey),or:orNumber(it.or)||'',trainer:it.trainer||'',time:it.time||'',
     mrAdjustment:0,verdict:'',backNextTime:'',notes:'',source:'manual',createdAt:Date.now()};
   if(!D.reviews)D.reviews=[];
-  D.reviews.push(r);
+  D.reviews.push(r);_rvMark(r);
   D.pendingReviews=(D.pendingReviews||[]).filter(function(p){return!(p.profileId===it.profileId&&p.date===it.date);});
   it.reviewId=r.id;
   return r;
@@ -427,7 +477,7 @@ function _rvSave(){
   if(!e)return;
   if(!_rvReady(s)){
     const card=document.querySelector('.nu-rv-card[data-i="'+_rv.open+'"]');
-    const el=card.querySelector(s.verdict?'.nu-rv-chips button':'.nu-rv-3 button');
+    const el=card.querySelector('.nu-rv-3 button');
     el.scrollIntoView({block:'center'});el.focus({preventScroll:true});
     return;
   }
@@ -455,7 +505,7 @@ function _rvSave(){
   }
   e.needsReview=false;e.updatedAt=Date.now();
   _wlInferFromReview(e.id,r);
-  it.done=RV_VERDICTS.find(function(v){return v[0]===s.verdict;})[1]+'. '+r.notes.replace(/\.$/,'')+'.'
+  it.done=RV_VERDICTS.find(function(v){return v[0]===s.verdict;})[1]+'. '+(r.notes?r.notes.replace(/\.$/,'')+'.':'')
     +(s.mr!==s.base?' Rating '+s.mr+(move?', '+(move>0?'up ':'down ')+Math.abs(move):''):'');
   delete _rvDrafts[it.key];
   save();_rvKeepOdds(r);
@@ -502,53 +552,54 @@ function rvShowAll(id){
   const b=document.querySelectorAll('.nu-ev-bare')[RV_BARE];
   if(b)b.focus({preventScroll:true});
 }
+let _rvOpenNote=''; // a long note showing in full
+function rvNoteMore(id){_rvOpenNote=_rvOpenNote===id?'':id;_nuRenderWatchlist();}
 function rvEvidenceHTML(e){
-  const runs=(D.reviews||[]).filter(function(r){return r.profileId===e.id;}).sort(function(a,b){return(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0);});
-  const n={};
+  const runs=rvRuns(e),n={};
   runs.forEach(function(r){new Set(rvSplit(r.notes).tags).forEach(function(w){n[w]=(n[w]||0)+1;});});
-  const often=Object.keys(n).filter(function(w){return n[w]>1;}).sort(function(a,b){return n[b]-n[a];}).slice(0,3);
+  const often=Object.keys(n).filter(function(w){return n[w]>1&&w!=='Ran its race';}).sort(function(a,b){return n[b]-n[a];}).slice(0,3);
   _rvFillRuns(e);
-  let h='<section class="nu-wlp-notes nu-ev" data-id="'+e.id+'"><div class="nu-wlp-notes-hdr"><h2 class="nu-list-title" style="font-size:30px;">Your evidence</h2>'
+  let h='<section class="nu-wlp-notes nu-ev" data-id="'+e.id+'"><div class="nu-wlp-notes-hdr"><h2 class="nu-list-title" style="font-size:30px;">Its runs</h2>'
     +'<button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a run</button></div>';
   if(often.length)h+='<div class="nu-ev-often"><span>Seen more than once</span>'+often.map(function(w){return'<div>'+w+', '+n[w]+' runs</div>';}).join('')+'</div>';
   // What you typed in "What do you know about it?", which belongs to no one run
   const mine=(e.intelEntries||[]).find(function(x){return x&&x.mine;}),known=_frKnown(e);
-  if(known)h+='<div class="nu-ev-row"><div class="nu-ev-date">'+(mine&&mine.date?_rvShortDay(mine.date):'')+'</div><div class="nu-ev-main"><div class="nu-ev-race">Your note</div><div class="nu-ev-said">'+esc(known)+'</div>'
+  if(known&&!_rvSame(known,e.reasonNote)&&!runs.some(function(r){return _rvSame(known,r.notes);}))h+='<div class="nu-ev-row"><div class="nu-ev-date">'+(mine&&mine.date?_rvShortDay(mine.date):'')+'</div><div class="nu-ev-main"><div class="nu-ev-race">Your note</div><div class="nu-ev-said">'+esc(known)+'</div>'
     +'<div class="nu-wlp-note-actions"><button onclick="openWLForm(\''+e.id+'\')" aria-label="Edit your note">Edit</button></div></div></div>';
+  const isBare=function(r){return!r.wait&&!_rvNoteOf(e,r)&&!r.verdict&&!r.mrAdjustment&&r.source!=='first-sighting';};
   let bare=0,held=0;
-  const isBare=function(r){return!r.notes&&!r.verdict&&!r.mrAdjustment&&!(r.source==='first-sighting'&&e.reasonNote);};
   const over=_rvAllFor===e.id?0:runs.filter(isBare).length-RV_BARE;
   h+=runs.map(function(r){
-    const adj=r.mrAdjustment||0;
+    const adj=r.mrAdjustment||0,note=_rvNoteOf(e,r),run=_rvRunSay(r,e);
     const off=r.result==='nr'?'Non-runner':r.result==='missed'?'Missed its target':'';
-    const to=(e.mrHistory||[]).filter(function(p){return p.reviewId===r.id;}).pop();
+    const to=(e.mrHistory||[]).filter(function(p){return p.reviewId&&p.reviewId===r.id;}).pop();
     const verdict=(RV_VERDICTS.find(function(v){return v[0]===r.verdict;})||[])[1]||'';
-    const first=r.source==='first-sighting'&&!r.verdict;
-    const said=[first?'Started tracking':verdict,r.notes||(first?e.reasonNote:'')].filter(Boolean).join('. ');
-    const open=off?'openWLEditReview(\''+r.id+'\',true)':'rvOpenReview(\''+r.id+'\')';
-    const run=_rvRunSay(r);
+    const open=r.wait?'rvOpenWait(\''+r.wait+'\')':off?'openWLEditReview(\''+r.id+'\',true)':'rvOpenReview(\''+r.id+'\')';
+    const where=(r.course||r.raceName||'A run')+(r.time&&r.course?' '+clock24(r.time,r.course):'');
     if(isBare(r)){
       if(over>1&&++bare>RV_BARE)return held++?'':'<button class="nu-ev-more" onclick="rvShowAll(\''+e.id+'\')">Show '+over+' more</button>';
-      const where=r.course||r.raceName||'A run';
       return'<button class="nu-ev-row nu-ev-bare" onclick="'+open+'">'+_rvPosHTML(r)
         +'<span class="nu-ev-main"><span class="nu-ev-race">'+esc(where)+'</span><span class="nu-ev-meta">'+(off||[r.result==='watched'?'Watched':'',esc(run.facts),esc(run.price)].filter(Boolean).join(', '))+'</span></span>'
         +'<span class="nu-ev-go">'+(off?'Edit':'Add note')+'</span></button>';
     }
+    const long=note.length>130,full=_rvOpenNote===(r.id||r.wait);
     return'<div class="nu-ev-row">'+_rvPosHTML(r)
-      +'<div class="nu-ev-main"><div class="nu-ev-race">'+esc([r.course,off||(r.result==='watched'?'watched':'')].filter(Boolean).join(', ')||r.raceName||'A run')+'</div>'
-        +[run.race!==r.course&&r.course?run.race:'',run.facts,run.ride].filter(Boolean).map(function(t){return'<div class="nu-ev-meta">'+esc(t)+'</div>';}).join('')
-        +(said?'<div class="nu-ev-said">'+esc(said)+'</div>':'')
+      +'<div class="nu-ev-main"><div class="nu-ev-race">'+esc([where,off||(r.result==='watched'?'watched':'')].filter(Boolean).join(', '))+(verdict?'<i class="'+r.verdict+'">'+verdict+'</i>':'')+'</div>'
+        +'<div class="nu-ev-meta">'+esc([r.course?run.race:run.facts,run.ride].filter(Boolean).map(function(x){return x.replace(/\.$/,'');}).join('. '))+'</div>'
+        +(note?'<div class="nu-ev-said'+(long&&!full?' cut':'')+'">'+esc(note)+'</div>':'')
         +(r.backNextTime==='yes'?'<div class="nu-wlp-note-back">Back next time</div>':'')
-        +'<div class="nu-wlp-note-actions"><button onclick="'+open+'" aria-label="'+(r.notes||off?'Edit':'Add what you saw in')+' the run on '+_wlpFmt(r.date)+'">'+(r.notes||off?'Edit':'Add what you saw')+'</button></div>'
+        +'<div class="nu-wlp-note-actions">'+(r.wait?'<button onclick="'+open+'">How did it run?</button>':'<button onclick="'+open+'" aria-label="'+(note||off||verdict?'Edit':'Add what you saw in')+' the run on '+_wlpFmt(r.date)+'">'+(note||off||verdict?'Edit':'Add what you saw')+'</button>')
+          +(long?'<button onclick="rvNoteMore(\''+(r.id||r.wait)+'\')" aria-expanded="'+full+'">'+(full?'Show less':'Read it all')+'</button>':'')+'</div>'
       +'</div>'
       +(adj?'<div class="nu-ev-adj'+(adj>0?' up':'')+'"><b>'+(adj>0?'+':'−')+Math.abs(adj)+'</b>'+(to?'to '+esc(to.mr):'rating')+'</div>':'')
     +'</div>';
   }).join('');
-  if(e.reasonNote&&!runs.some(function(r){return r.source==='first-sighting';})){
-    const day=e.createdAt?new Date(e.createdAt).toLocaleDateString('en-CA',{timeZone:'Europe/London'}):'';
-    h+='<div class="nu-ev-row"><div class="nu-ev-date">'+_rvShortDay(day)+'</div><div class="nu-ev-main"><div class="nu-ev-race">Started tracking</div><div class="nu-ev-said">'+esc(e.reasonNote)+'</div></div></div>';
-  }else if(!runs.length)h+='<div class="nu-wlp-note-empty">No runs yet. They show here once you review one.</div>';
+  if(!runs.length)h+='<div class="nu-wlp-note-empty">It hasn’t run since you started tracking it. When it does, the result goes in here by itself.</div>';
   return h+'</section>';
+}
+function rvOpenWait(id){
+  const p=(D.pendingReviews||[]).find(function(x){return x.id===id;}),e=p&&_rvEntry(p.profileId);
+  if(e)rvOpen([_rvFromPending(p,e)]);
 }
 
 // ── Reasons, as buttons above a note box (Add and Edit a horse) ─────────────

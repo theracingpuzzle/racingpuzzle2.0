@@ -621,7 +621,7 @@ async function supaLoad(){
         trainerIntel:p.trainer_intel||'',
         intelEntries:p.intel_entries||[],
         goingPrefs:p.going_prefs||[],
-        distancePref:p.distance_pref||'',
+        distancePref:tripsTidy(p.distance_pref),
         trackPref:p.track_pref||'',
         classPref:p.class_pref||'',fieldSizePref:p.field_size_pref||'',runStyle:p.run_style||'',
         conditionsNotes:p.conditions_notes||'',
@@ -689,7 +689,7 @@ async function supaLoad(){
         goingConfirmed:r.going_confirmed||'',backNextTime:r.back_next_time||'',
         notes:r.notes||'',source:r.source||'manual',
         distance:/^\d+(\.\d+)?$/.test(r.distance||'')?formatDist(r.distance):r.distance||'',going:r.going_confirmed||'',groundConditions:r.going_confirmed||'',
-        raceClass:r.race_class||'',raceKind:r.race_kind||'',jockey:r.jockey||'',or:r.official_rating||'',
+        raceClass:r.race_class||'',raceKind:r.race_kind||'',jockey:r.jockey||'',or:r.official_rating?String(r.official_rating):'',trainer:r.trainer||'',time:r.race_time||'',
         needsReview:r.needs_review||false,
         createdAt:new Date(r.created_at).getTime()
       };});
@@ -804,7 +804,7 @@ async function _syncReviews(){
     going_confirmed:r.groundConditions||r.going||r.goingConfirmed||null,
     distance:r.distance||r.raceDist||null,
     race_class:r.raceClass||null,race_kind:r.raceKind||null,
-    jockey:r.jockey||null,official_rating:+orNumber(r.or)||null,
+    jockey:r.jockey||null,official_rating:+orNumber(r.or)||null,trainer:r.trainer||null,race_time:r.time||null,
     back_next_time:r.backNextTime||null,
     notes:r.notes||null,source:r.source||'manual',
     created_at:r.createdAt?new Date(r.createdAt).toISOString():new Date().toISOString()

@@ -118,7 +118,7 @@ function _frAdvice(e,f){
   const mr=parseFloat(e.myRating)||0,or=orNumber(e.currentRating)||0;
   const said=runs.map(function(x){return x.note;}).concat(e.reasonNote||'',_frKnown(e)).join(' ').toLowerCase();
 
-  if(last&&!last.note)add(100,'You’ve written nothing about its last run'+(last.pos?', when it '+where(last):'')+'. Watch it and answer the four questions.',['watch','','Write it']);
+  if(last&&!last.note&&!last.r.verdict&&!(last.r.source==='first-sighting'&&e.reasonNote))add(100,'You’ve written nothing about its last run'+(last.pos?', when it '+where(last):'')+'. Watch it and answer the four questions.',['watch','','Write it']);
   if(!String(e.reasonNote||'').trim())add(90,best?'Say why it’s on your list. Is it still because it '+where(best)+'?':'Say why it’s on your list. One line is enough.',['why','','Add it']);
   if(!mr)add(88,'Give it a rating'+(or?'. Its official mark is '+or:'')+'.',['rate','','Rate it']);
 
@@ -171,10 +171,8 @@ function _frAdvice(e,f){
 let _frMore=false; // every suggestion on show, not just the first three
 // plain: no buttons, for the horse's page where the whole box goes to Edit
 function _frDetailHTML(e,f,plain){
-  const d=_frDetail(e,f),l=_frAdvice(e,f),show=plain?l.slice(0,2):_frMore?l:l.slice(0,3);let bars='';
-  for(let i=0;i<d.of;i++)bars+='<i'+(i<d.n?' class="on"':'')+'></i>';
-  return'<b>Detail, '+d.n+' of '+d.of+'</b><div class="nu-fr-bars" aria-hidden="true">'+bars+'</div>'
-    +(l.length?'<strong>To make it better</strong>'+show.map(function(x){
+  const l=_frAdvice(e,f),show=plain?l.slice(0,2):_frMore?l:l.slice(0,3);
+  return''+(l.length?'<strong>To make it better</strong>'+show.map(function(x){
       return'<div class="nu-fr-tip"><span>'+esc(x.t)+'</span>'+(plain?'':'<button type="button" onclick="frGo(\''+x.go[0]+'\',\''+jsq(x.go[1])+'\')">'+esc(x.go[2])+'</button>')+'</div>';
     }).join('')+(plain||l.length<=3?'':'<button type="button" class="more" onclick="_frMore=!_frMore;_frTipsAgain()">'+(_frMore?'Show fewer':'Show '+(l.length-3)+' more')+'</button>')
     :'<span>Nothing missing. You know this one well.</span>');

@@ -19,6 +19,9 @@ function formatDist(d){
     if(miles)         return miles+'m';
     return s;
   }
+  // Results send it to the half furlong: "2m5½f"
+  const half = s.match(/^(?:(\d+)m)?\s*(\d*)½f$/i);
+  if(half) return formatDist((+half[1]||0)*8+(+half[2]||0)+.5+'f');
   const fo = s.match(/^(\d*\.?\d+)f$/i);
   if(fo){
     const fur = parseFloat(fo[1]);
@@ -1525,10 +1528,11 @@ function rcSay(r,field){
   return t||_rcOwnLine(r,field||[]);
 }
 const _RC_NUM=['','one','two','three','four','five','six'];
+const _RC_RUN={1:'Won',2:'Second',3:'Third',4:'Fourth',5:'Fifth',6:'Sixth',7:'Seventh',8:'Eighth',9:'Ninth',0:'Tenth or worse',F:'Fell',P:'Pulled up',U:'Unseated its rider',B:'Brought down',R:'Refused',S:'Slipped up'};
+function _rcFormFigs(form){return String(form||'').toUpperCase().replace(/[^0-9A-Z]/g,'').slice(-6).split('');} // latest run last
 function _rcFormSay(form){
-  const f=String(form||'').toUpperCase().replace(/[^0-9A-Z]/g,'').slice(-6).split(''),n=f.length; // latest run last
+  const f=_rcFormFigs(form).filter(Boolean),n=f.length,ORD=_RC_RUN;
   if(!n)return'No form to go on yet';
-  const ORD={1:'Won',2:'Second',3:'Third',4:'Fourth',5:'Fifth',6:'Sixth',7:'Seventh',8:'Eighth',9:'Ninth',0:'Tenth or worse',F:'Fell',P:'Pulled up',U:'Unseated its rider',B:'Brought down',R:'Refused',S:'Slipped up'};
   const last=f[n-1],prev=f[n-2],wins=f.filter(function(x){return x==='1';}).length;
   let run=0;while(run<n&&f[n-1-run]==='1')run++;
   if(run>1)return'Won its last '+_RC_NUM[run];
@@ -1543,25 +1547,94 @@ function _rcFormSay(form){
   const near=f.filter(close).length;
   return l+(last==='1'?', its only win in the last '+_RC_NUM[n]:near?', in the first three '+['','once','twice','three times','four times','five times','six times'][near]+' in its last '+_RC_NUM[n]:', and not in the first three in its last '+_RC_NUM[n]);
 }
-function _rcOwnLine(r,field){
-  const out=[_rcFormSay(r.form)];
+// The feed's last_run: days since it ran in this code, then in brackets any other
+// code it has run in. "25", "(73P)", "258 (163F)", or blank if it has never run
+const _RC_CODE={F:'on the Flat',J:'under jumps rules',P:'in point-to-points'};
+function _rcLastRun(r){
+  const given=r.dslr!=null&&r.dslr!==''?r.dslr:r.last_run,t=String(given==null?'':given).trim();
+  const o=t.match(/\((\d+)\s*([A-Z])\)/i),here=parseInt(t),x={here:isNaN(here)?0:here,other:o?+o[1]:0,code:o?_RC_CODE[o[2].toUpperCase()]||'':''};
+  x.days=x.here&&x.other?Math.min(x.here,x.other):x.here||x.other;
+  x.never=r.last_run!==undefined&&/^-?$/.test(t);
+  return x;
+}
+function _rcAgo(d){
+  return d>=330?(Math.round(d/30.4)>=22?'about '+Math.round(d/365)+' years ago':'about a year ago'):d>=100?'about '+Math.round(d/30.4)+' months ago':d===1?'a day ago':d+' days ago';
+}
+function _rcPerf(r){const n=+r.performance_rating;return n>0?n:0;}
+// Never run anywhere, as far as the feed knows
+function _rcNewcomer(r){return !_rcFormFigs(r.form).filter(Boolean).length&&_rcLastRun(r).never&&!_rcPerf(r);}
+function _rcBredSay(r){
+  const n=function(x){return stripCountrySuffix(x||'');},sire=n(r.sire),dam=n(r.dam),ds=n(r.damsire);
+  return sire&&dam?'by '+sire+' out of '+(ds?'the '+ds+' mare ':'')+dam:sire?'by '+sire:'';
+}
+// Its experience: a newcomer, one or two runs told in full, or the usual line on its form
+function _rcRunsSay(r){
+  const f=_rcFormFigs(r.form).filter(Boolean),n=f.length,L=_rcLastRun(r),low=function(x){return(_RC_RUN[x]||'').replace(/^./,function(c){return c.toLowerCase();});};
+  const bred=_rcBredSay(r);
+  if(!n){
+    if(_rcNewcomer(r))return'First run'+(bred?', '+bred:'');
+    if(L.other&&!L.here&&L.code)return'All its runs so far were '+L.code+', the last '+_rcAgo(L.other);
+    return'No form to go on yet';
+  }
+  const last=_RC_RUN[f[n-1]],prev=low(f[n-2]),ago=L.here?', '+_rcAgo(L.here):'';
+  if(n===1&&last)return last+(L.other?' on the only run in its form':f[0]==='1'?' its only run':' on its only run')+ago;
+  if(n===2&&f.join('')==='11')return'Won both '+(L.other?'the runs in its form':'its runs')+(L.here?', the last '+_rcAgo(L.here):'');
+  if(n===2&&last&&prev)return last+' last time'+ago+(ago?',':'')+' and '+prev+' on '+(L.other?'the other run in its form':'its only other run');
+  return _rcFormSay(r.form);
+}
+// Where it stands in the field, on whichever ratings enough of them have
+function _rcRankSay(r,field){
   const or=function(x){return +orNumber(x.ofr||x.official_rating||x.officialRating||x.or||'')||0;};
-  const mine=or(r),all=field.filter(function(x){return !_rcIsRunnerNR(x);}).map(or).filter(Boolean).sort(function(a,b){return b-a;});
-  if(mine&&all.length>2){
-    const level=all.filter(function(x){return x===mine;}).length,place=all.indexOf(mine)+1;
-    if(place===1)out.push(level>1?'Joint top on official ratings':'Top on official ratings, '+(mine-all[1])+'lb clear');
-    else if(mine===all[all.length-1])out.push((level>1?'Joint lowest':'Lowest')+' on official ratings, '+(all[0]-mine)+'lb below the best');
-    else out.push((level>1?'Joint ':'')+ordinal(place)+' of '+all.length+' on official ratings');
-  }else if(!mine&&all.length)out.push('No official rating yet');
-  const d=parseInt(r.dslr!=null&&r.dslr!==''?r.dslr:r.last_run);
-  if(d>=330)out.push('Back after '+(Math.round(d/30.4)>=22?'about '+Math.round(d/365)+' years':'about a year')+' off');
-  else if(d>=100)out.push('Back after '+Math.round(d/30.4)+' months off');
-  else if(d>0&&d<=7)out.push('Out again after '+(d===1?'a day':d+' days'));
+  const say=function(get,on,lb){
+    const mine=get(r),all=field.map(get).filter(Boolean).sort(function(a,b){return b-a;});
+    if(!mine||all.length<3)return'';
+    const level=all.filter(function(x){return x===mine;}).length,place=all.indexOf(mine)+1,low=all[all.length-1];
+    if(all[0]===low)return'';
+    if(place===1)return level>1?'Joint top'+on:'Top'+on+', '+(mine-all[1])+lb+' clear';
+    if(mine===low)return(level>1?'Joint lowest':'Lowest')+on+', '+(all[0]-mine)+lb+' below the best';
+    return(level>1?'Joint ':'')+ordinal(place)+' of '+all.length+on;
+  };
+  return say(or,' on official ratings','lb')||say(_rcPerf,' on performance ratings','');
+}
+// Headgear worn for the first time, or by a horse that has never run
+function _rcGearSay(r,newcomer){
+  const W={b:'blinkers',v:'a visor',h:'a hood',t:'a tongue tie',p:'cheekpieces',es:'an eye shield',ec:'an eye cover',ow:'overreach boots'};
+  const worn=_rcHgParts(r.headgear||r.head_gear).filter(function(x){return W[x.id];});
+  const on=String(r.headgear_run||'')==='1'||newcomer?worn:worn.filter(function(x){return x.first;});
+  if(!on.length)return'';
+  return'Wears '+on.map(function(x){return W[x.id];}).join(' and ')+(newcomer?'':' for the first time');
+}
+function _rcOwnLine(r,field){
+  const all=field.filter(function(x){return !_rcIsRunnerNR(x);}),others=all.filter(function(x){return x!==r;});
+  const newcomer=_rcNewcomer(r),figs=function(x){return _rcFormFigs(x.form).filter(Boolean);},n=figs(r).length,L=_rcLastRun(r);
+  const out=[_rcRunsSay(r)],add=function(t){if(t&&out.length<3)out.push(t);};
+  const fresh=others.filter(_rcNewcomer).length,word=function(k){return _RC_NUM[k]||k;};
+  if(newcomer){
+    if(others.length)add(!fresh?'The only newcomer here':fresh===others.length?'None of these has run before':'One of '+word(fresh+1)+' newcomers here');
+  }else{
+    if(fresh&&fresh===others.length)add('The only one of these to have run');
+    const rank=_rcRankSay(r,all);
+    add(rank);
+    if(L.here&&L.other&&L.code&&L.other<L.here)add('Has run '+L.code+' since, '+_rcAgo(L.other));
+    if(others.length>2&&figs(r).includes('1')&&!others.some(function(x){return figs(x).includes('1');}))add('The only one here with a win in its form');
+    const d=L.days;
+    if(d>=100&&n>2)add('Back after '+_rcAgo(d).replace(' ago','')+' off');
+    else if(d>0&&d<=7&&n>2)add('Out again after '+(d===1?'a day':d+' days'));
+    if(!rank&&fresh>1&&fresh<others.length)add('Up against '+word(fresh)+' newcomers');
+  }
   const t=r.trainer_14_days,tr=t&&+t.runs,tw=t&&+t.wins;
-  if(tr>=5&&tw>=0)out.push('Trainer has had '+(tw?tw+' winner'+(tw===1?'':'s'):'no winners')+' from '+tr+' runners in 14 days');
+  if(tr>=5&&tw>=0)add('Trainer has had '+(tw?tw+' winner'+(tw===1?'':'s'):'no winners')+' from '+tr+' runners in 14 days');
+  add(_rcGearSay(r,newcomer));
+  const yard=String(r.trainer||'').trim(),same=yard?others.filter(function(x){return String(x.trainer||'').trim()===yard;}).length:0;
+  if(same)add('One of '+word(same+1)+' for '+yard);
+  const girl=function(x){return/^[FM]$/i.test(x.sex_code||x.sex||'')||/^(filly|mare)$/i.test(x.sex||'');};
+  if(others.length>2&&girl(r)&&others.every(function(x){return(x.sex_code||x.sex)&&!girl(x);}))add('The only '+(/^(f|filly)$/i.test(r.sex_code||r.sex)?'filly':'mare')+' in the field');
   const c=_nuClaim(r.jockey||r.jockeyName);
-  if(c&&out.length<3)out.push('The jockey takes '+c+'lb off');
-  return out.slice(0,3).join('. ')+'.';
+  if(c)add('The jockey takes '+c+'lb off');
+  const bred=_rcBredSay(r);
+  if(n<3&&!newcomer&&out.length<3&&bred)add(bred.replace(/^b/,'B'));
+  if(out.length<2&&!newcomer&&!orNumber(r.ofr||r.official_rating||r.officialRating||r.or||''))add('No official rating yet');
+  return out.join('. ')+'.';
 }
 // Horse names as they arrive from the racing feed
 function tidyRaceNames(race){
@@ -2760,7 +2833,7 @@ function _nuFactsHtml(r,runners,wtRaw,mine){
     const diff=top-lbs;
     cells.push(_nuFact(_nuStLb(carried),diff>0?diff+'lb below top':'Top weight'));
   }
-  const dTxt=_nuDaysTxt(r.dslr!=null&&r.dslr!==''?r.dslr:r.last_run);
+  const dTxt=_nuDaysTxt(_rcLastRun(r).days||'');
   cells.push(_nuFact(dTxt.num,dTxt.lbl,' data-days'+(dTxt.warn?' data-warn':'')+(dTxt.num==='—'?' data-empty':'')));
   cells.push(mine||'');
   const owner=r.owner?'<div class="nu-facts-owner"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>'+r.owner+'</div>':'';
@@ -3892,19 +3965,22 @@ function _rcResultCardHtml(race,course,inMeet){
     const ofr=r.ofr||r['or']||r.official_rating||r.officialRating||r.rpr||rcGetOFR(horse)||'';
     const y=yours.find(function(x){return x.runner===r;}),line=_rcStakeText(y),silk=_rcSilkSrc(r);
     const away=parseInt(pos)>1?parseFloat(r.ovr_btn||r.btn):0;
-    const ran=[r.sp,away>0?'beaten '+formatBeatenDistance(away):''].filter(Boolean).join(', ');
+    const ran=away>0?'Beaten '+formatBeatenDistance(away).replace(/^(nose|head|neck)$/,'a $1').replace('short-head','a short head').replace(/ ?1\/4/,'\u00bc').replace(/ ?1\/2/,'\u00bd').replace(/ ?3\/4/,'\u00be'):'';
+    // Each name stays whole, so a long line breaks between jockey and trainer
+    const who=[num?'':pos==='-'?'No finishing position':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean);
+    const size=parseInt(pos)===1?' style="font-size:'+_vsFit(horse,Math.min(window.innerWidth,480)-190,inMeet?40:30)+'px"':'';
     const btn=y&&y.wl
       ?'<button class="nu-res-act on" aria-label="Open '+_rcEsc(horse)+'’s profile" onclick="window._wlProfileSource=\'racecards\';openWLProfile(\''+esc(y.wl.id)+'\')">Profile</button>'
       :'<button class="nu-res-act" aria-label="Track '+_rcEsc(horse)+'" onclick="rcAddToWatchlist(\''+[horse,course,jock,trainer,name,ofr,race.going||race.going_description||'',time,race.date||td(),race.distance_f||race.distance_round||race.distance||race.dist||'',pos==='-'?'':pos,raceClass,r.silk_url||r.silk||'',r.age||''].map(esc).join('\',\'')+'\')">Track</button>';
     return '<div class="nu-res-row'+(parseInt(pos)===1?' won':'')+(line&&y.who!=='The Puzzler'?' yours':'')+'">'
-      +'<span class="nu-res-pos">'+(num?ordinal(pos):_rcEsc(pos))+'</span>'
-      +(silk?'<img class="nu-res-silk" src="'+silk+'" alt="" loading="lazy" onerror="this.remove()">':'')
-      +'<div class="nu-res-main"><div class="nu-res-name">'+_rcEsc(horse)+'</div>'
-        +'<div class="nu-res-sub">'+_rcEsc([num?'':pos==='-'?'No finishing position':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean).join(', '))+'</div>'
+      +'<div class="nu-res-lead"><span class="nu-res-pos">'+(num?ordinal(pos):_rcEsc(pos))+'</span>'
+      +(silk?'<img class="nu-res-silk" src="'+silk+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>'
+      +'<div class="nu-res-main"><div class="nu-res-name"'+size+'>'+_rcEsc(horse)+'</div>'
+        +'<div class="nu-res-sub">'+who.map(function(t,k){return'<span>'+_rcEsc(t)+(k<who.length-1?',':'')+'</span>';}).join(' ')+'</div>'
         +(ran?'<div class="nu-res-ran">'+_rcEsc(ran)+'</div>':'')
         +(line?'<div class="nu-res-bet">'+line+'</div>':'')
         +(inMeet&&y&&r.comment?'<div class="nu-res-say">'+_rcEsc(r.comment)+'</div>':'') // how your own horses ran
-      +'</div>'+btn+'</div>';
+      +'</div><div class="nu-res-side">'+(r.sp?'<span class="nu-res-sp">'+_rcEsc(r.sp)+'</span>':'')+btn+'</div></div>';
   };
   return (inMeet?'':'<button class="nu-res-hdr nu-res-open" data-course="'+_rcEsc(course)+'" data-time="'+_rcEsc(time)+'" onclick="rcOpenRaceAt(this.dataset.course,this.dataset.time)"><span class="nu-res-time">'+_rcEsc(time)+'</span><span class="nu-res-hdr-main"><span class="nu-res-course">'+_rcEsc(course)+'</span><span class="nu-res-info">'+_rcEsc(_rcResFacts(race)||name)+'</span></span>'+_RC_CHEV+'</button>')
     +'<div class="nu-res-card'+(inMeet?' big':'')+'">'+places.map(row).join('')

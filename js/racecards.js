@@ -1292,7 +1292,7 @@ function _rcFilterHorseNames(filterKey){
     const picks=[];
     if(typeof _lgMyPicks!=='undefined'){
       Object.values(_lgMyPicks).forEach(function(arr){
-        (arr||[]).forEach(function(p){if(p.pick_date===today)picks.push(norm(p.horse||''));});
+        (arr||[]).forEach(function(p){if(p.pick_date===today&&!_lgCalledOff(p))picks.push(norm(p.horse||''));});
       });
     }
     return new Set(picks.filter(Boolean));

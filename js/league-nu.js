@@ -35,10 +35,10 @@ function _lgMade(l,p){
 }
 function _lgWhere(p){return[clock24(p.race_time,p.course),p.course].filter(Boolean).join(' ');}
 function _lgState(p){
+  if(_lgCalledOff(p))return'Abandoned';
   if(p.result==='win')return'Won';
   if(p.result==='loss')return'Lost';
   if(p.result==='void')return'Didn\u2019t run';
-  if(_lgCalledOff(p))return'Abandoned';
   if(p.pick_date<_lgToday())return'No result found';
   if(!_lgPickOpen(p))return'Waiting for the result';
   const n=new Date(),m=timeToMins(p.race_time,p.course)-n.getHours()*60-n.getMinutes();
@@ -178,7 +178,7 @@ function _lgDaySum(l,mine){
     say:!mine.length?'No picks yet':!s.settled?_lgPlural(mine.length,'pick')+(gone&&gone===mine.length?(gone>1?', all abandoned':', abandoned'):gone?', '+gone+' abandoned':left?', none finished':''):(s.wins?_lgPlural(s.wins,'winner'):'No winners')+' from '+s.settled+(left?', '+left+' to come':'')+(gone?', '+gone+' abandoned':'')};
 }
 function _lgYouOr(members,u){return u===_lgUid()?'You':_lgEsc(_lgNameOf(members,u));}
-function _lgManyWord(p){return p.result==='void'?'Didn\u2019t run':_lgSettled(p)?_lgEsc(_lgPriceWord(p)):_lgState(p);}
+function _lgManyWord(p){return _lgCalledOff(p)?'Abandoned':p.result==='void'?'Didn\u2019t run':_lgSettled(p)?_lgEsc(_lgPriceWord(p)):_lgState(p);}
 function _lgRemoveBtn(l,p){return _lgEditing&&p.user_id===_lgUid()&&_lgPickOpen(p)?'<button type="button" class="act" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" aria-label="Remove '+_lgEsc(p.horse)+'">Remove</button>':'';}
 // One player's picks, a line each
 function _lgLines(l,list){

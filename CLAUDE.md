@@ -201,6 +201,8 @@ A day where anyone has two or more picks (`_lgIsMany`) is drawn differently in T
 
 The price box on a league pick starts at the price typed on the racecard, else the forecast (`_nuPkFill`), and says when it's a forecast.
 
+A beaten pick that came 2nd or 3rd gets a tag (`_lgPlTag`). `league_picks` only knows it lost, so `_lgPlaceOf` reads the place from today's results, else from the day's race record (the last 14 days, days whose cards were loaded).
+
 `_lgWhereYouAre(l)` says where you are in a league today (`need`: 'pick', 'price' or ''); the leagues list, the switcher (`lgSwitch`) and the prices sheet (`lgPrices`) all come from it.
 
 ### Starting a league, and its options

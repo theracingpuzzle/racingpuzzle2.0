@@ -90,7 +90,7 @@ function _lmCell(l,p,race,course,mine){
   if(_lgCalledOff(p))return cell('q',horse,'Abandoned');
   if(p.result==='void')return cell('q',horse,'Didn\u2019t run');
   if(p.result==='win')return cell('w',horse,l.scoring!=='wins'&&!p.odds?(act?'Add price':'No price'):l.scoring==='wins'?price:_lgMade(l,p),act);
-  if(p.result==='loss')return cell('q',horse,(price?price+', ':'')+'lost');
+  if(p.result==='loss')return cell('q',horse+_lgPlTag(p),(price?price+', ':'')+'lost');
   if(!open)return cell('',horse,(price?price+', ':'')+'waiting',act);
   return cell('',horse,price||(l.scoring==='wins'?'':mine?'Add price':'No price yet'),mine?go:act);
 }

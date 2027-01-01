@@ -3727,6 +3727,9 @@ body.ui-new {
 .ui-new .nu-ll-need .nu-btn { width: 100%; margin-top: 4px; }
 .ui-new .nu-ll-row { box-sizing: border-box; width: 100%; border-right: 0; border-bottom: 0; border-left: 0; background: none; font-family: var(--font); text-align: left; cursor: pointer; }
 .ui-new .nu-ll-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.ui-new .nu-ll-name .end { white-space: nowrap; }
+.ui-new .nu-lg-pl { display: inline-block; margin: 0 3px 0 2px; text-transform: none; padding: 0 6px; border: 1.5px solid currentColor; border-radius: 5px; font: 700 13px/18px var(--font); white-space: nowrap; }
+.ui-new .nu-lm-p.q .nu-lg-pl { color: #fff; }
 .ui-new .nu-ll-name svg { margin-left: 8px; color: var(--nu-accent); vertical-align: -1px; }
 .ui-new .nu-ll-opt { border-top: 1px solid rgba(18,35,61,.18); }
 .ui-new .nu-ll-opt .num { width: 42px; }

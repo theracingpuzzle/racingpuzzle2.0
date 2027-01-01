@@ -119,8 +119,13 @@ function _coRecord(settled){
     const g=_coGroups(settled,cut),show=g.length>12?g.slice(0,7).concat(g.slice(-5)):g;
     return show.length?`- ${name}: ${show.map(function(x){return`${x.label}: ${x.txt}`;}).join(' | ')}\n`:'';
   };
-  const out=line('Courses','track')+line('Trainers','trainer')+line('Jockeys','jockey')+line('Odds','odds')+line('Bet type','type')+line('Confidence','confidence')+_coClock(settled);
+  const out=line('Courses','track')+line('Trainers','trainer')+line('Jockeys','jockey')+line('Odds','odds')+line('Bet type','type')+line('Confidence','confidence')+line('Kind of race','discipline')+line('Distance','trip')+line('Class','class')+line('Handicaps or not','handicap')+line('Field size','field')+line('Source','source')+_coClock(settled)+_coHabits(settled);
   return out?`\nTHE PUNTER'S RECORD BY TYPE OF BET (real bets, best profit first, only where there are 3 or more):\n${out}`:'';
+}
+// What Coach in Stats says about how they bet, their Knockout picks and their checks
+function _coHabits(settled){
+  const t=_tkHabits(settled).concat(_tkPicks()||[],_tkChecks(settled).list);
+  return t.length?`- How they bet: ${t.map(function(x){return x.replace(/<[^>]+>/g,'');}).join(' ')}\n`:'';
 }
 // How a day's betting tends to run: each part of the day, then the last few busy days
 function _coClock(settled){

@@ -166,8 +166,6 @@ function _nuStRowHTML(key,title,sub,body){
 
 function _nuStOverviewHTML(all){
   const settled=all.filter(_nuStSettled),waiting=all.filter(_nuStWaiting),scope=_nuStScope(),model=scope==='model',own=!!window._ownStudyOnly&&!model;
-  const odds=settled.map(function(b){return parseFloat(b.odds)||0;}).filter(Boolean);
-  const avg=odds.length?odds.reduce(function(a,b){return a+b;},0)/odds.length:0;
   const bank=scope==='real'?D.bank||{}:vBankOf(model);
   let html=_nuStTopHTML(settled);
   if(settled.length&&!own&&(bank.start||scope==='real'&&bankMoves().length))html+='<div class="nu-st-facts">Bank '+fp(bank.current).replace('£-','-£')+', '+(scope==='real'?bankFromSay():'from '+_nuStCash(bank.start))+'.</div>';
@@ -178,12 +176,9 @@ function _nuStOverviewHTML(all){
   html+=_nuStDaysHTML(all);
   if(!settled.length)return html;
 
-  const src=_nuCutRows(settled,'source').map(function(r){return Object.assign({k:r.label},r);});
-  const coach=_computeCoachInsights(model?'virt':scope,own,settled,scope==='real'?settled:[],settled,avg,src);
-  const best=src.filter(function(r){return r.n>=3&&r.p>0;}).sort(function(a,b){return b.p-a.p;})[0];
-  const streak=(coach.alerts.join(' ').match(/\d+ losses in a row/)||[])[0];
+  const take=stTake(settled,scope);
   html+='<div class="nu-st-rows">'
-    +_nuStRowHTML('coach','Coach',settled.length<5?'Too early to say':streak||(best&&!own?_rcEsc(best.k)+' is your best source':'See what’s working'),function(){return'<div class="nu-st-coach-card">'+_nuStCoachHTML(coach,settled.length)+'</div>';});
+    +_nuStRowHTML('coach','Coach',settled.length<TK_MIN?'Too early to say':stTakeSub(take),function(){return'<div class="nu-st-coach-card">'+stTakeHTML(take,settled.length)+'</div>';});
   if(scope==='real'&&!own){
     [true,false].forEach(function(isM){
       const v=vBets(isM).filter(_nuStSettled);
@@ -355,23 +350,6 @@ function _nuStEmptyHTML(){
     +'<button class="nu-btn nu-btn-outline-white" onclick="openLogbetOverlay(\''+(virt?'virt':'real')+'\',{source:\'own\'})">Log one by hand</button></div></div>';
 }
 
-function _nuStCoachHTML(coach,statBetsN){
-  if(statBetsN<5){
-    return '<div class="nu-st-coach-h">Coach’s take</div><div class="nu-st-coach-empty">Still early days — log a few more settled bets and I’ll start spotting real patterns for you here.</div>';
-  }
-  function row(tag,items,emptyMsg){
-    return '<div class="nu-st-coach-row"><div class="nu-st-coach-tag">'+tag+'</div>'
-      +(items.length?'<div class="nu-st-coach-body">'+items.join('<br><br>')+'</div>':'<div class="nu-st-coach-body" style="opacity:.6;font-style:italic;">'+emptyMsg+'</div>')
-    +'</div>';
-  }
-  let html='<div class="nu-st-coach-h">Coach’s take</div>';
-  if(coach.alerts.length)coach.alerts.forEach(function(msg){html+='<div class="nu-st-coach-alert">'+msg+'</div>';});
-  html+=row('Working',coach.working,'Nothing stands out yet — keep logging and I’ll flag what’s earning its keep.');
-  html+=row('Not working',coach.notworking,'No red flags right now.');
-  html+=row('Worth a look',coach.explore,'Nothing unusual to flag yet.');
-  return html;
-}
-
 // ── Breakdown ──
 // What kind of race a bet was in: bets.race_facts, filled in by the database
 // (see its migration for the letters), or off today's racecard until it has been.
@@ -400,7 +378,7 @@ function raceFactsOf(race){
   return facts;
 }
 
-const _NU_ST_CUTS=[['discipline','Discipline'],['trip','Distance'],['class','Class'],['handicap','Handicaps'],['odds','Odds'],['time','Time of day'],['track','Track'],['trainer','Trainer'],['jockey','Jockey'],['confidence','Confidence'],['type','Bet type'],['source','Source']];
+const _NU_ST_CUTS=[['discipline','Discipline'],['trip','Distance'],['class','Class'],['handicap','Handicaps'],['field','Field size'],['odds','Odds'],['time','Time of day'],['track','Track'],['trainer','Trainer'],['jockey','Jockey'],['confidence','Confidence'],['type','Bet type'],['source','Source']];
 function _nuStGroups(bets,cut){
   const pick=function(list){return list.map(function(g){return{label:g[0],bets:bets.filter(g[1])};});};
   if(cut==='confidence')return pick([[5,'Best Bet'],[4,'Strong'],[3,'Solid'],[2,'Interested'],[1,'Speculative']].map(function(c){return[c[0]+', '+c[1],function(b){return _statConf(b)===c[0];}];}));
@@ -415,6 +393,7 @@ function _nuStGroups(bets,cut){
   }));
   if(cut==='class')return pick([1,2,3,4,5,6,7].map(function(c){return['Class '+c,function(b){return _stFact(b,'c')===String(c);}];}).concat([['No class, mostly Irish',function(b){return _stFact(b,'c')==='';}]]));
   if(cut==='handicap')return pick([['Handicaps',true],['Other races',false]].map(function(o){return[o[0],function(b){return _stFact(b,'h')===o[1];}];}));
+  if(cut==='field')return pick([['7 or fewer',1,8],['8 to 11',8,12],['12 to 15',12,16],['16 or more',16,99]].map(function(o){return[o[0],function(b){const n=_stFact(b,'n');return n>=o[1]&&n<o[2];}];}));
   // By when the race was off, UK time
   if(cut==='time')return pick([['Before 13:00',0,780],['13:00 to 13:59',780,840],['14:00 to 14:59',840,900],['15:00 to 15:59',900,960],['16:00 to 16:59',960,1020],['17:00 to 18:59',1020,1140],['19:00 onwards',1140,1440]].map(function(o){
     return[o[0],function(b){const m=timeToMins(b.time,b.track);return m>=o[1]&&m<o[2];}];
@@ -453,8 +432,8 @@ function _nuStFromHTML(settled){
     }).join('')+'</div>';
   const rows=_nuCutRows(settled,cur);
   // Odds and confidence stay in order; the rest go best first
-  if(!['odds','time','confidence','trip','class'].includes(cur))rows.sort(function(a,b){return b.p-a.p;});
-  const race=['discipline','trip','class','handicap'].includes(cur),none=settled.length-rows.reduce(function(a,o){return a+o.n;},0);
+  if(!['odds','time','confidence','trip','class','field'].includes(cur))rows.sort(function(a,b){return b.p-a.p;});
+  const race=['discipline','trip','class','handicap','field'].includes(cur),none=settled.length-rows.reduce(function(a,o){return a+o.n;},0);
   if(!rows.length)html+='<div class="nu-empty-txt">'+(race?'We don’t have the race details for these bets.':'None of these bets have this filled in.')+'</div>';
   const some=rows.length>7&&!_nuStAllRows;
   // Best four and worst two, so the losers aren't hidden

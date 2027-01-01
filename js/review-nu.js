@@ -132,6 +132,7 @@ function rvClose(quiet){
   _rcRedrawRaces();
   if((window._lastCheckedRaces||[]).length)checkWatchlistRunners(window._lastCheckedRaces);
   else rvTodayCard();
+  evReviewed();
 }
 
 function _rvState(it){

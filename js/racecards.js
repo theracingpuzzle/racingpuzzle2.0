@@ -410,8 +410,8 @@ function _rcTmwAddForm(){
 let _rcTmwOn=false,_rcTmwY=0,_rcTmwId='';
 function _rcTmwRunner(x,to){
   return Object.assign(to||{horse:x.horse,number:x.cloth,jockey:x.jockey,trainer:x.trainer,ofr:x.official_rating,
-    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:pzNote(x.note)||x.feedComment||'',_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth,_spot:x.spotlight_score},
-    {form:x.form||'',age:x.age||'',lbs:x.lbs||'',draw:x.draw,_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
+    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth,_spot:x.spotlight_score},
+    {form:x.form||'',age:x.age||'',lbs:x.lbs||'',draw:x.draw,silk_url:x.silk_url||'',comment:pzNote(x.note)||x.feedComment||'',_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
 }
 function _rcTmwPlay(raceId){
   _pkFrom=false;
@@ -3835,15 +3835,20 @@ function _rcResultCardHtml(race,course,inMeet){
     const pos=r.position||r.place||(i+1),num=parseInt(pos)>0;
     const horse=stripCountrySuffix(r.horse||r.name||'—'),jock=r.jockey||'',trainer=r.trainer||'';
     const ofr=r.ofr||r['or']||r.official_rating||r.officialRating||r.rpr||rcGetOFR(horse)||'';
-    const y=yours.find(function(x){return x.runner===r;}),line=_rcStakeText(y);
+    const y=yours.find(function(x){return x.runner===r;}),line=_rcStakeText(y),silk=_rcSilkSrc(r);
+    const away=parseInt(pos)>1?parseFloat(r.ovr_btn||r.btn):0;
+    const ran=[r.sp,away>0?'beaten '+formatBeatenDistance(away):''].filter(Boolean).join(', ');
     const btn=y&&y.wl
       ?'<button class="nu-res-act on" aria-label="Open '+_rcEsc(horse)+'’s profile" onclick="window._wlProfileSource=\'racecards\';openWLProfile(\''+esc(y.wl.id)+'\')">Profile</button>'
       :'<button class="nu-res-act" aria-label="Track '+_rcEsc(horse)+'" onclick="rcAddToWatchlist(\''+[horse,course,jock,trainer,name,ofr,race.going||race.going_description||'',time,race.date||td(),race.distance_f||race.distance_round||race.distance||race.dist||'',pos==='-'?'':pos,raceClass,r.silk_url||r.silk||'',r.age||''].map(esc).join('\',\'')+'\')">Track</button>';
     return '<div class="nu-res-row'+(parseInt(pos)===1?' won':'')+(line&&y.who!=='The Puzzler'?' yours':'')+'">'
       +'<span class="nu-res-pos">'+(num?ordinal(pos):_rcEsc(pos))+'</span>'
+      +(silk?'<img class="nu-res-silk" src="'+silk+'" alt="" loading="lazy" onerror="this.remove()">':'')
       +'<div class="nu-res-main"><div class="nu-res-name">'+_rcEsc(horse)+'</div>'
         +'<div class="nu-res-sub">'+_rcEsc([num?'':pos==='-'?'No finishing position':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean).join(', '))+'</div>'
+        +(ran?'<div class="nu-res-ran">'+_rcEsc(ran)+'</div>':'')
         +(line?'<div class="nu-res-bet">'+line+'</div>':'')
+        +(inMeet&&y&&r.comment?'<div class="nu-res-say">'+_rcEsc(r.comment)+'</div>':'') // how your own horses ran
       +'</div>'+btn+'</div>';
   };
   return (inMeet?'':'<button class="nu-res-hdr nu-res-open" data-course="'+_rcEsc(course)+'" data-time="'+_rcEsc(time)+'" onclick="rcOpenRaceAt(this.dataset.course,this.dataset.time)"><span class="nu-res-time">'+_rcEsc(time)+'</span><span class="nu-res-hdr-main"><span class="nu-res-course">'+_rcEsc(course)+'</span><span class="nu-res-info">'+_rcEsc(_rcResFacts(race)||name)+'</span></span>'+_RC_CHEV+'</button>')
@@ -4862,8 +4867,8 @@ function rcSlRenderCard(){
       +'</div>'
       +'<div class="nu-sl-dots" aria-hidden="true">'+dots.map(function(s){return'<span class="nu-sl-dot" style="'+s+'"></span>';}).join('')+'</div>'
       +'<div class="nu-runner-card" id="rc-sl-card" style="margin-top:18px;overflow:hidden;">'
-        +'<div style="background:'+plateBg+';color:'+plateFg+';padding:16px;display:flex;justify-content:space-between;align-items:flex-end;">'
-          +'<div><div style="font-size:15px;font-weight:600;">No. '+no+(draw?', Draw '+r.draw:'')+'</div>'
+        +'<div class="nu-sl-plate'+(_rcSilkSrc(r)?' has-silk':'')+'" style="background:'+plateBg+';color:'+plateFg+';padding:16px;display:flex;justify-content:space-between;align-items:flex-end;">'
+          +'<div>'+_vsSilk(_rcSilkSrc(r))+'<div style="font-size:15px;font-weight:600;">No. '+no+(draw?', Draw '+r.draw:'')+'</div>'
             +'<div style="font-family:var(--font-display);font-size:40px;line-height:.95;margin-top:8px;">'+name+'</div></div>'
           +'<div style="font-family:var(--font-display);font-size:44px;line-height:.9;">'+(sp||'—')+'</div>'
         +'</div>'

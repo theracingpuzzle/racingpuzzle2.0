@@ -4,6 +4,7 @@
 //   Resting: everything else. Comes back by itself when it's declared or runs
 //   Let go:  bet readiness Cold, the same as "Drop it" on a review
 // e.trackStatus is 'keep' or 'rest' once you've chosen; e.checkedAt is the day.
+// 'ready' is from before 2 January 2027, when Back it when took its place.
 const FR_LATELY=60;   // days since a run that still count as active
 const FR_AGAIN=90;    // days before a kept horse can come round again
 
@@ -47,7 +48,9 @@ const _frWon=function(r){return r.result==='win'||parseInt(r.position)===1;};
 function _frWhy(e,f){
   if(!e.horse||e.betReadiness==='cold'||_frRuns(e,f))return null;
   const last=f.last(e),since=_frSince(e,f),gap=_frGap(e),mr=parseFloat(e.myRating)||0,months=_frDays(last);
-  const thin=8-_frDetail(e,f).n;
+  const d=_frDetail(e,f),thin=d.of-d.n;
+  // Marked Ready to back before Back it when came in: these are asked first
+  if(e.betReadiness==='ready'&&!bwOf(e))return{score:120,why:'You had it ready to back. Say when you’d back it',last:last};
   // Kept without much written down: it comes round again sooner
   if(e.checkedAt&&(_frDays(e.checkedAt)<(thin>3?FR_AGAIN/3:FR_AGAIN)||(e.trackStatus==='rest'&&last<=e.checkedAt)))return null;
   const n=['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'][since.length]||since.length;
@@ -70,7 +73,7 @@ function _frPick(n,not,f){
 }
 
 // ── How much you know about it ──
-// Eight things worth having on every horse. The page asks for what's missing.
+// Seven things worth having on every horse. The page asks for what's missing.
 function _frDetail(e,f){
   const runs=f.runs[e.id]||[],noted=runs.filter(function(r){return String(r.notes||'').trim();}).length;
   const list=[
@@ -79,8 +82,7 @@ function _frDetail(e,f){
     ['what you saw last time',!runs.length||!!String(runs[0].notes||'').trim()],
     ['notes on two runs',noted>=2],
     ['what you know about the yard or its breeding',!!_frKnown(e)||(e.intelEntries||[]).length>0],
-    ['ground',(e.goingPrefs||[]).length>0],
-    ['trip',!!String(e.distancePref||'').trim()],
+    ['when you’d back it',!!bwOf(e)],
     ['how it’s ridden',!!e.runStyle],
   ];
   return{n:list.filter(function(x){return x[1];}).length,of:list.length,missing:list.filter(function(x){return!x[1];}).map(function(x){return x[0];})};
@@ -112,8 +114,7 @@ function _frBars(five){
 }
 function _frCounts(five){
   const n=function(k){return five.ids.filter(function(id){return five.done[id]===k;}).length;};
-  // Resting was a choice until 2 January 2027
-  return[[n('keep')+n('rest'),'following'],[n('ready'),'ready to back'],[n('gone'),'let go']];
+  return[[n('keep')+n('rest')+n('ready'),'kept'],[n('gone'),'let go']];
 }
 
 function _frCardHTML(f){
@@ -142,19 +143,6 @@ function _frTabsHTML(f){
   }).join('')+'</div>';
 }
 const _FR_EMPTY={active:'Nothing active. Resting horses come back here when they’re declared to run.',rest:'No horses resting.',gone:'You haven’t let any go. They’re kept here with their history, so you can bring one back.'};
-// On a horse's own page when it isn't active
-function _frBannerHTML(e){
-  const f=_frFacts(),g=_frGroup(e,f);
-  if(g==='active')return'';
-  return'<div class="nu-fr-ban"><span>'+(g==='gone'?'You let this one go. No alerts.':'Resting. It’ll come back when it’s declared to run.')+'</span><button type="button" onclick="frBack(\''+e.id+'\')">'+(g==='gone'?'Bring it back':'Make active')+'</button></div>';
-}
-function frBack(id){
-  const e=_rvEntry(id);if(!e)return;
-  if(e.betReadiness==='cold')e.betReadiness='watching';
-  e.trackStatus='keep';e.checkedAt=td();e.updatedAt=Date.now();
-  save();_nuRenderWatchlist();_lgToast(e.horse+' is active again');
-}
-
 // Tomorrow's declarations wake resting horses up; asked for once per visit
 let _frAsked=0;
 function _frWake(){
@@ -175,7 +163,7 @@ function frOpen(id){
   id=id||left[0];
   if(!id)return;
   _frKeepFive(five);save();
-  _fr={id:id,seen:(_frDrafts[id]=_frDrafts[id]||{}),all:false,open:'',run:''};
+  _fr={id:id,seen:(_frDrafts[id]=_frDrafts[id]||{}),all:false};
   _frPage();
 }
 function frNextFive(){
@@ -248,29 +236,6 @@ function _frWithKnown(list,v){
   const old=(list||[]).find(function(x){return x&&x.mine;}),rest=(list||[]).filter(function(x){return!(x&&x.mine);}),t=String(v||'').trim();
   return t?rest.concat([{id:old?old.id:gid(),date:old&&old.text===t?old.date:td(),source:'My notes',text:t,mine:true}]):rest;
 }
-// What it wants: a row each, opening into choices
-const _FR_WANT={
-  going:{t:'Ground it likes',many:true,opts:function(){return _WLC_GOING;},get:function(e){return e.goingPrefs||[];},set:function(e,l){e.goingPrefs=l;}},
-  dist:{t:'Best trip',many:true,opts:function(){return _WLC_DIST_GROUPS.reduce(function(a,g){return a.concat(g.opts);},[]);},get:function(e){return String(e.distancePref||'').split(',').map(function(x){return x.trim();}).filter(Boolean);},set:function(e,l){e.distancePref=l.join(', ');}},
-};
-function _frWantHTML(e){
-  const same=function(a,b){return _wleNorm(a)===_wleNorm(b);};
-  return'<div class="nu-fr-want">'+Object.keys(_FR_WANT).map(function(k){
-    const w=_FR_WANT[k],on=w.get(e),open=_fr.open===k,opts=w.opts();
-    return'<button type="button" aria-expanded="'+open+'" onclick="_fr.open=_fr.open===\''+k+'\'?\'\':\''+k+'\';_frPage(true)"><span>'+w.t+'</span><b class="'+(on.length?'':'add')+'">'+(on.length?esc(on.join(', ')):'Add')+'</b></button>'
-      +(open?'<div class="nu-fr-opts">'+opts.concat(on.filter(function(v){return!opts.some(function(o){return same(o,v);});})).map(function(o){
-        return'<button type="button" aria-pressed="'+on.some(function(v){return same(v,o);})+'" onclick="_frWant(\''+k+'\',\''+jsq(o)+'\')">'+esc(o)+'</button>';
-      }).join('')+'</div>':'');
-  }).join('')+'</div>';
-}
-function _frWant(k,v){
-  const e=_rvEntry(_fr.id),w=_FR_WANT[k];let l=w.get(e).slice();
-  const at=l.findIndex(function(x){return _wleNorm(x)===_wleNorm(v);});
-  if(at>-1)l.splice(at,1);else if(w.many)l.push(v);else l=[v];
-  w.set(e,l);e.updatedAt=Date.now();save();
-  if(!w.many)_fr.open='';
-  _frPage(true);
-}
 function _frPage(stay){
   const e=_rvEntry(_fr.id);if(!e){frClose();return;}
   const f=_frFacts(),five=_frFive(f),run=(f.runs[e.id]||[])[0],or=orNumber(e.currentRating),said=_frSaid(e,f),w=_frWhy(e,f);
@@ -287,12 +252,13 @@ function _frPage(stay){
       ?show.map(function(s){return'<div class="nu-fr-said"><small>'+esc(s.when)+'</small>'+esc(s.text)+'</div>';}).join('')
         +(said.length>show.length?'<button type="button" class="nu-rv-link" onclick="_fr.all=true;_frPage(true)">Show '+(said.length-show.length)+' more</button>':'')
       :'<p>You haven’t written anything about it yet.</p>'))
-    +_frStep('want',3,'What does it want?','<p>Still right after watching it?</p>'+_frWantHTML(e))
+    +_frStep('want',3,'When would you back it?','<div class="nu-tt-alone">'+bwStripHTML(bwSay(e),'bwEdit(\''+e.id+'\',_frBacked)')+'</div>')
     +_frStep('nums',4,'Look at the numbers','<div class="nu-fr-nums">'+_frNums(e,f).map(function(x){return'<div><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>';}).join('')+'</div>')
     +'<div class="nu-rv-links"><button type="button" class="nu-rv-link" onclick="frProfile()">Open its full page</button>'+(_frLeft(five).filter(function(x){return x!==e.id;}).length?'<button type="button" class="nu-rv-link" onclick="frSkip()">Come back to it</button>':'')+'</div>',
-    '<div class="nu-fr-ask" role="status">'+'Are you still tracking it?</div><div class="nu-fr-3"><button type="button" class="yes" onclick="frKeep(\'keep\')">Following</button><button type="button" onclick="frKeep(\'ready\')">Ready to back</button><button type="button" onclick="frDecide(\'gone\')">Let go</button></div>');
+    '<div class="nu-fr-ask" role="status">'+'Are you still tracking it?</div><div class="nu-fr-3 two"><button type="button" onclick="frDecide(\'gone\')">Let it go</button><button type="button" class="yes" onclick="frKeep()">Keep tracking</button></div>');
   document.querySelector('#fr-modal .nu-lbo-screen').scrollTop=top;
 }
+function _frBacked(){_fr.seen.want=true;_frPage(true);}
 function frProfile(){const id=_fr.id;frClose();_nuWlOpenProfile(id);}
 function frSkip(){
   const five=_frFive(),l=_frLeft(five),at=five.ids.indexOf(_fr.id);
@@ -300,7 +266,7 @@ function frSkip(){
 }
 function frDecide(k){
   const e=_rvEntry(_fr.id);if(!e)return;
-  tkSetStatus(e,k==='keep'?'follow':k);
+  tkSetStatus(e,k==='keep'?'active':k);
   const five=_frFive();five.done[e.id]=k;_frKeepFive(five);
   save();
   const l=_frLeft(five),at=five.ids.indexOf(e.id);
@@ -310,9 +276,9 @@ function frDecide(k){
 
 // ── Keeping it asks why ──
 let _frK=null;
-function frKeep(k){
+function frKeep(){
   const e=_rvEntry(_fr.id),n=whyOf(e),base=parseFloat(e.myRating)||0;
-  _frK={to:k||'keep',tags:n.tags,words:n.words,guess:n.guess,base:base,mr:base};
+  _frK={tags:n.tags,words:n.words,guess:n.guess,base:base,mr:base};
   _frSheet();
 }
 function _frSheet(focus){
@@ -349,13 +315,13 @@ function _frKeepSave(){
     (e.mrHistory=e.mrHistory||[]).push({mr:e.myRating,date:td(),source:'manual'});
   }
   _frSheetClose();
-  frDecide(k.to);
+  frDecide('keep');
 }
 
 // ── All done, and the next five ──
 function _frEnd(){
   _fr=null;
-  const f=_frFacts(),five=_frFive(f),next=_frPick(5,five.ids,f),name={keep:'Following',rest:'Resting',ready:'Ready to back',gone:'Let go'};
+  const f=_frFacts(),five=_frFive(f),next=_frPick(5,five.ids,f),name={keep:'Kept',rest:'Resting',ready:'Kept',gone:'Let go'};
   const row=function(id,sub,go){const e=_rvEntry(id);return e?'<button type="button" onclick="'+go+'"><span><b>'+esc(e.horse)+'</b><small>'+esc(sub)+'</small></span><strong>'+(parseFloat(e.myRating)||'—')+'</strong></button>':'';};
   _frShell('','<div class="nu-rv-hd nu-fr-done"><h1>That’s your '+(five.ids.length===5?'five':five.ids.length===1?'last one':'week')+'</h1>'+_frBars(five)
       +'<div>'+_frCounts(five).map(function(c){return'<div><b>'+c[0]+'</b>'+c[1]+'</div>';}).join('')+'</div></div>'

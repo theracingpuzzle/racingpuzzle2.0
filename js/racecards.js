@@ -33,6 +33,9 @@ function formatDist(d){
     if(miles)        return miles+'m';
     return fur+'f';
   }
+  // "3m+", and a range such as "5-6f"
+  if(/^\d[\dmf. ]*\+$/i.test(s))return formatDist(s.slice(0,-1))+'+';
+  if(/^\d+-\d+f$/i.test(s))return s;
   // Yards: e.g. "1408y"
   const yd = s.match(/^(\d+)y$/i);
   if(yd){
@@ -2155,7 +2158,6 @@ function _nuCardPrice(btn){
   const own=card.querySelector('[data-price]'),shown=ok(own&&own.textContent);
   return shown?{odds:shown,fc:!!card.querySelector('.nu-rr-price.fc')}:null;
 }
-function rcRunnerWatch(i){var d=window._rcRunnerData[i];if(!d)return;rcAddToWatchlist(d.name,d.course,d.jockey,d.trainer,d.raceName,d.ofr,d.going,d.time,d.date,d.distF,d.position,d.raceClass,d.silkUrl,d.age);}
 
 function _rcIsRunnerNR(r){
   return !!(r.non_runner||r.isNonRunner||(''+r.number).toUpperCase()==='NR'||r.status==='non_runner'||(''+r.status).toLowerCase()==='nr'||(''+r.jockey).toUpperCase()==='NON-RUNNER');
@@ -2299,9 +2301,7 @@ function rcSwRenderRunners(idx, course, el){
             +'<div class="nu-tcard-hero-actions">'
               +'<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();rcRunnerBet('+_rdi+',this)">Log a bet</button>'
               +(typeof _lgMyLeagues!=='undefined'&&_lgMyLeagues.length?'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();lgPickFromRacecard(\''+name.replace(/'/g,"\\'")+'\',\''+course+'\',\''+time+'\',\''+(r.sp||r.price||r.odds||'')+'\')">League pick</button>':'')
-              +(prof
-                ?'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();window._wlProfileSource=\'racecards\';openWLProfile(\''+prof.id+'\')">Full profile</button>'
-                :'<button class="nu-btn nu-btn-outline" onclick="event.stopPropagation();rcRunnerWatch('+_rdi+')">Track</button>')
+              +tkBtn(name,'nu-btn nu-btn-outline',{trainer:r.trainer||r.trainerName||'',age:r.age||'',currentRating:orNumber(rpr),silkUrl:realSilk(r.silk_url||r.silk||'')})
             +'</div>'
             +(prof?'<div class="nu-ticket-divider"></div><div data-pp="'+panelId+'-pp">'+rcProfilePanelHtml(prof,panelId+'-pp')+'</div>':'')
           +'</div>'
@@ -3998,9 +3998,7 @@ function _rcResultCardHtml(race,course,inMeet){
     // Each name stays whole, so a long line breaks between jockey and trainer
     const who=[num?'':pos==='-'?'No finishing position':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean);
     const size=parseInt(pos)===1?' style="font-size:'+_vsFit(horse,Math.min(window.innerWidth,480)-190,inMeet?40:30)+'px"':'';
-    const btn=y&&y.wl
-      ?'<button class="nu-res-act on" aria-label="Open '+_rcEsc(horse)+'’s profile" onclick="window._wlProfileSource=\'racecards\';openWLProfile(\''+esc(y.wl.id)+'\')">Profile</button>'
-      :'<button class="nu-res-act" aria-label="Track '+_rcEsc(horse)+'" onclick="rcAddToWatchlist(\''+[horse,course,jock,trainer,name,ofr,race.going||race.going_description||'',time,race.date||td(),race.distance_f||race.distance_round||race.distance||race.dist||'',pos==='-'?'':pos,raceClass,r.silk_url||r.silk||'',r.age||''].map(esc).join('\',\'')+'\')">Track</button>';
+    const btn=tkBtn(horse,'nu-res-act',{trainer:trainer,age:r.age||'',currentRating:orNumber(ofr),silkUrl:realSilk(r.silk_url||r.silk||'')});
     return '<div class="nu-res-row'+(parseInt(pos)===1?' won':'')+(line&&y.who!=='The Puzzler'?' yours':'')+'">'
       +'<div class="nu-res-lead"><span class="nu-res-pos">'+(num?ordinal(pos):_rcEsc(pos))+'</span>'
       +(silk?'<img class="nu-res-silk" src="'+silk+'" alt="" loading="lazy" onerror="this.remove()">':'')+'</div>'
@@ -4435,7 +4433,7 @@ function rcAddToWatchlist(horse, course, jockey, trainer, raceName, ofr, going, 
   var resultVal=posNum===1?'win':posNum>=2&&posNum<=3?'place':posNum>3||isNonFinisher(position)?'unplaced':'watched';
   var cleanClass=String(raceClass||'').trim().replace(/^class\s*/i,'');
   var cleanGoing=(going||'').replace(/ To /g,' to ').replace(/ to firm/i,' to Firm').replace(/ to soft/i,' to Soft').replace(/ to slow/i,' to Slow');
-  (_rvUi()?rvTrack:openWLForm.bind(null,null))({
+  (_rvUi()?tkOpen:openWLForm.bind(null,null))({
     horse:         horse,
     trainer:       trainer,
     age:           age||'',
@@ -4465,9 +4463,10 @@ function rcBetFromRunner(event, horse, course, time, jockey, trainer, raceName){
 
 // ── Quick MR Rating ──────────────────────────────────────────────────────────
 // A tracked horse's rating lives on its profile; any other horse's in D.ratings
+// By name however it's written: "Kauto Star (FR)", "O’Brien's Lad"
 function _rcTracked(horse){
-  const hn=(horse||'').toLowerCase().trim();
-  return getWL().find(function(w){return(w.horse||'').toLowerCase().trim()===hn;})||null;
+  const k=_rcHorseKey(horse);
+  return k?getWL().find(function(w){return _rcHorseKey(w.horse)===k;})||null:null;
 }
 function _rcMyRating(horse){
   const prof=_rcTracked(horse);
@@ -4510,7 +4509,7 @@ function _nuQrOpen(horse,orVal,trainer,age){
     +'<div id="nu-qr-gap" class="nu-qr-gap" aria-live="polite"></div>'
     +(prof?'':'<div><label class="nu-qr-lbl" for="qr-note">Note <span style="font-weight:400;">(optional)</span></label><input id="qr-note" class="nu-qr-note" type="text" maxlength="200" autocomplete="off" value="'+_rcEsc(mine.note||'')+'"></div>')
     +'<div class="nu-qr-btns"><button type="button" class="nu-btn nu-btn-dark" onclick="_nuQrSave()">Save rating</button>'
-      +'<button type="button" class="nu-btn nu-btn-outline" onclick="_nuQrProfile()">'+(prof?'Full profile':'Track this horse')+'</button></div>'
+      +'<button type="button" class="nu-btn nu-btn-outline" onclick="_nuQrProfile()">'+(!prof?'Track this horse':tkGone(prof)?'Track again':'Full profile')+'</button></div>'
   +'</div>';
   m.addEventListener('click',function(e){if(e.target===m)_nuQrClose();});
   m.addEventListener('keydown',function(e){
@@ -4554,12 +4553,11 @@ function _nuQrSave(){
 }
 function _nuQrProfile(){
   const q=_nuQr;
+  if(q.prof&&tkGone(q.prof)){_nuQrClose();tkAgain(q.prof);return;}
   if(q.prof){_nuQrClose();window._wlProfileSource='racecards';openWLProfile(q.prof.id);return;}
   const v=_nuQrVal(),note=document.getElementById('qr-note').value.trim();
   _nuQrClose();
-  openWLForm(null,{horse:q.horse,trainer:q.trainer,age:q.age,currentRating:q.or,myRating:v?String(v):''});
-  const why=document.getElementById('wlf-reason-note');
-  if(why&&note)why.value=note;
+  tkOpen({horse:q.horse,trainer:q.trainer,age:q.age,currentRating:q.or,myRating:v?String(v):'',reasonNote:note});
 }
 // Puts the new number on the open racecard without closing the horse
 function _nuQrRefresh(horse){

@@ -1,18 +1,19 @@
 // ─── WHY YOU'RE TRACKING A HORSE (new design) ──────────────────────────────
 // One question with set answers, as tiles: adding, keeping and editing a horse
-// all use them. They're saved as the words e.reasonNote starts with (rvSplit in
-// review-nu.js), with anything you typed after them.
-const WHY=[
-  ['How it ran',['Finished strongly','No clear run','Won easily','Turn of foot','Not knocked about','Slow start or bad draw']],
-  ['What’s to come',['Will improve','Well handicapped','Big race type']],
-  ['What you’ve heard',['Tipped up','Stable likes it']],
-];
-const WHY_ALL=WHY.reduce(function(a,g){return a.concat(g[1]);},[]);
+// all use them, always in this order, two to a row. They're saved as the words
+// e.reasonNote starts with (rvSplit in review-nu.js), then anything you typed.
+const WHY_RAN=[
+  'No clear run','Slow start or bad draw',   // better than the result
+  'Wrong trip or ground','Not knocked about',
+  'Finished strongly','Turn of foot',        // it impressed you
+  'Won easily'];
+const WHY_ALL=WHY_RAN.concat(['Big race type',
+  'Will improve','Well handicapped',         // more to come
+  'Tipped up','Stable likes it']);           // what you've heard
 WHY_ALL.forEach(function(w){_RV_WORDS[w.toLowerCase()]=w;});
 // Words from before 2 January 2027 that say the same as one of these
 const _WHY_WAS={Hampered:'No clear run',Unlucky:'No clear run','Slowly away':'Slow start or bad draw','Easy race':'Not knocked about','Stable confident':'Stable likes it'};
-// What it wants is asked on its own, under the reasons
-const WHY_TRIP=[['Needs further','Further'],['Needs shorter','Shorter']];
+// What it wanted, tapped in a review or an old Edit. Kept and shown, but not a reason by itself
 const _WHY_WANTS=['Needs further','Needs shorter','Better ground','Softer ground'];
 
 // Reading the reasons out of what you've written. First match in this order wins
@@ -33,11 +34,14 @@ const _WHY_READ=[
 // The five old groups, where one says something a tile does
 const _WHY_GROUP={'future-target':'Big race type','tip-source':'Tipped up','trainer-intel':'Stable likes it'};
 
+const _WHY_ASKED=Date.UTC(2027,0,1,22,24); // when the tiles came in
 function _whyMap(tags){return[...new Set(tags.map(function(t){return _WHY_WAS[t]||t;}))];}
 // {tags, words, guess}: what you chose, or what your notes suggest
 function whyOf(e){
   const n=rvSplit(e.reasonNote),tags=_whyMap(n.tags);
+  n.words=n.words.replace(/^Added from shortlist\.?$/,''); // the app's, from before 2 January 2027
   if(tags.some(function(t){return!_WHY_WANTS.includes(t);}))return{tags:tags,words:n.words,guess:false};
+  if((e.createdAt||0)>_WHY_ASKED)return{tags:tags,words:n.words,guess:false}; // asked when it was added: nothing's put in for you
   const runs=(D.reviews||[]).filter(function(r){return r.profileId===e.id&&String(r.notes||'').trim();}).sort(function(a,b){return(a.date||'').localeCompare(b.date||'');});
   const intel=(e.intelEntries||[]).map(function(x){return x&&(x.text||x.note)||'';}).join(' ')||e.trainerIntel||'';
   // Why you first noticed it: your reason, what you'd heard and the first run you wrote up
@@ -48,18 +52,16 @@ function whyOf(e){
   return{tags:tags.concat(WHY_ALL.filter(function(w){return got.slice(0,4).includes(w);})),words:n.words,guess:got.length>0};
 }
 // "Finished strongly, no clear run, well handicapped"
-function whySay(tags){return rvJoin(tags.filter(function(t){return!_WHY_WANTS.includes(t);}),'');}
+function whySay(tags){return rvJoin(tags,'');}
 // The classic design still sorts by its five groups
 function whyGroup(tags,was){
   return tags.includes('Tipped up')?'tip-source':tags.includes('Stable likes it')?'trainer-intel':tags.includes('Big race type')?'future-target':was||'eye-catcher';
 }
 
-// The tiles. fn is called with the word tapped. ran: false leaves out how it ran
-function whyTilesHTML(on,fn,ran){
-  const mine=_whyMap(on),extra=mine.filter(function(t){return!WHY_ALL.includes(t)&&!_WHY_WANTS.includes(t);});
-  return'<div class="nu-why">'+WHY.filter(function(g,i){return i||ran!==false||g[1].some(function(w){return mine.includes(w);});}).concat(extra.length?[['You also said',extra]]:[]).map(function(g){
-    return'<div role="group" aria-label="'+g[0]+'"><h3>'+g[0]+'</h3><div class="nu-tiles">'+g[1].map(function(w){return whyTile(w,w,mine.includes(w),fn);}).join('')+'</div></div>';
-  }).join('')+'</div>';
+// The tiles. fn is called with the word tapped. Anything else you've said goes last
+function whyTilesHTML(on,fn){
+  const mine=_whyMap(on);
+  return'<div class="nu-tiles snug" role="group" aria-label="Why you’re tracking it">'+WHY_ALL.concat(mine.filter(function(t){return!WHY_ALL.includes(t);})).map(function(w){return whyTile(w,w,mine.includes(w),fn);}).join('')+'</div>';
 }
 function whyTile(v,label,on,fn){return'<button type="button" aria-pressed="'+!!on+'" data-f="t'+esc(v)+'" data-v="'+esc(v)+'" onclick="'+fn+'(this.dataset.v,this)">'+esc(label)+'</button>';}
 function whyFlip(tags,w){const t=_whyMap(tags),i=t.indexOf(w);if(i>-1)t.splice(i,1);else t.push(w);return t;}
@@ -70,76 +72,39 @@ function whyWordsHTML(words,oninput){
 }
 function _whyOwn(b){const t=b.nextElementSibling;t.hidden=false;b.remove();t.focus();}
 
-// On the horse's page, where the reasons came from your notes
-function whyCheckHTML(e){
-  if(e.betReadiness==='cold'||!whyOf(e).guess)return'';
-  return'<div class="nu-why-chk"><span>Those reasons came from your notes. Are they right?</span><div><button type="button" onclick="whyAgree(\''+e.id+'\')">Yes</button><button type="button" onclick="openWLForm(\''+e.id+'\')">Change them</button></div></div>';
-}
-function whyAgree(id){
-  const e=_rvEntry(id);if(!e)return;
-  const w=whyOf(e);
-  e.reasonNote=rvJoin(w.tags,w.words);e.updatedAt=Date.now();
-  save();_nuRenderWatchlist();_lgToast('Saved');
-}
-
-// ── Following, Ready to back or Let go ──────────────────────────────────────
-// One choice in place of the five stages and "do you still believe in it?".
-// Interesting and On Radar count as following, and are kept as they were.
-const TK_STATUS=[['follow','Following'],['ready','Ready to back'],['gone','Let go']];
-function tkStatus(e){return e.betReadiness==='cold'?'gone':e.betReadiness==='ready'?'ready':'follow';}
-function tkStatusLabel(e){return TK_STATUS.find(function(s){return s[0]===tkStatus(e);})[1];}
+// ── Active, Resting or Let go ───────────────────────────────────────────────
+// One status. The app moves a horse between Active and Resting by how lately it
+// ran (_frGroup in fresh-nu.js); you can change any of them yourself.
+const TK_STATUS=[['active','Active','It’s run lately, or you’ve kept it here.'],['rest','Resting','Out of the way until it’s declared to run.'],['gone','Let go','No alerts and nothing to review. Its history is kept.']];
+function tkStatus(e){return _frGroup(e,_frFacts());}
+function tkGone(e){return e.betReadiness==='cold';}
+function tkStatusLabel(e){const k=tkStatus(e);return TK_STATUS.find(function(s){return s[0]===k;})[1];}
 function tkSetStatus(e,k){
-  const was=tkStatus(e);
-  if(k==='gone')e.betReadiness='cold';
-  else if(k==='ready')e.betReadiness='ready';
-  else if(was!=='follow')e.betReadiness='watching';
-  e.trackStatus=k==='gone'?'':'keep';e.checkedAt=td();e.updatedAt=Date.now();
+  e.betReadiness=k==='gone'?'cold':e.betReadiness==='cold'||e.betReadiness==='ready'?'watching':e.betReadiness||'watching';
+  e.trackStatus=k==='gone'?'':k==='rest'?'rest':'keep';e.checkedAt=td();e.updatedAt=Date.now();
 }
-function tkStatusHTML(e){
-  const on=tkStatus(e),say={follow:'You’ll hear when it runs. It rests by itself once it’s been off for two months.',ready:'You’ll hear when it runs, and Today says you’re ready to back it.',gone:'No alerts and nothing to review. Its history is kept.'}[on];
-  return'<div class="nu-tks"><div role="group" aria-label="Are you still tracking it?">'+TK_STATUS.map(function(s){
-    return'<button type="button" aria-pressed="'+(s[0]===on)+'" onclick="tkPick(\''+e.id+'\',\''+s[0]+'\')">'+s[1]+'</button>';
-  }).join('')+'</div><p>'+say+'</p></div>';
-}
+// Changed on its card, and said back: one with a race coming up is always active
 function tkPick(id,k){
   const e=_rvEntry(id);if(!e)return;
-  tkSetStatus(e,k);save();_nuRenderWatchlist();
+  tkStatusClose();tkSetStatus(e,k);save();_nuRenderWatchlist();
+  const now=tkStatus(e);
+  _lgToast(k==='rest'&&now==='active'?e.horse+' has a race coming up, so it stays active':e.horse+(k==='gone'?' has been let go':k==='rest'?' is resting':' is active'));
 }
+function tkStatusOpen(id){
+  tkStatusClose();
+  const e=_rvEntry(id);if(!e)return;
+  const on=tkStatus(e),el=document.createElement('div');el.id='tk-status';el.className='nu-qr';
+  el.innerHTML='<div class="nu-qr-sheet nu-wld-sheet" role="dialog" aria-modal="true" aria-label="'+esc(e.horse)+'"><div class="nu-qr-hdr"><h2>'+esc(e.horse)+'</h2>'+_tkX('tkStatusClose()')+'</div><div class="nu-tk-opts">'
+    +TK_STATUS.map(function(s){return'<button type="button" aria-pressed="'+(s[0]===on)+'" onclick="tkPick(\''+e.id+'\',\''+s[0]+'\')"><b>'+s[1]+'</b>'+s[2]+'</button>';}).join('')+'</div></div>';
+  el.addEventListener('click',function(ev){if(ev.target===el)tkStatusClose();});
+  el.addEventListener('keydown',function(ev){if(ev.key==='Escape')tkStatusClose();});
+  document.body.appendChild(el);el.querySelector('button').focus({preventScroll:true});
+}
+function tkStatusClose(){const el=document.getElementById('tk-status');if(el)el.remove();}
 
-// ── Edit: ratings, why, what it wants, its race. The rest is under More ─────
-let _wle=null; // {tags, words, guess, trips}
-const _WLE_GROUND=[['Quick',['Good to Firm','Firm']],['Good',['Good']],['Soft',['Soft','Good to Soft','Heavy']],['All weather',['Standard','Standard to Slow']]];
-function _wleGroundHas(l){return _wlDossier.goingPrefs.filter(function(g){const n=_frGoing(g);return n&&l.includes(n);});}
-function _wleWantsHTML(){
-  const w=_wle,dists=_wlDossier.distPrefs,all=_WLC_DIST_GROUPS.reduce(function(a,g){return a.concat(g.opts);},[]).filter(function(d){return!/-/.test(d);});
-  const open=w.trips||!dists.length,jumps=(document.getElementById('wlf-surface')||{}).value==='jumps';
-  const trips=open?all.filter(function(d){return _wleHas(dists,d)||(jumps?_WLC_JUMP_TRIPS.includes(d):!['2m4f','2m6f','3m+'].includes(d));}).concat(dists.filter(function(d){return!_wleHas(all,d);})):dists;
-  return'<div role="group" aria-label="Trip"><h3>Trip</h3><div class="nu-tiles'+(open?' four':'')+'">'+trips.map(function(d){return whyTile(d,formatDist(d)||d,_wleHas(dists,d),'_wleTrip');}).join('')
-      +(open?'':'<button type="button" class="else" onclick="_wle.trips=true;_wleWants()">Another trip</button>')+'</div>'
-    +'<div class="nu-tiles" style="margin-top:8px;">'+WHY_TRIP.map(function(x){return whyTile(x[0],x[1]+' than it’s run',w.tags.includes(x[0]),'_wleTag');}).join('')+'</div></div>'
-    +'<div role="group" aria-label="Ground"><h3>Ground</h3><div class="nu-tiles">'+_WLE_GROUND.filter(function(g){return!jumps||g[0]!=='All weather'||_wleGroundHas(g[1]).length;}).map(function(g){return whyTile(g[0],g[0],_wleGroundHas(g[1]).length,'_wleGround');}).join('')+'</div></div>';
-}
-function _wleWants(){const b=document.getElementById('wle-wants');if(b)b.innerHTML=_wleWantsHTML();}
-function _wleTrip(d){
-  const on=_wleHas(_wlDossier.distPrefs,d);
-  _wlDossier.distPrefs=_wlDossier.distPrefs.filter(function(x){return _wleNorm(x)!==_wleNorm(d);});
-  if(!on)_wlDossier.distPrefs.push(d);
-  _wle.trips=true;_wleWants();_wleFocus('#wle-wants',d);
-}
-// A tile off takes every kind of that ground off; on adds the usual one
-function _wleGround(k){
-  const g=_WLE_GROUND.find(function(x){return x[0]===k;}),had=_wleGroundHas(g[1]);
-  _wlDossier.goingPrefs=had.length?_wlDossier.goingPrefs.filter(function(x){return!had.includes(x);}):_wlDossier.goingPrefs.concat(g[1][0]);
-  _wleWants();_wleFocus('#wle-wants',k);
-}
-function _wleTag(w){
-  _wle.tags=whyFlip(_wle.tags,w);
-  // It can't want both
-  const other={'Needs further':'Needs shorter','Needs shorter':'Needs further'}[w];
-  if(other&&_wle.tags.includes(w))_wle.tags=_wle.tags.filter(function(t){return t!==other;});
-  _wleWhy();_wleWants();_wleFocus('#wl-modal',w);
-}
-function _wleFocus(sel,v){const b=[...document.querySelectorAll(sel+' [data-v]')].find(function(x){return x.dataset.v===v;});if(b)b.focus({preventScroll:true});}
+// ── Edit: the same card, with the same rows, and everything in it can change ──
+let _wle=null; // {tags, words, guess, back, status, was}
+function _wleTag(w){_wle.tags=whyFlip(_wle.tags,w);_wleWhy();const b=[...document.querySelectorAll('#wle-why [data-v]')].find(function(x){return x.dataset.v===w;});if(b)b.focus({preventScroll:true});}
 function _wleWhy(){
   const box=document.getElementById('wle-why'),note=document.getElementById('wlf-reason-note');
   if(box)box.innerHTML=whyTilesHTML(_wle.tags,'_wleTag');
@@ -147,59 +112,59 @@ function _wleWhy(){
 }
 // A reason put in from outside (a screenshot) goes with your own words
 function _wleNoteSet(v){const n=rvSplit(v);_wle.tags=[...new Set(_wle.tags.concat(_whyMap(n.tags)))];if(n.words)_wle.words=[_wle.words,n.words].filter(Boolean).join('\n');const t=document.getElementById('wle-words');if(t)t.value=_wle.words;_wleWhy();}
+function _wleBack(id){
+  const e=Object.assign({},_rvEntry(id),{myRating:document.getElementById('wlf-myrating').value,currentRating:document.getElementById('wlf-rating').value,surface:document.getElementById('wlf-surface').value,backWhen:_wle.back});
+  bwOpen(bwAbout(e),_wle.back,function(b){_wle.back=b;document.getElementById('wle-back').innerHTML=_wleBackHTML(id);});
+}
+function _wleBackHTML(id){return bwStripHTML(bwSay({backWhen:_wle.back}),'_wleBack(\''+id+'\')');}
+function _wleStatus(k,b){_wle.status=k;b.parentNode.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});}
 
 function _nuWlEditHTML(e){
-  const w=whyOf(e);
-  _wle={tags:w.tags,words:w.words,guess:w.guess,trips:false};
+  const w=whyOf(e),was=tkStatus(e);
+  _wle={tags:w.tags,words:w.words,guess:w.guess,back:bwOf(e),status:was,was:was};
   const chip=function(group,value,label,on,extra){return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'" aria-pressed="'+!!on+'" data-wle-group="'+group+'" data-value="'+esc(value)+'"'+(extra||'')+'>'+esc(label)+'</button>';};
   const single=function(group,opts,cur){return'<div class="nu-lbo-chiprow">'+opts.map(function(o){return chip(group,o[0],o[1],o[0]===(cur||''));}).join('')+'</div>';};
   const field=function(id,label,val,attrs){return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><input id="'+id+'" class="nu-auth-input" autocomplete="off" '+(attrs||'type="text"')+' value="'+esc(val||'')+'"></div>';};
   const area=function(id,label,val,ph,on){return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><textarea id="'+id+'" class="nu-auth-textarea" placeholder="'+ph+'"'+(on?' oninput="'+on+'"':'')+'>'+esc(val||'')+'</textarea></div>';};
   const block=function(label,html){return'<div><div class="nu-auth-label" style="margin-bottom:8px;">'+label+'</div>'+html+'</div>';};
   const keep=function(id,val){return'<input type="hidden" id="'+id+'" value="'+esc(val||'')+'">';};
-  const section=function(id,title,summary,html){
-    return'<div class="nu-wle-sec"><button type="button" class="nu-lg-finished-row" onclick="_nuWlEditToggle(\''+id+'\')" aria-expanded="false" aria-controls="'+id+'" id="'+id+'-btn">'
-        +'<span>'+title+'</span><span class="nu-lg-finished-count" id="'+id+'-sum" data-sum="'+esc(summary)+'">'+esc(summary)+'</span></button>'
-      +'<div id="'+id+'" class="nu-wle-sec-body" style="display:none;">'+html+'</div></div>';
+  const ahead=_wlDossier.targets.filter(function(t){return!targetOver(t);}).sort(function(a,b){return(a.date||'9').localeCompare(b.date||'9');}),heard=tkHeard({intelEntries:_wlDossier.intel}),ai=e.aiAssessment;
+  // A row of the card that opens
+  const row=function(id,title,sub,word,html){
+    return'<button type="button" class="nu-tt-row" onclick="_nuWlEditToggle(\''+id+'\')" aria-expanded="false" aria-controls="'+id+'" id="'+id+'-btn"><span>'+title+(sub?'<small>'+esc(sub)+'</small>':'')+'</span><u id="'+id+'-sum" data-sum="'+word+'">'+word+'</u></button>'
+      +'<div id="'+id+'" class="nu-wle-sec-body nu-tt-open" style="display:none;">'+html+'</div>';
   };
-  const ai=e.aiAssessment,ahead=_wlDossier.targets.filter(function(t){return!targetOver(t);}).sort(function(a,b){return(a.date||'9').localeCompare(b.date||'9');});
-  const intel=_wlDossier.intel.filter(function(x){return!x.mine;}).length;
   const report=ai||canCoach()?'<div>'+block('Puzzle report',(ai?'<div class="nu-wle-ai" id="wle-ai-saved">'+_nuWlReportHTML(ai)+'</div>':'<div class="nu-wle-hint">An AI view of this horse’s form, best conditions and race targets.</div>')
       +(canCoach()?'<button type="button" id="wlf-ai-btn" class="nu-btn nu-btn-outline-accent2" style="margin-top:10px;" onclick="wlAIAssess()">'+(ai?'Update report':'Create report')+'</button>':'')
       +'<div id="wlf-ai-result" class="nu-wle-ai" style="display:none;"></div>')+'</div>':'';
   return'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
     +'<div class="nu-lbo-topbar"><button class="nu-auth-back accent" type="button" onclick="_nuWlCancelCreate()">'+_NU_BF_BACK+'Cancel</button></div>'
-    +'<h1 class="nu-lbo-title">'+esc(e.horse||'Horse')+'</h1>'
-    +'<div class="nu-lbo-grid2">'
-      +'<div><label class="nu-auth-label" for="wlf-myrating">My rating</label><input id="wlf-myrating" class="nu-wlc-rating mine" type="number" inputmode="numeric" placeholder="—" value="'+esc(e.myRating||'')+'"></div>'
-      +'<div><label class="nu-auth-label" for="wlf-rating">Official</label><input id="wlf-rating" class="nu-wlc-rating" type="number" inputmode="numeric" placeholder="—" value="'+esc(e.currentRating||'')+'"></div>'
-    +'</div>'
-    +'<section><h2 class="nu-why-h">Why are you tracking it?</h2>'+(w.guess?'<p class="nu-wle-hint">Ticked from your notes. Change any that are wrong.</p>':'')+'<div id="wle-why">'+whyTilesHTML(w.tags,'_wleTag')+'</div></section>'
+    +'<div class="nu-tt">'+ttHead(e,'',false)
+      +ttRateRow('wlf-myrating',e.myRating,e.currentRating,'')
+      +'<label class="nu-tt-row"><span>Official</span><input id="wlf-rating" class="nu-tt-num" type="number" inputmode="numeric" min="1" max="200" placeholder="—" value="'+esc(e.currentRating||'')+'" oninput="ttRateSync(\'wlf-myrating\',this.value)"></label>'
+      +'<div class="nu-tt-why"><h2>Why this one?</h2>'+(w.guess?'<p class="nu-wle-hint">Ticked from your notes. Change any that are wrong.</p>':'')+'<div id="wle-why">'+whyTilesHTML(w.tags,'_wleTag')+'</div>'
+        +'<textarea id="wle-words" class="nu-auth-textarea" rows="2" maxlength="1000" aria-label="In your own words" placeholder="In your own words, if you want" oninput="_wle.words=this.value;_wleWhy()">'+esc(w.words)+'</textarea></div>'
+      +row('wle-targets','Target',ahead.length?ahead[0].race+(ahead.length>1?', and '+(ahead.length-1)+' more':''):'',ahead.length?'Change':'Add','<div id="wlf-targets-list"></div><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="fsAdd(\'\',\''+e.id+'\',true)">Pick a festival race</button><button type="button" class="nu-rv-link" onclick="wlAddTargetRow()">Type in another race</button>')
+      +row('wle-heard','Comment',heard?'“'+heard.text+'”':'',heard?'Change':'Add','<div id="wlf-intel-list"></div>'
+        +'<button type="button" id="wle-intel-add" class="nu-btn nu-btn-outline-accent2" onclick="wlAddIntelEntry()">Add a comment</button>'
+        +'<div id="wlf-intel-new" style="display:none;flex-direction:column;gap:14px;">'+area('wlf-intel-new-text','What did you hear?','','Back to 3m on good ground')
+          +'<div class="nu-lbo-grid2">'+field('wlf-intel-new-src','Who said it','','type="text" placeholder="Trainer"')+field('wlf-intel-new-date','When',td(),'type="date"')+'</div>'
+          +'<div class="nu-lbo-grid2"><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="wlCancelIntelEntry()">Cancel</button><button type="button" class="nu-btn nu-btn-solid-accent" onclick="wlSaveIntelEntry()">Add</button></div></div>')
+      +'<div id="wle-back">'+_wleBackHTML(e.id)+'</div></div>'
     +'<textarea id="wlf-reason-note" hidden>'+esc(rvJoin(w.tags,w.words))+'</textarea>'
-    +'<section><h2 class="nu-why-h">What does it want?</h2><div id="wle-wants" class="nu-why"></div></section>'
-    +'<div>'
-    +section('wle-targets','Target race',ahead.length?ahead[0].race+(ahead.length>1?' and '+(ahead.length-1)+' more':''):'Add','<div id="wlf-targets-list"></div><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="fsAdd(\'\',\''+e.id+'\',true)">Pick a festival race</button><button type="button" class="nu-rv-link" onclick="wlAddTargetRow()">Type in another race</button>')
-    +section('wle-more','More','Notes, trainer, age',
+    +'<div class="nu-tks" role="group" aria-label="Are you still tracking it?">'+TK_STATUS.map(function(s){return'<button type="button" aria-pressed="'+(s[0]===was)+'" onclick="_wleStatus(\''+s[0]+'\',this)">'+s[1]+'</button>';}).join('')+'</div>'
+    +'<div class="nu-tt-more">'+row('wle-more','Name, trainer and notes','','More',
       (canCoach()?'<button type="button" id="wlf-scan-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlScanScreenshot()">Fill in from a screenshot</button>':'')
       +'<div id="wlf-scan-notice" class="nu-wle-hint" style="display:none;"></div>'
-      +area('wle-words','Your own words',w.words,'Only if the reasons don’t cover it','_wle.words=this.value;_wleWhy()')
-      +'<div id="wle-know">'+area('wle-known','What do you know about it?',_frKnown({intelEntries:_wlDossier.intel}),'The yard, its breeding, a plan you’ve heard')+'</div>'
+      +area('wle-known','What do you know about it?',_frKnown({intelEntries:_wlDossier.intel}),'The yard, its breeding, a plan you’ve heard')
       +field('wlf-horse','Horse name',e.horse)
       +'<div class="nu-lbo-grid2">'+field('wlf-trainer','Trainer',e.trainer)+field('wlf-age','Age',horseAge(e)||'','type="number" inputmode="numeric" min="2" max="20"')+'</div>'
       +'<label class="nu-wle-un"><input type="checkbox" id="wlf-unraced"'+(e.unraced?' checked':'')+'>Hasn’t raced yet</label>'
       +block('Discipline',single('surface',_WLC_SURFACES,e.surface))+keep('wlf-surface',e.surface)
       +block('How it’s ridden','<div class="nu-lbo-chiprow">'+_WLC_STYLES.map(function(s){return chip('style',s,s,e.runStyle===s,' data-rs="'+s+'"');}).join('')+'</div>')
       +block('Class',single('class',_WLE_CLASSES.concat(e.classPref&&!_WLE_CLASSES.some(function(r){return r[0]===e.classPref;})?[[e.classPref,e.classPref]]:[]),e.classPref))+keep('wlf-classpref',e.classPref)
-      +block('Trainer intel'+(intel?', '+intel:''),'<div id="wlf-intel-list"></div>'
-        +'<button type="button" id="wle-intel-add" class="nu-btn nu-btn-outline-accent2" onclick="wlAddIntelEntry()">Add intel</button>'
-        +'<div id="wlf-intel-new" style="display:none;flex-direction:column;gap:14px;">'
-          +'<div class="nu-lbo-grid2">'+field('wlf-intel-new-date','Date',td(),'type="date"')+field('wlf-intel-new-src','Source','','type="text" placeholder="e.g. Interview"')+'</div>'
-          +area('wlf-intel-new-text','What did you hear?','','')
-          +'<div class="nu-lbo-grid2"><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="wlCancelIntelEntry()">Cancel</button><button type="button" class="nu-btn nu-btn-solid-accent" onclick="wlSaveIntelEntry()">Add</button></div>'
-        +'</div>')
-      +report
-      +'<button type="button" class="nu-wle-delete" onclick="delWLEntry(\''+e.id+'\')">Delete this horse</button>')
-    +'</div>'
+      +report)+'</div>'
+    +'<button type="button" class="nu-wle-delete" onclick="delWLEntry(\''+e.id+'\')">Delete this horse</button>'
     // No longer asked, and kept as they are
     +keep('wlf-reason',e.reason||'eye-catcher')+keep('wlf-race-type',e.raceType)+keep('wlf-fieldsize',e.fieldSizePref)+keep('wlf-track',e.trackPref)
   +'</div>'

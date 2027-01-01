@@ -135,7 +135,7 @@ function _vsPickTicket(r,label){
     +'<div class="nu-ticket-divider"></div>'
     +(stats.length?'<div class="nu-vs-pick-stats">'+stats.map(function(s){return'<div><div class="nu-vs-pick-n">'+_rcEsc(s[1])+'</div><div class="nu-vs-pick-l">'+s[0]+'</div></div>';}).join('')+'</div>':'')
     +'<div class="nu-vs-pick-btns"'+(ahead?' style="grid-template-columns:1fr;"':'')+'>'+(ahead?'':'<button class="nu-vs-b solid" onclick="vsBet()">Place bet</button>')
-      +'<button class="nu-vs-b" '+(tracked?'disabled':'onclick="vsTrack(this)"')+'>'+(tracked?'Tracked':'Track')+'</button></div>'
+      +(_rvUi()?tkBtn(_vsPicked.name,'nu-vs-b',{trainer:_vsPicked.trainer,currentRating:orNumber(_vsPicked.or)}):'<button class="nu-vs-b" '+(tracked?'disabled':'onclick="vsTrack(this)"')+'>'+(tracked?'Tracked':'Track')+'</button>')+'</div>'
     +'<div id="nu-vs-league">'+_vsLeagueHtml(r)+'</div>'
   +'</div>'
   +(!ahead&&_lgIsOff(_rcRaceTime(_rcSlRace),_rcSlCourse)?'':'<div class="nu-sl-swipe-hint">Once it’s run, see how it did in Stats, My picks</div>');

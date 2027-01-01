@@ -42,10 +42,10 @@ const _GD = [
   { id: 'tracker', name: 'Tracker', sub: 'The horses you’re following',
     say: 'A page for every horse you want to follow, so you know what you thought last time.',
     steps: [
-      ['Track a horse', 'Tap Track on a result, or open a horse on its racecard and tap Track this horse. Say what caught your eye.'],
+      ['Track a horse', 'Tap Track on a result, or open a horse on its racecard and tap Track this horse. Tap the reasons that fit.'],
       ['Give it your rating', 'The gap between your rating and the official one is your edge.'],
-      ['Say how ready it is', 'Move it from Watching up to Ready to Back as you get keener.'],
-      ['Add what you know', 'Tap Edit for its best trip, going and track. Today uses these to say if a race suits.'],
+      ['Following, Ready to back or Let go', 'One choice on each horse’s page. A horse you’re following rests by itself once it’s been off for two months, and comes back when it’s declared to run.'],
+      ['Add what you know', 'Tap Edit for its trip, ground and target race. Today uses these to say if a race suits.'],
       ['Write a review', 'Runs you haven’t reviewed are listed at the top. Tap how it ran, pick something you saw and change your rating.'],
     ], go: ['Open Tracker', 'tracker'] },
   { id: 'stats', name: 'Stats', sub: 'What’s making you money',

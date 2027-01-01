@@ -317,6 +317,10 @@ function setWLGroupBy(g){
 
 // Derive grouping key + metadata from a profile entry
 function _wlGroupKey(e){
+  if(_rvUi()){ // one of each: the first reason, and the three choices
+    if(_wlGroupBy==='reason')return whyOf(e).tags.find(function(w){return WHY_ALL.includes(w);})||'No reason yet';
+    if(_wlGroupBy==='stage')return tkStatusLabel(e);
+  }
   if(_wlGroupBy==='reason') return e.reason||'eye-catcher';
 
   if(_wlGroupBy==='race-type'){
@@ -2150,11 +2154,15 @@ function _wlApplyScan(d){
   set('wlf-trainer', d.trainer);
   set('wlf-rating', d.rating);
   set('wlf-age', d.age);
-  set('wlf-reason-note', d.reason_note||d.notes);
+  if(document.getElementById('wle-why')){const n=d.reason_note||d.notes;if(n){_wleNoteSet(n);filled++;}}
+  else set('wlf-reason-note', d.reason_note||d.notes);
   set('wlf-track', d.distance_pref);
   set('wlf-cond-notes', d.notes);
   // Going preferences — activate matching buttons
-  if(d.going_prefs&&d.going_prefs.length){
+  if(d.going_prefs&&d.going_prefs.length&&document.getElementById('wle-wants')){
+    d.going_prefs.forEach(function(g){const k=_frGoing(g);if(k&&!_wlDossier.goingPrefs.includes(k)){_wlDossier.goingPrefs.push(k);filled++;}});
+    _wleWants();
+  }else if(d.going_prefs&&d.going_prefs.length){
     document.querySelectorAll('#wlf-going button').forEach(function(btn){
       const g=btn.getAttribute('data-going')||btn.getAttribute('data-value')||'';
       if(d.going_prefs.some(function(p){return p.toLowerCase()===g.toLowerCase();})){
@@ -2282,9 +2290,8 @@ function openWLForm(id,prefill){
     modal.innerHTML=_nuWlEditHTML(e);
     document.body.appendChild(modal);
     _nuWlBindEditChips(modal);
-    _nuWlCreateDelta();
+    _wleWants();
     _renderTargetsList();_wlRenderIntelList();
-    _wleBind(modal);
     return;
   }
   // ── Build tab content ──────────────────────────────────────────────────────
@@ -2785,9 +2792,7 @@ function _nuWlRowsDraw(){
     ['going','Ground',_wlcGoing.join(', '),'Any'],
     ['dist','Trip',_wlcDist.join(', '),'Any'],
     ['cls','Class',w.cls==='Group'?'Group, Grade or Listed':w.cls||'','Any']]);
-  draw(document.getElementById('wlf-rows2'),[
-    ['group','Group',_WLC_REASONS.find(function(r){return r.value===w.reason;}).label]]
-    .concat(w.kind?[]:[['surface','Discipline',name(_WLC_SURFACES,_wlcSurface),'Add']],[['style','Running style',_wlcStyle,'Add']],
+  draw(document.getElementById('wlf-rows2'),(w.kind?[]:[['surface','Discipline',name(_WLC_SURFACES,_wlcSurface),'Add']]).concat([['style','Running style',_wlcStyle,'Add']],
       w.known?[]:[['who','Trainer, age, rating',[w.trainer,w.age?w.age+'yo':'',w.or?'rated '+w.or:'',w.unraced?'unraced':''].filter(Boolean).join(', '),'Add']]));
   document.getElementById('wlf-about').textContent=[w.trainer,w.age?w.age+'yo':'',w.or?'rated '+w.or:''].filter(Boolean).join(', ');
 }
@@ -2798,13 +2803,13 @@ function _nuWlAsk(k){
   el.id='nu-wld-ask';el.className='nu-qr';el.dataset.k=k;
   el.addEventListener('click',function(ev){if(ev.target===el)_nuWlAskClose();});
   el.addEventListener('keydown',function(ev){if(ev.key==='Escape')_nuWlAskClose();});
-  const T={going:'What ground does it want?',dist:'What trip does it want?',cls:'What class?',surface:'Discipline',style:'Running style',who:'Trainer, age and rating',note:'Why this one?',mine:'Your rating',group:'Group'}[k];
+  const T={going:'What ground does it want?',dist:'What trip does it want?',cls:'What class?',surface:'Discipline',style:'Running style',who:'Trainer, age and rating',note:'Why are you tracking it?',mine:'Your rating'}[k];
   const next=_WLC_FLOW[_WLC_FLOW.indexOf(k)+1];
   // Trips for the kind of racing it does, once that's known
   const trips=_WLC_DIST_GROUPS.reduce(function(a,g){return a.concat(g.opts);},[]).filter(function(d){
     return _wlcDist.includes(d)||(_wlcSurface==='jumps'?_WLC_JUMP_TRIPS.includes(d):!_wlcSurface||!['2m4f','2m6f','3m+'].includes(d));
   });
-  const opts={going:_WLC_GOING.map(function(g){return[g,g];}),dist:trips.map(function(d){return[d,d];}),surface:_WLC_SURFACES,style:_WLC_STYLES.map(function(x){return[x,x];}),group:_WLC_REASONS.map(function(x){return[x.value,x.label];}),cls:_WLE_CLASSES.slice(1)}[k];
+  const opts={going:_WLC_GOING.map(function(g){return[g,g];}),dist:trips.map(function(d){return[d,d];}),surface:_WLC_SURFACES,style:_WLC_STYLES.map(function(x){return[x,x];}),cls:_WLE_CLASSES.slice(1)}[k];
   const w=_wlc,many=k==='going'||k==='dist';
   const field=function(id,label,v,attrs,key){return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><input id="'+id+'" class="nu-auth-input" autocomplete="off" '+attrs+' value="'+esc(v)+'" oninput="_wlc.'+key+'=this.value.trim()"></div>';};
   el.innerHTML='<div class="nu-qr-sheet nu-wld-sheet" role="dialog" aria-modal="true" aria-label="'+T+'"><h2>'+T+(many||k==='note'?' <small>Pick any</small>':k==='mine'&&w.or?' <small>Official '+esc(w.or)+'</small>':'')+'</h2>'
@@ -2812,7 +2817,7 @@ function _nuWlAsk(k){
       ?field('nu-wld-trainer','Trainer',w.trainer,'type="text" maxlength="60"','trainer')
         +'<div class="nu-lbo-grid2">'+field('nu-wld-age','Age',w.age,'type="number" inputmode="numeric" min="2" max="20"','age')+field('nu-wld-or','Official rating',w.or,'type="number" inputmode="numeric" min="1" max="200"','or')+'</div>'
         +'<label class="nu-wld-tick"><input type="checkbox"'+(w.unraced?' checked':'')+' onchange="_wlc.unraced=this.checked">Unraced, so no form to go on yet</label>'
-      :k==='note'?_rvChips(_nuWlNoteWords(),w.tags,'_nuWlNoteTag')+'</div><textarea class="nu-rv-words" rows="2" maxlength="300" aria-label="Your own words" placeholder="Or one short line of your own" oninput="_wlc.words=this.value">'+esc(w.words)+'</textarea>'
+      :k==='note'?whyTilesHTML(w.tags,'_nuWlNoteTag')+whyWordsHTML(w.words,'_wlc.words=this.value')
       :k==='mine'?_rvRateHTML(w,w.or,'_nuWlRate')
       :'<div class="'+(k==='dist'?'nu-wld-grid'+(opts.length===5?' five':''):'nu-wld-list')+'">'+opts.map(function(o){
           const on=_nuWlHas(k,o[0]);
@@ -2824,28 +2829,21 @@ function _nuWlAsk(k){
   document.body.appendChild(el);
   el.querySelector(k==='note'||k==='mine'?'.nu-btn':'input,button').focus({preventScroll:true}); // no keyboard over the buttons
 }
-// The words that don't repeat the ground and trip rows, plus any already picked
-function _nuWlNoteWords(){
-  const again=['Needs further','Needs shorter','Better ground','Softer ground'];
-  return RV_WHY.reduce(function(a,g){return a.concat(g[1]);},[]).filter(function(x){return!again.includes(x)||_wlc.tags.includes(x);});
-}
 function _nuWlNoteTag(t){
-  const i=_wlc.tags.indexOf(t);
-  if(i>-1)_wlc.tags.splice(i,1);else _wlc.tags.push(t);
-  const b=document.querySelector('#nu-wld-ask [data-f="t'+t+'"]');if(b)b.setAttribute('aria-pressed',i<0);
+  _wlc.tags=whyFlip(_wlc.tags,t);
+  const b=document.querySelector('#nu-wld-ask [data-f="t'+t+'"]');if(b)b.setAttribute('aria-pressed',_wlc.tags.includes(t));
   _nuWlRowsDraw();
 }
 function _nuWlRate(el,n,typed){_rvStep(el,_wlc,_wlc.or,n,typed);_nuWlRowsDraw();}
 // The five that make the card, each leading to the next
 const _WLC_FLOW=['note','mine','going','dist','cls'];
-function _nuWlHas(k,v){return k==='group'?_wlc.reason===v:k==='cls'?_wlc.cls===v:k==='going'?_wlcGoing.includes(v):k==='dist'?_wlcDist.includes(v):(k==='surface'?_wlcSurface:_wlcStyle)===v;}
+function _nuWlHas(k,v){return k==='cls'?_wlc.cls===v:k==='going'?_wlcGoing.includes(v):k==='dist'?_wlcDist.includes(v):(k==='surface'?_wlcSurface:_wlcStyle)===v;}
 function _nuWlPick(v){
   const k=document.getElementById('nu-wld-ask').dataset.k,on=_nuWlHas(k,v);
   // Kept in card order, so it reads firm to heavy and short to long
   const flip=function(list,all){const l=on?list.filter(function(x){return x!==v;}):list.concat(v);return all.filter(function(x){return l.includes(x);});};
   if(k==='going')_wlcGoing=flip(_wlcGoing,_WLC_GOING);
   else if(k==='dist')_wlcDist=flip(_wlcDist,_WLC_DIST_GROUPS.reduce(function(a,g){return a.concat(g.opts);},[]));
-  else if(k==='group')_wlc.reason=v; // always in one
   else if(k==='cls')_wlc.cls=on?'':v;
   else if(k==='surface')_wlcSurface=on?'':v;
   else _wlcStyle=on?'':v;
@@ -2868,106 +2866,12 @@ function _nuWlBackToSheet(){
 }
 
 // ── ui-new: Edit Horse Profile ─────────────────────────────────────────────
-// One scrolling page: the essentials first, then sections that open on tap.
-// Race notes aren't here — they're edited on the profile itself.
-const _WLE_GOING=_WLC_GOING;
+// The page itself is in why-nu.js. Race notes aren't here — they're edited on the
+// horse's own page.
 const _WLE_GOING_JUNK=['confirmed','mixed','against']; // old data, not a going
 const _WLE_CLASSES=[['','Any'],['Group','Group, Grade or Listed'],['Class 1','Class 1'],['Class 2','Class 2'],['Class 3','Class 3'],['Class 4','Class 4'],['Class 5','Class 5'],['Class 6','Class 6'],['Class 7','Class 7']];
-const _WLE_FIELDS=[['small','Small, up to 8'],['medium','Medium'],['large','Large']];
-const _WLE_RACETYPES=[['handicap','Handicapper'],['group','Group / Listed'],['maiden','Maiden'],['claimer','Claimer']];
 function _wleNorm(s){return String(s||'').toLowerCase().replace(/\s+/g,'');} // "1m 2f" is "1m2f"
 function _wleHas(list,v){return (list||[]).some(function(x){return _wleNorm(x)===_wleNorm(v);});}
-
-function _nuWlEditHTML(e){
-  const chip=function(group,value,label,on,extra){
-    return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'" aria-pressed="'+!!on+'" data-wle-group="'+group+'" data-value="'+esc(value)+'"'+(extra||'')+'>'+esc(label)+'</button>';
-  };
-  const single=function(group,opts,cur){return opts.map(function(o){return chip(group,o[0],o[1],o[0]===(cur||''));}).join('');};
-  const field=function(id,label,val,attrs){
-    return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><input id="'+id+'" class="nu-auth-input" autocomplete="off" '+(attrs||'type="text"')+' value="'+esc(val||'')+'"></div>';
-  };
-  const block=function(label,html,hint){
-    return'<div><div class="nu-auth-label" style="margin-bottom:8px;">'+label+(hint?' <span style="font-weight:400;color:var(--nu-quiet);">'+hint+'</span>':'')+'</div>'+html+'</div>';
-  };
-  const row=function(html){return'<div class="nu-lbo-chiprow">'+html+'</div>';};
-  const section=function(id,title,summary,html){
-    return'<div class="nu-wle-sec"><button type="button" class="nu-lg-finished-row" onclick="_nuWlEditToggle(\''+id+'\')" aria-expanded="false" aria-controls="'+id+'" id="'+id+'-btn">'
-        +'<span>'+title+'</span><span class="nu-lg-finished-count" id="'+id+'-sum" data-sum="'+esc(summary)+'">'+esc(summary)+'</span></button>'
-      +'<div id="'+id+'" class="nu-wle-sec-body" style="display:none;">'+html+'</div></div>';
-  };
-
-  // Anything saved that isn't one of the standard choices still gets a chip,
-  // so it can be seen and removed
-  const going=_wlDossier.goingPrefs;
-  const goingOpts=_WLE_GOING.concat(going.filter(function(g){return !_wleHas(_WLE_GOING,g)&&_WLE_GOING_JUNK.indexOf(g)===-1;}));
-  const dists=_wlDossier.distPrefs;
-  const allDists=_WLC_DIST_GROUPS.reduce(function(a,g){return a.concat(g.opts);},[]);
-  const otherDists=dists.filter(function(d){return !_wleHas(allDists,d);});
-  const distHtml=_WLC_DIST_GROUPS.concat(otherDists.length?[{label:'Other',opts:otherDists}]:[]).map(function(g){
-    return'<div style="margin-bottom:10px;"><div style="font-size:12px;font-weight:700;color:var(--nu-quiet);margin-bottom:6px;">'+g.label+'</div>'
-      +row(g.opts.map(function(d){return chip('dist',d,d,_wleHas(dists,d));}).join(''))+'</div>';
-  }).join('');
-  const nCond=[going.filter(function(g){return _WLE_GOING_JUNK.indexOf(g)===-1;}).length,dists.length,e.runStyle,e.classPref,e.fieldSizePref,e.trackPref].filter(Boolean).length;
-  const nT=_wlDossier.targets.length,nI=_wlDossier.intel.filter(function(x){return!x.mine;}).length,ai=e.aiAssessment;
-  const reason=e.reason||'eye-catcher';
-
-  const aiHtml=(ai
-      ?'<div class="nu-wle-ai" id="wle-ai-saved">'+_nuWlReportHTML(ai)+'</div>'
-      :'<div class="nu-wle-hint">An AI view of this horse\'s form, best conditions and race targets.</div>')
-    +(canCoach()?'<button type="button" id="wlf-ai-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlAIAssess()">'+(ai?'Update report':'Create report')+'</button>':'')
-    +'<div id="wlf-ai-result" class="nu-wle-ai" style="display:none;"></div>';
-
-  return'<div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
-    +'<div class="nu-lbo-topbar">'
-      +'<button class="nu-auth-back accent" type="button" onclick="_nuWlCancelCreate()"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Cancel</button>'
-    +'</div>'
-    +'<h1 class="nu-lbo-title">Edit '+esc(e.horse||'horse')+'</h1>'
-    +(canCoach()?'<button type="button" id="wlf-scan-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlScanScreenshot()">Fill in from a screenshot</button>':'')
-    +'<div id="wlf-scan-notice" class="nu-wle-hint" style="display:none;"></div>'
-    +'<div id="wle-detail" class="nu-fr-detail"></div>'
-    +'<div class="nu-lbo-grid2">'
-      +'<div><label class="nu-auth-label" for="wlf-myrating">Your rating</label><input id="wlf-myrating" class="nu-wlc-rating mine" type="number" inputmode="numeric" placeholder="—" value="'+esc(e.myRating||'')+'" oninput="_nuWlCreateDelta()"></div>'
-      +'<div><label class="nu-auth-label" for="wlf-rating">Official rating</label><input id="wlf-rating" class="nu-wlc-rating" type="number" inputmode="numeric" placeholder="—" value="'+esc(e.currentRating||'')+'" oninput="_nuWlCreateDelta()"></div>'
-    +'</div>'
-    +'<div id="wlf-rating-delta" style="font-size:14px;color:var(--nu-quiet);margin-top:-10px;"></div>'
-    +_wleStudyHTML(e)
-    +block('Group',row(single('reason',_WLC_REASONS.map(function(r){return[r.value,r.label];}),reason)))
-    +'<input type="hidden" id="wlf-reason" value="'+esc(reason)+'">'
-    +rvReasonChipsHTML('wlf-reason-note',e.reasonNote)
-    +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-reason-note">Your reason</label><textarea id="wlf-reason-note" class="nu-auth-textarea" placeholder="Tap any above, or write your own">'+esc(e.reasonNote||'')+'</textarea></div>'
-    +'<div>'
-    +section('wle-cond','What suits it',nCond?nCond+' set':'Add',
-      block('Going it likes','<div id="wlf-going" class="nu-lbo-chiprow">'+goingOpts.map(function(g){return chip('going',g,g,_wleHas(going,g));}).join('')+'</div>','pick any')
-      +block('Best trip',distHtml,'pick any')
-      +block('Running style',row(_WLC_STYLES.map(function(s){return chip('style',s,s,e.runStyle===s,' data-rs="'+s+'"');}).join('')))
-      +block('Class',row(single('class',_WLE_CLASSES.concat(e.classPref&&!_WLE_CLASSES.some(function(r){return r[0]===e.classPref;})?[[e.classPref,e.classPref]]:[]),e.classPref)))
-      +'<input type="hidden" id="wlf-classpref" value="'+esc(e.classPref||'')+'">'
-      +block('Field size',row(single('field',_WLE_FIELDS,e.fieldSizePref)))
-      +'<input type="hidden" id="wlf-fieldsize" value="'+esc(e.fieldSizePref||'')+'">'
-      +field('wlf-track','Track type',e.trackPref,'type="text" placeholder="e.g. Straight, galloping, sharp"'))
-    +section('wle-basics','Name, trainer and age',[e.trainer,+e.age?e.age+'yo':''].filter(Boolean).join(', ')||'Add',
-      field('wlf-horse','Horse name',e.horse)
-      +'<label style="display:flex;gap:12px;align-items:center;min-height:44px;font-size:15px;color:#fff;cursor:pointer;"><input type="checkbox" id="wlf-unraced"'+(e.unraced?' checked':'')+' style="width:22px;height:22px;margin:0;accent-color:var(--nu-accent);">Unraced, so no form to go on yet</label>'
-    +'<div class="nu-lbo-grid2">'+field('wlf-trainer','Trainer',e.trainer)+field('wlf-age','Age',e.age||'','type="number" inputmode="numeric" min="2" max="20" placeholder="e.g. 3"')+'</div>'
-    +block('Discipline',row(single('surface',_WLC_SURFACES,e.surface)))
-    +'<input type="hidden" id="wlf-surface" value="'+esc(e.surface||'')+'">'
-    +block('Race type',row(single('racetype',_WLE_RACETYPES.concat(e.raceType&&!_WLE_RACETYPES.some(function(r){return r[0]===e.raceType;})?[[e.raceType,e.raceType]]:[]),e.raceType)))
-    +'<input type="hidden" id="wlf-race-type" value="'+esc(e.raceType||'')+'">')
-    +section('wle-targets','Future targets',nT?String(nT):'Add','<div id="wlf-targets-list"></div><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="wlAddTargetRow()">Add a target</button>')
-    +section('wle-intel','Trainer intel',nI?String(nI):'Add','<div id="wlf-intel-list"></div>'
-      +'<button type="button" id="wle-intel-add" class="nu-btn nu-btn-outline-accent2" onclick="wlAddIntelEntry()">Add intel</button>'
-      +'<div id="wlf-intel-new" style="display:none;flex-direction:column;gap:14px;">'
-        +'<div class="nu-lbo-grid2">'+field('wlf-intel-new-date','Date',td(),'type="date"')+field('wlf-intel-new-src','Source','','type="text" placeholder="e.g. Interview"')+'</div>'
-        +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-intel-new-text">What did you hear?</label><textarea id="wlf-intel-new-text" class="nu-auth-textarea"></textarea></div>'
-        +'<div class="nu-lbo-grid2"><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="wlCancelIntelEntry()">Cancel</button><button type="button" class="nu-btn nu-btn-solid-accent" onclick="wlSaveIntelEntry()">Add</button></div>'
-      +'</div>')
-    +(ai||canCoach()?section('wle-ai','Puzzle report',ai?'Ready':'Create',aiHtml):'')
-    +'</div>'
-    +'<button type="button" class="nu-wle-delete" onclick="delWLEntry(\''+e.id+'\')">Delete this horse</button>'
-  +'</div>'
-  +'<div class="nu-wle-save"><button type="button" class="nu-btn nu-btn-solid-accent" onclick="_nuWlEditSave(\''+e.id+'\')">Save changes</button></div>'
-  +'</div>';
-}
 
 function _nuWlReportHTML(ai){
   return [['Level',ai.level],['Sweet spot',ai.sweet_spot],['Projection',ai.projection],['Watch for',ai.watch_for]].filter(function(x){return x[1];}).map(function(x){return'<div><span>'+x[0]+'</span>'+esc(x[1])+'</div>';}).join('')
@@ -2976,7 +2880,7 @@ function _nuWlReportHTML(ai){
 
 // Discipline and race type can be filled in by the report: show that on the chips
 function _nuWlEditSyncChips(){
-  [['surface','wlf-surface'],['racetype','wlf-race-type']].forEach(function(p){
+  [['surface','wlf-surface']].forEach(function(p){
     const el=document.getElementById(p[1]);
     document.querySelectorAll('[data-wle-group="'+p[0]+'"]').forEach(function(b){
       const on=!!el&&b.dataset.value===el.value;
@@ -2994,26 +2898,18 @@ function _nuWlEditToggle(id){
 }
 
 function _nuWlBindEditChips(modal){
-  const hidden={reason:'wlf-reason',surface:'wlf-surface',racetype:'wlf-race-type',class:'wlf-classpref',field:'wlf-fieldsize'};
+  const hidden={surface:'wlf-surface',class:'wlf-classpref'};
   modal.querySelectorAll('[data-wle-group]').forEach(function(btn){
     btn.addEventListener('click',function(){
       const group=btn.dataset.wleGroup,value=btn.dataset.value;
       const set=function(b,on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));};
-      if(group==='going'||group==='dist'){
-        const key=group==='going'?'goingPrefs':'distPrefs';
-        const on=!btn.classList.contains('on');
-        _wlDossier[key]=_wlDossier[key].filter(function(x){return _wleNorm(x)!==_wleNorm(value);});
-        if(on)_wlDossier[key].push(value);
-        set(btn,on);
-        return;
-      }
-      // One choice per group. Tapping the chosen one again clears it, except
-      // the reason, which always has a value.
+      // One choice per group. Tapping the chosen one again clears it
       const wasOn=btn.classList.contains('on');
       modal.querySelectorAll('[data-wle-group="'+group+'"]').forEach(function(b){set(b,false);});
-      const on=group==='reason'||group==='class'||!wasOn;
+      const on=group==='class'||!wasOn;
       if(on)set(btn,true);
       if(hidden[group])document.getElementById(hidden[group]).value=on?value:'';
+      if(group==='surface')_wleWants();
     });
   });
 }
@@ -3021,19 +2917,8 @@ function _nuWlBindEditChips(modal){
 // Text typed into the intel box but not added yet is kept, not lost
 function _nuWlEditSave(id){
   if(document.getElementById('wlf-intel-new').style.display!=='none')wlSaveIntelEntry();
-  _wleKeep(id);
+  _wlDossier.intel=_frWithKnown(_wlDossier.intel,document.getElementById('wle-known').value);
   saveWLEntry(id);
-}
-
-function _nuWlCreateDelta(){
-  const my=parseFloat((document.getElementById('wlf-myrating')||{}).value);
-  const or=parseFloat((document.getElementById('wlf-rating')||{}).value);
-  const el=document.getElementById('wlf-rating-delta');
-  if(!el)return;
-  if(!my||!or){el.textContent='';return;}
-  const diff=my-or;
-  if(!diff){el.textContent='You rate this horse the same as the handicapper.';return;}
-  el.innerHTML='You rate this horse <strong style="color:var(--nu-accent);">'+Math.abs(diff)+' '+(diff>0?'higher':'lower')+'</strong> than the handicapper.';
 }
 
 function _nuWlCancelCreate(){
@@ -3047,7 +2932,7 @@ function _nuWlCreateSave(){
   const w=_wlc;
   _nuWlAskClose();
   if(!w.horse||_rcTracked(w.horse)){if(w.horse)_lgToast(w.horse+' is already in your Tracker');return;}
-  wlAddHorse({horse:w.horse,currentRating:orNumber(w.or),myRating:w.mr?String(w.mr):'',trainer:w.trainer,age:parseInt(w.age)||0,surface:_wlcSurface,reason:w.reason,reasonNote:rvJoin(w.tags,w.words),unraced:w.unraced,
+  wlAddHorse({horse:w.horse,currentRating:orNumber(w.or),myRating:w.mr?String(w.mr):'',trainer:w.trainer,age:parseInt(w.age)||0,surface:_wlcSurface,reason:whyGroup(w.tags,w.reason),reasonNote:rvJoin(w.tags,w.words),unraced:w.unraced,
     goingPrefs:_wlcGoing.slice(),distancePref:_wlcDist.join(', '),classPref:w.cls||'',runStyle:_wlcStyle,silkUrl:w.silkUrl},w.fs);
   const m=document.getElementById('wl-modal');if(m)m.remove();
   renderWatchlist();
@@ -4825,7 +4710,6 @@ function _nuWlCloseProfile(){
   if(box)box.scrollTop=_nuWlListScroll;
 }
 function _nuWlFlip(){_nuWlProfileBack=!_nuWlProfileBack;_nuRenderWatchlist();}
-function _nuWlSetReadiness(id,stage){wlSetReadiness(id,stage);_nuRenderWatchlist();}
 function _nuWlSetView(v){_nuWlView=v;_nuRenderWatchlist();}
 function _nuWlSearch(v){
   _nuWlSearchTerm=v;
@@ -4939,7 +4823,7 @@ const _NU_WL_SORTS={
   gap:        {label:'Gap',            sub:'Furthest above the official mark first',  dir:'Biggest gap first'},
   or:         {label:'Official rating',sub:'Highest first',                           dir:'Highest first'},
   name:       {label:'Name',           sub:'A to Z',                                  dir:'A to Z'},
-  stage:      {label:'Readiness', group:true},
+  stage:      {label:'Ready to back', group:true},
   reason:     {label:'Why I track them', group:true},
   'race-type':{label:'Race type', group:true},
   surface:    {label:'Discipline', group:true},
@@ -5066,7 +4950,7 @@ function _nuWlSections(entries,renderBody){
 function _nuWlGroupedSections(entries,renderGroupBody){
   const groups={};
   entries.forEach(function(e){const k=_wlGroupKey(e);if(!groups[k])groups[k]=[];groups[k].push(e);});
-  const order=(_WL_GROUPBY_ORDER[_wlGroupBy]||Object.keys(groups)).slice();
+  const order=(_wlGroupBy==='reason'?WHY_ALL:_wlGroupBy==='stage'?['Ready to back','Following','Let go']:_WL_GROUPBY_ORDER[_wlGroupBy]||Object.keys(groups)).slice();
   Object.keys(groups).forEach(function(k){if(!order.includes(k))order.push(k);});
   let h='';
   order.forEach(function(k){
@@ -5106,7 +4990,6 @@ function _nuWlAlbumCardHTML(e,runningNames,rank){
   const or=parseFloat(e.currentRating)||null;
   const mr=parseFloat(e.myRating)||null;
   const gap=(or&&mr)?(mr-or):null;
-  const br=_brStage(e);
   const when=_nuWlWhenText(e,runningNames);
   return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-album-card">'
     +'<span class="nu-wl-album-ticket">'
@@ -5121,7 +5004,7 @@ function _nuWlAlbumCardHTML(e,runningNames,rank){
         +(when?'<span class="nu-wl-album-when">'+esc(when)+'</span>':'')
       +'</span>'
     +'</span>'
-    +'<span class="nu-wl-album-stage">'+br.label+(rank?'<b><span class="nu-sr">Position </span>'+rank+'</b>':'')+'</span>'
+    +'<span class="nu-wl-album-stage">'+tkStatusLabel(e)+(rank?'<b><span class="nu-sr">Position </span>'+rank+'</b>':'')+'</span>'
   +'</a>';
 }
 
@@ -5129,11 +5012,10 @@ function _nuWlListRowHTML(e,runningNames){
   const or=parseFloat(e.currentRating)||null;
   const mr=parseFloat(e.myRating)||null;
   const gap=(or&&mr)?(mr-or):null;
-  const br=_brStage(e);
   const accent=_nuWlAccentColor(e);
   const when=_nuWlWhenText(e,runningNames);
-  const why=(_WL_GROUP_META[e.reason||'eye-catcher']||{}).label||'';
-  const subParts=[br.label,why,when].filter(Boolean);
+  const why=whySay(whyOf(e).tags);
+  const subParts=[tkStatus(e)==='follow'?'':tkStatusLabel(e),why,when].filter(Boolean);
   return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-list-row">'
     +'<span class="nu-wl-list-bar" style="background:'+accent+';"></span>'
     +'<span class="nu-wl-list-main">'
@@ -5219,11 +5101,11 @@ function _nuWlCalSelect(d,show){
 // Before the first horse: an album with an example card and an empty slot for
 // each reason to follow one. A slot opens the form with that reason chosen.
 const _WL_START_SLOTS=[
-  ['eye-catcher','Better than it looked','<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
-  ['future-target','Has a race in mind','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>'],
-  ['trainer-intel','Something they said','<path d="M4 5h16v11H10l-5 4v-4H4z"/>'],
-  ['form-study','The numbers look good','<path d="M5 20v-8M12 20V5M19 20v-9"/>'],
-  ['tip-source','Someone told you','<path d="M9 18h6M10 21h4M7 13a6 6 0 1 1 10 0c-1 1-1.5 2-1.5 3h-7c0-1-.5-2-1.5-3z"/>']
+  ['Finished strongly','Better than its finish','<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
+  ['Big race type','One for a big day','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>'],
+  ['Stable likes it','Something they said','<path d="M4 5h16v11H10l-5 4v-4H4z"/>'],
+  ['Well handicapped','Could win off its mark','<path d="M5 20v-8M12 20V5M19 20v-9"/>'],
+  ['Tipped up','Someone told you','<path d="M9 18h6M10 21h4M7 13a6 6 0 1 1 10 0c-1 1-1.5 2-1.5 3h-7c0-1-.5-2-1.5-3z"/>']
 ];
 function _nuWlStartHTML(){
   const c=window._todayMeetingsCache;
@@ -5243,10 +5125,9 @@ function _nuWlStartHTML(){
         +'<span class="nu-wl-start-egfoot"><span>Runs Sat</span><span class="nu-wl-start-tag">Example</span></span>'
       +'</div>'
       +_WL_START_SLOTS.map(function(x){
-        const r=_WLC_REASONS.find(function(y){return y.value===x[0];});
-        return'<button class="nu-wl-start-slot" onclick="openWLForm(null,{reason:\''+x[0]+'\'})">'
+        return'<button class="nu-wl-start-slot" onclick="openWLForm(null,{reasonNote:\''+x[0]+'\'})">'
           +'<span class="nu-wl-start-ico"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+x[2]+'</svg></span>'
-          +'<span><span class="nu-wl-start-name">'+r.label+'</span><span class="nu-wl-start-sub">'+x[1]+'</span></span>'
+          +'<span><span class="nu-wl-start-name">'+x[0]+'</span><span class="nu-wl-start-sub">'+x[1]+'</span></span>'
         +'</button>';
       }).join('')
     +'</div>'
@@ -5286,8 +5167,6 @@ function _nuWlListScreenHTML(){
   return h;
 }
 
-// ── Horse profile — flip card, readiness row, rating chart, race notes ──
-const _NU_WL_STAGE_ORDER=['cold','watching','interesting','on-radar','ready'];
 
 
 // Quick observation sheet — lightweight, returns to profile view on save

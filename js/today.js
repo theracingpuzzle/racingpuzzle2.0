@@ -724,8 +724,6 @@ function _wlFindResult(horseName, course){
 // that still needs a review. Uses the same .t-wl-race-btn / .t-wl-profile-btn
 // / .t-wl-review-btn classes + data-* attributes as the old markup, so
 // _wlBindAlertButtons() wires these up without any changes.
-const _NU_TIER_LABEL={ready:'Ready to back','on-radar':'On radar',interesting:'Interesting',watching:'Watching',cold:'Cold'};
-
 // Tapping a ticket opens it and closes the others — overrides the automatic
 // choice (next to run, else first needing review) until the tracked list
 // itself changes shape (a horse added/removed today), at which point the
@@ -781,11 +779,6 @@ function _nuConditionSuits(a){
 }
 
 const _NU_SHARE_SVG='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
-
-const _NU_REASON_PHRASE={
-  'eye-catcher':'Eye-catcher','future-target':'Future target','trainer-intel':'Trainer intel',
-  'form-study':'Form study','tip-source':'Tip source',
-};
 
 // ── The price on a ticket ──
 // Starting price once it's run. Before that, the price typed on the racecard,
@@ -857,9 +850,8 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
     else if(info.state==='result-in')subTxt='Needs review';
     else if(info.state==='off-pending')subTxt='Waiting for result';
     else{
-      const tier=_computeAlertTier(a);
       const edgeTxt=trueGap===null?'':(trueGap>0?', +'+trueGap:trueGap<0?', '+trueGap:', level');
-      subTxt=(_NU_TIER_LABEL[tier]||'Watching')+edgeTxt;
+      subTxt=(tkStatusLabel(a.wlEntry||{}))+edgeTxt;
     }
     const openKey=_nuEscAttr(a.horse+'|'+a.time);
     return '<div class="nu-tcard nu-tcard-compact" data-wlid="'+info.wid+'" onclick="_nuOpenTicket(\''+openKey+'\')">'
@@ -897,18 +889,15 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
   let subTxt,body,buttons;
 
   if(info.state==='upcoming'){
-    const tier=_computeAlertTier(a);
-    subTxt=_NU_TIER_LABEL[tier]||'Watching';
+    subTxt=tkStatusLabel(a.wlEntry||{});
     const suits=_nuConditionSuits(a);
     const suitsBits=[];
     if(suits.goingOk)suitsBits.push('Going suits');
     if(suits.distOk)suitsBits.push('Trip suits');
     if(suits.classOk)suitsBits.push('Class suits');
-    const reasonPhrase=_NU_REASON_PHRASE[a.wlEntry&&a.wlEntry.reason]||'';
-    if(reasonPhrase)suitsBits.push(reasonPhrase);
     if(a.jockey)suitsBits.push(fmtJockey(a.jockey)+' rides');
     const noteDate=a.wlEntry&&a.wlEntry.createdAt?new Date(a.wlEntry.createdAt).toLocaleDateString('en-GB',{day:'numeric',month:'long'}):'';
-    const noteTxt=a.wlEntry&&a.wlEntry.reasonNote?a.wlEntry.reasonNote:'';
+    const why=a.wlEntry?whyOf(a.wlEntry):null,noteTxt=why?esc(whySay(why.tags)||why.words):'';
     body=(hasMR&&hasOR
         ?'<div class="nu-tcard-hero-stats">'
           +'<div class="nu-tcard-edge-block">'
@@ -917,7 +906,7 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
           +'</div>'+ratingCols
         +'</div>'
         :'')
-      +(noteTxt?'<div class="nu-tcard-note-hdr">What you wrote'+(noteDate?', '+noteDate:'')+'</div><div class="nu-tcard-note">'+noteTxt+'</div>':'')
+      +(noteTxt?'<div class="nu-tcard-note-hdr">Why you’re tracking it'+(noteDate?', since '+noteDate:'')+'</div><div class="nu-tcard-note">'+noteTxt+'</div>':'')
       +(suitsBits.length?'<div class="nu-tcard-suits">'+suitsBits.join('. ')+'.</div>':'');
     buttons='<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();openBetFlow(null,\''+hn+'\',\''+co+'\',\''+ti+'\',\''+jk+'\',\''+tr+'\',\''+rn+'\')">Place bet</button>'
       +'<button class="nu-btn nu-btn-outline t-wl-race-btn" data-course="'+co+'" data-time="'+ti+'" data-horse="'+hn+'">See the race</button>'

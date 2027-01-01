@@ -88,10 +88,11 @@ function _hpWants(e){
   const ground=(e.goingPrefs||[]).filter(function(g){return!_WLE_GOING_JUNK.includes(String(g).toLowerCase());}).map(function(g){return String(g).replace(/ To /g,' to ');});
   const trips=String(e.distancePref||'').split(',').map(function(x){x=x.trim();const plus=/\+$/.test(x);return/-/.test(x)?x:(_rvTrip(x.replace('+',''))||x)+(plus?' or more':'');}).filter(Boolean);
   const t=_hpTarget(e),race=t&&!t.date?[t.race,/^any$/i.test(t.track||'')?'':t.track].filter(Boolean).join(', '):'';
-  return{line:[any(ground),any(trips),race?'':e.classPref==='Group'?'Group, Grade or Listed':e.classPref].filter(Boolean).join(', '),race:race};
+  const tags=rvSplit(e.reasonNote).tags,more=tags.includes('Needs further')?'further':tags.includes('Needs shorter')?'shorter':'';
+  return{line:[any(ground),any(trips.concat(more||[])),race?'':e.classPref==='Group'?'Group, Grade or Listed':e.classPref].filter(Boolean).join(', '),race:race};
 }
 function _hpFrontHTML(e,runs){
-  const why=rvSplit(e.reasonNote),grp=(_WLC_REASONS.find(function(r){return r.value===(e.reason||'eye-catcher');})||{}).label,tags=[grp].concat(why.tags).filter(Boolean);
+  const why=whyOf(e),say=whySay(why.tags);
   const all=rvRuns(e).filter(function(r){return r.result!=='nr'&&r.result!=='missed'&&r.result!=='watched'&&(r.position||r.result);}),last=all[0],want=_hpWants(e),then=last&&(last.or||_rvMineThen(e,last));
   const line=function(k,v){return v?'<span class="nu-hp-line"><span>'+k+'</span><span>'+esc(v)+'</span></span>':'';},mine=last?_rvMineThen(e,last):'';
   return'<span class="nu-hp-front">'
@@ -101,8 +102,8 @@ function _hpFrontHTML(e,runs){
     +'<span class="nu-hp-gap">'+_hpGap(e)+(then&&parseFloat(e.myRating)?'<small>Last run: '+[last.or?'ran off '+last.or:'',mine?'you had it '+mine:'you hadn’t rated it yet'].filter(Boolean).join(', ')+'</small>':'')+'</span>'
     +'<span class="nu-hp-foot"><span class="nu-hp-name">'+esc(e.horse||'')+'</span>'
       +'<span class="nu-hp-sub">'+[e.age?esc(e.age)+'yo':'',esc(e.trainer||'')].filter(Boolean).join(', ')+'</span>'
-      +'<span class="nu-hp-tags">'+tags.map(function(x){return'<i>'+esc(x)+'</i>';}).join('')+'</span>'
-      +(why.words?'<span class="nu-hp-case">'+esc(why.words)+'</span>':'')
+      // Your own words only where no reason says it. They're on the back too
+      +(say?'<span class="nu-hp-say">'+esc(say)+'</span>':why.words?'<span class="nu-hp-case">'+esc(why.words)+'</span>':'')
       +line('Wants',want.line)+line('Target',want.race)
       +line('Last run',last?[_rvFinish(_rvFromReview(last))||'Ran',last.course,_rvShortDay(last.date)].filter(Boolean).join(', '):'')
       +line('Next',_hpNext(e))
@@ -111,7 +112,7 @@ function _hpFrontHTML(e,runs){
 // What the card can't say yet, by name. Nothing once it has the four that matter
 function _hpMissingHTML(e){
   if(e.betReadiness==='cold')return'';
-  const miss=[!String(e.reasonNote||'').trim()&&'why you’re tracking it',!parseFloat(e.myRating)&&'your rating',!(e.goingPrefs||[]).length&&'the ground it wants',!String(e.distancePref||'').trim()&&'the trip it wants'].filter(Boolean);
+  const miss=[!whyOf(e).tags.length&&!String(e.reasonNote||'').trim()&&'why you’re tracking it',!parseFloat(e.myRating)&&'your rating',!(e.goingPrefs||[]).length&&'the ground it wants',!String(e.distancePref||'').trim()&&'the trip it wants'].filter(Boolean);
   return miss.length?'<button type="button" class="nu-hp-miss" onclick="openWLForm(\''+e.id+'\')"><span>Still to add: '+_nuListWords(miss)+'</span>'+_RC_CHEV+'</button>':'';
 }
 function _hpBackHTML(e,runs){
@@ -126,8 +127,8 @@ function _hpBackHTML(e,runs){
   return'<span class="nu-hp-back"><span class="nu-hp-who">'+esc(e.horse||'')+'</span><span class="nu-hp-says">'+says[0]+'</span><span class="nu-hp-why">'+says[1]+'</span>'
     +list(ground)
     +(trips.length?'<span class="nu-hp-part">Trip</span>'+list(trips):'')
-    +(known.length||rvSplit(e.reasonNote).words.length>110?'<span class="nu-hp-part">What you know</span>'
-      +(rvSplit(e.reasonNote).words.length>110?'<span class="nu-hp-why">'+esc(rvSplit(e.reasonNote).words)+'</span>':'') // cut short on the front
+    +(known.length||rvSplit(e.reasonNote).words?'<span class="nu-hp-part">What you know</span>'
+      +(rvSplit(e.reasonNote).words?'<span class="nu-hp-why">'+esc(rvSplit(e.reasonNote).words)+'</span>':'')
       +known.map(function(r){return'<span class="nu-hp-line"><span>'+r[0]+'</span><span>'+esc(r[1])+'</span></span>';}).join(''):'')
   +'</span>';
 }
@@ -268,12 +269,7 @@ function _nuWlProfileHTML(e){
     +'<div class="nu-wlp-topbar"><button class="nu-wlp-back" onclick="_nuWlCloseProfile()">‹ '+src+'</button><button class="nu-wlp-edit" onclick="openWLForm(\''+e.id+'\')">Edit</button></div>'
     +'<button class="nu-hp-card" onclick="_nuWlFlip()">'+(back?_hpBackHTML(e,runs):_hpFrontHTML(e,runs))
       +'<span class="nu-hp-turn">'+(back?'Turn back to the front':'Turn over for its record')+'</span></button>'
-    +_hpMissingHTML(e)
-    +'<div class="nu-wlp-readiness"><h2 class="nu-hp-ask">How ready is it?</h2><div class="nu-wlp-stages">'
-      +_NU_WL_STAGE_ORDER.map(function(id){
-        const s=BR_STAGES.find(function(x){return x.id===id;}),on=(e.betReadiness||'watching')===id;
-        return'<button class="nu-wlp-stage-btn'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_nuWlSetReadiness(\''+e.id+'\',\''+id+'\')">'+s.label+'</button>';
-      }).join('')+'</div></div>'
+    +tkStatusHTML(e)+whyCheckHTML(e)+_hpMissingHTML(e)
     +_hpGraphHTML(e)+rvEvidenceHTML(e)
   +'</div>';
 }

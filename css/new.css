@@ -2167,15 +2167,42 @@ body.ui-new {
 .ui-new #nu-wld-ask .nu-rv-link { font-family: var(--font); }
 .ui-new .nu-rv-said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .ui-new .nu-hp-gap small { display: block; margin-top: 1px; font-size: 14px; font-weight: 500; }
-.ui-new .nu-hp-tags { display: flex !important; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
-.ui-new .nu-hp-tags i { padding: 4px 9px; border-radius: 6px; background: var(--nu-raised); font-size: 14px; font-style: normal; font-weight: 600; line-height: 1.25; }
+.ui-new .nu-hp-say { display: block !important; margin-top: 10px; font-size: 17px; font-weight: 600; line-height: 1.35; }
+/* ── Why you're tracking a horse, and what it wants: tiles (js/why-nu.js) ── */
+.ui-new .nu-why { display: flex; flex-direction: column; gap: 16px; }
+.ui-new .nu-why h3 { margin: 0 0 8px; font-family: var(--font); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--nu-quiet); }
+.ui-new .nu-why-h { margin: 0 0 10px; font-family: var(--font-display); font-size: 30px; font-weight: 400; line-height: 1; color: #fff; }
+.ui-new .nu-why-h + .nu-wle-hint { margin: -4px 0 12px; }
+.ui-new .nu-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ui-new .nu-tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ui-new .nu-tiles button { min-height: 52px; padding: 6px 13px; border: 0; border-radius: 12px; background: var(--nu-raised); color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; line-height: 1.2; text-align: left; cursor: pointer; }
+.ui-new .nu-tiles.four button { padding: 6px 4px; text-align: center; }
+.ui-new .nu-tiles button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-tiles .else { border: 2px dashed var(--nu-divider); background: none; color: var(--nu-accent); }
+.ui-new .nu-tiles :focus-visible, .ui-new .nu-tks :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.ui-new .nu-why-own { font-family: var(--font); }
+.ui-new .nu-rv-words[hidden] { display: none; }
+/* On a white sheet */
+.ui-new .nu-rv-sheet .nu-why h3 { color: #4a5a70; }
+.ui-new .nu-rv-sheet .nu-tiles button { background: #e3e9f1; color: var(--nu-card-fg); }
+.ui-new .nu-rv-sheet .nu-tiles button[aria-pressed="true"] { background: var(--nu-accent); }
+.ui-new .nu-rv-sheet .nu-tiles :focus-visible { outline-color: var(--nu-card-fg); }
+.ui-new .nu-why-chk { margin-top: 12px; padding: 12px 0; border-top: 1px solid var(--nu-divider); font-size: 15px; line-height: 1.4; }
+.ui-new .nu-why-chk div { display: flex; gap: 8px; margin-top: 10px; }
+.ui-new .nu-why-chk button { flex: 1; min-height: 46px; border: 2px solid var(--nu-divider); border-radius: 10px; background: none; color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
+.ui-new .nu-tks { margin-top: 16px; }
+.ui-new .nu-tks > div { display: grid; grid-template-columns: 1fr 1.25fr 1fr; padding: 4px; border-radius: 12px; background: var(--nu-nav); }
+.ui-new .nu-tks button { min-height: 46px; padding: 4px; border: 0; border-radius: 9px; background: none; color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
+.ui-new .nu-tks button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-tks p { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--nu-quiet); }
+.ui-new .nu-wle-un { display: flex; gap: 12px; align-items: center; min-height: 44px; font-size: 15px; color: #fff; cursor: pointer; }
+.ui-new .nu-wle-un input { width: 22px; height: 22px; margin: 0; accent-color: var(--nu-accent); }
 .ui-new .nu-hp-case { margin-top: 9px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .ui-new .nu-hp-miss { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; margin-top: 10px; padding: 8px 0; border: 0; border-top: 1px solid var(--nu-divider); border-bottom: 1px solid var(--nu-divider); background: none; color: var(--nu-accent); font: 600 15px/1.35 var(--font); text-align: left; cursor: pointer; }
 .ui-new .nu-ev-race i { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 5px; background: var(--nu-raised); font-size: 13px; font-style: normal; font-weight: 600; }
 .ui-new .nu-ev-race i.upgrade { background: var(--nu-accent); color: var(--nu-card-fg); }
 .ui-new .nu-ev-said.cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ui-new .nu-hp-turn { padding: 11px 0 0; text-align: center; font-size: 15px; font-weight: 600; color: var(--nu-quiet); }
-.ui-new .nu-hp-ask { margin: 0; font-size: 17px; font-weight: 700; }
 .ui-new .nu-hp-gsub { margin-top: 4px; font-size: 15px; color: var(--nu-quiet); }
 .ui-new #nu-hl-s .nu-rv-link { font-family: var(--font); }
 .ui-new .nu-hp-graph { display: block; margin-top: 10px; font-family: var(--font); overflow: visible; }
@@ -2184,27 +2211,6 @@ body.ui-new {
 }
 @keyframes nu-wlp-turn { from { transform: perspective(900px) rotateY(60deg); opacity: .4; } }
 
-.ui-new .nu-wlp-readiness { margin-top: 20px; }
-.ui-new .nu-wlp-stages {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 10px;
-}
-.ui-new .nu-wlp-stage-btn {
-  min-height: 48px;
-  padding: 4px 2px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--nu-raised);
-  color: #fff;
-  font-family: var(--font);
-  font-size: 12px;
-  line-height: 1.15;
-  font-weight: 600;
-  cursor: pointer;
-}
-.ui-new .nu-wlp-stage-btn.on { background: var(--nu-accent); color: var(--nu-card-fg); }
 
 .ui-new .nu-wlp-sec { margin-top: 24px; }
 
@@ -3190,10 +3196,6 @@ body.ui-new {
 .ui-new .nu-rv-sheet { gap: 18px; }
 .ui-new .nu-rv-sheet .nu-rv-link { margin: -10px 0 -12px; font-size: 15px; }
 .ui-new .nu-rv-sheet .nu-btn { min-height: 54px; font-size: 17px; }
-.ui-new .nu-rv-group { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 0; font-family: var(--font); font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: inherit; }
-.ui-new .nu-rv-group select { width: 62%; height: 48px; padding: 0 10px; border: 2px solid #8a95a5; border-radius: 9px; background: #fff; color: var(--nu-card-fg); font-family: var(--font); font-size: 16px; font-weight: 600; }
-.ui-new .nu-rv-why { display: flex; flex-direction: column; gap: 16px; }
-.ui-new .nu-rv-why .nu-auth-chip { min-height: 44px; font-size: 14px; }
 .ui-new .nu-rv-card :focus-visible, .ui-new .nu-rv-sheet :focus-visible { outline: 3px solid #1457b6; outline-offset: 2px; }
 .ui-new .nu-ev-often { margin: 8px 0 12px; padding: 13px 14px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); font-size: 17px; font-weight: 700; line-height: 1.4; }
 .ui-new .nu-ev-often span { display: block; font-size: 13px; font-weight: 600; color: #4a5a70; }
@@ -3533,17 +3535,6 @@ body.ui-new {
 .ui-new .nu-fr-modal .nu-rv-link { font-family: var(--font); }
 .ui-new #fr-sheet .nu-rv-chips button, .ui-new #fr-sheet .nu-rv-rate button { font-family: var(--font); }
 .ui-new #fr-sheet .nu-rv-lbl { margin-top: 14px; }
-.ui-new .nu-fr-detail { padding: 12px 14px; border: 1.5px solid var(--nu-divider); border-radius: 13px; font-size: 15px; line-height: 1.4; }
-.ui-new .nu-fr-detail b { font-size: 16px; }
-.ui-new .nu-fr-detail span { color: var(--nu-quiet); }
-.ui-new .nu-fr-detail .nu-fr-bars { gap: 4px; margin: 8px 0; }
-.ui-new .nu-fr-detail .nu-fr-bars i { background: var(--nu-raised); }
-.ui-new .nu-fr-detail .nu-fr-bars i.on { background: var(--nu-accent); }
-.ui-new .nu-fr-q { display: block; margin-top: 12px; }
-.ui-new .nu-fr-q span { display: block; margin-bottom: 5px; color: #fff; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: 0; }
-.ui-new .nu-fr-q textarea { display: block; width: 100%; min-height: 46px; box-sizing: border-box; padding: 11px 12px; border: 1.5px solid var(--nu-divider); border-radius: 10px; background: #0c1a30; color: #fff; font-family: var(--font); font-size: 16px; line-height: 1.35; resize: none; overflow: hidden; }
-.ui-new .nu-fr-q textarea::placeholder { color: var(--nu-quiet); opacity: 1; font-size: 15px; }
-.ui-new .nu-fr-q textarea:focus { border-color: var(--nu-accent); outline: 0; }
 .ui-new .nu-fr-want { margin-top: 6px; }
 .ui-new .nu-fr-want > button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 0; border: 0; border-top: 1px solid var(--nu-divider); background: none; color: #fff; font-family: var(--font); font-size: 15px; text-align: left; cursor: pointer; }
 .ui-new .nu-fr-want > button b { font-weight: 500; text-align: right; }
@@ -3551,17 +3542,6 @@ body.ui-new {
 .ui-new .nu-fr-opts { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 12px; }
 .ui-new .nu-fr-opts button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 9px; background: #27426b; color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
 .ui-new .nu-fr-opts button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
-.ui-new button.nu-fr-detail { display: block; width: 100%; margin: 14px 0; background: none; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
-.ui-new .nu-fr-detail u { color: var(--nu-accent); font-weight: 600; text-underline-offset: 3px; }
-.ui-new .nu-wle-study h2 { margin: 0; font-family: var(--font); font-size: 17px; font-weight: 700; color: #fff; }
-.ui-new .nu-wle-study p { margin: 4px 0 0; color: var(--nu-quiet); font-size: 15px; line-height: 1.4; }
-.ui-new .nu-wle-study .nu-fr-said { margin: 8px 0 0; }
-.ui-new .nu-fr-detail strong { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; }
-.ui-new .nu-fr-detail .nu-fr-tip { padding: 10px 0 0; border-top: 1px solid var(--nu-divider); margin-top: 8px; }
-.ui-new .nu-fr-detail .nu-fr-tip span { display: block; color: #fff; font-size: 15px; line-height: 1.4; }
-.ui-new .nu-fr-detail .nu-fr-tip button, .ui-new .nu-fr-detail .more { min-height: 44px; padding: 0; border: 0; background: none; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.ui-new .nu-fr-detail .more { color: var(--nu-quiet); }
-.ui-new button.nu-fr-detail u { display: inline-block; margin-top: 8px; }
 
 /* ── Your silks (silks-nu.js) ── */
 .ui-new .nu-silk { display: block; flex-shrink: 0; }

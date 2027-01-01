@@ -365,7 +365,7 @@ function _rcMarkOutToday(data){
   (data&&(data.racecards||data.races)||[]).forEach(function(m){const c=m.course||m.venue||'';(m.runners?[m]:(m.races||[])).forEach(function(r){by[key(r,c)]=r;});});
   rcSwCurrentRaces.forEach(function(m){const c=m.course||m.venue||'';(m.runners?[m]:(m.races||[])).forEach(function(r){
     const now=by[key(r,c)];
-    if(now&&now!==r)_rcMarkOut(r.runners||r.horses||[],now.runners||now.horses||[]);
+    if(now&&now!==r){if(now.race_status)r.race_status=now.race_status;_rcMarkOut(r.runners||r.horses||[],now.runners||now.horses||[]);}
   });});
 }
 let _rcTmwForm={day:'',by:{},races:[],at:0,busy:false};
@@ -1704,7 +1704,16 @@ function _rcApplySilkPlates(el,runners){
 // 'abandoned' means the meeting/race was called off, not just that its
 // scheduled time has passed. Read this directly instead of guessing from
 // the clock.
-function _rcIsAbandoned(r){ return (r&&r.race_status)==='abandoned'; }
+function _rcIsAbandoned(r){ return /^(abandoned|cancell?ed)$/i.test(String((r&&r.race_status)||'').trim()); }
+// Whether today's race at this course and time has been called off, going by the feed
+function _rcCalledOff(course,time){
+  const c=window._todayMeetingsCache,at=timeToMins(time,course),key=_rcValNormCourse(course||'');
+  if(!c||!key||at===9999)return false;
+  return (c.racecards||c.races||[]).some(function(m){
+    const mc=m.course||m.venue||'';
+    return _rcValNormCourse(mc)===key&&(m.runners?[m]:(m.races||[])).some(function(r){return _rcIsAbandoned(r)&&timeToMins(_rcRaceTime(r),mc)===at;});
+  });
+}
 function _rcAbandonedBadge(r){
   return _rcIsAbandoned(r)
     ?'<span style="display:inline-flex;align-items:center;font-family:var(--font);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:4px;background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.35);color:var(--red);flex-shrink:0;">Abandoned</span>'
@@ -2069,6 +2078,7 @@ let _rcRunnerRenderSeq=0;
 function rcSwRenderRunners(idx, course, el){
   const race=(rcSwRacesByMeeting[course]||rcSwSortedRaces||[])[idx];if(!race){el.innerHTML='';return;}
   if(_rcIsAbandoned(race)){
+    if(document.body.classList.contains('ui-new')){el.innerHTML='<div class="nu-empty-txt">This race won\u2019t be run. Bets on it are refunded, and league picks don\u2019t count.</div>';return;}
     el.innerHTML='<div style="padding:16px;text-align:center;background:rgba(220,38,38,.06);border:1px solid rgba(220,38,38,.2);border-radius:10px;margin:8px;">'
       +'<div style="font-family:var(--font);font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--red);margin-bottom:4px;">Meeting Abandoned</div>'
       +'<div style="font-size:12px;color:var(--mut);">This race was called off — no bets can be placed on it.</div>'

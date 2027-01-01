@@ -38,6 +38,7 @@ function _lgState(p){
   if(p.result==='win')return'Won';
   if(p.result==='loss')return'Lost';
   if(p.result==='void')return'Didn\u2019t run';
+  if(_lgCalledOff(p))return'Abandoned';
   if(p.pick_date<_lgToday())return'No result found';
   if(!_lgPickOpen(p))return'Waiting for the result';
   const n=new Date(),m=timeToMins(p.race_time,p.course)-n.getHours()*60-n.getMinutes();
@@ -46,11 +47,11 @@ function _lgState(p){
 // The figure on the right of a pick: a button where the price can be changed
 function _lgFigure(l,p,today){
   const made=_lgMade(l,p),price=_lgPriceWord(p),big=made||price,can=_lgCanPrice(l,p);
-  const dim=p.result==='loss'||p.result==='void'?' dim':'';
-  const ask=can&&!price&&p.result!=='loss'&&p.result!=='void'&&l.scoring!=='wins';
+  const gone=_lgCalledOff(p),dim=p.result==='loss'||p.result==='void'||gone?' dim':'';
+  const ask=can&&!gone&&!price&&p.result!=='loss'&&p.result!=='void'&&l.scoring!=='wins';
   const sub=today?_lgState(p):'';
   const inner=(big?'<b class="'+dim.trim()+'">'+_lgEsc(big)+'</b>':'')+(ask?'<em>Add price</em>':'')+(sub?'<small>'+sub+'</small>':'');
-  return can&&(price||ask)
+  return can&&!gone&&(price||ask)
     ?'<button type="button" class="nu-lgp-fig edit" onclick="lgShowOddsEdit(\''+p.id+'\')" aria-label="'+(price?'Change the price, '+_lgEsc(price):'Add a price')+' for '+_lgEsc(p.horse)+(made?'. '+_lgEsc(made):'')+'">'+inner+'</button>'
     :'<span class="nu-lgp-fig">'+inner+'</span>';
 }
@@ -145,7 +146,7 @@ function _lgMyTicket(l,members,picks,mine,st,ended){
     return'<div class="nu-lgp-tk"><div class="r">'+silk()+'<div class="t"><strong>No pick yet</strong><span>'+(first?'Next race is '+first:'Pick from today\u2019s races')+'</span></div></div>'
       +'<button type="button" class="nu-btn nu-btn-dark" onclick="lgShowPick()">Make your pick</button></div>';
   }
-  const open=mine.filter(_lgPickOpen);
+  const open=mine.filter(function(p){return _lgPickOpen(p)&&!_lgCalledOff(p);});
   let h='<div class="nu-lgp-tk">'+mine.map(function(p,i){
     const live=_lgPickOpen(p);
     return'<div class="r'+(i?' next':'')+'">'+silk()+'<div class="t">'+(i?'':'<small>Your pick'+(mine.length>1?'s':'')+'</small>')+'<strong>'+_lgEsc(p.horse)+'</strong><span>'+_lgEsc(_lgWhere(p))+'</span>'
@@ -155,9 +156,10 @@ function _lgMyTicket(l,members,picks,mine,st,ended){
   const need=open.filter(function(p){return _lgNeedsPrice(l,p);});
   const say=!need.length&&open.length===1?_lgIfWins(l,members,picks,open[0]):'';
   if(need.length)h+='<div class="say">'+_lgNeedsPriceTxt(need)+'</div><button type="button" class="nu-btn nu-btn-dark" onclick="lgPrices(\''+l.id+'\')">'+(need.length>1?'Add the prices':'Add the price')+'</button>';
-  return h+(say?'<div class="say">'+say+'</div>':'')+'</div>'
+  return h+(say?'<div class="say">'+say+'</div>':'')+_lgGoneSay(mine)+'</div>'
     +(!st.off&&!st.swap?'<button type="button" class="nu-btn nu-btn-outline nu-lgp-more" onclick="lgShowPick()">Add another pick</button>':'');
 }
+function _lgGoneSay(mine){return mine.some(_lgCalledOff)?'<div class="say">Abandoned races don\u2019t count for or against you.</div>':'';}
 // ── More than one pick each ──
 // A day where someone has two or more picks. Two players: race by race, as
 // they're racing each other. More than that: a card for each player.
@@ -166,14 +168,14 @@ let _lgEditing=false;    // Remove showing beside your own picks
 function _lgIsMany(list){const n={};return list.some(function(p){return(n[p.user_id]=(n[p.user_id]||0)+1)>1;});}
 function _lgByTime(a,b){return timeToMins(a.race_time,a.course)-timeToMins(b.race_time,b.course);}
 function _lgOf(list,u){return list.filter(function(p){return p.user_id===u;}).sort(_lgByTime);}
-function _lgDone(p){return _lgSettled(p)||p.result==='void';}
+function _lgDone(p){return _lgSettled(p)||p.result==='void'||_lgCalledOff(p);}
 function _lgIsTwo(members,list){return members.length===2&&list.every(function(p){return members.some(function(m){return m.user_id===p.user_id;});});}
 // A player's day: the figure, and it in words
 function _lgDaySum(l,mine){
-  const s=_lgCalcScore(mine,l.scoring),left=mine.filter(function(p){return!_lgDone(p)&&p.pick_date===_lgToday();}).length;
+  const s=_lgCalcScore(mine,l.scoring),left=mine.filter(function(p){return!_lgDone(p)&&p.pick_date===_lgToday();}).length,gone=mine.filter(_lgCalledOff).length;
   return{v:l.scoring==='wins'?s.wins:s.score,fig:!s.settled?'':l.scoring==='wins'?_lgPlural(s.wins,'win'):Math.abs(s.score)<.005?'£0':fmt(s.score),
     won:s.wins?_lgPlural(s.wins,'winner'):'No winners',settled:s.settled,left:left,
-    say:!mine.length?'No picks yet':!s.settled?_lgPlural(mine.length,'pick')+(left?', none finished':''):(s.wins?_lgPlural(s.wins,'winner'):'No winners')+' from '+s.settled+(left?', '+left+' to come':'')};
+    say:!mine.length?'No picks yet':!s.settled?_lgPlural(mine.length,'pick')+(gone&&gone===mine.length?(gone>1?', all abandoned':', abandoned'):gone?', '+gone+' abandoned':left?', none finished':''):(s.wins?_lgPlural(s.wins,'winner'):'No winners')+' from '+s.settled+(left?', '+left+' to come':'')+(gone?', '+gone+' abandoned':'')};
 }
 function _lgYouOr(members,u){return u===_lgUid()?'You':_lgEsc(_lgNameOf(members,u));}
 function _lgManyWord(p){return p.result==='void'?'Didn\u2019t run':_lgSettled(p)?_lgEsc(_lgPriceWord(p)):_lgState(p);}
@@ -194,11 +196,11 @@ function _lgRaces(l,members,list){
   const over=function(r){return r.every(_lgDone);};
   return races.filter(function(r){return!over(r);}).concat(races.filter(over)).map(function(r){
     const a=r[0],b=r[1],same=r.length===2&&a.user_id!==b.user_id&&_lgSameHorse(a.horse,b.horse);
-    const wait=r.find(function(p){return!_lgDone(p);});
+    const wait=r.find(function(p){return!_lgDone(p);}),off=r.every(_lgCalledOff);
     // One line for the two of you, unless your prices make it worth different amounts
     const one=same&&(_lgPriceWord(a)===_lgPriceWord(b)&&!!a.odds||a.result==='loss'&&b.result==='loss'||l.scoring==='wins');
-    return'<div class="nu-lgp-race"><div class="x"><span>'+_lgEsc(_lgWhere(a))+'</span>'+'<span>'+[same?'Both on it':'',wait?_lgState(wait):''].filter(Boolean).join('. ')+'</span>'+'</div>'+(one?[a]:r).map(function(p){
-      const who=one?r:[p],w=!_lgDone(p)||one&&_lgPriceWord(a)!==_lgPriceWord(b)?'':_lgManyWord(p);
+    return'<div class="nu-lgp-race"><div class="x"><span>'+_lgEsc(_lgWhere(a))+'</span>'+'<span>'+[same?'Both on it':'',wait?_lgState(wait):off?'Abandoned':''].filter(Boolean).join('. ')+'</span>'+'</div>'+(one?[a]:r).map(function(p){
+      const who=one?r:[p],w=!_lgDone(p)||off||one&&_lgPriceWord(a)!==_lgPriceWord(b)?'':_lgManyWord(p);
       const names=who.map(function(x){return _lgYouOr(members,x.user_id);}).join(' and ');
       return'<div class="nu-lgp-ln"><span class="s">'+who.map(function(x){return skFor(x.user_id,28);}).join('')+'</span><div class="h">'+(_skOk?'<span class="nu-sr">'+names+': </span>':'<small class="c">'+names+'</small>')+'<strong>'+_lgEsc(p.horse)+'</strong>'+(w?' <small>'+w+'</small>':'')+_lgRemoveBtn(l,p)+'</div>'+_lgFigure(l,p,false)+'</div>';
     }).join('')+'</div>';
@@ -211,8 +213,8 @@ function _lgManyHead(l,members,u,mine,n){
 function _lgManyToday(l,members,list,st){
   const uid=_lgUid(),mine=_lgOf(list,uid),open=mine.filter(_lgPickOpen);
   if(!open.length)_lgEditing=false;
-  const need=open.filter(function(p){return _lgNeedsPrice(l,p);}),say=!need.length&&open.length===1?_lgIfWins(l,members,_lgPicks[l.id]||[],open[0]):'';
-  const tell=(need.length?'<div class="say">'+_lgNeedsPriceTxt(need)+'</div><button type="button" class="nu-btn nu-btn-dark" onclick="lgPrices(\''+l.id+'\')">'+(need.length>1?'Add the prices':'Add the price')+'</button>':'')+(say?'<div class="say">'+say+'</div>':'');
+  const need=open.filter(function(p){return _lgNeedsPrice(l,p);}),on=open.filter(function(p){return!_lgCalledOff(p);}),say=!need.length&&on.length===1?_lgIfWins(l,members,_lgPicks[l.id]||[],on[0]):'';
+  const tell=(need.length?'<div class="say">'+_lgNeedsPriceTxt(need)+'</div><button type="button" class="nu-btn nu-btn-dark" onclick="lgPrices(\''+l.id+'\')">'+(need.length>1?'Add the prices':'Add the price')+'</button>':'')+(say?'<div class="say">'+say+'</div>':'')+_lgGoneSay(mine);
   const edit=open.length?'<button type="button" class="nu-lgp-all" aria-pressed="'+_lgEditing+'" onclick="_lgEditing=!_lgEditing;lgRender()">'+(_lgEditing?'Done':'Remove a pick')+'</button>':'';
   const more=mine.length&&!st.off?'<button type="button" class="nu-btn nu-btn-outline nu-lgp-more" onclick="lgShowPick()">Add another pick</button>':'';
   const none=mine.length?'':_lgMyTicket(l,members,_lgPicks[l.id]||[],[],st,false);
@@ -407,15 +409,17 @@ function _lgIso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,
 function _lgWhereYouAre(l){
   if(_lgIsEnded(l))return{need:'',say:'Ended '+_nuLgFmtDateLong(l.end_date)};
   const off=function(p){return timeToMins(p.race_time,p.course);};
-  const mine=_lgMineToday(l.id).slice().sort(function(a,b){return off(a)-off(b);}),open=mine.filter(_lgPickOpen);
+  const all=_lgMineToday(l.id),mine=all.filter(function(p){return!_lgCalledOff(p);}).sort(function(a,b){return off(a)-off(b);}),open=mine.filter(_lgPickOpen);
   const bare=open.filter(function(p){return _lgNeedsPrice(l,p);});
   if(bare.length)return{need:'price',at:off(bare[0]),say:_lgNeedsPriceTxt(bare)+'. '+(bare.length>1?'First':'It')+'\u2019s off at '+_lgEsc(clock24(bare[0].race_time,bare[0].course))};
   if(!mine.length){
     if(!_lgPickDayAllowed(l))return{need:'',say:_lgNextPickDay(l)};
     const shut=_nuPkShut();
+    const gone=!all.length?'':all.length>1?'Your races were abandoned':_lgEsc(all[0].horse)+'\u2019s race was abandoned';
+    if(shut&&gone)return{need:'',say:gone};
     if(shut)return{need:'',say:shut==='none'?'No racing today':'You didn\u2019t pick today'};
     const next=_nuNextRaceOffTime();
-    return{need:'pick',at:next?timeToMins(next):0,say:'No pick yet.'+(next?' Next race is '+_lgEsc(next):'')};
+    return{need:'pick',at:next?timeToMins(next):0,say:(gone||'No pick yet')+'.'+(next?' Next race is '+_lgEsc(next):'')};
   }
   if(open.length){
     const p=open[0],st=_lgState(p);

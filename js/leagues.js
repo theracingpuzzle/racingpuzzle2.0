@@ -1646,7 +1646,7 @@ async function lgAddPickFromCard(leagueId, horse, course, time, odds){
     alert('Picks for "'+(_leagueObj?_leagueObj.name:'this league')+'" are only allowed on '+_days+'.');
     return;
   }
-  if(_leagueObj&&_leagueObj.one_pick_a_day&&_lgMineToday(leagueId).length){
+  if(_leagueObj&&_leagueObj.one_pick_a_day&&_lgMineToday(leagueId).some(function(p){return !_lgCalledOff(p);})){
     alert('This league allows one pick a day. Remove your pick first to change it.');
     return;
   }
@@ -2181,10 +2181,12 @@ function _lgMineToday(leagueId){
 }
 // Locked once the race goes off. The database enforces it too (league_pick_guard).
 function _lgPickOpen(p){return p.pick_date===_lgToday()&&(p.result||'pending')==='pending'&&!_lgIsOff(p.race_time,p.course);}
+// Its race has been called off, so it doesn't count and another can be picked
+function _lgCalledOff(p){return p.pick_date===_lgToday()&&(p.result||'pending')==='pending'&&_rcCalledOff(p.course,p.race_time);}
 // Where someone stands in a league today. off = why they can't pick this horse;
 // swap = the pick it would replace in a one-a-day league.
 function _lgPickState(l,horse){
-  const mine=_lgMineToday(l.id),open=mine.filter(_lgPickOpen);
+  const mine=_lgMineToday(l.id).filter(function(p){return !_lgCalledOff(p)||(horse&&_lgSameHorse(p.horse,horse));}),open=mine.filter(_lgPickOpen);
   const st={mine:mine,open:open,off:'',swap:null};
   if(!_lgPickDayAllowed(l)){const s=_nuLgPickDaysPhrase(l);st.off=s.charAt(0).toUpperCase()+s.slice(1);}
   else if(horse&&mine.some(function(p){return _lgSameHorse(p.horse,horse);}))st.off='Already your pick';
@@ -2195,7 +2197,7 @@ function _lgPickState(l,horse){
   else if(!horse&&_nuPkShut()){st.off=_nuPkShutText();st.shut=true;}
   return st;
 }
-function _lgNeedsPrice(l,p){return l.scoring!=='wins'&&!p.odds&&_lgPickOpen(p);}
+function _lgNeedsPrice(l,p){return l.scoring!=='wins'&&!p.odds&&_lgPickOpen(p)&&!_lgCalledOff(p);}
 
 // Saves a new pick, or changes an existing one in place. Throws if it fails.
 async function _lgSavePick(leagueId,pk,price,swap){

@@ -50,15 +50,12 @@ function tkFillRun(e){
   _tkLooked.add(e.id);
   tkLatest(e.horse).then(function(x){
     const now=_rvEntry(e.id);if(!x||!now||!tkLink(now,x.fs))return;
-    _tkWants(now,x);save();
+    _tkFacts(now,x);save();
     if(_nuWlScreen==='profile'&&_nuWlProfileId===e.id)_nuRenderWatchlist();
   });
 }
-// What it wants starts as what it just ran over, where nothing's been chosen
-function _tkWants(e,x){
-  const g=_frGoing(x.fs.going);
-  if(!(e.goingPrefs||[]).length&&g)e.goingPrefs=[g];
-  if(!String(e.distancePref||'').trim()&&x.fs.dist)e.distancePref=x.fs.dist;
+// The facts its last run gives, where they're missing. Never what it wants: one run can't say that
+function _tkFacts(e,x){
   if(!e.surface&&x.kind)e.surface=x.kind;
   if(!e.trainer)e.trainer=x.trainer||'';
   if(!e.age&&x.age)e.age=x.age;
@@ -69,7 +66,7 @@ function _tkWants(e,x){
 // ── The button, wherever a horse is listed ──
 // Track, Tracked or Track again. It looks the horse up when it's tapped and is put
 // right after every save (tkSync), so an old page can't offer to add it twice.
-function _tkBtnSay(horse){const e=_rcTracked(horse);return!e?['Track','Track '+horse,'']:tkStatus(e)==='gone'?['Track again',horse+' is one you let go. Track it again','']:['Tracked','Open '+horse+'’s page','on'];}
+function _tkBtnSay(horse){const e=_rcTracked(horse);return!e?['Track','Track '+horse,'']:tkGone(e)?['Track again',horse+' is one you let go. Track it again','']:['Tracked','Open '+horse+'’s page','on'];}
 function tkBtn(horse,cls,from){
   const s=_tkBtnSay(horse);
   return'<button type="button" class="'+cls+' '+s[2]+'" data-tk="'+esc(horse)+'" data-from="'+esc(JSON.stringify(from||{}))+'" aria-label="'+esc(s[1])+'" onclick="event.stopPropagation();tkTap(this)">'+s[0]+'</button>';
@@ -77,11 +74,11 @@ function tkBtn(horse,cls,from){
 function tkTap(b){
   const horse=b.dataset.tk,e=_rcTracked(horse);
   if(!e){let p={};try{p=JSON.parse(b.dataset.from);}catch(x){/* the name's enough */}tkOpen(Object.assign({horse:horse},p));return;}
-  if(tkStatus(e)==='gone'){tkAgain(e);return;}
+  if(tkGone(e)){tkAgain(e);return;}
   window._wlProfileSource='racecards';openWLProfile(e.id);
 }
 function tkAgain(e){
-  tkSetStatus(e,'follow');save();_nuRenderWatchlist();_lgToast('You’re following '+e.horse+' again');
+  tkSetStatus(e,'active');save();_nuRenderWatchlist();_lgToast('You’re tracking '+e.horse+' again');
   tkLatest(e.horse).then(function(x){const now=_rvEntry(e.id);if(x&&now&&tkLink(now,x.fs)){save();_nuRenderWatchlist();}});
 }
 function tkSync(){
@@ -92,69 +89,67 @@ function tkSync(){
   });
 }
 
-// ── The sheet ──
-let _tk=null; // {p, x: its last run, look, tags, saw, mr, base, plan, from}
+// ── Tracking it: the card, filling itself in ──
+let _tk=null; // {p, x: its last run, look, tags, saw, mr, back, plan, id, from}
 function tkOpen(p){
   const had=_rcTracked(p.horse);
-  if(had){if(tkStatus(had)==='gone')tkAgain(had);else _lgToast(had.horse+' is already in your Tracker');return;}
+  if(had){if(tkGone(had))tkAgain(had);else _lgToast(had.horse+' is already in your Tracker');return;}
   tkClose();
   const own=parseFloat(p.myRating)||parseFloat(_rcMyRating(p.horse).mr)||0,n=rvSplit(p.reasonNote);
-  const t=_tk={p:p,x:null,look:true,tags:_whyMap(n.tags),saw:n.words,mr:own,base:0,plan:_tkPlanNew(),from:document.activeElement,id:gid()};
+  const t=_tk={p:p,x:null,look:true,tags:_whyMap(n.tags),saw:n.words,mr:own||'',back:null,plan:_tkPlanNew(),from:document.activeElement,id:gid()};
   const el=document.createElement('div');
-  el.id='tk-sheet';el.className='nu-qr';
-  el.addEventListener('click',function(ev){if(ev.target===el)tkClose();});
+  el.id='tk-sheet';el.className='wlf-modal nu-wlc-modal nu-wle-modal';
+  el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Track '+p.horse);
   el.addEventListener('keydown',function(ev){if(ev.key==='Escape')tkClose();});
-  document.body.appendChild(el);_tkDraw();
-  const x=el.querySelector('.nu-qr-x');if(x)x.focus({preventScroll:true});
+  el.innerHTML='<div class="nu-lbo-screen"><div class="nu-lbo-wrap"><div class="nu-lbo-topbar"><button class="nu-auth-back accent" type="button" onclick="tkClose()">'+_NU_BF_BACK+'Cancel</button></div>'
+    +'<div class="nu-tt"><div id="tk-head"></div>'+ttRateRow('tk-mr',t.mr,_tkOr(t),'_tk.mr=this.value;')+'<div id="tk-run" role="status"></div>'
+      +'<div class="nu-tt-why"><h2>Why this one?</h2><div id="tk-why"></div><input id="tk-saw" class="nu-auth-input" type="text" maxlength="160" autocomplete="off" aria-label="What you saw" placeholder="What you saw, in a line" value="'+esc(t.saw)+'" oninput="_tk.saw=this.value"></div>'
+      +'<div id="tk-plan"></div><div id="tk-back"></div></div>'
+    +'</div><div class="nu-wle-save"><button type="button" class="nu-btn nu-btn-solid-accent" onclick="tkSave()">Track this horse</button></div></div>';
+  document.body.appendChild(el);
+  _tkTop();_tkWhy();_tkPlan();_tkBack();
+  el.querySelector('button').focus({preventScroll:true});
   const seen=p.firstSighting&&p.firstSighting.position?{fs:p.firstSighting,trainer:p.trainer,age:p.age,or:orNumber(p.firstSighting.or),silk:p.silkUrl,kind:_nuWlSeenSurface(p.firstSighting)}:null;
   t.find=tkLatest(p.horse).catch(function(){return null;}).then(function(r){
-    r=r||seen;
-    t.x=r;t.look=false;
-    if(_tk!==t)return r;
-    const b=document.getElementById('tk-run');if(b)b.innerHTML=_tkRunHTML(t);
-    const o=document.getElementById('tk-or');if(o&&_tkOr(t))o.textContent='Official '+_tkOr(t);
-    const s=el.querySelector('.nu-rv-rate small');if(s)s.textContent=_rvRateText(t,_tkOr(t));
+    r=r||seen;t.x=r;t.look=false;
+    if(_tk===t)_tkTop();
     return r;
   });
 }
 function tkClose(){const el=document.getElementById('tk-sheet');if(!el)return;el.remove();const f=_tk&&_tk.from;_tk=null;if(f&&f.isConnected)f.focus({preventScroll:true});}
 function _tkOr(t){return orNumber(t.p.currentRating)||t.x&&t.x.or||'';}
-function _tkRunHTML(t){
-  if(t.look)return'<p>Looking for its last run…</p>';
-  if(!t.x)return'<p>No run on record in the last two weeks. Its next one will go in by itself.</p>';
-  const f=t.x.fs,it={raceName:f.race,raceClass:_rvwClassFrom(f.race,f.cls,f.course),distance:f.dist,going:f.going,jockey:f.jockey,or:f.or,trainer:'',odds:f.odds,position:f.position,beatenDistance:f.beaten,course:f.course},say=_rvRunSay(it,null),g=_frGoing(f.going);
-  return'<b>'+esc([_rvFinish({position:f.position,result:f.result}),f.course,f.date===td()?'today':_rvShortDay(f.date)].filter(Boolean).join(', '))+'</b><p>'+esc([say.race,say.ride].filter(Boolean).join('. '))+'</p>'
-    +(f.dist||g?'<p>Goes in as wanting '+esc([_rvTrip(f.dist)||f.dist,g?g.toLowerCase():''].filter(Boolean).join(', '))+'. Change that on Edit.</p>':'');
+// Only the parts its last run fills in, so nothing you're typing in moves
+function _tkTop(){
+  const t=_tk,x=t.x||{};
+  document.getElementById('tk-head').innerHTML=ttHead({horse:t.p.horse,age:parseInt(t.p.age)||x.age||0,createdAt:Date.now(),trainer:t.p.trainer||x.trainer||'',silkUrl:t.p.silkUrl||x.silk||''});
+  document.getElementById('tk-run').innerHTML=ttRow('Official','',_tkOr(t)||'—')
+    +(t.look?ttRow('Last run','Looking for it…','—'):t.x?tkLastRow(t.x.fs):ttRow('Last run','None on record in the last two weeks. Its next one goes in by itself','—'));
+  ttRateSync('tk-mr',_tkOr(t));
 }
-function _tkDraw(){
-  const t=_tk,el=document.getElementById('tk-sheet');if(!t||!el)return;
-  const old=el.firstElementChild,top=old?old.scrollTop:0,at=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.f:'';
-  const h=t.p.horse;
-  el.innerHTML='<div class="nu-qr-sheet nu-wld-sheet nu-tk-sheet'+(old?' still':'')+'" role="dialog" aria-modal="true" aria-label="Track '+esc(h)+'">'
-    +'<div class="nu-qr-hdr"><h2>Track '+esc(h)+'</h2>'+_tkX('tkClose()')+'</div>'
-    +'<div id="tk-run" class="nu-tk-run" role="status">'+_tkRunHTML(t)+'</div>'
-    +'<div><h3>Why this one?</h3><div class="nu-tiles snug">'+WHY_ALL.concat(t.tags.filter(function(w){return!WHY_ALL.includes(w);})).map(function(w){return whyTile(w,w,t.tags.includes(w),'_tkTag');}).join('')+'</div></div>'
-    +'<div><label for="tk-saw"><h3>What I saw</h3></label><input id="tk-saw" data-f="saw" class="nu-auth-input" type="text" maxlength="160" autocomplete="off" placeholder="One line, if you want" value="'+esc(t.saw)+'" oninput="_tk.saw=this.value"></div>'
-    +'<div><h3 class="two"><span>My rating</span><small id="tk-or">'+(_tkOr(t)?'Official '+_tkOr(t):'')+'</small></h3>'+_rvRateHTML(t,_tkOr(t),'_tkRate')+'</div>'
-    +_tkPlanHTML(t.plan,'_tk.plan','_tkDraw')
-    +'<button type="button" class="nu-btn nu-btn-solid-accent" data-f="save" onclick="tkSave()">Track this horse</button></div>';
-  el.firstElementChild.scrollTop=top;
-  const f=at&&[...el.querySelectorAll('[data-f]')].find(function(b){return b.dataset.f===at;});if(f)f.focus({preventScroll:true});
-}
-function _tkX(fn){return'<button type="button" class="nu-qr-x" aria-label="Close" onclick="'+fn+'"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';}
+function _tkWhy(){document.getElementById('tk-why').innerHTML=whyTilesHTML(_tk.tags,'_tkTag');}
 function _tkTag(w,b){_tk.tags=whyFlip(_tk.tags,w);b.setAttribute('aria-pressed',String(_tk.tags.includes(w)));}
-function _tkRate(el,n,typed){_rvStep(el,_tk,_tkOr(_tk),n,typed);}
+function _tkPlan(){
+  const p=_tk.plan,row=function(k,label,html){return p[k]?'<div class="nu-tt-open">'+html+'</div>':'<button type="button" class="nu-tt-row" onclick="_tk.plan.'+k+'=true;_tkPlan();document.getElementById(\''+(k==='race'?'tk-race':'tk-say')+'\').focus()"><span>'+label+'</span><u>Add</u></button>';};
+  document.getElementById('tk-plan').innerHTML=row('race','Target',_tkRaceHTML(p,'_tk.plan'))+row('say','Comment',_tkSayHTML(p,'_tk.plan'));
+}
+function _tkBack(){document.getElementById('tk-back').innerHTML=bwStripHTML(bwSay({backWhen:_tk.back}),'_tkBackSet()');}
+function _tkBackSet(){
+  const t=_tk,f=t.x&&t.x.fs,kind=t.p.kind||t.x&&t.x.kind||'';
+  const o=bwAbout({id:t.id,horse:t.p.horse,myRating:t.mr,currentRating:_tkOr(t),surface:kind,backWhen:t.back,seen:f&&Object.assign({distance:f.dist},f)});
+  bwOpen(o,t.back,function(b){if(_tk!==t)return;t.back=b;_tkBack();});
+}
 function tkSave(){
   const t=_tk,p=t.p;if(!t)return;
   if(_rcTracked(p.horse)){_lgToast(p.horse+' is already in your Tracker');tkClose();return;}
-  const saw=t.saw.trim(),e=wlAddHorse({id:t.id,horse:p.horse,trainer:p.trainer||'',age:parseInt(p.age)||0,currentRating:t.x&&t.x.or?'':orNumber(p.currentRating),myRating:t.mr?String(t.mr):'',silkUrl:p.silkUrl||'',surface:p.kind||'',
+  const mr=Math.round(parseFloat(t.mr)||0),saw=t.saw.trim();
+  const e=wlAddHorse({id:t.id,horse:p.horse,trainer:p.trainer||'',age:parseInt(p.age)||0,currentRating:t.x&&t.x.or?'':orNumber(p.currentRating),myRating:mr>0&&mr<=200?String(mr):'',silkUrl:p.silkUrl||'',surface:p.kind||'',
     reason:whyGroup(t.tags,''),reasonNote:rvJoin(t.tags,'')});
-  _tkPlanKeep(e,t.plan);
+  _tkPlanKeep(e,t.plan);bwPut(e,t.back);
   // What you saw belongs to the run. With no run on record it stays with your reasons
   const link=function(x){
     const now=_rvEntry(e.id);if(!now)return;
     const rev=x&&tkLink(now,x.fs);
-    if(rev){_tkWants(now,x);if(saw&&!rev.notes)rev.notes=saw;}
+    if(rev){_tkFacts(now,x);if(saw&&!rev.notes)rev.notes=saw;}
     else if(saw&&!rvSplit(now.reasonNote).words)now.reasonNote=rvJoin(rvSplit(now.reasonNote).tags,saw);
     save();_nuRenderWatchlist();
   };
@@ -165,19 +160,22 @@ function tkSave(){
   _nuRenderWatchlist();_rcRedrawRaces();
   _lgToast(p.horse+' is in your Tracker');
 }
+function _tkX(fn){return'<button type="button" class="nu-qr-x" aria-label="Close" onclick="'+fn+'"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';}
 
-// ── Where it's going next, and what you've heard ──
+// ── Its target, and what you've heard ──
 // Both are optional, and the same whether you're adding a horse or come back later.
 const TK_WHO=['Trainer','Jockey','Racing Post','TV'];
 function _tkPlanNew(){return{race:false,say:false,t:{race:'',track:'',date:'',condition:''},c:{text:'',source:'',date:td()}};}
-function _tkPlanHTML(p,at,draw){
-  const box=function(id,label,k,v,attrs){return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><input id="'+id+'" data-f="'+id+'" class="nu-auth-input" autocomplete="off" '+attrs+' value="'+esc(v)+'" oninput="'+at+'.'+k+'=this.value"></div>';};
-  const open=function(k,say){return'<button type="button" class="nu-tk-add" data-f="'+k+'" onclick="'+at+'.'+k+'=true;'+draw+'();document.getElementById(\''+(k==='race'?'tk-race':'tk-say')+'\').focus()">'+say+'</button>';};
-  return'<div class="nu-tk-plan">'+(p.race?'<div><h3>Its next race</h3>'+box('tk-race','Race, or the sort of race','t.race',p.t.race,'type="text" maxlength="90" placeholder="Class 3 chase, 3m"')
-      +'<div class="nu-lbo-grid2">'+box('tk-track','Course','t.track',p.t.track,'type="text" maxlength="40" placeholder="Exeter"')+box('tk-date','Date','t.date',p.t.date,'type="date"')+'</div>'+box('tk-if','Only if','t.condition',p.t.condition,'type="text" maxlength="90" placeholder="Good ground"')+'</div>':open('race','Add its next race'))
-    +(p.say?'<div><h3>What you heard</h3>'+box('tk-say','In a line','c.text',p.c.text,'type="text" maxlength="200" placeholder="Back to 3m on good ground"')
-      +'<div class="nu-tiles four">'+TK_WHO.map(function(w){return'<button type="button" data-f="who'+w+'" aria-pressed="'+(p.c.source===w)+'" onclick="'+at+'.c.source=\''+w+'\';'+draw+'()">'+w+'</button>';}).join('')+'</div>'
-      +'<div class="nu-lbo-grid2">'+box('tk-src','Who said it','c.source',p.c.source,'type="text" maxlength="40"')+box('tk-when','When','c.date',p.c.date,'type="date"')+'</div></div>':open('say','Add a comment'))+'</div>';
+function _tkBox(id,label,at,v,attrs){return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><input id="'+id+'" class="nu-auth-input" autocomplete="off" '+attrs+' value="'+esc(v)+'" oninput="'+at+'=this.value"></div>';}
+function _tkRaceHTML(p,at){
+  return _tkBox('tk-race','Race, or the sort of race',at+'.t.race',p.t.race,'type="text" maxlength="90" placeholder="Class 3 chase, 3m"')
+    +'<div class="nu-lbo-grid2">'+_tkBox('tk-track','Course',at+'.t.track',p.t.track,'type="text" maxlength="40" placeholder="Exeter"')+_tkBox('tk-date','Date',at+'.t.date',p.t.date,'type="date"')+'</div>'
+    +_tkBox('tk-if','Only if',at+'.t.condition',p.t.condition,'type="text" maxlength="90" placeholder="Good ground"');
+}
+function _tkSayHTML(p,at){
+  return _tkBox('tk-say','In a line',at+'.c.text',p.c.text,'type="text" maxlength="200" placeholder="Back to 3m on good ground"')
+    +'<div class="nu-tiles four" role="group" aria-label="Who said it">'+TK_WHO.map(function(w){return'<button type="button" aria-pressed="'+(p.c.source===w)+'" onclick="'+at+'.c.source=\''+w+'\';document.getElementById(\'tk-src\').value=\''+w+'\';this.parentNode.querySelectorAll(\'button\').forEach(b=>b.setAttribute(\'aria-pressed\',String(b===this)))">'+w+'</button>';}).join('')+'</div>'
+    +'<div class="nu-lbo-grid2">'+_tkBox('tk-src','Who said it',at+'.c.source',p.c.source,'type="text" maxlength="40"')+_tkBox('tk-when','When',at+'.c.date',p.c.date,'type="date"')+'</div>';
 }
 // Puts both on the horse: a race you're changing in its place, a comment as a new one
 function _tkPlanKeep(e,p){
@@ -190,55 +188,62 @@ function _tkPlanKeep(e,p){
     e.intelEntries=(e.intelEntries||[]).concat({id:gid(),date:p.c.date||td(),source:p.c.source.trim(),text:text});e.trainerIntel=text;
   }
 }
-let _tkN=null; // {id, plan, from}
+// Add, on a horse's page: a run, a rating, its target or something you've heard
+function tkAdd(id){
+  tkNextClose();
+  const e=_rvEntry(id);if(!e)return;
+  const has=(e.targets||[]).some(function(t){return t.race&&!targetOver(t);}),go=function(fn,t,s){return'<button type="button" onclick="tkNextClose();'+fn+'"><b>'+t+'</b>'+s+'</button>';};
+  _tkSheet(id,'Add to '+esc(e.horse),'<div class="nu-tk-opts">'
+    +go('openWLPostRaceReview(\''+id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')','A run','How it ran, and what you saw.')
+    +go('hlOpen(\''+id+'\',\'\')','A rating','Yours or the official one, from any day.')
+    +go('tkNext(\''+id+'\',\'race\')',has?'Change its target':'A target','Where you think it’s going next.')
+    +go('tkNext(\''+id+'\',\'say\')','A comment','Something the trainer or anyone else said.')+'</div>');
+}
+let _tkN=null; // {id, plan, which, from}
+function _tkSheet(id,title,body){
+  const el=document.createElement('div');el.id='tk-next';el.className='nu-qr';
+  _tkN=Object.assign({from:document.activeElement},_tkN,{id:id});
+  el.innerHTML='<div class="nu-qr-sheet nu-wld-sheet nu-tk-sheet" role="dialog" aria-modal="true" aria-label="'+title+'"><div class="nu-qr-hdr"><h2>'+title+'</h2>'+_tkX('tkNextClose()')+'</div>'+body+'</div>';
+  el.addEventListener('click',function(ev){if(ev.target===el)tkNextClose();});
+  el.addEventListener('keydown',function(ev){if(ev.key==='Escape')tkNextClose();});
+  document.body.appendChild(el);
+  (el.querySelector('input')||el.querySelector('.nu-tk-opts button')||el.querySelector('button')).focus({preventScroll:true});
+}
 function tkNext(id,which){
   const e=_rvEntry(id);if(!e)return;
   tkNextClose();
   const p=_tkPlanNew(),old=(e.targets||[]).find(function(t){return t.race&&!targetOver(t)&&!(festOf(t)&&!t.date);});
-  p[which]=true;
   if(which==='race'&&old)p.t={id:old.id,race:old.race||'',track:old.track||'',date:old.date||'',condition:old.condition||''};
-  _tkN={id:id,plan:p,from:document.activeElement};
-  const el=document.createElement('div');el.id='tk-next';el.className='nu-qr';
-  el.addEventListener('click',function(ev){if(ev.target===el)tkNextClose();});
-  el.addEventListener('keydown',function(ev){if(ev.key==='Escape')tkNextClose();});
-  document.body.appendChild(el);_tkNextDraw();
-  const f=document.getElementById(which==='race'?'tk-race':'tk-say');if(f)f.focus({preventScroll:true});
+  _tkN={plan:p,from:document.activeElement};
+  _tkSheet(id,which==='race'?'Its target':'What did you hear?',(which==='race'?_tkRaceHTML(p,'_tkN.plan')+'<button type="button" class="nu-rv-link" onclick="tkNextClose();fsAdd(\'\',\''+id+'\')">Pick a festival race instead</button>':_tkSayHTML(p,'_tkN.plan'))
+    +'<button type="button" class="nu-btn nu-btn-solid-accent" onclick="tkNextSave()">Save</button>');
 }
 function tkNextClose(){const el=document.getElementById('tk-next');if(!el)return;el.remove();const f=_tkN&&_tkN.from;_tkN=null;if(f&&f.isConnected)f.focus({preventScroll:true});}
-function _tkNextDraw(){
-  const e=_rvEntry(_tkN.id),el=document.getElementById('tk-next');
-  el.innerHTML='<div class="nu-qr-sheet nu-wld-sheet nu-tk-sheet'+(el.firstElementChild?' still':'')+'" role="dialog" aria-modal="true" aria-label="What’s next for '+esc(e.horse)+'"><div class="nu-qr-hdr"><h2>What’s next?</h2>'+_tkX('tkNextClose()')+'</div><p class="nu-fs-p">'+esc(e.horse)+'</p>'
-    +_tkPlanHTML(_tkN.plan,'_tkN.plan','_tkNextDraw')
-    +(_tkN.plan.race?'<button type="button" class="nu-rv-link" onclick="const id=_tkN.id;tkNextClose();fsAdd(\'\',id)">Pick a festival race instead</button>':'')
-    +'<button type="button" class="nu-btn nu-btn-solid-accent" onclick="tkNextSave()">Save</button></div>';
-}
 function tkNextSave(){
   const e=_rvEntry(_tkN.id),p=_tkN.plan;if(!e)return;
   if(!p.t.race.trim()&&!p.t.track.trim()&&!p.t.date&&!p.c.text.trim()){tkNextClose();return;}
   _tkPlanKeep(e,p);e.updatedAt=Date.now();save();tkNextClose();_nuRenderWatchlist();_lgToast('Saved');
 }
 
-// ── The card's four lines ──
-function _tkQuote(x){return'“'+String(x.text||x.note||'').trim().replace(/[“”"]/g,'').replace(/\.$/,'')+'” '+[x.mine?'Your note':x.source,x.date?_rvShortDay(String(x.date).slice(0,10)):''].filter(Boolean).join(', ');}
-// {why, last, seen, next, said, wants}, each in words, '' where there's nothing to say
+// ── What the card says ──
+function tkLastRun(e){return e.seen||rvRuns(e).find(function(r){return r.result!=='nr'&&r.result!=='missed'&&r.result!=='watched'&&(r.position||r.result);})||null;}
+// Its last run as a row: where and over what, with where it finished in big
+function tkLastRow(r){
+  if(!r)return ttRow('Last run','None on record yet','—');
+  const n=parseInt(r.position)||0,going=String(r.going||r.groundConditions||'').replace(/\s*\(.*$/,'').toLowerCase(),dist=r.distance||r.dist||'';
+  return ttRow('Last run',[r.course,r.date===td()?'today':_rvShortDay(r.date)].filter(Boolean).join(', ')+[_rvTrip(dist)||'',going].filter(Boolean).join(', ').replace(/^(?=.)/,'. '),
+    n?ordinal(n):String(r.position||'').trim().toUpperCase()||({win:'Won',place:'Plcd',unplaced:'Unpl'})[r.result]||'—');
+}
+// The latest thing anyone else said about it: {text, source, date}
+function tkHeard(e){
+  const x=(e.intelEntries||[]).filter(function(x){return x&&!x.mine&&x.source!=='My notes'&&String(x.text||x.note||'').trim();}).sort(function(a,b){return(b.date||'').localeCompare(a.date||'');})[0];
+  return x?{text:String(x.text||x.note).trim().replace(/[“”"]/g,''),source:x.source||'',date:x.date||''}:null;
+}
+// {why, seen}: your reasons, and what you wrote about its latest run with a note
 function tkStory(e){
-  const w=whyOf(e),low=w.words.toLowerCase(),runs=rvRuns(e).filter(function(r){return r.result!=='nr'&&r.result!=='missed';}),last=runs.find(function(r){return r.result!=='watched'&&(r.position||r.result);});
+  const w=whyOf(e),low=w.words.toLowerCase(),runs=rvRuns(e).filter(function(r){return r.result!=='nr'&&r.result!=='missed';});
   // A reason your own words say already isn't said twice
   const tags=whySay(w.tags.filter(function(t){return!low.includes(t.toLowerCase());})),why=[tags,w.words].filter(Boolean).join('. ');
-  let line='';
-  if(last){const s=_rvRunSay(last,null),by=parseInt(last.position)>1&&parseFloat(normBeatenDistance(last.beatenDistance))||0;
-    line=[_rvFinish(_rvFromReview(last))||'Ran',last.course,_rvShortDay(last.date)].filter(Boolean).join(', ')+'. '+[s.facts,by?'beaten '+_evLen(by):'',s.price].filter(Boolean).join(', ');}
-  const r=runs.find(function(x){const n=_rvNoteOf(e,x);return n&&!_rvSame(n,w.words)&&!_rvSame(n,why);}),seen=r?(r!==last&&runs[0]!==r?_rvShortDay(r.date)+': ':'')+_rvNoteOf(e,r).replace(/([.!?,:;])?\s*\n+\s*/g,function(m,a){return(a||'.')+' ';}):'';
-  const now=_hpNext(e),t=(e.targets||[]).filter(function(x){return x.race&&!targetOver(x);}).sort(function(a,b){return(a.date||'9').localeCompare(b.date||'9');})[0],f=t&&!t.date&&festOf(t);
-  const plan=t?[t.race.trim(),f?f.f.name:/^any$/i.test((t.track||'').trim())?'':(t.track||'').trim(),t.date?_rvShortDay(t.date):''].filter(Boolean).join(', ')+(t.condition?', if '+t.condition.trim().replace(/^(only )?if /i,'').replace(/^./,function(c){return c.toLowerCase();}):''):'';
-  const intel=(e.intelEntries||[]).filter(function(x){return x&&String(x.text||x.note||'').trim();}).sort(function(a,b){return(a.mine?1:0)-(b.mine?1:0)||(b.date||'').localeCompare(a.date||'');})[0],wants=_hpWants(e).line;
-  const ground=wants.replace(/\b(Good|Firm|Soft|Heavy|Standard|Slow|Yielding)\b/g,function(x){return x.toLowerCase();}).replace(/^./,function(c){return c.toUpperCase();});
-  const entry=now!=='No entry seen yet'&&(!t||!t.date||now!==_hpTargetText(t))?'Runs '+now:'';
-  const next=[entry,plan?(entry?'Then ':'')+plan:''].filter(Boolean).map(function(x){return x.replace(/\.$/,'');}).join('. ');
-  return{why:why,last:line.replace(/\.\s*$/,''),seen:seen,next:next,said:intel?_tkQuote(intel):'',wants:ground,guess:w.guess};
-}
-// A line with nothing in it isn't shown; what's missing is asked for under the card
-function tkStoryHTML(e){
-  const s=tkStory(e),rows=[['Why',s.why],['Last run',s.last],['Seen',s.seen],['Next',s.next],['Said',s.said],['Wants',s.wants]].filter(function(x){return x[1];});
-  return'<div class="nu-tk-story">'+(rows.length?rows:[['Runs','None on record yet']]).map(function(x){return'<div><em>'+x[0]+'</em><span>'+esc(x[1])+'</span></div>';}).join('')+'</div>';
+  const r=runs.find(function(x){const n=_rvNoteOf(e,x);return n&&!_rvSame(n,w.words)&&!_rvSame(n,why);});
+  return{why:why.replace(/\s*\n+\s*/g,' '),seen:r?(runs[0]!==r?_rvShortDay(r.date)+': ':'')+_rvNoteOf(e,r).replace(/([.!?,:;])?\s*\n+\s*/g,function(m,a){return(a||'.')+' ';}):'',guess:w.guess};
 }

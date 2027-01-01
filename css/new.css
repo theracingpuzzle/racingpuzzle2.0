@@ -2132,31 +2132,9 @@ body.ui-new {
   padding: 0;
 }
 /* The card */
-.ui-new .nu-hp-card { display: block; width: 100%; margin-top: 8px; padding: 0; border: 0; background: none; color: inherit; text-align: left; font-family: var(--font); }
-.ui-new .nu-hp-card span { display: block; }
-.ui-new .nu-hp-front { border: 7px solid var(--nu-card); border-radius: 16px; background: var(--nu-bg); color: #fff; overflow: hidden; }
-.ui-new .nu-hp-top { display: flex !important; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 14px 15px 10px; font-size: 14px; font-weight: 600; }
-.ui-new .nu-hp-top b { display: block; margin-bottom: 4px; font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: .9; }
-.ui-new .nu-hp-top .mine b { font-size: 64px; color: var(--nu-accent); }
-.ui-new .nu-hp-top .or { text-align: right; }
-.ui-new .nu-hp-top .silk { height: 100px; }
-.ui-new .nu-hp-top .silk img { display: block; height: 100px; width: auto; max-width: 130px; object-fit: contain; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); /* dark silks need an edge on navy */ }
-.ui-new .nu-hp-gap { padding: 9px 15px; background: var(--nu-accent); color: var(--nu-card-fg); font-size: 16px; font-weight: 700; }
-.ui-new .nu-hp-foot { padding: 13px 15px 13px; }
-.ui-new .nu-hp-name { font-family: var(--font-display); font-size: 38px; line-height: .95; overflow-wrap: anywhere; }
-.ui-new .nu-hp-sub { margin-top: 3px; font-size: 14px; color: var(--nu-quiet); }
-.ui-new .nu-hp-line { display: flex !important; justify-content: space-between; align-items: center; gap: 14px; margin-top: 11px; font-size: 14px; }
-.ui-new .nu-hp-line > span:first-child { flex-shrink: 0; font-weight: 600; }
-.ui-new .nu-hp-line > span:last-child { text-align: right; overflow-wrap: anywhere; }
 .ui-new #nu-wld-ask .nu-rv-link { font-family: var(--font); }
 .ui-new .nu-rv-said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.ui-new .nu-hp-gap small { display: block; margin-top: 1px; font-size: 14px; font-weight: 500; }
-.ui-new .nu-hp-say { display: block !important; margin-top: 10px; font-size: 17px; font-weight: 600; line-height: 1.35; }
 /* ── Why you're tracking a horse, and what it wants: tiles (js/why-nu.js) ── */
-.ui-new .nu-why { display: flex; flex-direction: column; gap: 16px; }
-.ui-new .nu-why h3 { margin: 0 0 8px; font-family: var(--font); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--nu-quiet); }
-.ui-new .nu-why-h { margin: 0 0 10px; font-family: var(--font-display); font-size: 30px; font-weight: 400; line-height: 1; color: #fff; }
-.ui-new .nu-why-h + .nu-wle-hint { margin: -4px 0 12px; }
 .ui-new .nu-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ui-new .nu-tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ui-new .nu-tiles button { min-height: 52px; padding: 6px 13px; border: 0; border-radius: 12px; background: var(--nu-raised); color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; line-height: 1.2; text-align: left; cursor: pointer; }
@@ -2167,22 +2145,14 @@ body.ui-new {
 .ui-new .nu-why-own { font-family: var(--font); }
 .ui-new .nu-rv-words[hidden] { display: none; }
 /* On a white sheet */
-.ui-new .nu-rv-sheet .nu-why h3 { color: #4a5a70; }
 .ui-new .nu-rv-sheet .nu-tiles button { background: #e3e9f1; color: var(--nu-card-fg); }
 .ui-new .nu-rv-sheet .nu-tiles button[aria-pressed="true"] { background: var(--nu-accent); }
 .ui-new .nu-rv-sheet .nu-tiles :focus-visible { outline-color: var(--nu-card-fg); }
-.ui-new .nu-why-chk { margin-top: 12px; padding: 12px 0; border-top: 1px solid var(--nu-divider); font-size: 15px; line-height: 1.4; }
-.ui-new .nu-why-chk div { display: flex; gap: 8px; margin-top: 10px; }
-.ui-new .nu-why-chk button { flex: 1; min-height: 46px; border: 2px solid var(--nu-divider); border-radius: 10px; background: none; color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
-.ui-new .nu-tks { margin-top: 16px; }
-.ui-new .nu-tks > div { display: grid; grid-template-columns: 1fr 1.25fr 1fr; padding: 4px; border-radius: 12px; background: var(--nu-nav); }
+.ui-new .nu-tks { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 12px; background: var(--nu-nav); }
 .ui-new .nu-tks button { min-height: 46px; padding: 4px; border: 0; border-radius: 9px; background: none; color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
 .ui-new .nu-tks button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
-.ui-new .nu-tks p { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--nu-quiet); }
 .ui-new .nu-wle-un { display: flex; gap: 12px; align-items: center; min-height: 44px; font-size: 15px; color: #fff; cursor: pointer; }
 .ui-new .nu-wle-un input { width: 22px; height: 22px; margin: 0; accent-color: var(--nu-accent); }
-.ui-new .nu-hp-case { margin-top: 9px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.ui-new .nu-hp-miss { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; margin-top: 10px; padding: 8px 0; border: 0; border-top: 1px solid var(--nu-divider); border-bottom: 1px solid var(--nu-divider); background: none; color: var(--nu-accent); font: 600 15px/1.35 var(--font); text-align: left; cursor: pointer; }
 .ui-new .nu-ev-race i { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 5px; background: var(--nu-raised); font-size: 13px; font-style: normal; font-weight: 600; }
 .ui-new .nu-ev-race i.upgrade { background: var(--nu-accent); color: var(--nu-card-fg); }
 .ui-new .nu-ev-said.cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -2190,7 +2160,6 @@ body.ui-new {
 .ui-new #nu-hl-s .nu-rv-link { font-family: var(--font); }
 .ui-new .nu-hp-graph { display: block; margin-top: 10px; font-family: var(--font); overflow: visible; }
 @media (prefers-reduced-motion: no-preference) {
-  .ui-new .nu-hp-front { animation: nu-wlp-turn .32s cubic-bezier(.2,.9,.3,1); }
 }
 @keyframes nu-wlp-turn { from { transform: perspective(900px) rotateY(60deg); opacity: .4; } }
 
@@ -3466,8 +3435,6 @@ body.ui-new {
 .ui-new .nu-fr-tabs { margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .ui-new .nu-fr-tabs button { min-height: 46px; padding: 0 2px; border: 0; border-radius: 9px; background: var(--nu-raised); color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
 .ui-new .nu-fr-tabs button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
-.ui-new .nu-fr-ban { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0 12px; padding: 6px 14px; border-radius: 12px; background: var(--nu-raised); font-size: 15px; line-height: 1.35; }
-.ui-new .nu-fr-ban button { flex-shrink: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ui-new .nu-fr-n { color: var(--nu-quiet); font-size: 15px; }
 .ui-new .nu-fr-hd { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .ui-new .nu-fr-hd > div:last-child { flex-shrink: 0; text-align: right; }
@@ -3518,13 +3485,6 @@ body.ui-new {
 .ui-new .nu-fr-modal .nu-rv-link { font-family: var(--font); }
 .ui-new #fr-sheet .nu-rv-chips button, .ui-new #fr-sheet .nu-rv-rate button { font-family: var(--font); }
 .ui-new #fr-sheet .nu-rv-lbl { margin-top: 14px; }
-.ui-new .nu-fr-want { margin-top: 6px; }
-.ui-new .nu-fr-want > button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 0; border: 0; border-top: 1px solid var(--nu-divider); background: none; color: #fff; font-family: var(--font); font-size: 15px; text-align: left; cursor: pointer; }
-.ui-new .nu-fr-want > button b { font-weight: 500; text-align: right; }
-.ui-new .nu-fr-want > button b.add { color: var(--nu-accent); font-weight: 600; }
-.ui-new .nu-fr-opts { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 12px; }
-.ui-new .nu-fr-opts button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 9px; background: #27426b; color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
-.ui-new .nu-fr-opts button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
 
 /* ── Your silks (silks-nu.js) ── */
 .ui-new .nu-silk { display: block; flex-shrink: 0; }
@@ -4007,30 +3967,92 @@ body.ui-new {
 .ui-new .nu-fs-modal :focus-visible { outline: 3px solid var(--nu-accent); outline-offset: -3px; }
 
 /* ── Tracking a horse, and the card's four lines (js/track-nu.js) ── */
-.ui-new .nu-tk-sheet h3 { margin: 0 0 7px; font-family: var(--font); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; }
-.ui-new .nu-tk-sheet h3.two { display: flex; justify-content: space-between; }
-.ui-new .nu-tk-sheet h3 small { font-size: 14px; font-weight: 400; color: var(--nu-quiet); }
 .ui-new .nu-tk-sheet label { margin: 0; }
-.ui-new .nu-tk-run { padding: 11px 13px; border-radius: 12px; background: #0c1a30; font-size: 14px; line-height: 1.4; color: var(--nu-quiet); }
-.ui-new .nu-tk-run b { display: block; font-size: 17px; color: #fff; }
-.ui-new .nu-tk-run p { margin: 2px 0 0; }
 .ui-new .nu-tiles.snug { gap: 6px; }
 .ui-new .nu-tiles.snug button { min-height: 44px; padding: 4px 11px; font-size: 14px; }
 .ui-new .nu-tk-sheet .nu-tiles.four { margin: 10px 0; gap: 6px; }
 .ui-new .nu-tk-sheet .nu-tiles.four button { min-height: 44px; font-size: 13px; }
-.ui-new .nu-tk-plan { display: flex; flex-direction: column; gap: 10px; }
-.ui-new .nu-tk-plan > div { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1.5px solid var(--nu-divider); border-radius: 12px; }
-.ui-new .nu-tk-plan > div h3, .ui-new .nu-tk-plan .nu-tiles.four { margin: 0; }
-.ui-new .nu-tk-plan .nu-lbo-grid2 { min-width: 0; }
-.ui-new .nu-tk-plan input { min-width: 0; }
-.ui-new .nu-tk-add, .ui-new .nu-tk-acts button { min-height: 46px; padding: 6px 12px; border: 2px dashed var(--nu-divider); border-radius: 12px; background: none; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
-.ui-new .nu-tk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-.ui-new .nu-tk-story { display: block !important; margin-top: 10px; }
-.ui-new .nu-tk-story > div { display: grid !important; grid-template-columns: 66px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-top: 1px solid var(--nu-divider); font-size: 15px; line-height: 1.38; }
-.ui-new .nu-tk-story em { font-style: normal; font-size: 14px; font-weight: 600; color: var(--nu-accent); }
-.ui-new .nu-tk-story > div > span { overflow-wrap: anywhere; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.ui-new .nu-tk-plan { flex-direction: row; flex-wrap: wrap; }
-.ui-new .nu-tk-plan > * { flex: 1 1 140px; min-width: 0; }
-.ui-new .nu-tk-plan > div { flex-basis: 100%; box-sizing: border-box; }
 .ui-new .nu-tk-sheet .nu-rv-link { font-family: var(--font); }
-.ui-new .nu-tk-sheet.still { animation: none; }
+
+/* ── A tracked horse's card: tracking it, its page and Edit (horse-nu.js) ── */
+.ui-new .nu-tt { border: 8px solid var(--nu-card); border-radius: 20px; background: var(--nu-bg); color: #fff; overflow: hidden; }
+.ui-new .nu-wlp > .nu-tt { margin-top: 8px; }
+.ui-new .nu-tt-hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 15px 13px; }
+.ui-new .nu-tt-hd h1 { margin: 0; font-family: var(--font-display); font-size: 42px; font-weight: 400; line-height: .98; color: #fff; overflow-wrap: anywhere; }
+.ui-new .nu-tt-hd h1.long { font-size: 34px; }
+.ui-new .nu-tt-hd p { margin: 5px 0 0; font-size: 15px; color: var(--nu-quiet); }
+.ui-new .nu-tt-tag { position: relative; flex: none; margin-top: 4px; padding: 5px 11px; border: 1.5px solid #5f7da6; border-radius: 8px; background: none; color: #fff; font-family: var(--font); font-size: 14px; font-weight: 600; cursor: pointer; }
+.ui-new .nu-tt-tag::after { content: ''; position: absolute; inset: -9px; }
+.ui-new .nu-tt-pic { display: grid; place-items: center; height: 148px; background: var(--nu-raised); }
+.ui-new .nu-tt-pic img { display: block; height: 128px; width: auto; max-width: 180px; object-fit: contain; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.ui-new .nu-tt-row, .ui-new .wlf-modal.nu-wlc-modal label.nu-tt-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 60px; margin: 0; padding: 7px 15px; border: 0; border-top: 1px solid var(--nu-divider); background: none; color: #fff; text-align: left; font-family: var(--font); font-size: 16px; font-weight: 600; line-height: 1.3; }
+.ui-new button.nu-tt-row { cursor: pointer; }
+.ui-new .nu-tt-pic + .nu-tt-row, .ui-new .nu-tt-pic + * > .nu-tt-row:first-child { border-top: 0; }
+.ui-new .nu-tt-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ui-new .nu-tt-row small { display: block; font-size: 14px; font-weight: 400; color: var(--nu-quiet); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ui-new .nu-tt-row > b { flex: none; font-family: var(--font-display); font-size: 40px; font-weight: 400; line-height: 1; }
+.ui-new .nu-tt-row > u { flex: none; text-decoration: none; font-size: 15px; color: var(--nu-accent); }
+.ui-new .nu-tt-row.up { border-top-color: var(--nu-accent); background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-tt-row.up small { color: var(--nu-card-fg); }
+.ui-new .nu-tt-step { display: flex; align-items: center; gap: 6px; flex: none; }
+.ui-new .nu-tt-step button { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 10px; background: var(--nu-raised); color: #fff; font-family: var(--font); font-size: 24px; font-weight: 600; line-height: 1; cursor: pointer; }
+.ui-new .nu-tt-row.up .nu-tt-step button { background: var(--nu-bg); }
+.ui-new .nu-tt input.nu-tt-num, .ui-new .wlf-modal.nu-wlc-modal .nu-tt input.nu-tt-num { width: 66px; height: 46px; margin: 0; padding: 0; border: 0; border-bottom: 2px dashed #5f7da6; border-radius: 0; background: none; color: inherit; font-family: var(--font-display); font-size: 40px; line-height: 1; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.ui-new .nu-tt-row.up input.nu-tt-num, .ui-new .wlf-modal.nu-wlc-modal .nu-tt .up input.nu-tt-num { border-bottom-color: var(--nu-card-fg); }
+.ui-new .nu-tt input.nu-tt-num::-webkit-inner-spin-button, .ui-new .nu-tt input.nu-tt-num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ui-new .nu-tt input.nu-tt-num::placeholder { color: inherit; opacity: .6; }
+.ui-new .nu-tt-say { margin: 0; padding: 12px 15px 14px; border-top: 1px solid var(--nu-divider); font-size: 16px; line-height: 1.42; overflow-wrap: anywhere; }
+.ui-new .nu-tt-why { padding: 12px 15px 15px; border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-tt-why h2 { margin: 0 0 9px; font-family: var(--font); font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; }
+.ui-new .nu-tt-why .nu-wle-hint { margin: -4px 0 10px; }
+.ui-new .nu-tt-why input, .ui-new .nu-tt-why textarea { box-sizing: border-box; width: 100%; margin-top: 9px; }
+.ui-new .nu-tt-why textarea { min-height: 62px; }
+.ui-new .nu-tt-open { display: flex; flex-direction: column; gap: 14px; padding: 4px 15px 18px; }
+.ui-new #tk-plan .nu-tt-open { padding-top: 14px; border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-tt .nu-lbo-grid2 > *, .ui-new .nu-tt .nu-auth-input { min-width: 0; }
+.ui-new .nu-tt-back { display: flex; justify-content: space-between; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 66px; padding: 11px 15px 9px; border: 0; background: var(--nu-card); color: var(--nu-card-fg); text-align: left; font-family: var(--font); font-size: 16px; font-weight: 600; line-height: 1.38; cursor: pointer; }
+.ui-new .nu-tt-back small { display: block; font-size: 14px; color: #4a5a70; }
+.ui-new .nu-tt-back u { flex: none; font-size: 15px; text-underline-offset: 3px; }
+.ui-new .nu-tt-alone { margin-top: 10px; border-radius: 12px; overflow: hidden; }
+.ui-new .nu-tt-more { border-bottom: 1px solid var(--nu-divider); }
+.ui-new .nu-tt-more .nu-tt-row, .ui-new .nu-tt-more .nu-tt-open { padding-left: 0; padding-right: 0; }
+.ui-new .nu-tt-heard { margin-top: 16px; font-size: 16px; line-height: 1.42; overflow-wrap: anywhere; }
+.ui-new .nu-tt-heard small { display: block; margin-bottom: 2px; font-size: 14px; font-weight: 600; color: var(--nu-quiet); }
+.ui-new .nu-tt :focus-visible, .ui-new #bw-modal :focus-visible, .ui-new .nu-tk-opts :focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+.ui-new .nu-tt .up :focus-visible, .ui-new .nu-tt-back:focus-visible { outline-color: var(--nu-card-fg); }
+@media (prefers-reduced-motion: no-preference) { .ui-new .nu-tt.turn { animation: nu-wlp-turn .32s cubic-bezier(.2,.9,.3,1); } }
+/* Choices on a sheet, each with what it does */
+.ui-new .nu-tk-opts { display: flex; flex-direction: column; gap: 8px; }
+.ui-new .nu-tk-opts button { padding: 12px 14px; border: 0; border-radius: 12px; background: var(--nu-raised); color: #fff; text-align: left; font-family: var(--font); font-size: 15px; line-height: 1.38; cursor: pointer; }
+.ui-new .nu-tk-opts b { display: block; font-size: 17px; }
+.ui-new .nu-tk-opts button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
+/* Back it when (back-nu.js) */
+.ui-new .nu-bw-p { margin: 6px 0 0; font-size: 16px; line-height: 1.42; color: var(--nu-quiet); }
+.ui-new .nu-bw-q { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; margin-bottom: 9px; }
+.ui-new .nu-bw-q h2 { margin: 0; font-family: var(--font); font-size: 17px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; }
+.ui-new .nu-bw-q small { font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-bw-step { display: grid; grid-template-columns: 58px 1fr 58px; gap: 10px; align-items: center; min-height: 68px; text-align: center; }
+.ui-new .nu-bw-step > button { height: 56px; border: 0; border-radius: 12px; background: var(--nu-raised); color: #fff; font-family: var(--font); font-size: 26px; font-weight: 600; cursor: pointer; }
+.ui-new .nu-bw-step b { display: block; font-family: var(--font-display); font-size: 42px; font-weight: 400; line-height: 1; color: var(--nu-accent); }
+.ui-new .nu-bw-step b.any { color: var(--nu-quiet); }
+.ui-new .nu-bw-step div button { min-height: 32px; padding: 0 10px; border: 0; background: none; color: var(--nu-quiet); font-family: var(--font); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ui-new #bw-modal { z-index: 650; } /* over the weekly five */
+.ui-new #bw-modal .nu-rv-link { margin-top: 4px; font-family: var(--font); }
+.ui-new .nu-tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ui-new .nu-tiles.three button { padding: 6px 5px; text-align: center; }
+.ui-new .nu-bw-rows { margin: 8px 0 0; padding: 0; list-style: none; }
+.ui-new .nu-bw-rows li { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #d5dde8; font-size: 15px; line-height: 1.3; }
+.ui-new .nu-bw-rows small { max-width: 130px; font-size: 14px; text-align: right; color: #4a5a70; }
+.ui-new .nu-bw-card { padding: 15px 15px 14px; border-radius: 16px; background: var(--nu-card); color: var(--nu-card-fg); }
+.ui-new .nu-bw-card h2 { margin: 0; font-family: var(--font-display); font-size: 34px; font-weight: 400; line-height: 1; color: inherit; }
+.ui-new .nu-bw-card p { margin: 3px 0 0; font-size: 15px; color: #4a5a70; }
+.ui-new .nu-bw-card strong { display: block; margin-top: 9px; font-size: 17px; }
+.ui-new .nu-bw-card > button { width: 100%; min-height: 48px; margin-top: 8px; border: 0; border-radius: 10px; background: var(--nu-bg); color: #fff; font-family: var(--font); font-size: 16px; font-weight: 600; cursor: pointer; }
+.ui-new .nu-bw-out button, .ui-new .nu-bw-link { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 0; border: 0; border-top: 1px solid var(--nu-divider); background: none; color: var(--nu-quiet); text-align: left; font-family: var(--font); font-size: 15px; line-height: 1.38; cursor: pointer; }
+.ui-new .nu-bw-out b, .ui-new .nu-bw-link b { display: block; font-size: 17px; color: #fff; }
+.ui-new .nu-bw-out em { flex: none; font-style: normal; font-weight: 600; }
+.ui-new .nu-bw-out em.add { color: var(--nu-accent); }
+.ui-new .nu-bw-link { margin-bottom: 12px; border-bottom: 1px solid var(--nu-divider); }
+.ui-new .nu-bw-link svg { flex: none; }
+.ui-new .nu-rv-3.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 350px) { .ui-new .nu-tt-hd h1.long { font-size: 28px; } .ui-new .nu-tt-step { gap: 2px; } .ui-new .nu-tt-step button { width: 40px; } .ui-new .nu-tt .nu-tt-step input.nu-tt-num, .ui-new .wlf-modal.nu-wlc-modal .nu-tt .nu-tt-step input.nu-tt-num { width: 52px; } }

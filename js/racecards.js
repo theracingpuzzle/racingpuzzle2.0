@@ -4509,7 +4509,7 @@ function _nuQrOpen(horse,orVal,trainer,age){
     +'<div id="nu-qr-gap" class="nu-qr-gap" aria-live="polite"></div>'
     +(prof?'':'<div><label class="nu-qr-lbl" for="qr-note">Note <span style="font-weight:400;">(optional)</span></label><input id="qr-note" class="nu-qr-note" type="text" maxlength="200" autocomplete="off" value="'+_rcEsc(mine.note||'')+'"></div>')
     +'<div class="nu-qr-btns"><button type="button" class="nu-btn nu-btn-dark" onclick="_nuQrSave()">Save rating</button>'
-      +'<button type="button" class="nu-btn nu-btn-outline" onclick="_nuQrProfile()">'+(!prof?'Track this horse':tkStatus(prof)==='gone'?'Track again':'Full profile')+'</button></div>'
+      +'<button type="button" class="nu-btn nu-btn-outline" onclick="_nuQrProfile()">'+(!prof?'Track this horse':tkGone(prof)?'Track again':'Full profile')+'</button></div>'
   +'</div>';
   m.addEventListener('click',function(e){if(e.target===m)_nuQrClose();});
   m.addEventListener('keydown',function(e){
@@ -4553,7 +4553,7 @@ function _nuQrSave(){
 }
 function _nuQrProfile(){
   const q=_nuQr;
-  if(q.prof&&tkStatus(q.prof)==='gone'){_nuQrClose();tkAgain(q.prof);return;}
+  if(q.prof&&tkGone(q.prof)){_nuQrClose();tkAgain(q.prof);return;}
   if(q.prof){_nuQrClose();window._wlProfileSource='racecards';openWLProfile(q.prof.id);return;}
   const v=_nuQrVal(),note=document.getElementById('qr-note').value.trim();
   _nuQrClose();

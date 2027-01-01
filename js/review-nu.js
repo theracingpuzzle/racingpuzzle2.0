@@ -10,7 +10,7 @@ const RV_SEEN={
   downgrade:['Hampered','Pulled hard','Weakened','Wrong trip','Wrong ground','No excuse'],
 };
 const RV_VERDICTS=[['upgrade','Better'],['hold','As expected'],['downgrade','Worse']];
-const RV_NEXT=[['watch','Following'],['back','Ready to back'],['drop','Let go']];
+const RV_NEXT=[['watch','Keep tracking'],['drop','Let it go']];
 // Reasons to track a horse. The first group only makes sense once it has run.
 const RV_WHY=[
   ['How it ran',['Hampered','Finished strongly','Travelled well','Slowly away','Easy race']],
@@ -157,7 +157,7 @@ function _rvBefore(it){
 function _rvReady(s,it){return _rvBefore(it)?s.tags.length>0||!!s.words.trim()||s.mr!==s.base:!!s.verdict;}
 
 function _rvBtns(group,list,cur){
-  return'<div class="nu-rv-3">'+list.map(function(o){
+  return'<div class="nu-rv-3'+(list.length===2?' two':'')+'">'+list.map(function(o){
     return'<button type="button" aria-pressed="'+(o[0]===cur)+'" data-f="'+group+o[0]+'" onclick="_rvPick(\''+group+'\',\''+o[0]+'\')">'+o[1]+'</button>';
   }).join('')+'</div>';
 }
@@ -204,12 +204,12 @@ function _rvCardHTML(it,i){
     +(!finish?'<button type="button" class="nu-rv-link" onclick="_rvDetails()">Add where it finished</button>':'')
     +(first?'':_rvLbl('How did it run?')+_rvBtns('verdict',RV_VERDICTS,s.verdict));
   if(first||s.verdict){
-    const words=(first?WHY[0][1]:RV_SEEN[s.verdict]).filter(function(w){return w!=='Won easily'||it.result==='win'||parseInt(it.position)===1;});
+    const words=(first?WHY_RAN:RV_SEEN[s.verdict]).filter(function(w){return w!=='Won easily'||it.result==='win'||parseInt(it.position)===1;});
     const see=_rvLbl('What did you see?',first?'Pick any':'If you want to')
       +_rvChips(words.concat(s.tags.filter(function(w){return!words.includes(w);})),s.tags,'_rvTag')+'</div>'
       +'<textarea class="nu-rv-words" rows="1" maxlength="300" aria-label="A short note" placeholder="A short note" data-f="words" oninput="_rvWords(this.value)">'+esc(s.words)+'</textarea>';
     const rate=_rvLbl('Your rating',or?'Official '+or:'')+_rvRateHTML(s,or,'_rvRate');
-    h+=first?see+rate:(_rvLatest(it)?_rvLbl('What next?')+_rvBtns('next',RV_NEXT,s.next||(e.betReadiness==='ready'?'back':'watch')):'')+rate+see;
+    h+=first?see+rate:(_rvLatest(it)?_rvLbl('What next?')+_rvBtns('next',RV_NEXT,s.next||'watch'):'')+rate+see;
   }
   h+='<div class="nu-rv-links">'
     +(finish?'<button type="button" class="nu-rv-link" onclick="_rvDetails()">Change race details</button>':'')
@@ -503,12 +503,8 @@ function _rvSave(){
   r.verdict=s.verdict;
   r.needsReview=false;
   if(latest){
-    if(s.next==='back')r.backNextTime='yes';
-    else if(r.backNextTime==='yes')r.backNextTime='';
-    const now=e.betReadiness||'watching';
-    if(s.next==='back')e.betReadiness='ready';
-    else if(s.next==='drop')e.betReadiness='cold';
-    else if(s.next==='watch'&&(now==='ready'||now==='cold'))e.betReadiness='watching';
+    if(s.next==='drop')tkSetStatus(e,'gone');
+    else if(s.next==='watch'&&tkGone(e))tkSetStatus(e,'active');
   }
   const move=s.base?s.mr-s.base:0;
   if(s.mr!==s.base){
@@ -611,9 +607,9 @@ function rvEvidenceHTML(e){
   runs.forEach(function(r){new Set(rvSplit(r.notes).tags).forEach(function(w){n[w]=(n[w]||0)+1;});});
   const often=Object.keys(n).filter(function(w){return n[w]>1&&w!=='Ran its race';}).sort(function(a,b){return n[b]-n[a];}).slice(0,3);
   _rvFillRuns(e);
-  let h='<section class="nu-wlp-notes nu-ev" data-id="'+e.id+'"><h2 class="nu-list-title" style="font-size:30px;">Runs and ratings</h2>'+(hpRecord(e)?'<div class="nu-hp-gsub">'+hpRecord(e)+'.</div>':'');
+  let h='<section class="nu-wlp-notes nu-ev" data-id="'+e.id+'"><h2 class="nu-list-title" style="font-size:30px;">Runs</h2>'+(hpRecord(e)?'<div class="nu-hp-gsub">'+hpRecord(e)+'.</div>':'');
   if(often.length)h+='<div class="nu-ev-often"><span>Seen more than once</span>'+often.map(function(w){return'<div>'+w+', '+n[w]+' runs</div>';}).join('')+'</div>';
-  h+='<div class="nu-ev-top"><button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a run</button><button class="nu-wlp-add-note" onclick="hlOpen(\''+e.id+'\',\'\')">Add a rating</button><span class="mine">Mine</span><span>Official</span></div>';
+  h+='<div class="nu-ev-top"><button class="nu-wlp-add-note" onclick="tkAdd(\''+e.id+'\')">Add</button><span class="mine">Mine</span><span>Official</span></div>';
   // What you typed in "What do you know about it?", which belongs to no one run
   const mine=(e.intelEntries||[]).find(function(x){return x&&x.mine;}),known=_frKnown(e);
   if(known&&!_rvSame(known,e.reasonNote)&&!runs.some(function(r){return _rvSame(known,r.notes);}))h+='<div class="nu-ev-row nu-ev-own"><div class="nu-ev-date">'+(mine&&mine.date?_rvShortDay(mine.date):'')+'</div><div class="nu-ev-main"><div class="nu-ev-race">Your note</div><div class="nu-ev-said">'+esc(known)+'</div>'

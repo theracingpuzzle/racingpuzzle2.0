@@ -217,10 +217,10 @@ function buildCoachContext(){
 
   // ── Profiler — watchlist horses ──
   const wl=getWL?getWL():(D.watchlist||[]);
-  const readyHorses=wl.filter(e=>e.betReadiness==='ready'||e.betReadiness==='watch-closely');
+  const readyHorses=wl.filter(e=>!tkGone(e)&&bwOf(e));
   const readyStr=readyHorses.slice(0,8).map(e=>{
     const edge=parseFloat(e.myRating)&&parseFloat(e.currentRating)?parseFloat(e.myRating)-parseFloat(e.currentRating):null;
-    return `${e.horse} (${e.trainer||'?'}, MR:${e.myRating||'?'} OR:${e.currentRating||'?'}${edge!==null?' edge:'+(edge>0?'+':'')+edge:''}, going pref: ${(e.goingPrefs||[]).join('/')||'any'})`;
+    return `${e.horse} (${e.trainer||'?'}, MR:${e.myRating||'?'} OR:${e.currentRating||'?'}${edge!==null?' edge:'+(edge>0?'+':'')+edge:''}, would back when: ${bwSay(e)})`;
   }).join('; ');
 
   // ── Profiler — horses running today (from alert cache) ──
@@ -268,7 +268,7 @@ TODAY'S RACING:
 - Results so far: ${resultsStr||'none yet'}
 ${_coRecord(settled)}${_coAheadText(settled,wl)}
 PROFILER — HORSES BEING TRACKED:
-- Ready to back / watch closely: ${readyStr||'none'}
+- Tracked horses with conditions set for backing: ${readyStr||'none'}
 - Running today from watchlist: ${runningToday||'none detected'}
 - Recent race reviews: ${reviewsStr||'none'}
 

@@ -352,7 +352,7 @@ async function _syncProfiles(){
     track_pref:e.trackPref||null,
     class_pref:e.classPref||null,field_size_pref:e.fieldSizePref||null,run_style:e.runStyle||null,
     conditions_notes:e.conditionsNotes||null,
-    track_status:e.trackStatus||null,checked_at:e.checkedAt||null,
+    track_status:e.trackStatus||null,checked_at:e.checkedAt||null,back_when:e.backWhen||null,
     age:e.age||null,
     race_type:e.raceType||null,
     surface:e.surface||null,
@@ -626,7 +626,7 @@ async function supaLoad(){
         trackPref:p.track_pref||'',
         classPref:p.class_pref||'',fieldSizePref:p.field_size_pref||'',runStyle:p.run_style||'',
         conditionsNotes:p.conditions_notes||'',
-        trackStatus:p.track_status||'',checkedAt:p.checked_at||'',
+        trackStatus:p.track_status||'',checkedAt:p.checked_at||'',backWhen:p.back_when||null,
         age:p.age||0,
         raceType:p.race_type||'',
         surface:p.surface==='aw'?'flat':p.surface||'', // 'aw' was a choice until 28 Dec 2026

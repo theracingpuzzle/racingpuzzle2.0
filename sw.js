@@ -49,6 +49,7 @@ const APP_SHELL = [
   './js/fresh-nu.js',
   './js/horse-nu.js',
   './js/festivals-nu.js',
+  './js/back-nu.js',
   './js/track-nu.js',
   './js/checks-nu.js',
   './js/coach.js',

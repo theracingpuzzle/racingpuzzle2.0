@@ -317,9 +317,9 @@ function setWLGroupBy(g){
 
 // Derive grouping key + metadata from a profile entry
 function _wlGroupKey(e){
-  if(_rvUi()){ // one of each: the first reason, and the three choices
+  if(_rvUi()){ // one of each: the first reason, and whether you've said when you'd back it
     if(_wlGroupBy==='reason')return whyOf(e).tags.find(function(w){return WHY_ALL.includes(w);})||'No reason yet';
-    if(_wlGroupBy==='stage')return tkStatusLabel(e);
+    if(_wlGroupBy==='stage')return bwOf(e)?'You’ve said when':'Not said yet';
   }
   if(_wlGroupBy==='reason') return e.reason||'eye-catcher';
 
@@ -2159,10 +2159,7 @@ function _wlApplyScan(d){
   set('wlf-track', d.distance_pref);
   set('wlf-cond-notes', d.notes);
   // Going preferences — activate matching buttons
-  if(d.going_prefs&&d.going_prefs.length&&document.getElementById('wle-wants')){
-    d.going_prefs.forEach(function(g){const k=_frGoing(g);if(k&&!_wlDossier.goingPrefs.includes(k)){_wlDossier.goingPrefs.push(k);filled++;}});
-    _wleWants();
-  }else if(d.going_prefs&&d.going_prefs.length){
+  if(d.going_prefs&&d.going_prefs.length){
     document.querySelectorAll('#wlf-going button').forEach(function(btn){
       const g=btn.getAttribute('data-going')||btn.getAttribute('data-value')||'';
       if(d.going_prefs.some(function(p){return p.toLowerCase()===g.toLowerCase();})){
@@ -2291,7 +2288,6 @@ function openWLForm(id,prefill){
     modal.innerHTML=_nuWlEditHTML(e);
     document.body.appendChild(modal);
     _nuWlBindEditChips(modal);
-    _wleWants();
     _renderTargetsList();_wlRenderIntelList();
     return;
   }
@@ -2654,7 +2650,6 @@ const _WLC_DIST_GROUPS=[
 ];
 const _WLC_STYLES=['Front Runner','Prominent','Hold Up','Flexible'];
 let _wlcName=''; // what's typed in the search
-const _WLC_JUMP_TRIPS=['2m','2m2f','2m4f','2m6f','3m+'];
 
 // Jumps or all weather, where the race you saw it in says so
 function _nuWlSeenSurface(fs){
@@ -2769,7 +2764,6 @@ function _nuWlBindEditChips(modal){
       const on=group==='class'||!wasOn;
       if(on)set(btn,true);
       if(hidden[group])document.getElementById(hidden[group]).value=on?value:'';
-      if(group==='surface')_wleWants();
     });
   });
 }
@@ -2781,7 +2775,11 @@ function _nuWlEditSave(id){
   // Saved as its age when it was added, and left alone if it wasn't changed
   const el=document.getElementById('wlf-age'),e=_rvEntry(id),typed=parseInt(el.value)||0;
   el.value=typed===horseAge(e)?e.age||'':horseAgeSaved(e,typed);
+  const back=_wle.back,status=_wle.status!==_wle.was?_wle.status:'';
   saveWLEntry(id);
+  const now=_rvEntry(id);if(!now)return;
+  bwPut(now,back);if(status)tkSetStatus(now,status);
+  save();_nuRenderWatchlist();
 }
 
 function _nuWlCancelCreate(){
@@ -3125,6 +3123,7 @@ function saveWLEntry(id){
     betReadiness:old?old.betReadiness||'watching':'watching', // preserved — set by review flow
     needsReview:old?old.needsReview||false:false,             // preserved — set by review flow
     trackStatus:old?old.trackStatus||'':'',checkedAt:old?old.checkedAt||'':'', // preserved — set by the weekly five
+    backWhen:old?old.backWhen||null:null, // preserved — set by Back it when
     aiAssessment:old?old.aiAssessment||null:null,
     aiAssessedAt:old?old.aiAssessedAt||null:null,
     raceDate,
@@ -4530,7 +4529,7 @@ function _nuRenderWatchlist(){
   if(!root)return;
   if(_nuWlScreen==='profile'&&_nuWlProfileId){
     const e=getWL().find(function(x){return x.id===_nuWlProfileId;});
-    if(e){root.innerHTML=_nuWlProfileHTML(e);const b=_frBannerHTML(e),w=root.firstElementChild;let t=w&&w.querySelector('.nu-wlp-back');while(t&&t.parentNode!==w&&t.parentNode!==root)t=t.parentNode;if(b&&t)t.insertAdjacentHTML('afterend',b);return;}
+    if(e){root.innerHTML=_nuWlProfileHTML(e);return;}
     _nuWlScreen='list';
   }
   root.innerHTML=_nuWlListScreenHTML();
@@ -4631,8 +4630,7 @@ function _nuWlWhenText(e,runningNames){
 function _nuWlHeaderHTML(){
   const wl=getWL();
   // The same groups as the tabs below. Horses you've let go aren't counted
-  const f=_frFacts(),here=wl.filter(function(e){return tkStatus(e)!=='gone';}),active=here.filter(function(e){return _frGroup(e,f)==='active';}).length,resting=here.length-active;
-  const readyCount=here.filter(function(e){return tkStatus(e)==='ready';}).length;
+  const f=_frFacts(),here=wl.filter(function(e){return!tkGone(e);}),active=here.filter(function(e){return _frGroup(e,f)==='active';}).length,resting=here.length-active;
   const targetCount=here.filter(function(e){return(e.targets||[]).some(function(t){return t.race&&!targetOver(t);});}).length;
   const due=rvDue();
 
@@ -4641,7 +4639,7 @@ function _nuWlHeaderHTML(){
     +'<button class="nu-wl-add-btn" onclick="openWLForm(null)">Add a horse</button>'
   +'</div>';
 
-  h+='<div class="nu-wl-stats">'+[active+' active',resting?resting+' resting':'',readyCount?readyCount+' ready to back':'',targetCount?targetCount+' with a target':''].filter(Boolean).join(', ')
+  h+='<div class="nu-wl-stats">'+[active+' active',resting?resting+' resting':'',targetCount?targetCount+' with a target':''].filter(Boolean).join(', ')
     +'. <span class="nu-wl-rated-link" onclick="wlShowRatedList()">See your ratings</span></div>';
 
   if(due.length){
@@ -4675,7 +4673,7 @@ const _NU_WL_SORTS={
   gap:        {label:'Gap',            sub:'Furthest above the official mark first',  dir:'Biggest gap first'},
   or:         {label:'Official rating',sub:'Highest first',                           dir:'Highest first'},
   name:       {label:'Name',           sub:'A to Z',                                  dir:'A to Z'},
-  stage:      {label:'Ready to back', group:true},
+  stage:      {label:'Back it when', group:true},
   reason:     {label:'Why I track them', group:true},
   'race-type':{label:'Race type', group:true},
   surface:    {label:'Discipline', group:true},
@@ -4802,7 +4800,7 @@ function _nuWlSections(entries,renderBody){
 function _nuWlGroupedSections(entries,renderGroupBody){
   const groups={};
   entries.forEach(function(e){const k=_wlGroupKey(e);if(!groups[k])groups[k]=[];groups[k].push(e);});
-  const order=(_wlGroupBy==='reason'?WHY_ALL:_wlGroupBy==='stage'?['Ready to back','Following','Let go']:_WL_GROUPBY_ORDER[_wlGroupBy]||Object.keys(groups)).slice();
+  const order=(_wlGroupBy==='reason'?WHY_ALL:_wlGroupBy==='stage'?['You’ve said when','Not said yet']:_WL_GROUPBY_ORDER[_wlGroupBy]||Object.keys(groups)).slice();
   Object.keys(groups).forEach(function(k){if(!order.includes(k))order.push(k);});
   let h='';
   order.forEach(function(k){
@@ -4856,7 +4854,7 @@ function _nuWlAlbumCardHTML(e,runningNames,rank){
         +(when?'<span class="nu-wl-album-when">'+esc(when)+'</span>':'')
       +'</span>'
     +'</span>'
-    +'<span class="nu-wl-album-stage">'+tkStatusLabel(e)+(rank?'<b><span class="nu-sr">Position </span>'+rank+'</b>':'')+'</span>'
+    +'<span class="nu-wl-album-stage">'+(_nuWlSearchTerm?tkStatusLabel(e):'')+(rank?'<b><span class="nu-sr">Position </span>'+rank+'</b>':'')+'</span>'
   +'</a>';
 }
 
@@ -4867,7 +4865,7 @@ function _nuWlListRowHTML(e,runningNames){
   const accent=_nuWlAccentColor(e);
   const when=_nuWlWhenText(e,runningNames);
   const why=whySay(whyOf(e).tags);
-  const subParts=[tkStatus(e)==='follow'?'':tkStatusLabel(e),why,when].filter(Boolean);
+  const subParts=[_nuWlSearchTerm&&tkStatus(e)!=='active'?tkStatusLabel(e):'',why,when].filter(Boolean);
   return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-list-row">'
     +'<span class="nu-wl-list-bar" style="background:'+accent+';"></span>'
     +'<span class="nu-wl-list-main">'

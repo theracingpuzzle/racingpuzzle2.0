@@ -807,7 +807,7 @@ async function _tdLoadPrices(){
     p.day=day;p.by=by;
   }catch(e){/* no signal: tickets go without, and it tries again later */}
   p.at=Date.now();p.busy=false;
-  _tdShowPrices();
+  _tdShowPrices();_bwTodayDraw();
 }
 window.addEventListener('shortlister:live-price-saved',function(){_tdPrices.at=0;}); // typed on a racecard: read them again
 function _tdShowPrices(){
@@ -850,8 +850,8 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
     else if(info.state==='result-in')subTxt='Needs review';
     else if(info.state==='off-pending')subTxt='Waiting for result';
     else{
-      const edgeTxt=trueGap===null?'':(trueGap>0?', +'+trueGap:trueGap<0?', '+trueGap:', level');
-      subTxt=(tkStatusLabel(a.wlEntry||{}))+edgeTxt;
+      const meets=bwVerdict(bwCheck(a.wlEntry,a.wlEntry&&bwRun(a.wlEntry)));
+      subTxt=esc(meets)||(trueGap===null?'Not rated yet':trueGap>0?'You rate it '+trueGap+' higher':trueGap<0?'You rate it '+(-trueGap)+' lower':'You rate it the same');
     }
     const openKey=_nuEscAttr(a.horse+'|'+a.time);
     return '<div class="nu-tcard nu-tcard-compact" data-wlid="'+info.wid+'" onclick="_nuOpenTicket(\''+openKey+'\')">'
@@ -889,8 +889,9 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
   let subTxt,body,buttons;
 
   if(info.state==='upcoming'){
-    subTxt=tkStatusLabel(a.wlEntry||{});
-    const suits=_nuConditionSuits(a);
+    const meets=bwCheck(a.wlEntry,a.wlEntry&&bwRun(a.wlEntry));
+    subTxt=esc(bwVerdict(meets));
+    const suits=meets.length?{}:_nuConditionSuits(a);
     const suitsBits=[];
     if(suits.goingOk)suitsBits.push('Going suits');
     if(suits.distOk)suitsBits.push('Trip suits');
@@ -907,6 +908,7 @@ function _nuTodayAlertCard(a,isOpen,idx,info){
         +'</div>'
         :'')
       +(noteTxt?'<div class="nu-tcard-note-hdr">Why you’re tracking it'+(noteDate?', since '+noteDate:'')+'</div><div class="nu-tcard-note">'+noteTxt+'</div>':'')
+      +(meets.length?'<div class="nu-tcard-note-hdr">Back it when</div>'+bwRowsHTML(meets):'')
       +(suitsBits.length?'<div class="nu-tcard-suits">'+suitsBits.join('. ')+'.</div>':'');
     buttons='<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();openBetFlow(null,\''+hn+'\',\''+co+'\',\''+ti+'\',\''+jk+'\',\''+tr+'\',\''+rn+'\')">Place bet</button>'
       +'<button class="nu-btn nu-btn-outline t-wl-race-btn" data-course="'+co+'" data-time="'+ti+'" data-horse="'+hn+'">See the race</button>'
@@ -991,7 +993,7 @@ function _nuRenderAlerts(alertEl,alerts,todayStr,races){
   if(_todaySelectMode)openIdx=-1;
 
   alertEl.style.display='block';
-  alertEl.innerHTML=alerts.map(function(a,idx){
+  alertEl.innerHTML=(_todaySelectMode?'':bwTodayLinkHTML())+alerts.map(function(a,idx){
     return _nuTodayAlertCard(a,idx===openIdx,idx,infos[idx]);
   }).join('');
 

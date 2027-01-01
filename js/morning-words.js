@@ -28,6 +28,9 @@ const MW_HEAD={
   small:['Only {n} runners, but which one?','Small field, big question at {course}','{N} of them, and nowhere to hide'],
   any:['What wins the {time} at {course}?','The {time} at {course} is worth your time','Got a view on the {time} at {course}?','Cup of tea and the {time} at {course}','Start with the {time} at {course}']};
 
+// The Evening Read: {horse} won the {time} at {course}
+const MW_EVE=['{horse} wins the {time}','{horse} takes it at {course}','It was {horse} in the {time}','{horse} comes home first at {course}','The {time} went to {horse}'];
+
 // {N} runners, {time}, {kind} "a Class 4 handicap", {trip}, {course}
 const MW_OPEN=['{N} go to post at {time} in {kind} over {trip}.','It’s {kind} over {trip}, {n} runners, off at {time}.','Put {time} in the diary: {n} line up for {kind} over {trip}.','{time} at {course}, {trip}, {n} runners. It’s {kind}, and there’s plenty to unpick.','If you only study one race today, try the {time}. It’s {kind} over {trip} with {n} runners.','Kettle on. {N} are due off at {time}, and it’s {kind} over {trip}.','{n_cap} runners, {trip}, off at {time}. On paper it’s {kind}. Off paper, it’s a puzzle.'];
 

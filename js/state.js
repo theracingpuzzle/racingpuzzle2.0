@@ -109,8 +109,9 @@ function timeToMins(t, course) {
 function clock24(t, course) {
   const m = timeToMins(t, course);
   if (!/^\s*\d{1,2}[:.]\d{2}/.test(t||'') || m >= 1440) return t || '';
-  return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  return _minsToClock(m);
 }
+function _minsToClock(m) { return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
 // Puts a race from a card on the 24-hour clock. The full date settles morning or
 // afternoon, as long as it agrees with the printed time.
 // The feed keeps only the last few form figures, so a mark between two seasons
@@ -128,6 +129,9 @@ function raceTo24(r) {
     const uk = at.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
     if (timeToMins(uk) % 720 === timeToMins(t) % 720) t = uk;
   }
+  // Nothing starts at Sha Tin after midnight there (4pm in the UK), so a time that
+  // late is a morning race the feed has put down as the afternoon
+  if (/sha[ -]tin/i.test(r.course || r.venue || '') && timeToMins(t) >= 960 && timeToMins(t) < 1440) t = _minsToClock(timeToMins(t) - 720);
   r._rawOff = raw;
   if (r.off) r.off = t;
   if (r.off_time) r.off_time = t;

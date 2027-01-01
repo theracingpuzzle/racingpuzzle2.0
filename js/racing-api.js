@@ -100,7 +100,8 @@ async function testRacingAPI(){
       const data=await resp.json().catch(()=>({}));
       if(resp.status===200){
         const cnt=(data.racecards||data.results||data.races||[]).length;
-        lines.push('✓ '+t.label+' — '+cnt+' items');
+        const run=[].concat.apply([],(data.racecards||[]).map(function(x){return x.runners||[];})),has=function(k){return run.filter(function(h){return String(h[k]||'').trim();}).length;};
+        lines.push('✓ '+t.label+' — '+cnt+' items'+(/basic/.test(t.endpoint)?', '+run.length+' runners: '+has('comment')+' with comments, '+has('silk_url')+' with silks':''));
       } else {
         lines.push('✗ '+t.label+' — '+resp.status+' '+(data.detail||data.error||''));
       }

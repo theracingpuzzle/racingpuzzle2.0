@@ -4022,3 +4022,38 @@ body.ui-new {
 .ui-new .nu-fs-sheet > .nu-fs-row { margin: -7px 0; }
 .ui-new .nu-fs-sheet summary { min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ui-new .nu-fs-modal :focus-visible { outline: 3px solid var(--nu-accent); outline-offset: -3px; }
+
+/* ── Tracking a horse, and the card's four lines (js/track-nu.js) ── */
+.ui-new .nu-tk-sheet h3 { margin: 0 0 7px; font-family: var(--font); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; }
+.ui-new .nu-tk-sheet h3.two { display: flex; justify-content: space-between; }
+.ui-new .nu-tk-sheet h3 small { font-size: 14px; font-weight: 400; color: var(--nu-quiet); }
+.ui-new .nu-tk-sheet label { margin: 0; }
+.ui-new .nu-tk-run { padding: 11px 13px; border-radius: 12px; background: #0c1a30; font-size: 14px; line-height: 1.4; color: var(--nu-quiet); }
+.ui-new .nu-tk-run b { display: block; font-size: 17px; color: #fff; }
+.ui-new .nu-tk-run p { margin: 2px 0 0; }
+.ui-new .nu-tiles.snug { gap: 6px; }
+.ui-new .nu-tiles.snug button { min-height: 44px; padding: 4px 11px; font-size: 14px; }
+.ui-new .nu-tk-sheet .nu-tiles.four { margin: 10px 0; gap: 6px; }
+.ui-new .nu-tk-sheet .nu-tiles.four button { min-height: 44px; font-size: 13px; }
+.ui-new .nu-tk-plan { display: flex; flex-direction: column; gap: 10px; }
+.ui-new .nu-tk-plan > div { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1.5px solid var(--nu-divider); border-radius: 12px; }
+.ui-new .nu-tk-plan > div h3, .ui-new .nu-tk-plan .nu-tiles.four { margin: 0; }
+.ui-new .nu-tk-plan .nu-lbo-grid2 { min-width: 0; }
+.ui-new .nu-tk-plan input { min-width: 0; }
+.ui-new .nu-tk-add, .ui-new .nu-tk-acts button { min-height: 46px; padding: 6px 12px; border: 2px dashed var(--nu-divider); border-radius: 12px; background: none; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
+.ui-new .nu-tk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.ui-new .nu-tk-story { display: block !important; margin-top: 10px; }
+.ui-new .nu-tk-story > span { display: grid !important; grid-template-columns: 66px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-top: 1px solid var(--nu-divider); font-size: 15px; line-height: 1.38; }
+.ui-new .nu-tk-story em { font-style: normal; font-size: 14px; font-weight: 600; color: var(--nu-accent); }
+.ui-new .nu-tk-story > span > span { overflow-wrap: anywhere; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.ui-new .nu-tk-story .none > span { color: var(--nu-quiet); }
+.ui-new .nu-tk-hist { display: flex !important; align-items: center; gap: 11px; padding: 8px 0; border-top: 1px solid #d5dde8; font-size: 14px; line-height: 1.35; color: #4a5a70; }
+.ui-new .nu-tk-hist b { flex: 0 0 46px; padding: 4px 0; border: 1.5px solid #8a95a5; border-radius: 7px; font-family: var(--font-display); font-size: 20px; font-weight: 400; line-height: 1; text-align: center; color: var(--nu-card-fg); }
+.ui-new .nu-tk-hist b.won { border-color: var(--nu-accent); background: var(--nu-accent); }
+.ui-new .nu-tk-hist b.placed { border-color: var(--nu-card-fg); background: var(--nu-card-fg); color: #fff; }
+.ui-new .nu-tk-hist strong { display: block; font-size: 15px; color: var(--nu-card-fg); }
+.ui-new .nu-tk-plan { flex-direction: row; flex-wrap: wrap; }
+.ui-new .nu-tk-plan > * { flex: 1 1 140px; min-width: 0; }
+.ui-new .nu-tk-plan > div { flex-basis: 100%; box-sizing: border-box; }
+.ui-new .nu-tk-sheet .nu-rv-link { font-family: var(--font); }
+.ui-new .nu-tk-sheet.still { animation: none; }

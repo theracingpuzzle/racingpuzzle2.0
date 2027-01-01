@@ -3,6 +3,7 @@ function save(){
   D._updatedAt=Date.now();
   tidySavedNames();
   saveLocal();
+  if(_rvUi())tkSync();
   if(SUPA_URL&&SUPA_ANON&&SUPA_USER_ID) supaSync();
 }
 

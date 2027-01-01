@@ -212,6 +212,8 @@ function goTo(i){
   renderSwCard();
   const hb=document.getElementById('hbtn');if(hb)hb.classList.toggle('vis',i!==0);
   setTimeout(()=>cEls.forEach(el=>el.style.transition='none'),420);
+  // A tap on a page still sliding in can nudge the row sideways
+  const dk=document.getElementById('deck');if(dk){dk.scrollLeft=0;setTimeout(()=>{dk.scrollLeft=0;},430);}
 }
 
 function go(i){goTo(i);}

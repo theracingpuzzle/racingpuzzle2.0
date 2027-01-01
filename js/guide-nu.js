@@ -42,7 +42,8 @@ const _GD = [
   { id: 'tracker', name: 'Tracker', sub: 'The horses you’re following',
     say: 'A page for every horse you want to follow, so you know what you thought last time.',
     steps: [
-      ['Track a horse', 'Tap Track on a result, or open a horse on its racecard and tap Track this horse. Tap the reasons that fit.'],
+      ['Track a horse', 'Tap Track on a result or a racecard, or Add a horse here. It finds the last run for you. Tap why, and add a line on what you saw.'],
+      ['Add what you hear', 'On a horse’s page, Add its next race or Add a comment. Both go on the front of its card.'],
       ['Give it your rating', 'The gap between your rating and the official one is your edge.'],
       ['Following, Ready to back or Let go', 'One choice on each horse’s page. A horse you’re following rests by itself once it’s been off for two months, and comes back when it’s declared to run.'],
       ['Add what you know', 'Tap Edit for its trip, ground and target race. Today uses these to say if a race suits.'],

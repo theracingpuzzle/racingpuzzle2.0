@@ -634,14 +634,15 @@ function rvEvidenceHTML(e){
     const open=r.wait?'rvOpenWait(\''+r.wait+'\')':off?'openWLEditReview(\''+r.id+'\',true)':'rvOpenReview(\''+r.id+'\')';
     const where=(r.course||r.raceName||'A run')+(r.time&&r.course?' '+clock24(r.time,r.course):'');
     const long=note.length>130,full=_rvOpenNote===(r.id||r.wait),done=note||off||verdict;
-    const act=r.wait?(_rvBefore(r)?'Add what you saw':'How did it run?'):done?'Edit':'Add what you saw';
+    const own=r.source==='first-sighting'&&!!String(e.reasonNote||'').trim(); // you've said what you saw in it already
+    const act=r.wait?(_rvBefore(r)?'Add what you saw':'How did it run?'):done||own?'Edit':'Add what you saw';
     return'<div class="nu-ev-row">'+_rvPosHTML(r)
       +'<div class="nu-ev-main"><div class="nu-ev-race">'+esc([where,off||(r.result==='watched'?'watched':'')].filter(Boolean).join(', '))+(verdict?'<i class="'+r.verdict+'">'+verdict+'</i>':'')+'</div>'
         +'<div class="nu-ev-meta">'+esc([r.course?run.race:run.facts,run.ride].filter(Boolean).map(function(x){return x.replace(/\.$/,'');}).join('. '))+'</div></div>'
       +(off?'<span class="nu-ev-rates"></span>':_rvRatesHTML(e,it.d,x))
       +'<div class="nu-ev-more2">'+(note?'<div class="nu-ev-said'+(long&&!full?' cut':'')+'">'+esc(note)+'</div>':'')
         +(r.backNextTime==='yes'?'<div class="nu-wlp-note-back">Back next time</div>':'')
-        +'<div class="nu-wlp-note-actions"><button onclick="'+open+'"'+(r.wait?'':' aria-label="'+(done?'Edit':'Add what you saw in')+' the run on '+_wlpFmt(r.date)+'"')+'>'+act+'</button>'
+        +'<div class="nu-wlp-note-actions"><button onclick="'+open+'"'+(r.wait?'':' aria-label="'+(done||own?'Edit':'Add what you saw in')+' the run on '+_wlpFmt(r.date)+'"')+'>'+act+'</button>'
           +(long?'<button onclick="rvNoteMore(\''+(r.id||r.wait)+'\')" aria-expanded="'+full+'">'+(full?'Show less':'Read it all')+'</button>':'')+'</div>'
       +'</div></div>';
   }).join('');
@@ -661,70 +662,4 @@ function _rvReasonTap(b){
   if(i>-1)n.tags.splice(i,1);else n.tags.push(b.dataset.w);
   box.value=rvJoin(n.tags,n.words);
   b.classList.toggle('on',i<0);b.setAttribute('aria-pressed',String(i<0));
-}
-
-// ── Track a horse without leaving the race ─────────────────────────────────
-let _rvT=null;
-function rvTrack(p,onDone){
-  const had=_rcTracked(p.horse);
-  if(had){_lgToast(had.horse+' is already in your Tracker');return;}
-  rvTrackClose();
-  const fs=p.firstSighting||{},quick=parseFloat((D.ratings||{})[p.horse.toLowerCase().trim()]&&D.ratings[p.horse.toLowerCase().trim()].mr)||0;
-  _rvT={p:p,tags:[],words:'',reason:'eye-catcher',base:0,mr:quick,ran:!!fs.position,done:onDone};
-  _rvT.from=document.activeElement;
-  _rvTrackOpen();
-}
-// Back from "Add more detail", keeping what was picked there too
-function _rvTrackReopen(more){if(!_rvT)return;_rvT.more=more;_rvTrackOpen();}
-function _rvTrackOpen(){
-  const el=document.createElement('div');
-  el.id='rv-track';el.className='nu-qr';
-  el.addEventListener('click',function(ev){if(ev.target===el)rvTrackClose();});
-  el.addEventListener('keydown',function(ev){if(ev.key==='Escape')rvTrackClose();});
-  document.body.appendChild(el);
-  _rvTrackRender('close');
-}
-function rvTrackClose(){
-  const el=document.getElementById('rv-track');if(!el)return;
-  el.remove();
-  const f=_rvT&&_rvT.from;
-  if(f&&f.isConnected)f.focus({preventScroll:true});
-}
-function _rvTrackRender(focus){
-  const t=_rvT,el=document.getElementById('rv-track'),or=orNumber(t.p.currentRating);
-  const old=el.firstElementChild,top=old?old.scrollTop:0;
-  el.innerHTML='<div class="nu-qr-sheet nu-rv-sheet" role="dialog" aria-modal="true" aria-label="Track '+esc(t.p.horse)+'">'
-    +'<div class="nu-qr-hdr"><h2>Track '+esc(t.p.horse)+'</h2><button type="button" class="nu-qr-x" data-f="close" aria-label="Close" onclick="rvTrackClose()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>'
-    +'<div>'+whyTilesHTML(t.tags,'_rvTrackTag',t.ran)+whyWordsHTML(t.words,'_rvT.words=this.value')+'</div>'
-    +'<div>'+_rvLbl('Your rating',or?'Official '+or:'')+_rvRateHTML(t,or,'_rvTrackRate')+'</div>'
-    +'<button type="button" class="nu-btn nu-btn-solid-accent" onclick="_rvTrackSave()">Track this horse</button>'
-    +'<button type="button" class="nu-rv-link" onclick="_rvTrackMore()">Add more detail</button>'
-  +'</div>';
-  el.firstElementChild.scrollTop=top;
-  const f=focus&&el.querySelector('[data-f="'+focus+'"]');
-  if(f)f.focus({preventScroll:true});
-}
-function _rvTrackTag(w){
-  _rvT.tags=whyFlip(_rvT.tags,w);
-  _rvTrackRender('t'+w);
-}
-function _rvTrackRate(el,n,typed){_rvStep(el,_rvT,orNumber(_rvT.p.currentRating),n,typed);}
-function _rvTrackSave(){
-  const t=_rvT,p=t.p;
-  wlAddHorse(Object.assign({horse:p.horse,trainer:p.trainer,age:parseInt(p.age)||0,currentRating:orNumber(p.currentRating),myRating:t.mr?String(t.mr):'',
-    reason:whyGroup(t.tags,t.reason),reasonNote:rvJoin(t.tags,t.words),silkUrl:p.silkUrl||''}
-    ,t.more?{goingPrefs:t.more.going,distancePref:t.more.dist.join(', '),surface:t.more.surface,runStyle:t.more.style}:{}),p.firstSighting);
-  rvTrackClose();
-  renderWatchlist();
-  _rvTrackDone(p.horse);
-}
-function _rvTrackDone(horse){
-  if(_rvT&&_rvT.done)_rvT.done();
-  _rcRedrawRaces();
-  _lgToast(horse+' is in your Tracker');
-}
-function _rvTrackMore(){
-  const t=_rvT;
-  rvTrackClose();
-  openWLForm(null,Object.assign({},t.p,{myRating:t.mr||'',reason:t.reason,reasonNote:rvJoin(t.tags,t.words),quick:true,more:t.more}));
 }

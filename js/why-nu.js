@@ -33,11 +33,14 @@ const _WHY_READ=[
 // The five old groups, where one says something a tile does
 const _WHY_GROUP={'future-target':'Big race type','tip-source':'Tipped up','trainer-intel':'Stable likes it'};
 
+const _WHY_ASKED=Date.UTC(2027,0,1,22,24); // when the tiles came in
 function _whyMap(tags){return[...new Set(tags.map(function(t){return _WHY_WAS[t]||t;}))];}
 // {tags, words, guess}: what you chose, or what your notes suggest
 function whyOf(e){
   const n=rvSplit(e.reasonNote),tags=_whyMap(n.tags);
+  n.words=n.words.replace(/^Added from shortlist\.?$/,''); // the app's, from before 2 January 2027
   if(tags.some(function(t){return!_WHY_WANTS.includes(t);}))return{tags:tags,words:n.words,guess:false};
+  if((e.createdAt||0)>_WHY_ASKED)return{tags:tags,words:n.words,guess:false}; // asked when it was added: nothing's put in for you
   const runs=(D.reviews||[]).filter(function(r){return r.profileId===e.id&&String(r.notes||'').trim();}).sort(function(a,b){return(a.date||'').localeCompare(b.date||'');});
   const intel=(e.intelEntries||[]).map(function(x){return x&&(x.text||x.note)||'';}).join(' ')||e.trainerIntel||'';
   // Why you first noticed it: your reason, what you'd heard and the first run you wrote up

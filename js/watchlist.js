@@ -2278,9 +2278,10 @@ function openWLForm(id,prefill){
   // New profiles in the new UI get their own full-screen flow
   // (redesign/designs/AddHorse.html) instead of the classic step wizard below.
   if(!e&&document.body.classList.contains('ui-new')){
+    if(p.horse){tkOpen(p);return;} // track-nu.js
     modal.className='wlf-modal nu-wlc-modal';
     document.body.appendChild(modal);
-    _nuWlCreateOpen(p);
+    _wlcName='';_nuWlFind();
     return;
   }
   // Editing in the new UI: one page in the same style. Same element ids as the
@@ -2643,13 +2644,6 @@ function openWLForm(id,prefill){
 // Two steps: find the horse, from today's and tomorrow's runners or by name,
 // then one short row for each thing worth knowing, opening a sheet with just that
 // question. "Add more detail" on the Track sheet (review-nu.js) starts at step two.
-const _WLC_REASONS=[
-  {value:'eye-catcher',  label:'Eye-catcher'},
-  {value:'future-target',label:'Future target'},
-  {value:'trainer-intel',label:'Trainer intel'},
-  {value:'form-study',   label:'Form study'},
-  {value:'tip-source',   label:'Tip'},
-];
 const _WLC_SURFACES=[['flat','Flat'],['jumps','Jumps']];
 const _WLC_GOING=['Firm','Good to Firm','Good','Good to Soft','Soft','Heavy','Standard','Standard to Slow'];
 const _WLC_DIST_GROUPS=[
@@ -2659,13 +2653,7 @@ const _WLC_DIST_GROUPS=[
   {label:'Stayer', opts:['2m2f','2m4f','2m6f','3m+']},
 ];
 const _WLC_STYLES=['Front Runner','Prominent','Hold Up','Flexible'];
-// What you've said so far. known: the trainer and age came with the horse.
-// seen: where it runs or was seen, in words
-let _wlc={};
-let _wlcGoing=[];
-let _wlcDist=[];
-let _wlcSurface='';
-let _wlcStyle='';
+let _wlcName=''; // what's typed in the search
 const _WLC_JUMP_TRIPS=['2m','2m2f','2m4f','2m6f','3m+'];
 
 // Jumps or all weather, where the race you saw it in says so
@@ -2674,29 +2662,16 @@ function _nuWlSeenSurface(fs){
   if(/hurdle|chase|bumper|national hunt|nh flat/i.test(fs.race||''))return'jumps';
   return/\(aw\)/i.test(fs.course||'')||/^standard/i.test(fs.going||'')?'flat':'';
 }
-function _nuWlCreateOpen(p){
-  const m=p.more||{},n=rvSplit(p.reasonNote),fs=p.firstSighting;
-  _wlcGoing=(m.going||[]).slice();
-  _wlcDist=(m.dist||[]).slice();
-  _wlcStyle=m.style||'';
-  const seen=_nuWlSeenSurface(fs);
-  _wlcSurface=m.surface!=null?m.surface:seen;
-  _wlc={quick:!!p.quick,horse:p.horse||'',trainer:p.trainer||'',age:p.age||'',or:orNumber(p.currentRating)||'',mr:parseFloat(p.myRating)||0,base:0,
-    tags:n.tags,words:n.words,reason:_WLC_REASONS.some(function(r){return r.value===p.reason;})?p.reason:'eye-catcher',
-    unraced:false,silkUrl:p.silkUrl||'',fs:fs,known:!!p.trainer,kind:!!seen,seen:fs&&fs.course?'Seen at '+fs.course:''};
-  if(_wlc.horse)_nuWlDetails();else _nuWlFind();
-}
-function _nuWlPage(back,label,body,foot){
+function _nuWlPage(back,label,body){
   document.getElementById('wl-modal').innerHTML='<div class="nu-wld-scroll"><div class="nu-lbo-screen"><div class="nu-lbo-wrap">'
-    +'<div class="nu-lbo-topbar"><button class="nu-auth-back" type="button" onclick="'+back+'">'+_NU_BF_BACK+label+'</button></div>'+body+'</div></div>'
-    +(foot?'<div class="nu-bf-foot"><div class="nu-bf-foot-in"><button class="nu-btn nu-btn-solid-accent" style="width:100%;" onclick="_nuWlCreateSave()">Start tracking</button></div></div>':'')+'</div>';
+    +'<div class="nu-lbo-topbar"><button class="nu-auth-back" type="button" onclick="'+back+'">'+_NU_BF_BACK+label+'</button></div>'+body+'</div></div></div>';
 }
 
 // ── Step one: which horse ──
 function _nuWlFind(){
   _nuWlPage('_nuWlCancelCreate()','Tracker','<h1 class="nu-lbo-title">Track a horse</h1>'
     +'<div class="nu-auth-field"><label class="nu-auth-label" for="wlf-horse">Horse name</label>'
-    +'<input id="wlf-horse" class="nu-auth-input" type="text" maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="words" enterkeyhint="done" value="'+esc(_wlc.horse)+'" oninput="_nuWlFindDraw()" onkeydown="if(event.key===\'Enter\')_nuWlTyped()"></div>'
+    +'<input id="wlf-horse" class="nu-auth-input" type="text" maxlength="40" autocomplete="off" autocorrect="off" autocapitalize="words" enterkeyhint="done" value="'+esc(_wlcName)+'" oninput="_wlcName=this.value;_nuWlFindDraw()" onkeydown="if(event.key===\'Enter\')_nuWlTyped()"></div>'
     +'<div id="wlf-found" role="status"></div>');
   _nuWlFindDraw();
   setTimeout(function(){const f=document.getElementById('wlf-horse');if(f)f.focus();},100);
@@ -2739,12 +2714,7 @@ function _nuWlFindDraw(){
 }
 function _nuWlTake(i){
   const x=_wlcFound[i];if(!x)return;
-  if(_rcTracked(x.horse)){_lgToast(x.horse+' is already in your Tracker');return;}
-  const keep=_wlc.kind;
-  Object.assign(_wlc,{horse:x.horse,trainer:x.trainer,age:x.age,or:x.or,silkUrl:x.silkUrl,known:!!x.trainer,seen:x.seen,kind:!!x.kind,unraced:false});
-  if(x.kind)_wlcSurface=x.kind;else if(keep)_wlcSurface='';
-  _nuWlRatingFrom(x.horse);
-  _nuWlDetails();
+  tkOpen({horse:x.horse,trainer:x.trainer,age:x.age,currentRating:x.or,silkUrl:x.silkUrl,kind:x.kind});
 }
 // By name alone, unless what's typed is one of the runners
 function _nuWlTyped(){
@@ -2752,117 +2722,7 @@ function _nuWlTyped(){
   if(!q)return;
   const i=_wlcFound.findIndex(function(x){return x.key===q;});
   if(i>-1){_nuWlTake(i);return;}
-  const name=typed===typed.toLowerCase()?typed.replace(/(^|[\s-])([a-z])/g,function(m,a,b){return a+b.toUpperCase();}):typed;
-  if(_rcTracked(name)){_lgToast(name+' is already in your Tracker');return;}
-  if(_wlc.known||_wlc.kind){ // these came with a different horse
-    if(_wlc.kind)_wlcSurface='';
-    Object.assign(_wlc,{trainer:'',age:'',or:'',silkUrl:'',known:false,kind:false});
-  }
-  Object.assign(_wlc,{horse:name,seen:''});
-  _nuWlRatingFrom(name);
-  _nuWlDetails();
-}
-// A rating you gave it on a racecard, before you were tracking it
-function _nuWlRatingFrom(name){if(!_wlc.mr)_wlc.mr=parseFloat(_rcMyRating(name).mr)||0;}
-
-// ── Step two: what you know about it ──
-function _nuWlDetails(){
-  const w=_wlc,about=[w.trainer,w.age?w.age+'yo':'',w.or?'rated '+w.or:''].filter(Boolean).join(', ');
-  _nuWlPage(w.quick?'_nuWlBackToSheet()':'_nuWlCancelCreate()',w.quick?'Back':'Tracker',
-    '<div class="nu-wld-card"><h1>'+esc(w.horse)+'</h1><p id="wlf-about">'+esc(about)+'</p>'
-      +'<div class="nu-wld-why"><span>'+esc(w.seen||'Added by name')+'</span>'+(w.quick?'':'<button type="button" onclick="_nuWlFind()" aria-label="Change the horse">Change</button>')+'</div></div>'
-    +'<section><h2 class="nu-wld-h">The case for it</h2><div id="wlf-rows" class="nu-wld-rows"></div></section>'
-    +'<section><h2 class="nu-wld-h">Only if you want to</h2><div id="wlf-rows2" class="nu-wld-rows"></div></section>',true);
-  _nuWlRowsDraw();
-  document.querySelector('#wl-modal .nu-wld-scroll').scrollTop=0;
-}
-// The rows, each saying what's set
-function _nuWlRowsDraw(){
-  const box=document.getElementById('wlf-rows');if(!box)return;
-  const w=_wlc,name=function(list,v){const o=list.find(function(x){return x[0]===v;});return o?o[1]:'';};
-  const gap=w.mr&&w.or?w.mr-w.or:null;
-  const draw=function(el,rows){
-    el.innerHTML=rows.map(function(r){
-      return'<button type="button" data-row="'+r[0]+'" aria-haspopup="dialog" onclick="_nuWlAsk(\''+r[0]+'\')"><b>'+r[1]+'</b><span'+(r[2]?'':' class="none"')+'>'+esc(r[2]||r[3])+'</span><i aria-hidden="true">›</i></button>';
-    }).join('');
-  };
-  draw(box,[
-    ['note','Why',rvJoin(w.tags,w.words),'Add'],
-    ['mine','Your rating',w.mr?w.mr+(gap===null?'':gap?', '+Math.abs(gap)+(gap>0?' higher':' lower'):', same as official'):'','Add'],
-    ['going','Ground',_wlcGoing.join(', '),'Any'],
-    ['dist','Trip',_wlcDist.join(', '),'Any'],
-    ['cls','Class',w.cls==='Group'?'Group, Grade or Listed':w.cls||'','Any']]);
-  draw(document.getElementById('wlf-rows2'),(w.kind?[]:[['surface','Discipline',name(_WLC_SURFACES,_wlcSurface),'Add']]).concat([['style','Running style',_wlcStyle,'Add']],
-      w.known?[]:[['who','Trainer, age, rating',[w.trainer,w.age?w.age+'yo':'',w.or?'rated '+w.or:'',w.unraced?'unraced':''].filter(Boolean).join(', '),'Add']]));
-  document.getElementById('wlf-about').textContent=[w.trainer,w.age?w.age+'yo':'',w.or?'rated '+w.or:''].filter(Boolean).join(', ');
-}
-// One question, in a sheet over the page
-function _nuWlAsk(k){
-  _nuWlAskClose();
-  const el=document.createElement('div');
-  el.id='nu-wld-ask';el.className='nu-qr';el.dataset.k=k;
-  el.addEventListener('click',function(ev){if(ev.target===el)_nuWlAskClose();});
-  el.addEventListener('keydown',function(ev){if(ev.key==='Escape')_nuWlAskClose();});
-  const T={going:'What ground does it want?',dist:'What trip does it want?',cls:'What class?',surface:'Discipline',style:'Running style',who:'Trainer, age and rating',note:'Why are you tracking it?',mine:'Your rating'}[k];
-  const next=_WLC_FLOW[_WLC_FLOW.indexOf(k)+1];
-  // Trips for the kind of racing it does, once that's known
-  const trips=_WLC_DIST_GROUPS.reduce(function(a,g){return a.concat(g.opts);},[]).filter(function(d){
-    return _wlcDist.includes(d)||(_wlcSurface==='jumps'?_WLC_JUMP_TRIPS.includes(d):!_wlcSurface||!['2m4f','2m6f','3m+'].includes(d));
-  });
-  const opts={going:_WLC_GOING.map(function(g){return[g,g];}),dist:trips.map(function(d){return[d,d];}),surface:_WLC_SURFACES,style:_WLC_STYLES.map(function(x){return[x,x];}),cls:_WLE_CLASSES.slice(1)}[k];
-  const w=_wlc,many=k==='going'||k==='dist';
-  const field=function(id,label,v,attrs,key){return'<div class="nu-auth-field"><label class="nu-auth-label" for="'+id+'">'+label+'</label><input id="'+id+'" class="nu-auth-input" autocomplete="off" '+attrs+' value="'+esc(v)+'" oninput="_wlc.'+key+'=this.value.trim()"></div>';};
-  el.innerHTML='<div class="nu-qr-sheet nu-wld-sheet" role="dialog" aria-modal="true" aria-label="'+T+'"><h2>'+T+(many||k==='note'?' <small>Pick any</small>':k==='mine'&&w.or?' <small>Official '+esc(w.or)+'</small>':'')+'</h2>'
-    +(k==='who'
-      ?field('nu-wld-trainer','Trainer',w.trainer,'type="text" maxlength="60"','trainer')
-        +'<div class="nu-lbo-grid2">'+field('nu-wld-age','Age',w.age,'type="number" inputmode="numeric" min="2" max="20"','age')+field('nu-wld-or','Official rating',w.or,'type="number" inputmode="numeric" min="1" max="200"','or')+'</div>'
-        +'<label class="nu-wld-tick"><input type="checkbox"'+(w.unraced?' checked':'')+' onchange="_wlc.unraced=this.checked">Unraced, so no form to go on yet</label>'
-      :k==='note'?whyTilesHTML(w.tags,'_nuWlNoteTag')+whyWordsHTML(w.words,'_wlc.words=this.value')
-      :k==='mine'?_rvRateHTML(w,w.or,'_nuWlRate')
-      :'<div class="'+(k==='dist'?'nu-wld-grid'+(opts.length===5?' five':''):'nu-wld-list')+'">'+opts.map(function(o){
-          const on=_nuWlHas(k,o[0]);
-          return'<button type="button" class="'+(many?'':'one')+'" aria-pressed="'+on+'" data-v="'+esc(o[0])+'" onclick="_nuWlPick(this.dataset.v)">'
-            +(k==='dist'?'':'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18 8"/></svg>')+esc(o[1])+'</button>';
-        }).join('')+'</div>')
-    +(next?'<button type="button" class="nu-btn nu-btn-solid-accent" onclick="_nuWlAsk(\''+next+'\')">Next: '+{mine:'your rating',going:'ground',dist:'trip',cls:'class'}[next]+'</button><button type="button" class="nu-rv-link" onclick="_nuWlAskClose()">That’s enough</button>'
-      :'<button type="button" class="nu-btn nu-btn-solid-accent" onclick="_nuWlAskClose()">Done</button>')+'</div>';
-  document.body.appendChild(el);
-  el.querySelector(k==='note'||k==='mine'?'.nu-btn':'input,button').focus({preventScroll:true}); // no keyboard over the buttons
-}
-function _nuWlNoteTag(t){
-  _wlc.tags=whyFlip(_wlc.tags,t);
-  const b=document.querySelector('#nu-wld-ask [data-f="t'+t+'"]');if(b)b.setAttribute('aria-pressed',_wlc.tags.includes(t));
-  _nuWlRowsDraw();
-}
-function _nuWlRate(el,n,typed){_rvStep(el,_wlc,_wlc.or,n,typed);_nuWlRowsDraw();}
-// The five that make the card, each leading to the next
-const _WLC_FLOW=['note','mine','going','dist','cls'];
-function _nuWlHas(k,v){return k==='cls'?_wlc.cls===v:k==='going'?_wlcGoing.includes(v):k==='dist'?_wlcDist.includes(v):(k==='surface'?_wlcSurface:_wlcStyle)===v;}
-function _nuWlPick(v){
-  const k=document.getElementById('nu-wld-ask').dataset.k,on=_nuWlHas(k,v);
-  // Kept in card order, so it reads firm to heavy and short to long
-  const flip=function(list,all){const l=on?list.filter(function(x){return x!==v;}):list.concat(v);return all.filter(function(x){return l.includes(x);});};
-  if(k==='going')_wlcGoing=flip(_wlcGoing,_WLC_GOING);
-  else if(k==='dist')_wlcDist=flip(_wlcDist,_WLC_DIST_GROUPS.reduce(function(a,g){return a.concat(g.opts);},[]));
-  else if(k==='cls')_wlc.cls=on?'':v;
-  else if(k==='surface')_wlcSurface=on?'':v;
-  else _wlcStyle=on?'':v;
-  document.querySelectorAll('#nu-wld-ask [data-v]').forEach(function(b){b.setAttribute('aria-pressed',_nuWlHas(k,b.dataset.v));});
-  _nuWlRowsDraw();
-}
-function _nuWlAskClose(){
-  const el=document.getElementById('nu-wld-ask');if(!el)return;
-  const k=el.dataset.k;el.remove();
-  _nuWlRowsDraw();
-  const b=document.querySelector('#wl-modal [data-row="'+k+'"]');if(b)b.focus({preventScroll:true});
-}
-// Back to the Track sheet, with everything as it was
-function _nuWlBackToSheet(){
-  const more={going:_wlcGoing,dist:_wlcDist,surface:_wlcSurface,style:_wlcStyle};
-  const w=_wlc;
-  _nuWlCancelCreate();
-  Object.assign(_rvT,{tags:w.tags,words:w.words,reason:w.reason,mr:w.mr});
-  _rvTrackReopen(more);
+  tkOpen({horse:typed===typed.toLowerCase()?typed.replace(/(^|[\s-])([a-z])/g,function(m,a,b){return a+b.toUpperCase();}):typed});
 }
 
 // ── ui-new: Edit Horse Profile ─────────────────────────────────────────────
@@ -2926,23 +2786,13 @@ function _nuWlEditSave(id){
 
 function _nuWlCancelCreate(){
   window._wlEditReturnId=null;
-  _nuWlAskClose();
   const m=document.getElementById('wl-modal');
   if(m)m.remove();
 }
 
-function _nuWlCreateSave(){
-  const w=_wlc;
-  _nuWlAskClose();
-  if(!w.horse||_rcTracked(w.horse)){if(w.horse)_lgToast(w.horse+' is already in your Tracker');return;}
-  wlAddHorse({horse:w.horse,currentRating:orNumber(w.or),myRating:w.mr?String(w.mr):'',trainer:w.trainer,age:parseInt(w.age)||0,surface:_wlcSurface,reason:whyGroup(w.tags,w.reason),reasonNote:rvJoin(w.tags,w.words),unraced:w.unraced,
-    goingPrefs:_wlcGoing.slice(),distancePref:_wlcDist.join(', '),classPref:w.cls||'',runStyle:_wlcStyle,silkUrl:w.silkUrl},w.fs);
-  const m=document.getElementById('wl-modal');if(m)m.remove();
-  renderWatchlist();
-  if(w.quick)_rvTrackDone(w.horse);else _lgToast(w.horse+' is in your Tracker');
-}
 // Adds a new horse, with the race it was seen in if it came from one
 function wlAddHorse(o,fs){
+  const had=_rcTracked(o.horse);if(had)return had; // never the same horse twice
   const wl=getWL();
   const now=Date.now();
   const entry=Object.assign({
@@ -4783,13 +4633,10 @@ function _nuWlWhenText(e,runningNames){
 // ── Header: title, add button, stats line, review ticket, search, view seg ──
 function _nuWlHeaderHTML(){
   const wl=getWL();
-  const total=wl.length;
-  const readyCount=wl.filter(function(e){return e.betReadiness==='ready';}).length;
-  const targetCount=wl.filter(function(e){return(e.targets||[]).some(function(t){return t.race&&!targetOver(t);});}).length;
-  const profilesWithMR=wl.filter(function(e){return parseFloat(e.myRating)>0;}).length;
-  const profileHorseNames=new Set(wl.map(function(e){return(e.horse||'').toLowerCase().trim();}));
-  const quickOnly=Object.keys(D.ratings||{}).filter(function(k){return!profileHorseNames.has(k);}).length;
-  const ratedCount=profilesWithMR+quickOnly;
+  // The same groups as the tabs below. Horses you've let go aren't counted
+  const f=_frFacts(),here=wl.filter(function(e){return tkStatus(e)!=='gone';}),active=here.filter(function(e){return _frGroup(e,f)==='active';}).length,resting=here.length-active;
+  const readyCount=here.filter(function(e){return tkStatus(e)==='ready';}).length;
+  const targetCount=here.filter(function(e){return(e.targets||[]).some(function(t){return t.race&&!targetOver(t);});}).length;
   const due=rvDue();
 
   let h='<div class="nu-wl-top">'
@@ -4797,9 +4644,8 @@ function _nuWlHeaderHTML(){
     +'<button class="nu-wl-add-btn" onclick="openWLForm(null)">Add a horse</button>'
   +'</div>';
 
-  h+='<div class="nu-wl-stats">'+total+' horse'+(total===1?'':'s')+', '+readyCount+' ready, '+targetCount+' with a target, '
-    +'<span class="nu-wl-rated-link" onclick="wlShowRatedList()">'+ratedCount+' rated</span>'
-  +'</div>';
+  h+='<div class="nu-wl-stats">'+[active+' active',resting?resting+' resting':'',readyCount?readyCount+' ready to back':'',targetCount?targetCount+' with a target':''].filter(Boolean).join(', ')
+    +'. <span class="nu-wl-rated-link" onclick="wlShowRatedList()">See your ratings</span></div>';
 
   if(due.length){
     const names=due.slice(0,2).map(function(d){return esc(d.horse||'');}).join(' and ')+(due.length>2?' and '+(due.length-2)+' more':'');

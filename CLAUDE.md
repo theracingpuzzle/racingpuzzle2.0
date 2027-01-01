@@ -82,6 +82,7 @@ Single table for real **and** virtual bets — distinguished by `is_virtual` boo
 | bet_banked | boolean | YES (default false) |
 | is_virtual | boolean | YES (default false) |
 | race_facts | jsonb | YES: the race it was in. `d` discipline (aw/flat/hurdle/chase/bumper), `f` furlongs, `c` class ('' for none), `h` handicap, `n` runners |
+| silk_url | text | YES: the horse's silks from that day's card (`betSilkKeep`); `betSilkImg(b)` draws them. The `keep_bet_silks` trigger keeps them when a save sends none and drops any link that isn't the feed's |
 | created_at | timestamptz | YES |
 
 ### `bet_stats`

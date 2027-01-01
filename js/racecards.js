@@ -1521,6 +1521,33 @@ function _rcSilkSrc(r){
   const u=realSilk(r&&(r.silk_url||r.silkUrl)||'');
   return /^https:\/\/silks\.theracingapi\.com\//.test(u)?_rcEsc(u):'';
 }
+// ── Silks on a bet ──
+// Kept on the bet from that day's card (bets.silk_url), as cards only last the day
+let _bsIdx={src:null,by:{}},_bsTimer=null;
+function _bsFrom(list){const by={};(list||[]).forEach(function(r){(r.runners||r.horses||[]).forEach(function(h){const u=realSilk(h.silk_url||'');if(u)by[_rcTmwKey(h.horse||h.name)]=u;});});return by;}
+function betSilkKeep(b){
+  const k=_rcTmwKey(b.horse);
+  if(b.silkUrl&&b.silkFor!==k)b.silkUrl=b.silkFor=''; // changed to another horse since
+  if(b.silkUrl)return b.silkUrl;
+  let u='';
+  if(b.date===td()){
+    const c=window._todayMeetingsCacheDate===td()&&window._todayMeetingsCache;
+    if(c&&_bsIdx.src!==c)_bsIdx={src:c,by:_bsFrom(c.racecards||c.races)};
+    u=c&&_bsIdx.by[k]||'';
+  }else if(b.date&&b.date===_rcTmwForm.day){const h=_rcTmwForm.by[k];u=realSilk(h&&h.silk||'');}
+  if(!/^https:\/\/silks\.theracingapi\.com\/[^\s"'<>]+$/.test(u)||u.length>1000)return'';
+  b.silkUrl=u;b.silkFor=k;
+  return u;
+}
+// The picture, or '' with none. A horse you track has its own, for older bets
+function betSilkImg(b){
+  const had=b.silkUrl;
+  let u=betSilkKeep(b);
+  if(u&&!had&&b.id){clearTimeout(_bsTimer);_bsTimer=setTimeout(save,4000);}
+  if(!u){const k=_rcTmwKey(b.horse),e=k&&getWL().find(function(w){return _rcTmwKey(w.horse)===k;});u=e&&e.silkUrl||'';}
+  const src=_rcSilkSrc({silk_url:u});
+  return src?'<img class="nu-bsilk" src="'+src+'" alt="" loading="lazy" onerror="this.remove()">':'';
+}
 // A line on every runner: the feed's comment where it has written one, else one
 // of our own made only from what's on the card. Nothing in it is an opinion.
 function rcSay(r,field){
@@ -3316,7 +3343,7 @@ function _nuRenderLogbetOverlay(mode, prefill){
           +'<button type="button" id="lbo-mode-virt" aria-pressed="'+isVirt+'" class="'+(isVirt?'on':'')+'" onclick="_nuLboMode(\'virt\')">Virtual</button>'
         +'</div>'
       +'</div>'
-      +(pf.horse?'<div class="nu-slip-head"><div><h1>'+_escAttr(pf.horse)+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div>'
+      +(pf.horse?'<div class="nu-slip-head">'+betSilkImg({horse:pf.horse,date:pf.date||td()})+'<div><h1>'+_escAttr(pf.horse)+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div>'
           +(known?'<button type="button" class="nu-slip-change" aria-expanded="false" aria-label="Change race details" onclick="_nuLboToggle(this,\'lbo-race\')">Change</button>':'')+'</div>'
         :'<h1 class="nu-lbo-title">Log a bet</h1>')
       +'<div id="lbo-ran"></div>'

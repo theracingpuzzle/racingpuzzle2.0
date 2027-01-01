@@ -672,7 +672,7 @@ function _nuStBetRowHTML(b,byTime){
   const gaps=_nuBetGaps(b,virt);
   return '<button class="nu-bl-row" onclick="_nuBlOpenFromRoot(\''+b.id+'\','+virt+')">'
     +''+(byTime===true?'<span class="nu-st-dtime">'+(b.time?_rcEsc(clock24(b.time,b.track)):'')+'</span>':'<span class="nu-bl-row-res'+(good?' good':'')+'">'+res+'</span>')
-    +'<span class="nu-bl-row-info"><span class="nu-bl-row-horse">'+_rcEsc(b.horse||'')+'</span><span class="nu-bl-row-sub">'+_rcEsc(sub)+'</span>'+(gaps.length?'<span class="nu-bl-row-gap">Missing '+_nuListWords(gaps)+'</span>':'')+'</span>'
+    +'<span class="nu-bl-row-info"><span class="nu-bl-row-horse">'+betSilkImg(b)+_rcEsc(b.horse||'')+'</span><span class="nu-bl-row-sub">'+_rcEsc(sub)+'</span>'+(gaps.length?'<span class="nu-bl-row-gap">Missing '+_nuListWords(gaps)+'</span>':'')+'</span>'
     +'<span class="nu-bl-row-pl'+(v>0?' good':'')+'">'+(v===null?'Update':v===0?'£0.00':fmt(v))+'</span>'
   +'</button>';
 }

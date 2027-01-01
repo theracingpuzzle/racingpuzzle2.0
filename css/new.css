@@ -2334,8 +2334,14 @@ body.ui-new {
 .ui-new .nu-st-dg .zero { stroke: #5d7aa6; stroke-width: 1.5; stroke-dasharray: 4 5; }
 .ui-new .nu-st-dg .run { stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
 .ui-new .nu-st-dg circle { fill: var(--nu-accent); }
+.ui-new .nu-st-dg circle.in { fill: var(--nu-bg); stroke: #fff; stroke-width: 2.5; }
+.ui-new .nu-st-moved { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px 0; border: 0; border-top: 1px solid var(--nu-divider); background: transparent; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-st-moved > span:first-child { flex-shrink: 0; width: 44px; font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-st-moved > span:nth-child(2) { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.ui-new .nu-st-moved small { display: block; font-size: 14px; font-weight: 400; color: var(--nu-quiet); }
+.ui-new .nu-st-moved b { font-family: var(--font-display); font-weight: 400; font-size: 26px; line-height: 1; }
 .ui-new .nu-st-dg text { font-family: var(--font); font-size: 14px; fill: var(--nu-quiet); }
-.ui-new .nu-st-dg .v { font-size: 15px; font-weight: 700; fill: #fff; }
+.ui-new .nu-st-dg .v { font-size: 15px; font-weight: 700; fill: #fff; stroke: var(--nu-bg); stroke-width: 5; stroke-linejoin: round; paint-order: stroke; }
 .ui-new .nu-st-dfacts { display: flex; gap: 14px; margin-top: 16px; font-size: 14px; line-height: 1.3; color: var(--nu-quiet); }
 .ui-new .nu-st-dfacts > div { flex: 1; min-width: 0; }
 .ui-new .nu-st-dfacts b { display: block; margin-bottom: 5px; font-family: var(--font-display); font-weight: 400; font-size: 32px; line-height: .95; color: #fff; }
@@ -3013,6 +3019,40 @@ body.ui-new {
 .ui-new .nu-pf-bank { margin: 14px 0 24px; padding: 16px 18px; border-radius: 12px; background: var(--nu-accent); color: var(--nu-card-fg); }
 .ui-new .nu-pf-bank > span { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; }
 .ui-new .nu-pf-bank > strong { display: block; font-family: var(--font-display); font-weight: 400; font-size: 72px; line-height: .95; }
+.ui-new .nu-bk-now { margin-bottom: 12px; }
+.ui-new .nu-bk-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; padding-top: 12px; border-top: 2px dashed rgba(18, 35, 61, .45); }
+.ui-new .nu-bk-cols div > span { display: block; font-size: 14px; font-weight: 600; }
+.ui-new .nu-bk-cols b { display: block; font-family: var(--font-display); font-weight: 400; font-size: clamp(22px, 7.2vw, 28px); white-space: nowrap; line-height: 1.05; }
+.ui-new .nu-bk-cols + span { margin-top: 10px; }
+.ui-new .nu-bk-two { margin: 0; }
+.ui-new #nu-prof .nu-bk-two .nu-btn { background: var(--nu-raised); }
+.ui-new .nu-bk-h { display: flex; align-items: center; justify-content: space-between; }
+.ui-new .nu-bk-h h2 { margin: 0; }
+.ui-new .nu-bk-bar { height: 12px; border-radius: 6px; background: var(--nu-nav); overflow: hidden; }
+.ui-new .nu-bk-bar i { display: block; height: 100%; border-radius: 6px; background: var(--nu-accent); }
+.ui-new .nu-bk-used { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 4px; font-size: 15px; color: var(--nu-quiet); }
+.ui-new .nu-bk-row { min-height: 62px; }
+.ui-new .nu-bk-foot { margin-top: 14px; }
+.ui-new .nu-bk-form { display: flex; flex-direction: column; gap: 18px; }
+.ui-new .nu-bk-when { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 10px; }
+.ui-new #nu-prof .nu-bk-form input { width: 100%; min-width: 0; box-sizing: border-box; -webkit-appearance: none; appearance: none; text-align: left; }
+.ui-new #nu-prof .nu-bk-form input::-webkit-date-and-time-value { text-align: left; }
+.ui-new #nu-prof #nu-bk-a { height: 70px; padding-left: 40px; font-family: var(--font-display); font-size: 42px; line-height: 1; }
+.ui-new #nu-prof .nu-bk-form .nu-auth-field-money::before { top: 17px; font-family: var(--font-display); font-size: 42px; line-height: 1; color: #fff; }
+.ui-new .nu-bk-after { margin-top: 24px; padding: 4px 18px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); }
+.ui-new .nu-bk-after > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; border-top: 1px solid #d5deea; font-size: 16px; font-weight: 600; }
+.ui-new .nu-bk-after > div:first-child { border-top: 0; }
+.ui-new .nu-bk-after b { font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1; }
+.ui-new #nu-prof .nu-bk-del, .ui-new #nu-prof .nu-bk-gap { width: 100%; margin-top: 10px; }
+.ui-new .nu-bk-say { font-size: 18px; color: #fff; }
+.ui-new .nu-bk-sofar { margin: 6px 0 10px; padding: 18px; border-radius: 12px; background: var(--nu-card); color: var(--nu-card-fg); font-size: 16px; line-height: 1.45; }
+.ui-new .nu-bk-sofar > span { display: block; font-size: 15px; font-weight: 600; }
+.ui-new .nu-bk-sofar strong { display: block; font-family: var(--font-display); font-weight: 400; font-size: 60px; line-height: 1; }
+.ui-new .nu-bk-sofar hr { margin: 14px 0; border: 0; border-top: 2px dashed #9fb0c8; }
+.ui-new .nu-bk-sofar p { margin: 0; color: var(--nu-card-fg); }
+.ui-new .nu-bk-mid { align-self: center; margin-top: 8px; padding: 0; text-decoration: underline; }
+.ui-new .nu-bk-help { margin-bottom: 0; font-size: 15px; line-height: 1.45; color: var(--nu-quiet); }
+.ui-new .nu-bk-help a { color: var(--nu-accent); font-weight: 600; white-space: nowrap; }
 .ui-new .nu-pf-end { margin-top: auto; padding-top: 24px; }
 .ui-new #nu-prof .nu-btn { min-height: 52px; font-size: 16px; }
 .ui-new #nu-prof .nu-pf-line { border: 2px solid var(--nu-divider); background: transparent; color: #fff; }
@@ -3687,6 +3727,9 @@ body.ui-new {
 .ui-new .nu-ll-need .nu-btn { width: 100%; margin-top: 4px; }
 .ui-new .nu-ll-row { box-sizing: border-box; width: 100%; border-right: 0; border-bottom: 0; border-left: 0; background: none; font-family: var(--font); text-align: left; cursor: pointer; }
 .ui-new .nu-ll-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.ui-new .nu-ll-name .end { white-space: nowrap; }
+.ui-new .nu-lg-pl { display: inline-block; margin: 0 3px 0 2px; text-transform: none; padding: 0 6px; border: 1.5px solid currentColor; border-radius: 5px; font: 700 13px/18px var(--font); white-space: nowrap; }
+.ui-new .nu-lm-p.q .nu-lg-pl { color: #fff; }
 .ui-new .nu-ll-name svg { margin-left: 8px; color: var(--nu-accent); vertical-align: -1px; }
 .ui-new .nu-ll-opt { border-top: 1px solid rgba(18,35,61,.18); }
 .ui-new .nu-ll-opt .num { width: 42px; }

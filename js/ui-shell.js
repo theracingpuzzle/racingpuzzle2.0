@@ -347,7 +347,7 @@ document.addEventListener('visibilitychange',function(){
 
 function updHdr(){
   // ── Real bank — settled P&L minus pending stakes ──
-  const bankStart=D.bank&&D.bank.start!=null?D.bank.start:0;
+  const bankStart=(D.bank&&D.bank.start!=null?+D.bank.start||0:0)+bankMoved(); // with money paid in and taken out
   const realSettledPnl=(D.bets||[]).filter(function(b){return b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr';}).reduce(function(a,b){return a+(parseFloat(b.returns)||0)-(parseFloat(b.stake)||0);},0);
   const realPendingStake=(D.bets||[]).filter(function(b){return !b.result||b.result==='pending';}).reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
   const bankCur=bankStart+realSettledPnl-realPendingStake;

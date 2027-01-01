@@ -56,6 +56,48 @@ function _lgFigure(l,p,today){
     :'<span class="nu-lgp-fig">'+inner+'</span>';
 }
 
+// ── Second or third ──
+// A beaten pick that was 2nd or 3rd says so. The pick itself only knows it lost,
+// so the place comes from today's results, else from the day's race record
+const _lgPos={},_lgPosQ=[];
+let _lgPosBusy=false;
+function _lgPlaceOf(p){
+  if(p.result!=='loss'||!p.horse)return 0;
+  const key=_rcTmwKey(p.horse),d=p.pick_date,today=d===_lgToday();
+  if(today){
+    const race=_rcResults().find(function(x){return _rcValNormCourse(x.course||x.venue||'')===_rcValNormCourse(p.course||'')&&Math.abs(timeToMins(_rcResTime(x),p.course)-timeToMins(p.race_time,p.course))<=5;});
+    const me=race&&(race.runners||[]).find(function(x){return _rcTmwKey(x.horse||x.name)===key;});
+    if(me&&parseInt(me.position)>0)return parseInt(me.position);
+  }
+  const k=_lgPos[d];
+  if(k&&k.by[key])return k.by[key];
+  if((!k||today&&Date.now()-k.at>180000)&&d>=_rcDayPlus(-RC_PAST_DAYS)&&!_lgPosQ.includes(d)){_lgPosQ.push(d);setTimeout(_lgPosLoad,0);}
+  return 0;
+}
+async function _lgPosLoad(){
+  if(_lgPosBusy)return;
+  _lgPosBusy=true;
+  let found=false;
+  while(_lgPosQ.length){
+    const d=_lgPosQ[0],by={};
+    try{
+      const data=await _rcFetchDayPreview(d);
+      ((data&&data.races)||[]).forEach(function(x){(x.runners||[]).forEach(function(h){if(+h.finish_pos)by[_rcTmwKey(h.horse)]=+h.finish_pos;});});
+    }catch(e){} // the pick still says it lost
+    if(Object.keys(by).length)found=true;
+    _lgPos[d]={at:Date.now(),by:by};
+    _lgPosQ.shift();
+  }
+  _lgPosBusy=false;
+  if(!found||!['detail','player'].includes(_lgView)||CARDS[cur].id!=='leagues'||document.querySelector('.nu-ll-sheet,#nu-pk-sheet')||/INPUT/.test((document.activeElement||{}).tagName||''))return;
+  const box=_rcScroller(),y=box.scrollTop;
+  lgRender();
+  box.scrollTop=y;
+}
+function _lgPlTag(p){const n=_lgPlaceOf(p);return n===2||n===3?' <i class="nu-lg-pl">'+ordinal(n)+'</i>':'';}
+// "Zaffiro [3rd] 13:15 Southwell" for the rows that say it all on one line
+function _lgHorseAnd(p,rest){rest=rest.filter(Boolean).join(', ');const t=_lgPlTag(p);return _lgEsc(p.horse)+t+(rest?(t?' ':', ')+_lgEsc(rest):'');}
+
 // ── The order ──
 // Level players share a place, and anyone with no results yet goes last with no
 // place (0). picks: only the ones that count
@@ -149,7 +191,7 @@ function _lgMyTicket(l,members,picks,mine,st,ended){
   const open=mine.filter(function(p){return _lgPickOpen(p)&&!_lgCalledOff(p);});
   let h='<div class="nu-lgp-tk">'+mine.map(function(p,i){
     const live=_lgPickOpen(p);
-    return'<div class="r'+(i?' next':'')+'">'+silk()+'<div class="t">'+(i?'':'<small>Your pick'+(mine.length>1?'s':'')+'</small>')+'<strong>'+_lgEsc(p.horse)+'</strong><span>'+_lgEsc(_lgWhere(p))+'</span>'
+    return'<div class="r'+(i?' next':'')+'">'+silk()+'<div class="t">'+(i?'':'<small>Your pick'+(mine.length>1?'s':'')+'</small>')+'<strong>'+_lgEsc(p.horse)+_lgPlTag(p)+'</strong><span>'+_lgEsc(_lgWhere(p))+'</span>'
       +(live&&!ended?(st.swap&&st.swap.id===p.id?'<button type="button" class="act" onclick="lgShowPick()">Change horse</button>':'<button type="button" class="act" onclick="lgRemovePick(\''+p.id+'\',\''+l.id+'\')" aria-label="Remove '+_lgEsc(p.horse)+'">Remove</button>'):'')
       +'</div>'+_lgFigure(l,p,true)+'</div>';
   }).join('');
@@ -185,7 +227,7 @@ function _lgLines(l,list){
   const courses=new Set(list.map(function(p){return p.course;})).size>1;
   return list.map(function(p){
     const w=_lgManyWord(p);
-    return'<div class="nu-lgp-ln"><span class="tm">'+_lgEsc(clock24(p.race_time,p.course)||'')+'</span><div class="h"><strong>'+_lgEsc(p.horse)+'</strong>'+(w?' <small>'+w+'</small>':'')+(courses&&p.course?'<small class="c">'+_lgEsc(p.course)+'</small>':'')+_lgRemoveBtn(l,p)+'</div>'+_lgFigure(l,p,false)+'</div>';
+    return'<div class="nu-lgp-ln"><span class="tm">'+_lgEsc(clock24(p.race_time,p.course)||'')+'</span><div class="h"><strong>'+_lgEsc(p.horse)+_lgPlTag(p)+'</strong>'+(w?' <small>'+w+'</small>':'')+(courses&&p.course?'<small class="c">'+_lgEsc(p.course)+'</small>':'')+_lgRemoveBtn(l,p)+'</div>'+_lgFigure(l,p,false)+'</div>';
   }).join('');
 }
 // Race by race, whoever picked in it. Still to come first
@@ -202,7 +244,7 @@ function _lgRaces(l,members,list){
     return'<div class="nu-lgp-race"><div class="x"><span>'+_lgEsc(_lgWhere(a))+'</span>'+'<span>'+[same?'Both on it':'',wait?_lgState(wait):off?'Abandoned':''].filter(Boolean).join('. ')+'</span>'+'</div>'+(one?[a]:r).map(function(p){
       const who=one?r:[p],w=!_lgDone(p)||off||one&&_lgPriceWord(a)!==_lgPriceWord(b)?'':_lgManyWord(p);
       const names=who.map(function(x){return _lgYouOr(members,x.user_id);}).join(' and ');
-      return'<div class="nu-lgp-ln"><span class="s">'+who.map(function(x){return skFor(x.user_id,28);}).join('')+'</span><div class="h">'+(_skOk?'<span class="nu-sr">'+names+': </span>':'<small class="c">'+names+'</small>')+'<strong>'+_lgEsc(p.horse)+'</strong>'+(w?' <small>'+w+'</small>':'')+_lgRemoveBtn(l,p)+'</div>'+_lgFigure(l,p,false)+'</div>';
+      return'<div class="nu-lgp-ln"><span class="s">'+who.map(function(x){return skFor(x.user_id,28);}).join('')+'</span><div class="h">'+(_skOk?'<span class="nu-sr">'+names+': </span>':'<small class="c">'+names+'</small>')+'<strong>'+_lgEsc(p.horse)+_lgPlTag(p)+'</strong>'+(w?' <small>'+w+'</small>':'')+_lgRemoveBtn(l,p)+'</div>'+_lgFigure(l,p,false)+'</div>';
     }).join('')+'</div>';
   }).join('');
 }
@@ -252,7 +294,7 @@ function _nuLgTodayTab(l,members,picks,ended){
   let h=many?_lgManyToday(l,members,inIt,st):_lgMyTicket(l,members,picks,today.filter(function(p){return p.user_id===uid;}).sort(byTime),st,ended);
   const others=many?[]:today.filter(function(p){return p.user_id!==uid&&members.some(function(m){return m.user_id===p.user_id;});}).sort(byTime);
   if(others.length)h+='<h2 class="nu-lgp-h">Everyone else, by race time</h2>'+others.map(function(p){
-    return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,38)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+'</strong><span>'+_lgEsc([p.horse,_lgWhere(p)].filter(Boolean).join(', '))+'</span></div>'+_lgFigure(l,p,true)+'</div>'+'</div>';
+    return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,38)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+'</strong><span>'+_lgHorseAnd(p,[_lgWhere(p)])+'</span></div>'+_lgFigure(l,p,true)+'</div>'+'</div>';
   }).join('');
   const none=members.filter(function(m){return m.user_id!==uid&&!today.some(function(p){return p.user_id===m.user_id;});});
   const shut=_nuPkShut();
@@ -325,7 +367,7 @@ function _nuLgResultsTab(l,members,picks){
     return'<div class="nu-lgp-day"><div class="hd">'+(day.won.length===1?skFor(day.won[0],46):'')+'<div><small>'+_lgDayWord(day.d)+'</small><h2>'+_lgEsc(_lgDayTitle(day,members))+'</h2>'+(day.note?'<p>'+_lgEsc(day.note)+'</p>':'')+'</div></div>'
       +(many?_lgManyDay(l,members,day):list.slice(0,open?999:6).map(function(p){
         const odd=p.result==='void'||!_lgSettled(p)?_lgState(p):'';
-        return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,30)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+(p.user_id===_lgUid()?' (you)':'')+'</strong><span>'+_lgEsc([p.horse,_lgWhere(p),_lgPriceWord(p)].filter(Boolean).join(', '))+(odd?'. '+odd:'')+'</span></div>'+_lgFigure(l,p,false)+'</div></div>';
+        return'<div class="nu-lgp-row"><div class="r">'+skFor(p.user_id,30)+'<div class="t"><strong>'+_lgEsc(_lgNameOf(members,p.user_id))+(p.user_id===_lgUid()?' (you)':'')+'</strong><span>'+_lgHorseAnd(p,[_lgWhere(p),_lgPriceWord(p)])+(odd?'. '+odd:'')+'</span></div>'+_lgFigure(l,p,false)+'</div></div>';
       }).join(''))
       +(open||many?'':'<button type="button" class="nu-lgp-all" onclick="_lgDayOpen[\''+day.d+'\']=true;lgRender()">Show all '+list.length+'</button>')+'</div>';
   }).join('');
@@ -366,7 +408,7 @@ function lgRenderPlayer(el){
   }
   if(mine.length){
     h+='<h2 class="nu-lgp-h">Picks</h2>'+mine.slice(0,_lgPlayerAll?999:10).map(function(p){
-      return'<div class="nu-lgp-row"><div class="r"><span class="d">'+(p.pick_date===_lgToday()?'Today':_lgDayWord(p.pick_date,true))+'</span><div class="t"><strong>'+_lgEsc(p.horse)+'</strong><span>'+_lgEsc([_lgWhere(p),_lgMade(l,p)?_lgPriceWord(p):''].filter(Boolean).join(', '))+(_lgSettled(p)?'':'. '+_lgState(p))+'</span></div>'+_lgFigure(l,p,false)+'</div></div>';
+      return'<div class="nu-lgp-row"><div class="r"><span class="d">'+(p.pick_date===_lgToday()?'Today':_lgDayWord(p.pick_date,true))+'</span><div class="t"><strong>'+_lgEsc(p.horse)+_lgPlTag(p)+'</strong><span>'+_lgEsc([_lgWhere(p),_lgMade(l,p)?_lgPriceWord(p):''].filter(Boolean).join(', '))+(_lgSettled(p)?'':'. '+_lgState(p))+'</span></div>'+_lgFigure(l,p,false)+'</div></div>';
     }).join('')+(mine.length>10&&!_lgPlayerAll?'<button type="button" class="nu-lgp-all dark" onclick="_lgPlayerAll=true;lgRender()">Show all '+mine.length+'</button>':'');
   }
   el.innerHTML=h;
@@ -383,7 +425,7 @@ function _nuLgRenderDetail(el){
     +'<button class="nu-lg-back" onclick="lgBack()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Leagues</button>'
     +(!ended?'<button class="nu-lg-leave" onclick="lgShowOptions()">'+(admin?'League options':'League rules')+'</button>':'')
   +'</div>'
-  +'<h1 class="nu-lg-detail-title">'+(_lgSwitchList().length>1?'<button type="button" class="nu-ll-name" aria-haspopup="dialog" onclick="lgSwitch()">'+_lgEsc(l.name)+'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="nu-sr">Switch league</span></button>':_lgEsc(l.name))+'</h1>'
+  +'<h1 class="nu-lg-detail-title">'+(_lgSwitchList().length>1?'<button type="button" class="nu-ll-name" aria-haspopup="dialog" onclick="lgSwitch()">'+_lgEsc(l.name.trim().replace(/\S+$/,''))+'<span class="end">'+_lgEsc(l.name.trim().match(/\S*$/)[0])+'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="nu-sr">Switch league</span></button>':_lgEsc(l.name))+'</h1>'
   +'<div class="nu-lg-detail-sub">'+_nuLgDetailSubtitle(l,members)+(ended?' Competition ended.':'')+'</div>'
   +'<div class="nu-seg nu-lgp-tabs">'+[['today','Today'],['board','Table'],['results','Results']].map(function(t){
     return'<button type="button" class="nu-seg-btn'+(tab===t[0]?' on':'')+'" aria-pressed="'+(tab===t[0])+'" onclick="lgDetailTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div>';

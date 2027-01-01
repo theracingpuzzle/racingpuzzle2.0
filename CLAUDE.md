@@ -13,7 +13,7 @@ Scripts are loaded in this exact order in `index.html` and must stay that way:
 ```
 config.js → state.js → utils.js → supabase.js → auth.js → racing-api.js →
 racecards.js → knockout.js → prices-nu.js → ui-shell.js → today.js → betting.js → rules.js →
-dashboard.js → stats-nu.js → picks.js → virtual.js → watchlist.js → review-nu.js → fresh-nu.js → horse-nu.js → checks-nu.js → coach.js → profile-nu.js →
+dashboard.js → stats-nu.js → picks.js → virtual.js → watchlist.js → review-nu.js → fresh-nu.js → horse-nu.js → checks-nu.js → coach.js → profile-nu.js → bank-nu.js →
 coach-nu.js → guide-nu.js → morning-words.js → morning-nu.js → init.js
 ```
 `init.js` is the entry point — it calls `authInit()` first, then `bootApp()` which calls `supaLoad()` then renders all cards. `auth.js` must come after `supabase.js` (uses `SUPA_URL`/`SUPA_ANON`) and before `init.js`.
@@ -201,6 +201,8 @@ A day where anyone has two or more picks (`_lgIsMany`) is drawn differently in T
 
 The price box on a league pick starts at the price typed on the racecard, else the forecast (`_nuPkFill`), and says when it's a forecast.
 
+A beaten pick that came 2nd or 3rd gets a tag (`_lgPlTag`). `league_picks` only knows it lost, so `_lgPlaceOf` reads the place from today's results, else from the day's race record (the last 14 days, days whose cards were loaded).
+
 `_lgWhereYouAre(l)` says where you are in a league today (`need`: 'pick', 'price' or ''); the leagues list, the switcher (`lgSwitch`) and the prices sheet (`lgPrices`) all come from it.
 
 ### Starting a league, and its options
@@ -252,6 +254,9 @@ Prices (`js/prices-nu.js`, `prcOpen(raceId, day)`) is every runner's live price 
 
 ### The Morning Read
 `js/morning-nu.js`: a card at the top of Today and the page it opens. `_mrStatStories` turns your settled bets (before today) into stories about today's cards, by jockey, trainer, course, discipline, class and trip; `_mrRec` measures winners against the prices. Nothing is a story under `MR_MIN` bets. `_mrNews` and `_mrTracker` fill the rest. `_mrLead` picks the race that leads it and up to two more; `_mrMode` says what each is good for (`real` only where two or more of your records hold up, `league`, `practice`). All the wording is in `js/morning-words.js`: several ways to say each thing, moving on one a day (`mwPick`), and one true line about each track (`MW_TRACK`). After the last race it stays until midnight as this morning's, with results in place of the Knockout. A race opened from a story sets `_rcRead` (`racecards.js`), and the Races page then shows only that story's races until All races is tapped. The day's choice is kept in `D.settings.morning` (`d`, `k`, `seen`), and a story seen in the last `MR_REST` days gives way to a fresh one.
+
+### Money in and out of the real bank
+`js/bank-nu.js`. Each deposit or withdrawal is its own `settings` row, `move:<id>`, holding JSON (`a` amount, minus for out; `d` day; `t` time or ''; `n` note); read them with `bankMoves()`. The real bank is `D.bank.start` + `bankMoved()` + the bets, so anything comparing the bank with its start must add `bankMoved()` to the start. They are never profit: the day page starts from the bank before that day's money in, and draws it as a step that lifts the dashed level line too, so the gap is always the day's profit. `bankLimit()` is the monthly limit: lowering it is immediate, raising or removing it waits in `bankLimitNext` until the next day.
 
 ### Deleted bets
 `_dropDeletedBets` runs before every bet save: a bet this phone knew that's gone from the server was deleted somewhere else, so it goes from the phone too instead of being saved back.

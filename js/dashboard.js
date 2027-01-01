@@ -577,7 +577,8 @@ function renderStats(){
         :[...D.bets,..._vb.bets].filter(_isPending)
     ).reduce(function(a,b){return a+(parseFloat(b.stake)||0);},0);
     // Bank: for 'both' show combined start/current across real+virtual
-    const bankStart=scope==='virt'?(_vb.start||0):scope==='real'?(D.bank.start||0):((D.bank.start||0)+(_vb.start||0));
+    const _rb=(D.bank.start||0)+bankMoved();
+    const bankStart=scope==='virt'?(_vb.start||0):scope==='real'?_rb:(_rb+(_vb.start||0));
     const bankCurrent=scope==='virt'?(_vb.current||0):scope==='real'?(D.bank.current||0):((D.bank.current||0)+(_vb.current||0));
     const bankChange=bankCurrent-bankStart;
     const pCol=p>=0?'#34d399':'#f87171';

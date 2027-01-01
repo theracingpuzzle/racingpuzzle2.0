@@ -1232,7 +1232,7 @@ function _rcRenderRacesNew(uiEl){
   const old=uiEl.querySelector('.nu-meet-tabs'),x=old?old.scrollLeft:0;
   const reading=m&&_rcReadOn(m,_rcRaceShown(m))>-1;
   if(reading){
-    uiEl.innerHTML='<button class="nu-wlp-back nu-rc-from" onclick="mrReturn()">‹ The Morning Read</button>'
+    uiEl.innerHTML='<button class="nu-wlp-back nu-rc-from" onclick="mrReturn()">‹ '+_mrTitle()+'</button>'
       +'<div class="nu-rd-h"><h2>'+_rcEsc(_rcRead.title)+'</h2><button type="button" onclick="_rcReadAll()">All races</button></div><div id="rc-meet"></div>';
   }
   const back=m&&_rcFromToday&&_rcFromToday.course===_rcValNormCourse(m.course)?'<button class="nu-wlp-back nu-rc-from" onclick="_rcBackToToday()">‹ Back to Today</button>':'';

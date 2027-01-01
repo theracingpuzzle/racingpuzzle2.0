@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v832-bank';
+const CACHE_VERSION = 'rp-v833-evening';
 
 const APP_SHELL = [
   './',
@@ -32,6 +32,7 @@ const APP_SHELL = [
   './js/prices-nu.js',
   './js/morning-words.js',
   './js/morning-nu.js',
+  './js/evening-nu.js',
   './js/picks.js',
   './js/simulate.js',
   './js/ui-shell.js',

@@ -508,11 +508,13 @@ async function supaLoad(){
   try{
     // Fetch all tables in parallel
     const _h={'apikey':SUPA_ANON,'Authorization':'Bearer '+_rpToken()};
+    // Your bank is worked out from your bets, so those two get a second try
+    const twice=function(t,q){return _supaAll(t,q,_h).catch(function(){return _supaAll(t,q,_h);}).catch(function(){return null;});};
     const [bankRows,betRows,profileRows,obsRows,targetRows,ruleRows,logRows,settingRows,reviewRows,ratingRows]=await Promise.all([
       // Each table paged so nothing past the first 1,000 rows is left behind;
       // a table that fails comes back as null and is left as it is on the phone
-      _supaAll('bank','',_h).catch(function(){return null;}),
-      _supaAll('bets','order=created_at.asc,id.asc',_h).catch(function(){return null;}),
+      twice('bank',''),
+      twice('bets','order=created_at.asc,id.asc'),
       _supaAll('horse_profiles','order=id.asc',_h).catch(function(){return null;}),
       _supaAll('profile_observations','order=id.asc',_h).catch(function(){return null;}),
       _supaAll('profile_targets','order=id.asc',_h).catch(function(){return null;}),

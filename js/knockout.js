@@ -311,9 +311,13 @@ function _rcKoMatchHtml(st){
     +'<div class="nu-sl-swipe-hint">'+(after?'Next up: '+_rcEsc(st.after)+(price?', '+_rcEsc(price):''):'Last match-up')+'</div>'
     +_vsComments(st.by[st.leader],st.by[st.next]);
 }
+// A second tap straight after the first would settle the next match before it's been seen
+let _rcKoAt=-999;
 function rcKoPick(side){
+  if(performance.now()-_rcKoAt<350)return;
   const g=_rcKoGame(),st=g&&_rcKoPlay(g);
   if(!st||!st.next)return;
+  _rcKoAt=performance.now();
   g.won[st.next]=[st.leader,side?st.next:st.leader];
   _rcKoSave(g);
   rcKoRender();

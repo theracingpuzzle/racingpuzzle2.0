@@ -1226,9 +1226,8 @@ function _nuTodaysLeague(){
 // after your own (_lgMyPicks), so use your own until they arrive — otherwise
 // Today says "No pick yet" to someone who has already picked.
 function _todayLeaguePicks(leagueId){
-  if(typeof _lgPicks!=='undefined'&&_lgPicks[leagueId])return _lgPicks[leagueId];
-  if(typeof _lgMyPicks!=='undefined'&&_lgMyPicks[leagueId])return _lgMyPicks[leagueId];
-  return[];
+  // One on an abandoned race doesn't count as a pick
+  return (_lgPicks[leagueId]||_lgMyPicks[leagueId]||[]).filter(function(p){return !_lgCalledOff(p);});
 }
 
 // Builds the league pick ticket — either the full "my pick, my position, how

@@ -2182,7 +2182,7 @@ function _lgMineToday(leagueId){
 // Locked once the race goes off. The database enforces it too (league_pick_guard).
 function _lgPickOpen(p){return p.pick_date===_lgToday()&&(p.result||'pending')==='pending'&&!_lgIsOff(p.race_time,p.course);}
 // Its race has been called off, so it doesn't count and another can be picked
-function _lgCalledOff(p){return p.pick_date===_lgToday()&&(p.result||'pending')==='pending'&&_rcCalledOff(p.course,p.race_time);}
+function _lgCalledOff(p){return p.pick_date===_lgToday()&&/^(pending|void)$/.test(p.result||'pending')&&_rcCalledOff(p.course,p.race_time);}
 // Where someone stands in a league today. off = why they can't pick this horse;
 // swap = the pick it would replace in a one-a-day league.
 function _lgPickState(l,horse){
@@ -2335,9 +2335,12 @@ function _nuPkSheet(pk,leagues,fromPage){
     return{l:l,st:st,on:!st.off};
   });
   if(!rows.some(function(r){return r.on;})){_lgToast(rows.length===1?rows[0].st.off:'You can\u2019t pick this horse in any league today');return;}
-  // With several leagues, start on the ones still waiting for a pick
-  const waiting=rows.filter(function(r){return r.on&&!r.st.mine.length;});
-  if(waiting.length)rows.forEach(function(r){r.on=waiting.includes(r);});
+  // With several leagues, start on the ones you picked in last time, so a pick
+  // never goes in a league you didn't mean. A pick that would be swapped out waits for your tap
+  if(rows.length>1){
+    let last=[];try{last=JSON.parse(localStorage.getItem('rp-lg-last-picked'))||[];}catch(e){}
+    rows.forEach(function(r){r.on=r.on&&!r.st.swap&&last.includes(r.l.id);});
+  }
   _nuPks={pk:pk,rows:rows,page:!!fromPage,busy:false,from:document.activeElement};
   const one=rows.length===1?rows[0]:null,price=_lgParseOdds(pk.odds);
   const tick='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 7"/></svg>';
@@ -2421,7 +2424,7 @@ function _nuPkToggle(i){
 function _nuPkSync(err){
   const p=_lgParseOdds(document.getElementById('nu-pk-price').value),hint=document.getElementById('nu-pk-hint');
   const on=_nuPks.rows?_nuPks.rows.filter(function(r){return r.on;}):[];
-  const stakes=_nuPks.rows?on.some(function(r){return r.l.scoring!=='wins';}):_nuPks.stakes;
+  const stakes=_nuPks.rows?(on.length?on:_nuPks.rows).some(function(r){return r.l.scoring!=='wins';}):_nuPks.stakes;
   hint.classList.toggle('err',!!err);
   hint.textContent=err||(p===false?'Type it like 5/1, evens or 6.0'
     :p?'£1 wins you '+fp(p.dec-1)+(on.length>1?' in each £1 stakes league':'')+'.'
@@ -2435,6 +2438,7 @@ function _nuPkSync(err){
     const one=_nuPks.rows.length===1?_nuPks.rows[0]:null;
     go.textContent=_nuPks.busy?'Saving\u2026':one?(one.st.swap?'Swap to '+_nuPks.pk.horse:'Make this my pick'):on.length?'Pick for '+on.length+' league'+(on.length===1?'':'s'):'Choose a league';
     go.disabled=_nuPks.busy||!on.length;
+    if(later)later.disabled=go.disabled;
   }
 }
 async function _nuPkSave(o){
@@ -2464,6 +2468,7 @@ async function _nuPkSave(o){
     _nuPkSync('Couldn\u2019t save your pick for '+failed.map(function(r){return r.l.name;}).join(' or ')+'. Check your connection and try again.');
     return;
   }
+  if(s.rows.length>1)try{localStorage.setItem('rp-lg-last-picked',JSON.stringify(on.map(function(r){return r.l.id;})));}catch(e){}
   if(_nuPks===s)_nuPkClose();
   if(s.page){_lgView='detail';_lgDetailTab='today';}
   lgRender();

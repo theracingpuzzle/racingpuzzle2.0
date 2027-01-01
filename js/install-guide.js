@@ -262,8 +262,21 @@ function igMaybeShow() {
   if (obListOpen()) return; // it's one of the jobs on the list
   if (window.matchMedia('(display-mode: standalone)').matches) return;
   if (window.navigator.standalone === true) return;
+  // Once a week at most, and never over something they've started doing
+  const KEY = 'rp-install-guide-at';
+  if (Date.now() - (+localStorage.getItem(KEY) || 0) < 7 * 864e5) return;
+  let busy = false;
+  const touched = function() { busy = true; };
+  document.addEventListener('pointerdown', touched, true);
+  document.addEventListener('keydown', touched, true);
   // Delay slightly so the app finishes rendering first
-  setTimeout(igShow, 2500);
+  setTimeout(function() {
+    document.removeEventListener('pointerdown', touched, true);
+    document.removeEventListener('keydown', touched, true);
+    if (busy) return;
+    try { localStorage.setItem(KEY, Date.now()); } catch (e) {}
+    igShow();
+  }, 2500);
 }
 
 // ─── NEW DESIGN ─── the same steps on a ticket

@@ -611,7 +611,7 @@ function rvEvidenceHTML(e){
   runs.forEach(function(r){new Set(rvSplit(r.notes).tags).forEach(function(w){n[w]=(n[w]||0)+1;});});
   const often=Object.keys(n).filter(function(w){return n[w]>1&&w!=='Ran its race';}).sort(function(a,b){return n[b]-n[a];}).slice(0,3);
   _rvFillRuns(e);
-  let h='<section class="nu-wlp-notes nu-ev" data-id="'+e.id+'"><h2 class="nu-list-title" style="font-size:30px;">Runs and ratings</h2>';
+  let h='<section class="nu-wlp-notes nu-ev" data-id="'+e.id+'"><h2 class="nu-list-title" style="font-size:30px;">Runs and ratings</h2>'+(hpRecord(e)?'<div class="nu-hp-gsub">'+hpRecord(e)+'.</div>':'');
   if(often.length)h+='<div class="nu-ev-often"><span>Seen more than once</span>'+often.map(function(w){return'<div>'+w+', '+n[w]+' runs</div>';}).join('')+'</div>';
   h+='<div class="nu-ev-top"><button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a run</button><button class="nu-wlp-add-note" onclick="hlOpen(\''+e.id+'\',\'\')">Add a rating</button><span class="mine">Mine</span><span>Official</span></div>';
   // What you typed in "What do you know about it?", which belongs to no one run

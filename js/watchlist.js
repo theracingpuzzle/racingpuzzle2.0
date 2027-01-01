@@ -4522,7 +4522,6 @@ function _wlpBuildHTML(e){
 let _nuWlView='album';      // 'album' | 'list' | 'cal'
 let _nuWlScreen='list';     // 'list' | 'profile'
 let _nuWlProfileId=null;
-let _nuWlProfileBack=false; // flip-card side
 let _nuWlCalSelected=null;  // selected calendar date (yyyy-mm-dd)
 let _nuWlSearchTerm='';
 
@@ -4550,7 +4549,6 @@ function _nuWlOpenProfile(id){
     if(from==='watch')window._wlProfileSource='tracker';
   }
   _nuWlProfileId=id;
-  _nuWlProfileBack=false;
   _nuWlScreen='profile';
   // Profiles live on the Tracker page; remember where Back should return to
   if(from!=='watch'){window._wlProfileSource=from==='cards'?'races':from;navTo('tracker');}
@@ -4568,7 +4566,6 @@ function _nuWlCloseProfile(){
   const box=_nuWlScroller();
   if(box)box.scrollTop=_nuWlListScroll;
 }
-function _nuWlFlip(){_nuWlProfileBack=!_nuWlProfileBack;_nuRenderWatchlist();}
 function _nuWlSetView(v){_nuWlView=v;_nuRenderWatchlist();}
 function _nuWlSearch(v){
   _nuWlSearchTerm=v;

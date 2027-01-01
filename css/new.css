@@ -2131,8 +2131,8 @@ body.ui-new {
   cursor: pointer;
   padding: 0;
 }
-/* The card: front and back */
-.ui-new .nu-hp-card { display: block; width: 100%; margin-top: 8px; padding: 0; border: 0; background: none; color: inherit; text-align: left; font-family: var(--font); cursor: pointer; }
+/* The card */
+.ui-new .nu-hp-card { display: block; width: 100%; margin-top: 8px; padding: 0; border: 0; background: none; color: inherit; text-align: left; font-family: var(--font); }
 .ui-new .nu-hp-card span { display: block; }
 .ui-new .nu-hp-front { border: 7px solid var(--nu-card); border-radius: 16px; background: var(--nu-bg); color: #fff; overflow: hidden; }
 .ui-new .nu-hp-top { display: flex !important; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 14px 15px 10px; font-size: 14px; font-weight: 600; }
@@ -2148,22 +2148,6 @@ body.ui-new {
 .ui-new .nu-hp-line { display: flex !important; justify-content: space-between; align-items: center; gap: 14px; margin-top: 11px; font-size: 14px; }
 .ui-new .nu-hp-line > span:first-child { flex-shrink: 0; font-weight: 600; }
 .ui-new .nu-hp-line > span:last-child { text-align: right; overflow-wrap: anywhere; }
-.ui-new .nu-hp-pips { display: flex !important; flex-wrap: wrap; gap: 6px; }
-.ui-new .nu-hp-pips b { box-sizing: border-box; min-width: 31px; height: 31px; padding: 0 3px; border: 2px solid #5f7da6; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: 1; }
-.ui-new .nu-hp-pips b.placed { border-color: var(--nu-card); background: var(--nu-card); color: var(--nu-card-fg); }
-.ui-new .nu-hp-pips b.won { border-color: var(--nu-accent); background: var(--nu-accent); color: var(--nu-card-fg); }
-.ui-new .nu-hp-back { padding: 16px 17px 14px; border-radius: 16px; background: var(--nu-card); color: var(--nu-card-fg); }
-.ui-new .nu-hp-back .nu-hp-pips b { border-color: #7b889b; }
-.ui-new .nu-hp-back .nu-hp-pips b.placed { border-color: var(--nu-card-fg); background: var(--nu-card-fg); color: #fff; }
-.ui-new .nu-hp-back .nu-hp-pips b.won { border-color: var(--nu-accent); }
-.ui-new .nu-hp-who { font-size: 15px; font-weight: 700; }
-.ui-new .nu-hp-says { margin-top: 5px; font-family: var(--font-display); font-size: 38px; line-height: .95; }
-.ui-new .nu-hp-why { margin: 6px 0 11px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
-.ui-new .nu-hp-rec { padding: 8px 0 9px; border-top: 1px solid #c5ccd6; }
-.ui-new .nu-hp-rec > span:first-child { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 5px; font-size: 15px; }
-.ui-new .nu-hp-part { padding: 13px 0 8px; border-top: 2px dashed #a0a7b1; font-family: var(--font-display); font-size: 26px; line-height: 1; }
-.ui-new .nu-hp-part + .nu-hp-line { margin-top: 0; }
-.ui-new .nu-hp-back .nu-hp-line > span:last-child { font-weight: 600; }
 .ui-new #nu-wld-ask .nu-rv-link { font-family: var(--font); }
 .ui-new .nu-rv-said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .ui-new .nu-hp-gap small { display: block; margin-top: 1px; font-size: 14px; font-weight: 500; }
@@ -2202,12 +2186,11 @@ body.ui-new {
 .ui-new .nu-ev-race i { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 5px; background: var(--nu-raised); font-size: 13px; font-style: normal; font-weight: 600; }
 .ui-new .nu-ev-race i.upgrade { background: var(--nu-accent); color: var(--nu-card-fg); }
 .ui-new .nu-ev-said.cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.ui-new .nu-hp-turn { padding: 11px 0 0; text-align: center; font-size: 15px; font-weight: 600; color: var(--nu-quiet); }
 .ui-new .nu-hp-gsub { margin-top: 4px; font-size: 15px; color: var(--nu-quiet); }
 .ui-new #nu-hl-s .nu-rv-link { font-family: var(--font); }
 .ui-new .nu-hp-graph { display: block; margin-top: 10px; font-family: var(--font); overflow: visible; }
 @media (prefers-reduced-motion: no-preference) {
-  .ui-new .nu-hp-front, .ui-new .nu-hp-back { animation: nu-wlp-turn .32s cubic-bezier(.2,.9,.3,1); }
+  .ui-new .nu-hp-front { animation: nu-wlp-turn .32s cubic-bezier(.2,.9,.3,1); }
 }
 @keyframes nu-wlp-turn { from { transform: perspective(900px) rotateY(60deg); opacity: .4; } }
 
@@ -4043,15 +4026,9 @@ body.ui-new {
 .ui-new .nu-tk-add, .ui-new .nu-tk-acts button { min-height: 46px; padding: 6px 12px; border: 2px dashed var(--nu-divider); border-radius: 12px; background: none; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
 .ui-new .nu-tk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .ui-new .nu-tk-story { display: block !important; margin-top: 10px; }
-.ui-new .nu-tk-story > span { display: grid !important; grid-template-columns: 66px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-top: 1px solid var(--nu-divider); font-size: 15px; line-height: 1.38; }
+.ui-new .nu-tk-story > div { display: grid !important; grid-template-columns: 66px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-top: 1px solid var(--nu-divider); font-size: 15px; line-height: 1.38; }
 .ui-new .nu-tk-story em { font-style: normal; font-size: 14px; font-weight: 600; color: var(--nu-accent); }
-.ui-new .nu-tk-story > span > span { overflow-wrap: anywhere; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.ui-new .nu-tk-story .none > span { color: var(--nu-quiet); }
-.ui-new .nu-tk-hist { display: flex !important; align-items: center; gap: 11px; padding: 8px 0; border-top: 1px solid #d5dde8; font-size: 14px; line-height: 1.35; color: #4a5a70; }
-.ui-new .nu-tk-hist b { flex: 0 0 46px; padding: 4px 0; border: 1.5px solid #8a95a5; border-radius: 7px; font-family: var(--font-display); font-size: 20px; font-weight: 400; line-height: 1; text-align: center; color: var(--nu-card-fg); }
-.ui-new .nu-tk-hist b.won { border-color: var(--nu-accent); background: var(--nu-accent); }
-.ui-new .nu-tk-hist b.placed { border-color: var(--nu-card-fg); background: var(--nu-card-fg); color: #fff; }
-.ui-new .nu-tk-hist strong { display: block; font-size: 15px; color: var(--nu-card-fg); }
+.ui-new .nu-tk-story > div > span { overflow-wrap: anywhere; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .ui-new .nu-tk-plan { flex-direction: row; flex-wrap: wrap; }
 .ui-new .nu-tk-plan > * { flex: 1 1 140px; min-width: 0; }
 .ui-new .nu-tk-plan > div { flex-basis: 100%; box-sizing: border-box; }

@@ -220,7 +220,7 @@ function tkNextSave(){
 
 // ── The card's four lines ──
 function _tkQuote(x){return'“'+String(x.text||x.note||'').trim().replace(/[“”"]/g,'').replace(/\.$/,'')+'” '+[x.mine?'Your note':x.source,x.date?_rvShortDay(String(x.date).slice(0,10)):''].filter(Boolean).join(', ');}
-// {why, last, seen, next}, each in words, '' where there's nothing to say
+// {why, last, seen, next, said, wants}, each in words, '' where there's nothing to say
 function tkStory(e){
   const w=whyOf(e),low=w.words.toLowerCase(),runs=rvRuns(e).filter(function(r){return r.result!=='nr'&&r.result!=='missed';}),last=runs.find(function(r){return r.result!=='watched'&&(r.position||r.result);});
   // A reason your own words say already isn't said twice
@@ -232,21 +232,13 @@ function tkStory(e){
   const now=_hpNext(e),t=(e.targets||[]).filter(function(x){return x.race&&!targetOver(x);}).sort(function(a,b){return(a.date||'9').localeCompare(b.date||'9');})[0],f=t&&!t.date&&festOf(t);
   const plan=t?[t.race.trim(),f?f.f.name:/^any$/i.test((t.track||'').trim())?'':(t.track||'').trim(),t.date?_rvShortDay(t.date):''].filter(Boolean).join(', ')+(t.condition?', if '+t.condition.trim().replace(/^(only )?if /i,'').replace(/^./,function(c){return c.toLowerCase();}):''):'';
   const intel=(e.intelEntries||[]).filter(function(x){return x&&String(x.text||x.note||'').trim();}).sort(function(a,b){return(a.mine?1:0)-(b.mine?1:0)||(b.date||'').localeCompare(a.date||'');})[0],wants=_hpWants(e).line;
-  const ground=wants.replace(/\b(Good|Firm|Soft|Heavy|Standard|Slow|Yielding)\b/g,function(x){return x.toLowerCase();});
-  const next=[now!=='No entry seen yet'&&(!t||!t.date||now!==_hpTargetText(t))?'Runs '+now:'',plan?'Aiming at '+plan:'',intel?_tkQuote(intel):'',ground?'Wants '+ground:''].filter(Boolean).map(function(x){return x.replace(/\.$/,'');}).join('. ');
-  return{why:why,last:line.replace(/\.\s*$/,''),seen:seen,next:next,guess:w.guess};
+  const ground=wants.replace(/\b(Good|Firm|Soft|Heavy|Standard|Slow|Yielding)\b/g,function(x){return x.toLowerCase();}).replace(/^./,function(c){return c.toUpperCase();});
+  const entry=now!=='No entry seen yet'&&(!t||!t.date||now!==_hpTargetText(t))?'Runs '+now:'';
+  const next=[entry,plan?(entry?'Then ':'')+plan:''].filter(Boolean).map(function(x){return x.replace(/\.$/,'');}).join('. ');
+  return{why:why,last:line.replace(/\.\s*$/,''),seen:seen,next:next,said:intel?_tkQuote(intel):'',wants:ground,guess:w.guess};
 }
+// A line with nothing in it isn't shown; what's missing is asked for under the card
 function tkStoryHTML(e){
-  const s=tkStory(e);
-  return'<span class="nu-tk-story">'+[['Why',s.why||'Not said yet'],['Last run',s.last||'Nothing on record yet'],['Seen',s.seen||'Nothing written yet'],['Next',s.next||'No race in mind yet']].map(function(x,i){
-    return'<span class="'+([s.why,s.last,s.seen,s.next][i]?'':'none')+'"><em>'+x[0]+'</em><span>'+esc(x[1])+'</span></span>';}).join('')+'</span>';
-}
-// The back: its record in a line, then a line for each run
-function tkBackHTML(e,runs,says){
-  const l=rvRuns(e).filter(function(r){return r.result!=='missed';}),show=l.slice(0,8);
-  return'<span class="nu-hp-back"><span class="nu-hp-who">'+esc(e.horse||'')+'</span><span class="nu-hp-says">'+says[0]+'</span><span class="nu-hp-why">'+says[1]+'</span>'
-    +show.map(function(r){
-      const n=parseInt(r.position)||0,s=_rvRunSay(r,null),off=r.result==='nr';
-      return'<span class="nu-tk-hist"><b class="'+(n===1||r.result==='win'?'won':n&&n<4||!n&&r.result==='place'?'placed':'')+'">'+esc(off?'NR':n?ordinal(n):r.position||({win:'Won',place:'Plcd',unplaced:'Unpl'})[r.result]||'–')+'</b><span><strong>'+esc([r.course,_rvShortDay(r.date)].filter(Boolean).join(', '))+'</strong>'+esc(off?'Non-runner':s.facts)+'</span></span>';
-    }).join('')+(l.length>show.length?'<span class="nu-hp-why">And '+_hpCount(l.length-show.length,'run')+' before that.</span>':'')+'</span>';
+  const s=tkStory(e),rows=[['Why',s.why],['Last run',s.last],['Seen',s.seen],['Next',s.next],['Said',s.said],['Wants',s.wants]].filter(function(x){return x[1];});
+  return'<div class="nu-tk-story">'+(rows.length?rows:[['Runs','None on record yet']]).map(function(x){return'<div><em>'+x[0]+'</em><span>'+esc(x[1])+'</span></div>';}).join('')+'</div>';
 }

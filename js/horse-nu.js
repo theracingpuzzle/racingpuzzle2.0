@@ -1,7 +1,6 @@
 // ─── A HORSE'S PAGE: the card, its graph (new design) ──────────────────────
-// The front says how you rate it against the handicapper. The back is its
-// record, worked out from the runs in Your evidence (rvEvidenceHTML in
-// review-nu.js), so there's nothing to fill in.
+// The card says how you rate it against the handicapper and tells its story
+// (tkStory). Its runs are only ever under Runs and ratings (rvEvidenceHTML).
 
 // ── The record ─────────────────────────────────────────────────────────────
 // One entry per day it ran, oldest first. Non-runners, missed targets and races
@@ -23,17 +22,13 @@ function _hpGround(g){
   if(g==='good')return'good';
   return/^(good to (soft|yielding)|yielding|soft|heavy)/.test(g)?'soft':'';
 }
-function _hpTrip(f){
-  const m=Math.floor(f/8),r=Math.round((f-m*8)*2)/2;
-  return[m?m+'m':'',r?r+'f':''].filter(Boolean).join(' ');
-}
 function _hpGroups(runs,key,list){
   return list.map(function(g){return{id:g[0],label:g[1],on:g[2],runs:runs.filter(function(r){return r[key]===g[0];})};}).filter(function(g){return g.runs.length;});
 }
 function _hpWins(runs){return runs.filter(function(r){return r.won;}).length;}
 function _hpFrom(runs){return _hpWins(runs)+' from '+runs.length;}
 function _hpCount(n,one){return n+' '+one+(n===1?'':'s');}
-// The headline on the back, with the numbers behind it. Two wins on one sort of
+// The line over Runs and ratings, with the numbers behind it. Two wins on one sort of
 // ground and none on another is as much as this few runs can say.
 function _hpSays(runs,ground){
   const wins=_hpWins(runs),top=runs.filter(function(r){return r.top3;}).length;
@@ -44,9 +39,7 @@ function _hpSays(runs,ground){
   if(n>1&&n===wins&&rest>1)return[best.id==='soft'?'Wins with cut in the ground':'Wins on '+best.on,(n===2?'Both wins':'All '+n+' wins')+' came there, from '+_hpCount(best.runs.length,'run')+'. None from '+rest+' on anything else.'];
   return[_hpCount(wins,'win')+' from '+runs.length,n>1?'Best on '+best.on+': '+_hpCount(n,'win')+' from '+best.runs.length+'.':'In the first three '+(top===1?'once':top===2?'twice':top+' times')+'.'];
 }
-function _hpPips(runs){
-  return'<span class="nu-hp-pips">'+runs.map(function(r){return'<b class="'+(r.won?'won':r.top3?'placed':'')+'">'+esc(r.show)+'</b>';}).join('')+'</span>';
-}
+function hpRecord(e){const runs=hpRuns(e);return runs.length>1?_hpSays(runs,_hpGroups(runs,'ground',HP_GROUND)).map(function(x){return x.replace(/\.$/,'');}).join('. '):'';}
 
 // ── The card ───────────────────────────────────────────────────────────────
 function _hpGap(e){
@@ -91,7 +84,7 @@ function _hpWants(e){
   const tags=rvSplit(e.reasonNote).tags,more=tags.includes('Needs further')?'further':tags.includes('Needs shorter')?'shorter':'';
   return{line:[any(ground),any(trips.concat(more||[])),race?'':e.classPref==='Group'?'Group, Grade or Listed':e.classPref].filter(Boolean).join(', '),race:race};
 }
-function _hpFrontHTML(e,runs){
+function _hpFrontHTML(e){
   const last=rvRuns(e).find(function(r){return r.result!=='nr'&&r.result!=='missed'&&r.result!=='watched'&&(r.position||r.result);}),mine=last?_rvMineThen(e,last):'',then=last&&(last.or||mine);
   return'<span class="nu-hp-front">'
     +'<span class="nu-hp-top"><span class="mine"><b>'+(parseFloat(e.myRating)||'—')+'</b>My rating</span>'
@@ -109,10 +102,6 @@ function _hpMissingHTML(e){
   const miss=[!whyOf(e).tags.length&&!String(e.reasonNote||'').trim()&&'why you’re tracking it',!parseFloat(e.myRating)&&'your rating',!(e.goingPrefs||[]).length&&'the ground it wants',!String(e.distancePref||'').trim()&&'the trip it wants'].filter(Boolean);
   return miss.length?'<button type="button" class="nu-hp-miss" onclick="openWLForm(\''+e.id+'\')"><span>Still to add: '+_nuListWords(miss)+'</span>'+_RC_CHEV+'</button>':'';
 }
-function _hpBackHTML(e,runs){
-  return tkBackHTML(e,runs,runs.length?_hpSays(runs,_hpGroups(runs,'ground',HP_GROUND)):['No runs yet','Its record builds up here as it runs.']);
-}
-
 // ── The graph: the official mark in white, yours in gold, as on the card ───
 function _hpGraphHTML(e){
   const line=function(list,k,now){
@@ -244,12 +233,10 @@ function hlDrop(){
 // ── The page ───────────────────────────────────────────────────────────────
 function _nuWlProfileHTML(e){
   tkFillRun(e);
-  const back=_nuWlProfileBack,runs=hpRuns(e);
   const src={today:'Today',races:'Races',racecard:'Races',racecards:'Races',results:'Races'}[window._wlProfileSource]||'Tracker',from=_fsReturn?'Festivals':src;
   return'<div class="nu-wlp">'
     +'<div class="nu-wlp-topbar"><button class="nu-wlp-back" onclick="_nuWlCloseProfile()">‹ '+from+'</button><button class="nu-wlp-edit" onclick="openWLForm(\''+e.id+'\')">Edit</button></div>'
-    +'<button class="nu-hp-card" onclick="_nuWlFlip()">'+(back?_hpBackHTML(e,runs):_hpFrontHTML(e,runs))
-      +'<span class="nu-hp-turn">'+(back?'Turn back to the front':'Turn over for its runs')+'</span></button>'
+    +'<div class="nu-hp-card">'+_hpFrontHTML(e)+'</div>'
     +(tkStatus(e)==='gone'?'':'<div class="nu-tk-acts"><button type="button" onclick="tkNext(\''+e.id+'\',\'race\')">'+((e.targets||[]).some(function(t){return t.race&&!targetOver(t);})?'Change its next race':'Add its next race')+'</button><button type="button" onclick="tkNext(\''+e.id+'\',\'say\')">Add a comment</button></div>')
     +tkStatusHTML(e)+whyCheckHTML(e)+_hpMissingHTML(e)
     +_hpGraphHTML(e)+rvEvidenceHTML(e)

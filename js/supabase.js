@@ -531,6 +531,11 @@ async function supaLoad(){
     if(Array.isArray(reviewRows))_knownSet('horse_reviews',reviewRows.map(function(r){return r.id;}));
     if(Array.isArray(ratingRows))_knownSet('mr_ratings',ratingRows.map(function(r){return r.id;}));
     if(Array.isArray(logRows))_knownSet('daily_log',logRows.map(function(r){return r.log_date;}));
+    if(Array.isArray(settingRows)){
+      // Money in or out deleted on another phone goes from this one too
+      const was=new Set(_knownGet('settings')),has=new Set(settingRows.map(function(r){return r.key;}));
+      Object.keys(D.settings||{}).forEach(function(k){if(k.startsWith('move:')&&was.has(k)&&!has.has(k))delete D.settings[k];});
+    }
     if(Array.isArray(settingRows))_knownSet('settings',settingRows.map(function(r){return r.key;}));
 
     // ── Bank ──

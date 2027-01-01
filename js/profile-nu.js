@@ -136,7 +136,6 @@ const _PF_PAGES = {
         + (MODEL_OWNER_IDS.includes(SUPA_USER_ID) ? _pfRow('The Puzzler', "_pfGo('model')") + _pfRow('Tools', "_pfGo('tools')", _pfVal('Racing feed, recording')) : ''))
       + '<div class="nu-pf-small nu-pf-ver"><span>Version ' + APP_VERSION + '</span><button onclick="appCheckUpdate(this)">Check for updates</button></div>';
   },
-  real: function() { return _pfBankPage(false); },
   virt: function() { return _pfBankPage(true); },
   modelbank: function() { return _pfBankPage('model'); },
   point: function() {
@@ -175,7 +174,7 @@ const _PF_PAGES = {
 };
 
 // ── Banks ──
-// virt: false for real money, true for your virtual bank, 'model' for the model's
+// virt: true for your virtual bank, 'model' for the model's. Real money is bank-nu.js
 function _pfVirtName() { return vIsSplit() ? 'My virtual bank' : 'Virtual bank'; }
 function _pfBankPage(virt) {
   const model = virt === 'model', b = virt ? vBankOf(model) : D.bank, start = +b.start || 0, now = _pfBankNow(virt), diff = Math.round((now - start) * 100) / 100;

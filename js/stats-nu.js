@@ -168,7 +168,7 @@ function _nuStOverviewHTML(all){
   const avg=odds.length?odds.reduce(function(a,b){return a+b;},0)/odds.length:0;
   const bank=scope==='real'?D.bank||{}:vBankOf(model);
   let html=_nuStTopHTML(settled);
-  if(settled.length&&!own&&bank.start)html+='<div class="nu-st-facts">Bank '+fp(bank.current)+', from '+_nuStCash(bank.start)+'.</div>';
+  if(settled.length&&!own&&(bank.start||scope==='real'&&bankMoves().length))html+='<div class="nu-st-facts">Bank '+fp(bank.current).replace('£-','-£')+', '+(scope==='real'?bankFromSay():'from '+_nuStCash(bank.start))+'.</div>';
   if(waiting.length)html+='<button class="nu-st-row" onclick="_nuStShowBets(true)"><span class="nu-st-row-main"><strong>'+waiting.length+' waiting for a result</strong><span>'+_nuStCash(_nuStStaked(waiting))+' staked</span></span>'+_RC_CHEV+'</button>';
   const gaps=settled.filter(_nuStHasGaps).length;
   if(gaps)html+='<button class="nu-st-row" onclick="_nuStShowBets(true,\'gaps\')"><span class="nu-st-row-main"><strong>'+gaps+' bet'+(gaps===1?' has':'s have')+' details missing</strong><span>Fill them in so your stats count them properly</span></span>'+_RC_CHEV+'</button>';
@@ -225,7 +225,7 @@ function _nuStDaysHTML(all){
     +(sums.length>1?'<div class="nu-st-days-s">Up on '+up+', down on '+down+'.</div>'+(sums.length>2?_nuStLineHTML(all.filter(_nuStSettled)):''):'')
     +'<div class="nu-st-days">'+show.map(function(k){
       const bets=days[k],s=bets.filter(_nuStSettled),wait=bets.filter(_nuStWaiting).length,v=_nuStSum(s);
-      const sub=[_nuStBetsN(bets.length),s.length?_nuStWinners(s.filter(_statWon).length).toLowerCase():'',wait&&s.length?wait+' waiting':''].filter(Boolean).join(', ');
+      const sub=[_nuStBetsN(bets.length),s.length?_nuStWinners(s.filter(_statWon).length).toLowerCase():'',wait&&s.length?wait+' waiting':'',_nuStMovedSay(_nuStDayMoves(k))].filter(Boolean).join(', ');
       return '<button class="nu-st-dayrow" onclick="_nuStOpenDay(\''+k+'\')"><span class="nu-st-row-main"><strong>'+(k===td()?'Today':_nuStDayName(k))+'</strong><span>'+sub+'</span></span>'
         +_nuStSparkHTML(bets)+'<span class="nu-st-dayrow-v'+(v>.004?' up':'')+(s.length?'':' wait')+'">'+(s.length?fmt(v):'Waiting')+'</span>'+_RC_CHEV+'</button>';
     }).join('')+'</div>'
@@ -233,48 +233,67 @@ function _nuStDaysHTML(all){
 }
 
 // ── One day ──
-// The bank it started with, worked back from today's. Only when the bank is
-// what your bets make it: if you've changed it by hand it can't be known.
+// Money in and out on one day. Only real money has any
+function _nuStDayMoves(day){return _nuStScope()==='real'&&!window._ownStudyOnly?bankMoves().filter(function(m){return m.d===day;}):[];}
+function _nuStMovedSay(list){
+  return[1,-1].map(function(k){const v=_bkSum(list.filter(function(m){return m.a*k>0;}));return v?_nuStCash(Math.abs(v))+(k>0?' paid in':' taken out'):'';}).filter(Boolean).join(', ');
+}
+// The bank it started with, before anything paid in that day, worked back from
+// today's. null when it can't be known: the bank isn't what your bets make it.
 function _nuStDayBank(day,all){
   const scope=_nuStScope();
-  if(window._ownStudyOnly&&scope!=='model')return 0;
-  const bank=scope==='real'?D.bank||{}:vBankOf(scope==='model'),start=parseFloat(bank.start)||0;
-  const settled=all.filter(_nuStSettled);
-  if(!(start>0)||Math.abs(start+_nuStSum(settled)-(parseFloat(bank.current)||0))>.05)return 0;
-  const was=start+_nuStSum(settled.filter(function(b){return(b.date||'')<day;}));
-  return was>0?was:0;
+  if(window._ownStudyOnly&&scope!=='model')return null;
+  const bank=scope==='real'?D.bank||{}:vBankOf(scope==='model'),start=parseFloat(bank.start)||0,moves=scope==='real'?bankMoves():[];
+  const settled=all.filter(_nuStSettled),out=scope==='real'?_nuStStaked(all.filter(_nuStWaiting)):0;
+  if(!(start>0||moves.length)||Math.abs(start+_bkSum(moves)+_nuStSum(settled)-out-(parseFloat(bank.current)||0))>.05)return null;
+  const was=_bkRound(start+_bkSum(moves.filter(function(m){return m.d<day;}))+_nuStSum(settled.filter(function(b){return(b.date||'')<day;})));
+  return was>0||moves.some(function(m){return m.d===day;})?was:null;
 }
-function _nuStDayGraphHTML(bets,bank){
-  const race=_nuStByRace(bets);
+// Profit is the gap between the line and the dashes: money paid in lifts both
+function _nuStDayGraphHTML(bets,bank,moves){
+  const race=_nuStByRace(bets),known=bank!==null;
   if(race.length<2)return'';
-  const timed=race.every(function(p){return p.m<1440;}),first=race[0].m,last=race[race.length-1].m;
-  const money=function(v){v=Math.round(bank+v);return bank?'£'+v:v?(v>0?'+£':'-£')+Math.abs(v):'£0';};
-  const W=356,pts=race.map(function(p,i){return{x:timed?18+(p.m-first)/(last-first)*(W-34):18+i*(W-34)/(race.length-1),v:p.v};});
-  const vals=[0].concat(race.map(function(p){return p.v;})),lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals);
+  const timed=race.every(function(p){return p.m<1440;});
+  let won=0;
+  const ev=race.map(function(p){const e={m:p.m,by:p.v-won};won=p.v;return e;});
+  (known?moves:[]).forEach(function(k){ev.push({m:k.t&&timed?timeToMins(k.t):-1,by:k.a,move:k.a});});
+  ev.sort(function(a,b){return a.m-b.m||(b.move?1:0)-(a.move?1:0);});
+  const clocks=ev.filter(function(e){return e.m>=0;}),first=clocks[0].m,last=clocks[clocks.length-1].m;
+  const money=function(v){v=Math.round((known?bank:0)+v);return known?(v<0?'-£':'£')+Math.abs(v):v?(v>0?'+£':'-£')+Math.abs(v):'£0';};
+  const W=356;
+  let v=0,put=0;
+  const pts=ev.map(function(e,i){v+=e.by;if(e.move)put+=e.move;return{x:timed?(e.m<0?9:18+(e.m-first)/((last-first)||1)*(W-34)):18+i*(W-34)/(ev.length-1),v:v,put:put,move:e.move};});
+  const vals=[0].concat(pts.map(function(p){return p.v;}),pts.map(function(p){return p.put;})),lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals);
   const y=function(v){return 26+(hi-v)/((hi-lo)||1)*138;};
-  let d='M2 '+y(0).toFixed(1),prev=0;
-  pts.forEach(function(p){d+=' L'+p.x.toFixed(1)+' '+y(prev).toFixed(1)+' L'+p.x.toFixed(1)+' '+y(p.v).toFixed(1);prev=p.v;});
+  let d='M2 '+y(0).toFixed(1),prev=0,level='M2 '+y(0).toFixed(1);
+  pts.forEach(function(p){
+    d+=' L'+p.x.toFixed(1)+' '+y(prev).toFixed(1)+' L'+p.x.toFixed(1)+' '+y(p.v).toFixed(1);prev=p.v;
+    if(p.move){level+=' H'+p.x.toFixed(1)+' M'+p.x.toFixed(1)+' '+y(p.put).toFixed(1);}
+  });
+  level+=' H'+(W-2);
   // The highest, the lowest, the best it got back to after that, and the end
-  const end=pts[pts.length-1],top=pts.find(function(p){return p.v===hi;}),low=pts.find(function(p){return p.v===lo;});
+  const end=pts[pts.length-1],most=Math.max.apply(null,pts.map(function(p){return p.v;})),least=Math.min.apply(null,pts.map(function(p){return p.v;}));
+  const top=most>0?pts.find(function(p){return p.v===most;}):null,low=least<0?pts.find(function(p){return p.v===least;}):null;
   const later=low?pts.slice(pts.indexOf(low)+1):[],back=later.length?later.reduce(function(a,p){return p.v>a.v?p:a;}):null;
-  const marks=[];
+  const marks=pts.filter(function(p){return p.move;}).slice(0,3).map(function(p){return{p:p,under:p.move<0,move:p.move};});
   [[end,end.v<pts[Math.max(0,pts.length-2)].v],[top,false],[low,true],[back&&(back.v-lo)>(hi-lo)*.3?back:null,false]].forEach(function(m){
     if(!m[0]||marks.some(function(o){return o.p===m[0]||(Math.abs(o.p.x-m[0].x)<44&&Math.abs(y(o.p.v)-y(m[0].v))<40);}))return;
     marks.push({p:m[0],under:m[1]});
   });
   const svg=marks.map(function(m){
     const x=m.p.x,a=x<30?'start':x>W-34?'end':'middle';
-    return '<circle cx="'+x.toFixed(1)+'" cy="'+y(m.p.v).toFixed(1)+'" r="5"/><text class="v" x="'+(a==='start'?x-6:a==='end'?x+6:x).toFixed(1)+'" y="'+(y(m.p.v)+(m.under?21:-11)).toFixed(1)+'" text-anchor="'+a+'">'+money(m.p.v)+'</text>';
+    return '<circle cx="'+x.toFixed(1)+'" cy="'+y(m.p.v).toFixed(1)+'" r="5"'+(m.move?' class="in"':'')+'/><text class="v" x="'+(a==='start'?x-6:a==='end'?x+6:x).toFixed(1)+'" y="'+(y(m.p.v)+(m.under?21:-11)).toFixed(1)+'" text-anchor="'+a+'">'+(m.move?(m.move>0?'+':'-')+_nuStCash(Math.abs(m.move))+(m.move>0?' in':' out'):money(m.p.v))+'</text>';
   }).join('');
   const clock=function(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
   const whose=_nuStScope()==='model'?'The Puzzler’s ':'Your ';
-  return '<div class="nu-st-dg-h">'+whose+(bank?'bank':'profit')+', race by race'+(bank?', from '+_nuStCash(bank):'')+'</div>'
-    +'<svg class="nu-st-dg" viewBox="0 0 '+W+' 212" role="img" aria-label="'+whose+(bank?'bank':'profit')+' through the day. Highest '+money(hi)+', lowest '+money(lo)+', finished on '+money(end.v)+'">'
-      +'<path class="zero" d="M2 '+y(0).toFixed(1)+'H'+(W-2)+'"/><path class="run" d="'+d+'"/>'+svg
+  return '<div class="nu-st-dg-h">'+whose+(known?'bank':'profit')+', race by race'+(known?', from '+_nuStCash(bank).replace('£-','-£')+(moves.length?'. '+_nuStMovedSay(moves).replace(/^./,function(c){return c.toUpperCase();})+' during the day':''):'')+'</div>'
+    +'<svg class="nu-st-dg" viewBox="0 0 '+W+' 212" role="img" aria-label="'+whose+(known?'bank':'profit')+' through the day. Highest '+money(Math.max(0,most))+', lowest '+money(Math.min(0,least))+', finished on '+money(end.v)+'">'
+      +'<path class="zero" d="'+level+'"/><path class="run" d="'+d+'"/>'+svg
       +(timed?'<text x="2" y="207">'+clock(first)+'</text><text x="'+(W-2)+'" y="207" text-anchor="end">'+clock(last)+'</text>':'')+'</svg>';
 }
 function _nuStDayHTML(day,bets,all){
-  const s=bets.filter(_nuStSettled),wait=bets.filter(_nuStWaiting),v=_nuStSum(s),a=_nuStAgainst(s),bank=_nuStDayBank(day,all);
+  const s=bets.filter(_nuStSettled),wait=bets.filter(_nuStWaiting),v=_nuStSum(s),a=_nuStAgainst(s),bank=_nuStDayBank(day,all),moves=_nuStDayMoves(day);
+  const added=bank===null?0:_bkSum(moves.filter(function(m){return m.a>0;})),had=bank===null?0:Math.max(0,bank)+added,share=function(x){return had>0?', '+Math.round(x/had*100)+'% of '+(added?'that':'that bank'):'';};
   const live=bets.filter(function(b){return !['void','nr'].includes(b.result);});
   const stakes=live.map(function(b){return parseFloat(b.stake)||0;}).filter(Boolean).sort(function(x,y){return x-y;}),usual=stakes[Math.floor(stakes.length/2)]||0;
   const fact=function(n,t){return '<div><b>'+n+'</b>'+t+'</div>';};
@@ -282,14 +301,16 @@ function _nuStDayHTML(day,bets,all){
   return '<button class="nu-wlp-back" onclick="_nuStCloseDay()">‹ All stats</button>'
     +'<div class="nu-st-head" style="margin-top:6px;"><div><h2 class="nu-st-dayname">'+_nuStDayName(day,true)+'</h2><div class="nu-st-head-v">'+(s.length?_nuStUpDown(v,true):'No results yet')+'</div></div>'
       +(s.length?'<div class="nu-st-head-r"><div class="nu-st-head-roi'+(v<0?' down':'')+'">'+_nuStPct(_nuStRoi(s))+'</div><div class="nu-st-head-s">on stakes</div></div>':'')+'</div>'
-    +_nuStDayGraphHTML(bets,bank)
+    +_nuStDayGraphHTML(bets,bank,moves)
     +'<div class="nu-st-dfacts">'
       +(a.n?fact(a.won,(a.won===1?'winner':'winners')+', prices said '+_nuStSaid(a.said)):'')
-      +fact(_nuStCash(_nuStStaked(live)),'staked'+(bank?', from a '+_nuStCash(Math.round(bank))+' bank':''))
-      +(usual?fact(_nuStCash(usual),stakes.length>1?'usual bet'+(bank?', '+Math.round(usual/bank*100)+'% of that bank':''):'stake'+(bank?', '+Math.round(usual/bank*100)+'% of that bank':'')):'')
+      +fact(_nuStCash(_nuStStaked(live)),'staked'+(had>0?(added?', from '+_nuStCash(Math.round(had))+' with what you paid in':', from a '+_nuStCash(Math.round(bank))+' bank'):''))
+      +(usual?fact(_nuStCash(usual),(stakes.length>1?'usual bet':'stake')+share(usual)):'')
     +'</div>'
     +'<div class="nu-st-from-h nu-st-dl"><h2 class="nu-list-title">'+_nuStBetsN(bets.length)+'</h2><span>'+(wait.length?wait.length+' waiting, '+_nuStCash(_nuStStaked(wait))+' staked':'In race order')+'</span></div>'
-    +order.map(function(b){return _nuStBetRowHTML(b,true);}).join('');
+    +order.map(function(b){return{m:timeToMins(b.time,b.track),h:_nuStBetRowHTML(b,true)};})
+      .concat(moves.map(function(k){return{m:k.t?timeToMins(k.t)-.5:-1,h:'<button class="nu-st-moved" onclick="_pfOpen(\'real\')"><span>'+(k.t||'')+'</span><span>'+(k.a>0?'Paid in':'Taken out')+(k.n?'<small>'+esc(k.n)+'</small>':'')+'</span><b>'+(k.a>0?'+':'-')+fp(Math.abs(k.a))+'</b></button>'};}))
+      .sort(function(x,y){return x.m-y.m;}).map(function(x){return x.h;}).join('');
 }
 
 function _nuRenderStats(toTop){

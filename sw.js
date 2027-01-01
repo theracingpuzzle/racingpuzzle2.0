@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v831-comments';
+const CACHE_VERSION = 'rp-v832-bank';
 
 const APP_SHELL = [
   './',
@@ -60,6 +60,7 @@ const APP_SHELL = [
   './js/help.js',
   './js/model.js',
   './js/profile-nu.js',
+  './js/bank-nu.js',
   './js/coach-nu.js',
   './js/guide-nu.js',
   './js/init.js',

@@ -6,7 +6,7 @@ function renderRealBankMini(){
   const bank=D.bank||{start:0,current:0};
   const el=document.getElementById('lb-real-bank-amt');
   if(el)el.textContent='£'+(bank.current||0).toFixed(2);
-  const diff=(bank.current||0)-(bank.start||0);
+  const diff=(bank.current||0)-(bank.start||0)-bankMoved();
   const pnlEl=document.getElementById('lb-real-bank-pnl');
   if(!pnlEl)return;
   const allP=D.bets.filter(b=>b.result&&b.result!=='pending'&&b.result!=='void'&&b.result!=='nr').reduce((a,b)=>a+(pnl(b)||0),0);
@@ -357,7 +357,7 @@ function saveLB(){
 function renderBkCard(){
   // Load point value field if present on this card
   const pvEl=document.getElementById('set-pv');if(pvEl&&!pvEl.value)pvEl.value=getPointValue();
-  renderPVPreview();const s=D.bank.start||0,c=D.bank.current||0,diff=c-s,pct=s>0?(c/s*100):100;const el=document.getElementById('bkdisp');if(!el)return;el.innerHTML=`<div style="margin-bottom:5px;"><div class="sbig" style="color:var(--blu);">${fp(c)}</div><div style="font-family:monospace;font-size:9px;color:var(--mut);text-transform:uppercase;letter-spacing:.1em;margin-top:2px;">Current Bank</div></div><div style="display:flex;justify-content:space-between;align-items:center;margin:9px 0 5px;"><span style="font-size:13px;color:var(--mut);">vs starting ${fp(s)}</span><span style="font-family:monospace;font-size:13px;color:${diff>=0?'var(--grn)':'var(--red)'};">${fmt(diff)}</span></div><div class="prog"><div class="progf ${diff<0?'lp':''}" style="width:${Math.min(100,Math.max(2,pct)).toFixed(1)}%;transition:width .5s;"></div></div><div style="font-family:monospace;font-size:9px;color:var(--mut);text-align:right;margin-top:3px;">${pct.toFixed(1)}% of starting bank</div>`;const bkcuEl=document.getElementById('bkcu');if(bkcuEl)bkcuEl.value=c||'';}
+  renderPVPreview();const s=(D.bank.start||0)+bankMoved(),c=D.bank.current||0,diff=c-s,pct=s>0?(c/s*100):100;const el=document.getElementById('bkdisp');if(!el)return;el.innerHTML=`<div style="margin-bottom:5px;"><div class="sbig" style="color:var(--blu);">${fp(c)}</div><div style="font-family:monospace;font-size:9px;color:var(--mut);text-transform:uppercase;letter-spacing:.1em;margin-top:2px;">Current Bank</div></div><div style="display:flex;justify-content:space-between;align-items:center;margin:9px 0 5px;"><span style="font-size:13px;color:var(--mut);">vs starting ${fp(s)}</span><span style="font-family:monospace;font-size:13px;color:${diff>=0?'var(--grn)':'var(--red)'};">${fmt(diff)}</span></div><div class="prog"><div class="progf ${diff<0?'lp':''}" style="width:${Math.min(100,Math.max(2,pct)).toFixed(1)}%;transition:width .5s;"></div></div><div style="font-family:monospace;font-size:9px;color:var(--mut);text-align:right;margin-top:3px;">${pct.toFixed(1)}% of starting bank</div>`;const bkcuEl=document.getElementById('bkcu');if(bkcuEl)bkcuEl.value=c||'';}
 function renderVBKDisp(){
   const vb=D.vBank||{start:500,current:500};
   const el=document.getElementById('vbkdisp');if(!el)return;
@@ -377,7 +377,7 @@ function recalcBanks(){
 
   // ── Real bank ──
   D.bank=D.bank||{start:0,current:0};
-  D.bank.current=D.bank.start||0;
+  D.bank.current=(D.bank.start||0)+bankMoved();
   // Clear betBanked flags so applyBankDelta replays cleanly from scratch
   (D.bets||[]).forEach(function(b){ b.betBanked=false; });
   // Process all bets: applyBankDelta now handles both pending (deduct stake) and settled (P&L)

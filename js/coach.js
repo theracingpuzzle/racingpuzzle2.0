@@ -245,7 +245,7 @@ function buildCoachContext(){
   return `You are a strict but fair professional horse racing betting coach. Your job is to keep the punter disciplined, profitable, and honest with themselves. Today is ${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}, and the time is ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}.
 
 PUNTER'S BETTING RECORD:
-- Real bank: starting £${D.bank.start||0}, current £${D.bank.current||0} (${D.bank.start?((((D.bank.current||0)/(D.bank.start||1))*100)-100).toFixed(1)+'%':'not set'})
+- Real bank: ${D.bank.start||bankMoves().length?bankFromSay()+', now '+fp(D.bank.current):'not set'}
 - All-time P&L: ${fmt(pnlTotal)} from ${settled.length} settled bets | ROI: ${roi.toFixed(1)}% | Strike rate: ${sr.toFixed(0)}%
 ${ownVirt.length?`- Practice bets the punter logged themselves, no money staked: ${record(ownVirt)}\n`:''}- Today: ${todayBets.length} bets (${todayPending.length} pending), P&L so far: ${fmt(todayPnl)}
 - Consecutive losses: ${consecutiveLosses}
@@ -344,7 +344,8 @@ async function autoMorningBrief(){
   const ydSettled = ydBets.filter(b=>b.result&&b.result!=='pending').length;
   const todayTracks = getTracks();
   const todayLimit = D.settings&&D.settings.dailyLimit?D.settings.dailyLimit:5;
-  const bankHealth = D.bank.start ? (((D.bank.current||0)/(D.bank.start||1))*100).toFixed(0) : null;
+  const bankIn = (+D.bank.start||0) + bankMoved();
+  const bankHealth = bankIn > 0 ? (((D.bank.current||0)/bankIn)*100).toFixed(0) : null;
 
   const briefPrompt = 'Give me my morning racing briefing. Keep it to 4-5 lines max. '
     +'Cover: (1) a one-line bank status, (2) yesterday in one line ('

@@ -301,6 +301,7 @@ async function _syncBets(){
     finish_position:b.finishPosition||null,
     bet_banked:!!b.betBanked,
     race_facts:raceFactsFor(b),
+    silk_url:betSilkKeep(b)||null,
     created_at:b.createdAt?new Date(b.createdAt).toISOString():new Date().toISOString()
   };});
   const virtBets=((D.vBank&&D.vBank.bets)||[]).map(function(b){return{
@@ -317,6 +318,7 @@ async function _syncBets(){
     finish_position:b.finishPosition||null,
     bet_banked:!!b.betBanked,
     race_facts:raceFactsFor(b),
+    silk_url:betSilkKeep(b)||null,
     created_at:b.createdAt?new Date(b.createdAt).toISOString():new Date().toISOString()
   };});
   const all=realBets.concat(virtBets);
@@ -571,6 +573,7 @@ async function supaLoad(){
         // shortlisterRaceId below, so omitted from _syncBets' upsert too.
         raceType:b.race_type||'',
         raceFacts:b.race_facts||null,
+        silkUrl:b.silk_url||'',silkFor:b.silk_url?_rcTmwKey(b.horse):'',
         raceFactsKey:b.race_facts?_stFactsKey({date:b.bet_date,track:b.track,time:b.race_time}):'',
         createdAt:new Date(b.created_at).getTime()
       };});
@@ -593,6 +596,7 @@ async function supaLoad(){
         shortlisterCloth:b.shortlister_cloth!=null?Number(b.shortlister_cloth):null,
         raceType:b.race_type||'',
         raceFacts:b.race_facts||null,
+        silkUrl:b.silk_url||'',silkFor:b.silk_url?_rcTmwKey(b.horse):'',
         raceFactsKey:b.race_facts?_stFactsKey({date:b.bet_date,track:b.track,time:b.race_time}):'',
         createdAt:new Date(b.created_at).getTime()
       };});

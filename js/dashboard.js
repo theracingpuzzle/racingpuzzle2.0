@@ -1613,7 +1613,7 @@ function _nuOpenBetEdit(b,type){
     +'<div class="nu-lbo-screen nu-slip"><div class="nu-lbo-wrap">'
       +'<div class="nu-lbo-topbar"><button class="nu-auth-back" onclick="closeEM()" aria-label="Cancel, close without saving">'+_NU_BF_BACK+'Cancel</button>'
         +'<span class="nu-lbo-badge '+(virt?'virt':'real')+'">'+(virt?'Virtual':'Real money')+'</span></div>'
-      +'<div class="nu-slip-head"><div><h1>'+v(b.horse||'Bet')+'</h1><p class="nu-lbo-sub">'+v([[clock24(b.time,b.track),b.track].filter(Boolean).join(' '),day].filter(Boolean).join(', '))+'</p></div>'
+      +'<div class="nu-slip-head">'+betSilkImg(b)+'<div><h1>'+v(b.horse||'Bet')+'</h1><p class="nu-lbo-sub">'+v([[clock24(b.time,b.track),b.track].filter(Boolean).join(' '),day].filter(Boolean).join(', '))+'</p></div>'
         +'<button type="button" id="nu-em-change" class="nu-slip-change" aria-expanded="false" aria-controls="nu-em-race" aria-label="Change race details" onclick="_nuLboToggle(this,\'nu-em-race\')">Change</button></div>'
       +(gaps.length?'<div class="nu-em-gap">Your stats need the '+_nuListWords(gaps)+' for this bet.</div>':'')
       +'<div id="nu-em-race" class="nu-lbo-fold" style="display:none;">'+field('em-horse','Horse',b.horse)

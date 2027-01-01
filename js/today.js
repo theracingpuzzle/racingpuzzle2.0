@@ -1317,11 +1317,14 @@ function _nuBetTicketHtml(b,opts){
   const statusHtml=isPend
     ?(opts.status?'<span style="color:var(--nu-accent);">'+opts.status+'</span>':'<span style="opacity:.6;">To run</span>')
     :'<span style="color:'+statusColor+';">'+fmt(p2)+'</span>';
+  // A long name gets smaller rather than run into what's beside it
+  const silk=betSilkImg(b),course=Math.max.apply(null,String(b.track||'').split(/\s+/).map(function(w){return w.length;}));
+  const room=Math.min(window.innerWidth,480)-86-Math.max(50,Math.min(104,course*7.4))-(silk?44:0)-(opts.upcoming?0:66);
   return'<div class="nu-bet-ticket'+(isV?' nu-bet-ticket-virt':'')+'" onclick="'+(isV?'openVEM':'openEM')+'(\''+b.id+'\')">'
     +'<div class="nu-tcard-compact-time"><div class="nu-tcard-time">'+(clock24(b.time,b.track)||'—')+'</div><div class="nu-tcard-course">'+esc(b.track||'—')+'</div></div>'
-    +'<div class="nu-bet-ticket-sep"></div>'
+    +'<div class="nu-bet-ticket-sep"></div>'+silk
     +'<div class="nu-bet-ticket-info">'
-      +'<div class="nu-bet-ticket-name-row"><span class="nu-bet-ticket-name">'+esc(b.horse)+'</span>'+(isModel?'':'<span class="nu-bet-ticket-pill">'+(isV?'Virtual':'Real')+'</span>')+'</div>'
+      +'<div class="nu-bet-ticket-name-row"><span class="nu-bet-ticket-name" style="font-size:'+_vsFit(String(b.horse||''),room,25)+'px">'+esc(b.horse)+'</span>'+(isModel?'':'<span class="nu-bet-ticket-pill">'+(isV?'Virtual':'Real')+'</span>')+'</div>'
       +'<div class="nu-bet-ticket-desc">'+esc(desc)+'</div>'
     +'</div>'
     +(opts.upcoming?'':'<div class="nu-bet-ticket-status">'+statusHtml+'</div>')

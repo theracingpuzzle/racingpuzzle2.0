@@ -1011,9 +1011,15 @@ body.ui-new {
   margin: 2px 0;
 }
 .ui-new .nu-bet-ticket-virt .nu-bet-ticket-sep { border-left-color: var(--nu-divider); }
+.ui-new .nu-bsilk { flex: none; width: 34px; height: 34px; object-fit: contain; }
+@media (max-width: 350px) { .ui-new .nu-bet-ticket .nu-bsilk { display: none; } }
+.ui-new .nu-bl-row-horse .nu-bsilk { width: 24px; height: 24px; margin-right: 7px; vertical-align: -6px; }
+.ui-new .nu-slip-head .nu-bsilk { width: 56px; height: 56px; align-self: center; }
+.ui-new .nu-slip-head .nu-bsilk + div { flex: 1; }
 .ui-new .nu-bet-ticket-info { flex: 1; min-width: 0; }
-.ui-new .nu-bet-ticket-name-row { display: flex; align-items: center; gap: 8px; }
+.ui-new .nu-bet-ticket-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ui-new .nu-bet-ticket-name {
+  overflow-wrap: anywhere;
   font-family: var(--font-display);
   font-size: 25px;
   line-height: 1;

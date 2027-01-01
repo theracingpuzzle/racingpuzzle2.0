@@ -136,8 +136,8 @@ function _hpBackHTML(e,runs){
 function _hpGraphHTML(e){
   const line=function(list,k,now){
     const by={};
-    (list||[]).forEach(function(p){const v=parseFloat(p[k]);if(v&&/^\d{4}-\d\d-\d\d/.test(p.date||''))by[p.date.slice(0,10)]=v;});
-    return{pts:Object.keys(by).sort().map(function(d){return{d:d,v:by[d]};}),now:parseFloat(now)||0};
+    (list||[]).forEach(function(p){const v=parseFloat(p[k]);if(v&&/^\d{4}-\d\d-\d\d/.test(p.date||''))by[p.date.slice(0,10)]={v:v,est:!!p.est};});
+    return{pts:Object.keys(by).sort().map(function(d){return{d:d,v:by[d].v,est:by[d].est};}),now:parseFloat(now)||0};
   };
   const or=line(e.orHistory,'or',e.currentRating),mr=line(e.mrHistory,'mr',e.myRating);
   const days=or.pts.concat(mr.pts).map(function(p){return p.d;}).sort();
@@ -155,7 +155,10 @@ function _hpGraphHTML(e){
   const draw=function(s,c){
     if(!s.pts.length)return'';
     const l=s.pts[s.pts.length-1];
-    return(s.pts.length>1?'<polyline points="'+s.pts.map(function(p){return x(p.d).toFixed(1)+','+y(p.v).toFixed(1);}).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>':'')
+    // A rating holds until it changes. Worked-out ones are dashed
+    const seg=s.pts.slice(1).map(function(p,i){const a=s.pts[i],x1=x(a.d).toFixed(1),x2=x(p.d).toFixed(1),y1=y(a.v).toFixed(1);
+      return'<path d="M'+x1+' '+y1+'H'+x2+'V'+y(p.v).toFixed(1)+'" fill="none" stroke="'+c+'" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="'+(a.est?'butt" stroke-dasharray="5 5':'round')+'"/>';}).join('');
+    return seg
       +'<circle cx="'+x(l.d).toFixed(1)+'" cy="'+y(l.v).toFixed(1)+'" r="6" fill="'+c+'"/>';
   };
   const GOLD='#ffb938',ends=[[mr,'Mine',GOLD],[or,'Official','#fff']].filter(function(s){return s[0].pts.length;})
@@ -172,6 +175,7 @@ function _hpGraphHTML(e){
   }
   // Did you have it there first?
   const saw=mr.pts.find(function(m){
+    if(m.est)return false; // worked out, so not proof of what you thought
     const then=or.pts.filter(function(p){return p.d<=m.d;}).pop();
     return then&&then.v<=m.v-3&&or.pts.some(function(p){return p.d>m.d&&p.v>=m.v;});
   });
@@ -189,6 +193,81 @@ function _hpGraphHTML(e){
     +'</svg></div>';
 }
 
+// ── The ratings log ────────────────────────────────────────────────────────
+// Every rating with its day, yours and the official one, newest first. The graph is
+// drawn from these, so putting one right here puts the graph right.
+let _hpLogAll='';
+function _hpLog(e){
+  const by={},put=function(list,k){(list||[]).forEach(function(p){const d=String(p.date||'').slice(0,10);if(parseFloat(p[k])&&/^\d{4}-\d\d-\d\d$/.test(d)){(by[d]=by[d]||{d:d})[k]=String(parseFloat(p[k]));if(k==='mr'&&p.est)by[d].est=true;}});};
+  put(e.orHistory,'or');put(e.mrHistory,'mr');
+  return Object.keys(by).sort().reverse().map(function(d){return by[d];});
+}
+function _hpLogHTML(e){
+  const l=_hpLog(e),all=_hpLogAll===e.id,show=all?l:l.slice(0,5);
+  return'<div class="nu-wlp-sec nu-hl" id="nu-hl"><div class="nu-wlp-notes-hdr"><h2 class="nu-list-title" style="font-size:30px;">Ratings log</h2><button class="nu-wlp-add-note" onclick="hlOpen(\''+e.id+'\',\'\')">Add a rating</button></div>'
+    +(l.length?'<div class="nu-hl-t"><div class="h"><span>From</span><span>Mine</span><span>Official</span></div>'+show.map(function(x){
+      return'<button type="button" onclick="hlOpen(\''+e.id+'\',\''+x.d+'\')" aria-label="Change the ratings from '+_rvShortDay(x.d)+'"><span>'+_rvShortDay(x.d)+(x.est?'<small>Worked out</small>':'')+'</span><b class="mine">'+(x.mr||'')+'</b><b>'+(x.or||'')+'</b></button>';
+    }).join('')+'</div>'+(l.length>5?'<button class="nu-ev-more" onclick="_hpLogAll=_hpLogAll===\''+e.id+'\'?\'\':\''+e.id+'\';_nuRenderWatchlist()">'+(all?'Show fewer':'Show '+(l.length-5)+' more')+'</button>':'')
+      +(l.some(function(x){return x.est;})?'<p class="nu-hp-gsub">Worked out: the app wasn’t keeping your ratings until 23 December, so these go by the day you added it and your reviews. Tap one to put it right.</p>':'')
+      :'<p class="nu-hp-gsub">Nothing logged yet.</p>')+'</div>';
+}
+// One day's ratings, to add, change or take out
+let _hl=null; // {id, was}
+function hlOpen(id,day){
+  const e=_rvEntry(id);if(!e)return;
+  hlClose();
+  const x=_hpLog(e).find(function(y){return y.d===day;})||{};
+  _hl={id:id,was:day,from:document.activeElement};
+  const el=document.createElement('div');
+  el.id='nu-hl-s';el.className='nu-qr';
+  el.addEventListener('click',function(ev){if(ev.target===el)hlClose();});
+  el.addEventListener('keydown',function(ev){if(ev.key==='Escape')hlClose();});
+  const num=function(k,label,v){return'<div class="nu-auth-field"><label class="nu-auth-label" for="nu-hl-'+k+'">'+label+'</label><input id="nu-hl-'+k+'" class="nu-auth-input" type="number" inputmode="numeric" min="1" max="200" value="'+(v||'')+'"></div>';};
+  el.innerHTML='<div class="nu-qr-sheet nu-wld-sheet" role="dialog" aria-modal="true" aria-label="'+(day?'Change a rating':'Add a rating')+'"><h2>'+(day?'Change a rating':'Add a rating')+' <small>'+esc(e.horse)+'</small></h2>'
+    +'<div class="nu-auth-field"><label class="nu-auth-label" for="nu-hl-d">From what day?</label><input id="nu-hl-d" class="nu-auth-input" type="date" max="'+td()+'" value="'+(day||td())+'"></div>'
+    +'<div class="nu-lbo-grid2">'+num('mr','My rating',x.mr)+num('or','Official rating',x.or)+'</div>'
+    +'<div id="nu-hl-err" class="nu-hp-gsub" role="alert">'+(day?'':'Fill in one or both.')+'</div>'
+    +'<button type="button" class="nu-btn nu-btn-solid-accent" onclick="hlSave()">Save</button>'
+    +(day?'<button type="button" class="nu-rv-link" onclick="hlDrop()">Take this day out</button>':'<button type="button" class="nu-rv-link" onclick="hlClose()">Cancel</button>')+'</div>';
+  document.body.appendChild(el);
+  document.getElementById('nu-hl-d').focus({preventScroll:true});
+}
+function hlClose(){const el=document.getElementById('nu-hl-s');if(!el)return;el.remove();const f=_hl&&_hl.from;_hl=null;if(f&&f.isConnected)f.focus({preventScroll:true});}
+// Puts one day right in both lists, then the horse's own ratings follow the latest in each
+function _hlSet(e,was,day,mr,or){
+  const change=function(list,k,v){
+    const old=(list||[]).find(function(p){return String(p.date||'').slice(0,10)===was&&parseFloat(p[k]);});
+    const l=(list||[]).filter(function(p){const d=String(p.date||'').slice(0,10);return d!==was&&!(v&&d===day);});
+    if(v){const same=old&&!old.est&&String(parseFloat(old[k]))===v&&was===day;l.push(same?old:Object.assign({date:day,set:true},{[k]:v}));}
+    return _wlTidyHistory(l,k);
+  };
+  // Keeping the day's other rating where nothing was typed for it
+  e.mrHistory=change(e.mrHistory,'mr',mr);e.orHistory=change(e.orHistory,'or',or);
+  const last=function(l,k){return l.length?String(parseFloat(l[l.length-1][k])):'';};
+  e.myRating=last(e.mrHistory,'mr')||'';e.currentRating=last(e.orHistory,'or')||'';
+  e.updatedAt=Date.now();
+  save();
+}
+function hlSave(){
+  const e=_hl&&_rvEntry(_hl.id),val=function(k){return document.getElementById('nu-hl-'+k).value.trim();},day=val('d'),err=document.getElementById('nu-hl-err');
+  if(!e)return;
+  const bad=[val('mr'),val('or')].some(function(v){return v&&!(+v>=1&&+v<=200);});
+  if(!/^\d{4}-\d\d-\d\d$/.test(day)||day>td()){err.textContent='Pick a day, up to today.';return;}
+  if(bad){err.textContent='Ratings go from 1 to 200.';return;}
+  if(!val('mr')&&!val('or')){err.textContent='Fill in one or both.';return;}
+  // Adding to a day that has the other one already leaves that alone
+  const on=_hl.was!==day&&_hpLog(e).find(function(x){return x.d===day;})||{};
+  const whole=function(v){return v?String(Math.round(+v)):'';};
+  _hlSet(e,_hl.was,day,whole(val('mr'))||on.mr||'',whole(val('or'))||on.or||'');
+  hlClose();_nuRenderWatchlist();_lgToast('Saved. The graph has been redrawn');
+}
+function hlDrop(){
+  const e=_hl&&_rvEntry(_hl.id);if(!e)return;
+  if(_hpLog(e).length<2){document.getElementById('nu-hl-err').textContent='It needs at least one. Change this one instead.';return;}
+  _hlSet(e,_hl.was,_hl.was,'','');
+  hlClose();_nuRenderWatchlist();_lgToast('Taken out');
+}
+
 // ── The page ───────────────────────────────────────────────────────────────
 function _nuWlProfileHTML(e){
   const back=_nuWlProfileBack,runs=hpRuns(e);
@@ -203,6 +282,6 @@ function _nuWlProfileHTML(e){
         const s=BR_STAGES.find(function(x){return x.id===id;}),on=(e.betReadiness||'watching')===id;
         return'<button class="nu-wlp-stage-btn'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_nuWlSetReadiness(\''+e.id+'\',\''+id+'\')">'+s.label+'</button>';
       }).join('')+'</div></div>'
-    +rvEvidenceHTML(e)+_hpGraphHTML(e)
+    +rvEvidenceHTML(e)+_hpGraphHTML(e)+_hpLogHTML(e)
   +'</div>';
 }

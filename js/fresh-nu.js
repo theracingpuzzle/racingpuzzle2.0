@@ -28,7 +28,7 @@ function _frRuns(e,f){const k=_frKey(e.horse);return f.today.has(k)?'today':f.tm
 function _frGap(e){const m=parseFloat(e.myRating)||0,o=orNumber(e.currentRating)||0;return m&&o?m-o:null;}
 function _frGroup(e,f){
   if(e.betReadiness==='cold')return'gone';
-  if(_frRuns(e,f)||(e.targets||[]).some(function(t){return t.date&&t.date>=td();}))return'active';
+  if(_frRuns(e,f)||(e.targets||[]).some(targetSoon))return'active';
   const last=f.last(e);
   if(e.trackStatus==='rest')return last>(e.checkedAt||'')&&_frDays(last)<=FR_LATELY?'active':'rest';
   // One you've marked ready stays. The rest go by when it last ran, was added or was kept
@@ -60,7 +60,7 @@ function _frWhy(e,f){
   else if(!whyOf(e).tags.length&&!e.reasonNote){score=40;why='You haven’t said why you’re tracking it';}
   else{score=20;why='Not checked yet';}
   // Two-year-olds have most still to show, so they come later
-  if(+e.age===2)score-=30;
+  if(horseAge(e)===2)score-=30;
   score+=thin*2; // the less you've written, the sooner it's asked
   return{score:score,why:why,last:last};
 }
@@ -278,7 +278,7 @@ function _frPage(stay){
   const added=e.createdAt?'Added '+_frDate(new Date(e.createdAt).toISOString().slice(0,10)):'';
   const show=_fr.all?said:said.slice(0,3);
   _frShell((five.ids.indexOf(e.id)+1)+' of '+five.ids.length,
-    '<div class="nu-rv-hd nu-fr-hd"><div><h1>'+esc(e.horse)+'</h1><p>'+[esc(e.trainer||''),+e.age?e.age+'yo':'',added].filter(Boolean).join(', ')+'</p></div><div><b>'+(parseFloat(e.myRating)||'—')+'</b><p>'+(or?'Official '+or:'Your rating')+'</p></div></div>'
+    '<div class="nu-rv-hd nu-fr-hd"><div><h1>'+esc(e.horse)+'</h1><p>'+[esc(e.trainer||''),horseAge(e)?horseAge(e)+'yo':'',added].filter(Boolean).join(', ')+'</p></div><div><b>'+(parseFloat(e.myRating)||'—')+'</b><p>'+(or?'Official '+or:'Your rating')+'</p></div></div>'
     +(w?'<p class="nu-fr-why">'+esc(w.why)+'.</p>':'')
     +_frStep('watch',1,'Watch its last run',run
       ?'<p>'+esc(_frRunText(run))+'</p><a class="nu-fr-play" href="'+esc(_frReplay(e,run))+'" target="_blank" rel="noopener" onclick="setTimeout(function(){_frSeen(\'watch\',true)},300)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>Find the replay</a>'

@@ -162,7 +162,7 @@ function _nuWlEditHTML(e){
         +'<span>'+title+'</span><span class="nu-lg-finished-count" id="'+id+'-sum" data-sum="'+esc(summary)+'">'+esc(summary)+'</span></button>'
       +'<div id="'+id+'" class="nu-wle-sec-body" style="display:none;">'+html+'</div></div>';
   };
-  const ai=e.aiAssessment,ahead=_wlDossier.targets.filter(function(t){return!t.date||t.date>=td();}).sort(function(a,b){return(a.date||'9').localeCompare(b.date||'9');});
+  const ai=e.aiAssessment,ahead=_wlDossier.targets.filter(function(t){return!targetOver(t);}).sort(function(a,b){return(a.date||'9').localeCompare(b.date||'9');});
   const intel=_wlDossier.intel.filter(function(x){return!x.mine;}).length;
   const report=ai||canCoach()?'<div>'+block('Puzzle report',(ai?'<div class="nu-wle-ai" id="wle-ai-saved">'+_nuWlReportHTML(ai)+'</div>':'<div class="nu-wle-hint">An AI view of this horse’s form, best conditions and race targets.</div>')
       +(canCoach()?'<button type="button" id="wlf-ai-btn" class="nu-btn nu-btn-outline-accent2" style="margin-top:10px;" onclick="wlAIAssess()">'+(ai?'Update report':'Create report')+'</button>':'')
@@ -178,14 +178,14 @@ function _nuWlEditHTML(e){
     +'<textarea id="wlf-reason-note" hidden>'+esc(rvJoin(w.tags,w.words))+'</textarea>'
     +'<section><h2 class="nu-why-h">What does it want?</h2><div id="wle-wants" class="nu-why"></div></section>'
     +'<div>'
-    +section('wle-targets','Target race',ahead.length?ahead[0].race+(ahead.length>1?' and '+(ahead.length-1)+' more':''):'Add','<div id="wlf-targets-list"></div><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="wlAddTargetRow()">Add a target</button>')
+    +section('wle-targets','Target race',ahead.length?ahead[0].race+(ahead.length>1?' and '+(ahead.length-1)+' more':''):'Add','<div id="wlf-targets-list"></div><button type="button" class="nu-btn nu-btn-outline-accent2" onclick="fsAdd(\'\',\''+e.id+'\',true)">Pick a festival race</button><button type="button" class="nu-rv-link" onclick="wlAddTargetRow()">Type in another race</button>')
     +section('wle-more','More','Notes, trainer, age',
       (canCoach()?'<button type="button" id="wlf-scan-btn" class="nu-btn nu-btn-outline-accent2" onclick="wlScanScreenshot()">Fill in from a screenshot</button>':'')
       +'<div id="wlf-scan-notice" class="nu-wle-hint" style="display:none;"></div>'
       +area('wle-words','Your own words',w.words,'Only if the reasons don’t cover it','_wle.words=this.value;_wleWhy()')
       +'<div id="wle-know">'+area('wle-known','What do you know about it?',_frKnown({intelEntries:_wlDossier.intel}),'The yard, its breeding, a plan you’ve heard')+'</div>'
       +field('wlf-horse','Horse name',e.horse)
-      +'<div class="nu-lbo-grid2">'+field('wlf-trainer','Trainer',e.trainer)+field('wlf-age','Age',e.age||'','type="number" inputmode="numeric" min="2" max="20"')+'</div>'
+      +'<div class="nu-lbo-grid2">'+field('wlf-trainer','Trainer',e.trainer)+field('wlf-age','Age',horseAge(e)||'','type="number" inputmode="numeric" min="2" max="20"')+'</div>'
       +'<label class="nu-wle-un"><input type="checkbox" id="wlf-unraced"'+(e.unraced?' checked':'')+'>Hasn’t raced yet</label>'
       +block('Discipline',single('surface',_WLC_SURFACES,e.surface))+keep('wlf-surface',e.surface)
       +block('How it’s ridden','<div class="nu-lbo-chiprow">'+_WLC_STYLES.map(function(s){return chip('style',s,s,e.runStyle===s,' data-rs="'+s+'"');}).join('')+'</div>')

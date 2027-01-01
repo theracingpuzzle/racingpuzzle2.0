@@ -334,7 +334,7 @@ function _wlGroupKey(e){
   }
 
   if(_wlGroupBy==='age'){
-    const age=parseInt(e.age)||0;
+    const age=_rvUi()?horseAge(e):parseInt(e.age)||0;
     if(age===2)return '2yo';
     if(age===3)return '3yo';
     if(age>=4)return '4yo+';
@@ -2918,6 +2918,9 @@ function _nuWlBindEditChips(modal){
 function _nuWlEditSave(id){
   if(document.getElementById('wlf-intel-new').style.display!=='none')wlSaveIntelEntry();
   _wlDossier.intel=_frWithKnown(_wlDossier.intel,document.getElementById('wle-known').value);
+  // Saved as its age when it was added, and left alone if it wasn't changed
+  const el=document.getElementById('wlf-age'),e=_rvEntry(id),typed=parseInt(el.value)||0;
+  el.value=typed===horseAge(e)?e.age||'':horseAgeSaved(e,typed);
   saveWLEntry(id);
 }
 
@@ -3025,8 +3028,12 @@ function _renderTargetsList(){
   const el=document.getElementById('wlf-targets-list');if(!el)return;
   if(document.querySelector('.nu-wle-modal')){
     const f=function(i,key,label,val,type,ph){return'<div class="nu-auth-field"><label class="nu-auth-label" for="wle-t'+i+key+'">'+label+'</label><input id="wle-t'+i+key+'" class="nu-auth-input" type="'+type+'" placeholder="'+ph+'" value="'+esc(val||'')+'" onchange="_wlDossier.targets['+i+'].'+key+'=this.value"></div>';};
+    let n=0; // ones that have gone are kept, and not shown
     el.innerHTML=_wlDossier.targets.map(function(t,i){
-      return'<div class="nu-wle-item"><div class="nu-wle-item-hdr"><strong>Target '+(i+1)+'</strong><button type="button" onclick="_wlDelTarget('+i+')">Remove</button></div>'
+      if(targetOver(t))return'';
+      const at=t.race&&!t.date&&festOf(t);
+      if(at)return'<div class="nu-wle-item"><div class="nu-wle-item-hdr"><strong>'+esc(t.race)+', '+esc(at.f.name)+'</strong><button type="button" onclick="_wlDelTarget('+i+')">Remove</button></div></div>';
+      return'<div class="nu-wle-item"><div class="nu-wle-item-hdr"><strong>Target '+(++n)+'</strong><button type="button" onclick="_wlDelTarget('+i+')">Remove</button></div>'
         +f(i,'race','Race',t.race,'text','e.g. Sandy Lane Stakes')
         +'<div class="nu-lbo-grid2">'+f(i,'track','Track',t.track,'text','e.g. Haydock')+f(i,'date','Date',t.date,'date','')+'</div>'
         +f(i,'condition','Only if',t.condition,'text','e.g. Ground is good or faster')
@@ -4704,6 +4711,8 @@ function _nuWlCloseProfile(){
   const src=window._wlProfileSource;
   _nuWlScreen='list';
   _nuWlProfileId=null;
+  const fest=_fsReturn;_fsReturn=null;
+  if(fest){_nuRenderWatchlist();fsOpen(fest.k);return;}
   if(src&&src!=='tracker'){navTo(src==='results'?'results':src.startsWith('racecard')?'races':src);return;}
   _nuRenderWatchlist();
   const box=_nuWlScroller();
@@ -4776,7 +4785,7 @@ function _nuWlHeaderHTML(){
   const wl=getWL();
   const total=wl.length;
   const readyCount=wl.filter(function(e){return e.betReadiness==='ready';}).length;
-  const targetCount=wl.filter(function(e){return(e.targets||[]).length;}).length;
+  const targetCount=wl.filter(function(e){return(e.targets||[]).some(function(t){return t.race&&!targetOver(t);});}).length;
   const profilesWithMR=wl.filter(function(e){return parseFloat(e.myRating)>0;}).length;
   const profileHorseNames=new Set(wl.map(function(e){return(e.horse||'').toLowerCase().trim();}));
   const quickOnly=Object.keys(D.ratings||{}).filter(function(k){return!profileHorseNames.has(k);}).length;
@@ -4801,7 +4810,7 @@ function _nuWlHeaderHTML(){
     +'</button>';
   }
 
-  h+=_frCardHTML(_frFacts());
+  h+=_frCardHTML(_frFacts())+festCardHTML();
 
   h+='<div><label for="nu-wl-search" style="font-size:14px;color:var(--nu-quiet);">Find a horse</label>'
     +'<input id="nu-wl-search" type="search" value="'+esc(_nuWlSearchTerm)+'" oninput="_nuWlSearch(this.value)" class="nu-wl-search"></div>';

@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v842-why';
+const CACHE_VERSION = 'rp-v843-festivals';
 
 const APP_SHELL = [
   './',
@@ -48,6 +48,7 @@ const APP_SHELL = [
   './js/why-nu.js',
   './js/fresh-nu.js',
   './js/horse-nu.js',
+  './js/festivals-nu.js',
   './js/checks-nu.js',
   './js/coach.js',
   './js/silks-nu.js',

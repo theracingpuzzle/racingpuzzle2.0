@@ -57,7 +57,7 @@ function _hpGap(e){
   return d?Math.abs(d)+' lb '+(d>0?'ahead of':'below')+' the handicapper':'Level with the handicapper';
 }
 function _hpTarget(e){
-  return(e.targets||[]).filter(function(t){return!t.date||t.date>=td();}).sort(function(a,b){return(a.date||'9').localeCompare(b.date||'9');})[0]||null;
+  return(e.targets||[]).filter(function(t){return!targetOver(t);}).sort(function(a,b){return(a.date||'9').localeCompare(b.date||'9');})[0]||null;
 }
 function _hpTargetText(t){return[t.race,t.track].filter(Boolean).join(', ')+(t.date?', '+_rvShortDay(t.date):'');}
 // Today's race for a horse, off the cards: {say, next}. next is set until it's off
@@ -101,7 +101,7 @@ function _hpFrontHTML(e,runs){
       +'<span class="or"><b>'+(parseFloat(e.currentRating)||'—')+'</b>Official</span></span>'
     +'<span class="nu-hp-gap">'+_hpGap(e)+(then&&parseFloat(e.myRating)?'<small>Last run: '+[last.or?'ran off '+last.or:'',mine?'you had it '+mine:'you hadn’t rated it yet'].filter(Boolean).join(', ')+'</small>':'')+'</span>'
     +'<span class="nu-hp-foot"><span class="nu-hp-name">'+esc(e.horse||'')+'</span>'
-      +'<span class="nu-hp-sub">'+[e.age?esc(e.age)+'yo':'',esc(e.trainer||'')].filter(Boolean).join(', ')+'</span>'
+      +'<span class="nu-hp-sub">'+[horseAge(e)?horseAge(e)+'yo':'',esc(e.trainer||'')].filter(Boolean).join(', ')+'</span>'
       // Your own words only where no reason says it. They're on the back too
       +(say?'<span class="nu-hp-say">'+esc(say)+'</span>':why.words?'<span class="nu-hp-case">'+esc(why.words)+'</span>':'')
       +line('Wants',want.line)+line('Target',want.race)
@@ -264,9 +264,9 @@ function hlDrop(){
 // ── The page ───────────────────────────────────────────────────────────────
 function _nuWlProfileHTML(e){
   const back=_nuWlProfileBack,runs=hpRuns(e);
-  const src={today:'Today',races:'Races',racecard:'Races',racecards:'Races',results:'Races'}[window._wlProfileSource]||'Tracker';
+  const src={today:'Today',races:'Races',racecard:'Races',racecards:'Races',results:'Races'}[window._wlProfileSource]||'Tracker',from=_fsReturn?'Festivals':src;
   return'<div class="nu-wlp">'
-    +'<div class="nu-wlp-topbar"><button class="nu-wlp-back" onclick="_nuWlCloseProfile()">‹ '+src+'</button><button class="nu-wlp-edit" onclick="openWLForm(\''+e.id+'\')">Edit</button></div>'
+    +'<div class="nu-wlp-topbar"><button class="nu-wlp-back" onclick="_nuWlCloseProfile()">‹ '+from+'</button><button class="nu-wlp-edit" onclick="openWLForm(\''+e.id+'\')">Edit</button></div>'
     +'<button class="nu-hp-card" onclick="_nuWlFlip()">'+(back?_hpBackHTML(e,runs):_hpFrontHTML(e,runs))
       +'<span class="nu-hp-turn">'+(back?'Turn back to the front':'Turn over for its record')+'</span></button>'
     +tkStatusHTML(e)+whyCheckHTML(e)+_hpMissingHTML(e)

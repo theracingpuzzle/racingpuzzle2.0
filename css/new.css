@@ -1469,6 +1469,9 @@ body.ui-new {
    something on the left with a figure on the right */
 .ui-new .nu-rr-no { width: 42px; flex-shrink: 0; align-self: flex-start; text-align: center; }
 .ui-new .nu-rr-no .nu-runner-plate { height: 40px; }
+.ui-new .nu-rr-silk { display: block; width: 48px; height: 48px; margin: -3px -3px 0; object-fit: contain; }
+.ui-new .nu-rr-no.has-silk .nu-runner-plate { width: auto; height: auto; margin-top: 1px; border: 0; background: none !important; color: inherit !important; font-size: 22px; line-height: 1; }
+.ui-new .nu-rr-no.has-silk .nu-rr-draw { margin-top: 0; }
 .ui-new .nu-rr-draw { display: block; margin: 4px -7px 0; font-size: 13px; font-weight: 600; line-height: 1.35; white-space: nowrap; }
 .ui-new .nu-rr-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; line-height: 1.35; }
 .ui-new .nu-rr-line .nu-runner-name-row { min-width: 0; padding-bottom: 2px; }

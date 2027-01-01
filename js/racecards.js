@@ -4443,11 +4443,13 @@ function rcAddToWatchlist(horse, course, jockey, trainer, raceName, ofr, going, 
       date:    date||td(),
       course:  course||'',
       race:    raceName||'',
-      dist:    distF||'',
+      dist:    formatDist(distF),
       going:   cleanGoing,
       cls:     cleanClass,
       result:  resultVal,
-      position: position||''
+      position: position||'',
+      jockey:  position?_rvJockey(jockey):'', // before the off either can still change
+      or:      position?orNumber(ofr):''
     }
   });
 }

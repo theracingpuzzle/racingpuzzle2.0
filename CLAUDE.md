@@ -151,6 +151,7 @@ Post-race reviews linked to a horse profile. Synced by `_syncReviews()` in `supa
 | source | text | YES (default 'manual') |
 | race_class | text | YES: how good the race is (1-7, Group/Grade 1-3, Listed, 'No class' for Irish). Read with `_rvwLevelOf(r)` |
 | race_kind | text | YES: what type (Handicap, Novice, Maiden...). Read with `_rvwKindOf(r)` |
+| jockey / official_rating | text / smallint | YES: who rode it and the mark it ran off (`r.jockey`, `r.or`). `_rvKeepOdds` fills them and the price from the day's record; `_rvRunSay(r)` words a run |
 | created_at | timestamptz | YES |
 
 > ⚠️ The JS reads `r.needs_review` from this table but **`needs_review` does not exist** in `horse_reviews` — it only exists on `horse_profiles`. The JS fallback `||false` masks this silently.

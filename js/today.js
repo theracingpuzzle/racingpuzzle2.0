@@ -1758,6 +1758,7 @@ async function checkWatchlistRunners(races){
       raceDist:a.raceDist||'',
       raceGoing:a.raceGoing||'',
       raceClass:a.raceClass||'',
+      jockey:a.jockey||'',or:a.or||'',
       result:(a.resultInfo&&a.resultInfo.result)||'',
       position:(a.resultInfo&&a.resultInfo.position)||'',
       sp:(a.resultInfo&&a.resultInfo.sp)||'',

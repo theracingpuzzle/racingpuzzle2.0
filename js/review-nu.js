@@ -88,7 +88,7 @@ function rvDue(){
 }
 function _rvFromPending(p,e){
   return{pendingId:p.id,profileId:p.profileId,horse:e.horse||p.horse,date:p.date,course:p.course||'',time:p.time||'',raceName:p.raceName||'',
-    distance:p.raceDist||'',going:p.raceGoing||'',raceClass:_rvwClassFrom(p.raceName,p.raceClass,p.course),raceKind:_rvwKindFrom(p.raceName),result:_rvResult(p),position:p.position||'',beaten:p.beatenDistance||'',odds:p.sp||''};
+    distance:p.raceDist||'',going:p.raceGoing||'',raceClass:_rvwClassFrom(p.raceName,p.raceClass,p.course),raceKind:_rvwKindFrom(p.raceName),result:_rvResult(p),position:p.position||'',beaten:p.beatenDistance||'',odds:p.sp||'',jockey:p.jockey||'',or:p.or||''};
 }
 function _rvFromReview(r){
   const e=_rvEntry(r.profileId)||{};
@@ -333,9 +333,13 @@ function _rvOdds(s){
   return /^ev/i.test(s)?'1/1':s.replace(/[A-Za-z]+$/,'').trim();
 }
 const _rvDayCards={}; // past days only: today's prices can still change
-async function _rvPriceFor(horse,date){
+async function _rvPriceFor(horse,date){return(await _rvRunFacts(horse,date)).odds;}
+// What's on record about one run: {odds, jockey, or}, each '' when nothing has it
+async function _rvRunFacts(horse,date){
   const name=function(n){return stripCountrySuffix(n||'').toLowerCase();},hn=name(horse);
-  if(!hn||!date)return '';
+  if(!hn||!date)return{odds:'',jockey:'',or:''};
+  let res=null;
+  if(date===td())_rcResults().forEach(function(r){(r.runners||[]).forEach(function(x){if(name(x.horse||x.name)===hn)res=x;});});
   let run=null;
   if(SUPA_USER_ID){
     try{
@@ -347,14 +351,38 @@ async function _rvPriceFor(horse,date){
     }catch(e){/* no signal: the box stays blank to type in */}
   }
   const bet=(D.bets||[]).find(function(b){return b.date===date&&name(b.horse)===hn&&(b.oddsDisplay||b.odds);});
-  return _rvOdds((run&&run.live_price)||(bet&&(bet.oddsDisplay||bet.odds))||(run&&run.forecast));
+  return{odds:_rvOdds((res&&res.sp)||(run&&run.live_price)||(bet&&(bet.oddsDisplay||bet.odds))||(run&&run.forecast)),
+    jockey:_rvJockey((res&&res.jockey)||(run&&run.jockey)||(bet&&bet.jockey)),or:orNumber((res&&(res.ofr||res['or']))||(run&&run.official_rating))||''};
 }
-// A review saved from the quick page never shows its price, so fill it after
+function _rvJockey(s){s=String(s||'').trim();return/^(—|-|non.?runner|nr)$/i.test(s)?'':s;}
+// A review saved from the quick page never shows its price, jockey or rating, so fill them after
 async function _rvKeepOdds(r){
-  if(r.odds||r.result==='nr'||r.result==='missed')return;
-  const p=await _rvPriceFor((_rvEntry(r.profileId)||{}).horse,r.date);
+  if((r.odds&&r.jockey&&r.or)||['nr','missed','watched'].includes(r.result))return false;
+  const f=await _rvRunFacts((_rvEntry(r.profileId)||{}).horse,r.date);
   const now=(D.reviews||[]).find(function(x){return x.id===r.id;});
-  if(p&&now&&!now.odds){now.odds=p;save();}
+  let any=false;
+  if(now)['odds','jockey','or'].forEach(function(k){if(f[k]&&!now[k]){now[k]=f[k];any=true;}});
+  if(any)save();
+  return any;
+}
+// Runs in the last fortnight are still on record, so what's missing is filled in
+// the first time you open the horse
+const _rvFilled=new Set();
+async function _rvFillRuns(e){
+  const from=_rcDayPlus(-14),due=(D.reviews||[]).filter(function(r){return r.profileId===e.id&&r.date>=from&&r.date<=td()&&!_rvFilled.has(r.id)&&!(r.odds&&r.jockey&&r.or);});
+  due.forEach(function(r){_rvFilled.add(r.id);});
+  let any=false;
+  for(const r of due)any=await _rvKeepOdds(r)||any;
+  if(any&&document.querySelector('.nu-ev[data-id="'+e.id+'"]'))_nuRenderWatchlist();
+}
+// ── A run in words ──
+function _rvTrip(s){return _distToFurlongs(formatDist(s))?formatDist(s).replace(/\b0\.5f/,'½f').replace('.5f','½f'):'';}
+// {race, facts, ride}: the race's name, "Class 4, 3m, Good to Soft", "Oscar Palmer (3) rode, off 113, at 13/2"
+function _rvRunSay(r){
+  const name=String(r.raceName||'').trim(),lvl=_rvwLevelOf(r),named=name&&name!==r.course&&!/^[\d.½\s]+(m|f|y)?[\d.½\s]*(f|y)?$/i.test(name),p=_rvOdds(r.odds);
+  const ride=[r.jockey?r.jockey+' rode':'',r.or?'off '+r.or:'',p?'at '+(p==='1/1'?'evens':p):''].filter(Boolean).join(', ');
+  return{race:named?name:_rvwKindOf(r)||'',facts:[lvl&&lvl!=='No class'?_rvwLevelName(lvl):'',_rvTrip(r.distance),String(r.going||'').replace(/ To /g,' to ')].filter(Boolean).join(', '),
+    ride:ride.charAt(0).toUpperCase()+ride.slice(1),price:p==='1/1'?'evens':p};
 }
 // The full form: fills the box while it's empty, and again if the date changes
 async function _rvwFillOdds(modal,horse){
@@ -378,7 +406,7 @@ async function _rvwFillOdds(modal,horse){
 function _rvNewReview(it){
   const r={id:gid(),profileId:it.profileId,date:it.date||td(),raceName:it.raceName||it.distance||'',course:it.course,distance:it.distance||'',
     going:it.going||'',groundConditions:it.going||'',raceClass:it.raceClass||'',raceKind:it.raceKind||'',result:it.result||'',position:String(it.position||''),
-    beatenDistance:normBeatenDistance(it.beaten||''),odds:_rvOdds(it.odds),
+    beatenDistance:normBeatenDistance(it.beaten||''),odds:_rvOdds(it.odds),jockey:_rvJockey(it.jockey),or:orNumber(it.or)||'',
     mrAdjustment:0,verdict:'',backNextTime:'',notes:'',source:'manual',createdAt:Date.now()};
   if(!D.reviews)D.reviews=[];
   D.reviews.push(r);
@@ -479,7 +507,8 @@ function rvEvidenceHTML(e){
   const n={};
   runs.forEach(function(r){new Set(rvSplit(r.notes).tags).forEach(function(w){n[w]=(n[w]||0)+1;});});
   const often=Object.keys(n).filter(function(w){return n[w]>1;}).sort(function(a,b){return n[b]-n[a];}).slice(0,3);
-  let h='<section class="nu-wlp-notes nu-ev"><div class="nu-wlp-notes-hdr"><h2 class="nu-list-title" style="font-size:30px;">Your evidence</h2>'
+  _rvFillRuns(e);
+  let h='<section class="nu-wlp-notes nu-ev" data-id="'+e.id+'"><div class="nu-wlp-notes-hdr"><h2 class="nu-list-title" style="font-size:30px;">Your evidence</h2>'
     +'<button class="nu-wlp-add-note" onclick="openWLPostRaceReview(\''+e.id+'\',\''+jsq(e.horse)+'\',\'\',\'\',\'\')">Add a run</button></div>';
   if(often.length)h+='<div class="nu-ev-often"><span>Seen more than once</span>'+often.map(function(w){return'<div>'+w+', '+n[w]+' runs</div>';}).join('')+'</div>';
   // What you typed in "What do you know about it?", which belongs to no one run
@@ -497,18 +526,18 @@ function rvEvidenceHTML(e){
     const first=r.source==='first-sighting'&&!r.verdict;
     const said=[first?'Started tracking':verdict,r.notes||(first?e.reasonNote:'')].filter(Boolean).join('. ');
     const open=off?'openWLEditReview(\''+r.id+'\',true)':'rvOpenReview(\''+r.id+'\')';
-    const more=[r.distance,r.going].filter(Boolean).map(esc).join(', ');
+    const run=_rvRunSay(r);
     if(isBare(r)){
       if(over>1&&++bare>RV_BARE)return held++?'':'<button class="nu-ev-more" onclick="rvShowAll(\''+e.id+'\')">Show '+over+' more</button>';
       const where=r.course||r.raceName||'A run';
       return'<button class="nu-ev-row nu-ev-bare" onclick="'+open+'">'+_rvPosHTML(r)
-        +'<span class="nu-ev-main"><span class="nu-ev-race">'+esc(where)+'</span><span class="nu-ev-meta">'+(off||[r.result==='watched'?'Watched':'',more].filter(Boolean).join(', '))+'</span></span>'
+        +'<span class="nu-ev-main"><span class="nu-ev-race">'+esc(where)+'</span><span class="nu-ev-meta">'+(off||[r.result==='watched'?'Watched':'',esc(run.facts),esc(run.price)].filter(Boolean).join(', '))+'</span></span>'
         +'<span class="nu-ev-go">'+(off?'Edit':'Add note')+'</span></button>';
     }
     return'<div class="nu-ev-row">'+_rvPosHTML(r)
       +'<div class="nu-ev-main"><div class="nu-ev-race">'+esc([r.course,off||(r.result==='watched'?'watched':'')].filter(Boolean).join(', ')||r.raceName||'A run')+'</div>'
+        +[run.race!==r.course&&r.course?run.race:'',run.facts,run.ride].filter(Boolean).map(function(t){return'<div class="nu-ev-meta">'+esc(t)+'</div>';}).join('')
         +(said?'<div class="nu-ev-said">'+esc(said)+'</div>':'')
-        +'<div class="nu-ev-meta">'+more+'</div>'
         +(r.backNextTime==='yes'?'<div class="nu-wlp-note-back">Back next time</div>':'')
         +'<div class="nu-wlp-note-actions"><button onclick="'+open+'" aria-label="'+(r.notes||off?'Edit':'Add what you saw in')+' the run on '+_wlpFmt(r.date)+'">'+(r.notes||off?'Edit':'Add what you saw')+'</button></div>'
       +'</div>'

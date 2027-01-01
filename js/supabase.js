@@ -688,8 +688,8 @@ async function supaLoad(){
         verdict:r.verdict||'',mrAdjustment:r.mr_adjustment||0,
         goingConfirmed:r.going_confirmed||'',backNextTime:r.back_next_time||'',
         notes:r.notes||'',source:r.source||'manual',
-        distance:r.distance||'',going:r.going_confirmed||'',groundConditions:r.going_confirmed||'',
-        raceClass:r.race_class||'',raceKind:r.race_kind||'',
+        distance:/^\d+(\.\d+)?$/.test(r.distance||'')?formatDist(r.distance):r.distance||'',going:r.going_confirmed||'',groundConditions:r.going_confirmed||'',
+        raceClass:r.race_class||'',raceKind:r.race_kind||'',jockey:r.jockey||'',or:r.official_rating||'',
         needsReview:r.needs_review||false,
         createdAt:new Date(r.created_at).getTime()
       };});
@@ -804,6 +804,7 @@ async function _syncReviews(){
     going_confirmed:r.groundConditions||r.going||r.goingConfirmed||null,
     distance:r.distance||r.raceDist||null,
     race_class:r.raceClass||null,race_kind:r.raceKind||null,
+    jockey:r.jockey||null,official_rating:+orNumber(r.or)||null,
     back_next_time:r.backNextTime||null,
     notes:r.notes||null,source:r.source||'manual',
     created_at:r.createdAt?new Date(r.createdAt).toISOString():new Date().toISOString()

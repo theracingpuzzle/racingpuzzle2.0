@@ -3069,7 +3069,7 @@ function wlAddHorse(o,fs){
       distance:fs.dist||'',raceClass:_rvwClassFrom(fs.race,fs.cls,fs.course),raceKind:_rvwKindFrom(fs.race),
       raceGoing:fs.going||'',going:fs.going||'',groundConditions:fs.going||'',
       result:fs.result||'watched',
-      position:fs.position||'',
+      position:fs.position||'',jockey:fs.jockey||'',or:fs.or||'',
       // Why you're tracking it is what you saw, when it has just run
       notes:fs.position?entry.reasonNote:'',
       source:'first-sighting',
@@ -3077,6 +3077,7 @@ function wlAddHorse(o,fs){
     };
     D.reviews=D.reviews||[];
     D.reviews.push(rev);
+    if(rev.position)setTimeout(function(){_rvKeepOdds(rev);},0);
     _wlInferFromReview(entry.id,rev);
     // It fills in ground and trip from the race, but not over what you chose
     const e=getWL().find(function(x){return x.id===entry.id;});

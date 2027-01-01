@@ -13,7 +13,7 @@ Scripts are loaded in this exact order in `index.html` and must stay that way:
 ```
 config.js → state.js → utils.js → supabase.js → auth.js → racing-api.js →
 racecards.js → knockout.js → prices-nu.js → ui-shell.js → today.js → betting.js → rules.js →
-dashboard.js → stats-nu.js → picks.js → virtual.js → watchlist.js → review-nu.js → fresh-nu.js → horse-nu.js → checks-nu.js → coach.js → profile-nu.js → bank-nu.js →
+dashboard.js → stats-nu.js → take-nu.js → picks.js → virtual.js → watchlist.js → review-nu.js → fresh-nu.js → horse-nu.js → checks-nu.js → coach.js → profile-nu.js → bank-nu.js →
 coach-nu.js → guide-nu.js → morning-words.js → morning-nu.js → evening-nu.js → init.js
 ```
 `init.js` is the entry point — it calls `authInit()` first, then `bootApp()` which calls `supaLoad()` then renders all cards. `auth.js` must come after `supabase.js` (uses `SUPA_URL`/`SUPA_ANON`) and before `init.js`.
@@ -264,6 +264,9 @@ Prices (`js/prices-nu.js`, `prcOpen(raceId, day)`) is every runner's live price 
 
 ### What race a bet was in
 `bets.race_facts` is filled in by the `set_bet_race_facts` trigger from the race records on every save. Where there's no record, it keeps what `raceFactsFor(b)` (`js/stats-nu.js`) read off today's racecard. Stats uses it for Discipline, Distance, Class and Handicaps, and for Through the year (`_nuStYearHTML`).
+
+### Coach in Stats
+`js/take-nu.js` (new design). `stTake` goes through every measure in `_NU_ST_CUTS`, plus bets on or against your Knockout pick, how you bet (`_tkHabits`), Knockout picks and checks. It judges winners against what the prices expected (`_mrRec`), never profit alone. A new measure only needs adding to `_NU_ST_CUTS` and `_nuStGroups`, with its wording in `_TK_SAY`. The AI Coach is told the same through `_coRecord`. `_computeCoachInsights` is the classic design's.
 
 ### Virtual bets and the model's
 Both are in `D.vBank.bets`. `vBets()` is the user's own, `vBets(true)` the model's, and `vBankOf(model)` works out each bank; never total the whole list. `vIsSplit()` is true only where the model bets. Then `D.vBank.start` is the model's bank and `D.settings.myVirtualStart` the user's (500 if unset). `bank.virtual_current` in the DB still covers both, so don't show it. `bets` also holds followers' copies of the model's bets: filter by the model's account when measuring it.

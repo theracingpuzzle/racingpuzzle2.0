@@ -144,7 +144,7 @@ function _mrAngles(r,bets){
     if(!good&&!_mrBad(c))return;
     out.push({good:good,n:c.n,rec:c,at:at,before:before||'',score:Math.min(3,Math.abs(c.z))*w*(good?1:.35)*(old?.5:1),hook:good&&!old?kind:'',f:f||{}});
   };
-  const wl=new Map(getWL().filter(function(e){return e.horse&&e.betReadiness!=='cold';}).map(function(e){return[stripCountrySuffix(e.horse).toLowerCase(),e];}));
+  const wl=new Map(getWL().filter(function(e){return e.horse&&e.betReadiness!=='cold'&&!_evNew(e);}).map(function(e){return[stripCountrySuffix(e.horse).toLowerCase(),e];}));
   r.run.forEach(function(x){
     const h=stripCountrySuffix(x.horse||x.name||''),e=wl.get(h.toLowerCase());
     if(!e)return;
@@ -266,13 +266,14 @@ function _mrNews(races){
   return out;
 }
 function _mrTracker(races){
-  const wl=getWL().filter(function(e){return e.horse&&e.betReadiness!=='cold';});
+  // One added today is a new addition, not a horse you were waiting for
+  const on=getWL().filter(function(e){return e.horse&&e.betReadiness!=='cold';}),wl=on.filter(function(e){return!_evNew(e);});
   if(!wl.length)return null;
   const names=new Map(wl.map(function(e){return[stripCountrySuffix(e.horse).toLowerCase(),e];})),today=[];
   races.forEach(function(r){r.run.forEach(function(x){const h=stripCountrySuffix(x.horse||x.name||'');if(names.has(h.toLowerCase()))today.push({r:r,horse:h});});});
   if(!today.length){
     const left=wl.length>=5?_frLeft(_frFive()).length:0;
-    return{key:'tracker',quiet:true,head:mwPick('quiet',MW_STAT.quiet),text:'None of your tracked horses run today.'+(left?' A good morning to look at this week’s '+(left===1?'last one':_mrN(left))+'.':''),go:left?'frOpen()':'navTo(\'tracker\')',link:left?'Open this week’s five':'Open your tracker'};
+    return{key:'tracker',quiet:true,head:mwPick('quiet',MW_STAT.quiet),text:(on.length>wl.length?'None of the horses you were already tracking run today.':'None of your tracked horses run today.')+(left?' A good morning to look at this week’s '+(left===1?'last one':_mrN(left))+'.':''),go:left?'frOpen()':'navTo(\'tracker\')',link:left?'Open this week’s five':'Open your tracker'};
   }
   const say=today.slice(0,3).map(function(x){return x.horse+' ('+x.r.t+' '+x.r.course+')';});
   if(today.length>3)say.push(_mrN(today.length-3)+' more');

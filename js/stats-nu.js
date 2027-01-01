@@ -29,19 +29,21 @@ let _nuStAllRows=false;
 let _nuStDay='';           // YYYY-MM-DD while that day's page is open
 let _nuStDayY=0;          // where the overview was when you opened it
 let _nuStAllDays=false;
+let _nuStFromRead=false;  // that day was opened from the Evening Read
 let _nuStOpen='';         // which row is open: coach | eye | prep
 
 function _nuSetStCut(c){ window._nuStCut=c; _nuStAllRows=false; _nuRenderStats(); }
 function _nuStPickScope(s){ _nuStScopePick=s; _nuStMonth='all'; _nuStShowBets(false); }
 function _nuStPickMonth(m){ _nuStMonth=m; _nuStShowBets(false); }
 function _nuStShowBets(on,tab){ _nuStAllBets=on; _nuStTab=tab||'bets'; _nuStQuery=''; _nuStShown=30; _nuStDay=''; _nuRenderStats(true); }
-function _nuStOpenDay(d){
+function _nuStOpenDay(d,read){
+  _nuStFromRead=!!read;
   const box=document.getElementById('st-nu-root').closest('.cin');
   _nuStDayY=box?box.scrollTop:0;
   _nuStDay=d;_nuRenderStats(true);
 }
 function _nuStCloseDay(){
-  _nuStDay='';_nuRenderStats();
+  _nuStDay='';_nuStFromRead=false;_nuRenderStats();
   const box=document.getElementById('st-nu-root').closest('.cin');
   if(box)box.scrollTop=_nuStDayY;
 }
@@ -298,7 +300,7 @@ function _nuStDayHTML(day,bets,all){
   const stakes=live.map(function(b){return parseFloat(b.stake)||0;}).filter(Boolean).sort(function(x,y){return x-y;}),usual=stakes[Math.floor(stakes.length/2)]||0;
   const fact=function(n,t){return '<div><b>'+n+'</b>'+t+'</div>';};
   const order=bets.slice().sort(function(x,y){return timeToMins(x.time,x.track)-timeToMins(y.time,y.track)||(x.createdAt||0)-(y.createdAt||0);});
-  return '<button class="nu-wlp-back" onclick="_nuStCloseDay()">‹ All stats</button>'
+  return (_nuStFromRead&&day===td()?'<div class="nu-wlp-topbar"><button class="nu-wlp-back" onclick="evBack()">‹ The Evening Read</button><button class="nu-wlp-back" onclick="_nuStCloseDay()">All stats</button></div>':'<button class="nu-wlp-back" onclick="_nuStCloseDay()">‹ All stats</button>')
     +'<div class="nu-st-head" style="margin-top:6px;"><div><h2 class="nu-st-dayname">'+_nuStDayName(day,true)+'</h2><div class="nu-st-head-v">'+(s.length?_nuStUpDown(v,true):'No results yet')+'</div></div>'
       +(s.length?'<div class="nu-st-head-r"><div class="nu-st-head-roi'+(v<0?' down':'')+'">'+_nuStPct(_nuStRoi(s))+'</div><div class="nu-st-head-s">on stakes</div></div>':'')+'</div>'
     +_nuStDayGraphHTML(bets,bank,moves)

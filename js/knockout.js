@@ -39,9 +39,9 @@ function _vsFit(name,room,most){
   return Math.max(18,Math.min(most,Math.floor(room/(longest*.42))));
 }
 function _vsSilk(src){return src?'<img class="nu-vs-silk" src="'+src+'" alt="" onerror="const p=this.closest(\'.has-silk\');if(p)p.classList.remove(\'has-silk\');this.remove()">':'';}
-// The feed's comment on each, under the buttons so they stay in reach
+// A line on each (rcSay), under the buttons so they stay in reach
 function _vsComments(a,b){
-  const one=function(r){const t=String(r.comment||'').trim();return t?'<div class="nu-vs-say"><b>'+_rcEsc(_rcSlName(r))+'</b>'+_rcEsc(t)+'</div>':'';};
+  const one=function(r){const t=rcSay(r,_rcSlAll);return t?'<div class="nu-vs-say"><b>'+_rcEsc(_rcSlName(r))+'</b>'+_rcEsc(t)+'</div>':'';};
   const t=one(a)+one(b);
   return t?'<div class="nu-vs-says">'+t+'</div>':'';
 }

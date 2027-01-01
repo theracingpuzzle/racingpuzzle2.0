@@ -379,7 +379,7 @@ async function _rcTmwLoadForm(){
     (data.racecards||data.races||[]).forEach(function(race){
       if(String(race.date||race.off_dt||'').slice(0,10)!==day)return; // never today's by mistake
       cards.push(race);
-      (race.runners||[]).forEach(function(h){by[_rcTmwKey(h.horse||h.name)]={form:String(h.form||'').trim(),age:h.age||'',lbs:h.weight||h.lbs||h.weight_lbs||'',draw:+h.draw||'',silk:h.silk_url||'',comment:String(h.comment||'').trim()};});
+      (race.runners||[]).forEach(function(h){by[_rcTmwKey(h.horse||h.name)]={form:String(h.form||'').trim(),age:h.age||'',lbs:h.weight||h.lbs||h.weight_lbs||'',draw:+h.draw||'',silk:h.silk_url||'',comment:rcSay(h,race.runners)};});
     });
     if(Object.keys(by).length||f.day!==day){f.by=by;f.races=cards;}
     f.day=day;
@@ -1518,6 +1518,51 @@ function _rcSilkSrc(r){
   const u=realSilk(r&&(r.silk_url||r.silkUrl)||'');
   return /^https:\/\/silks\.theracingapi\.com\//.test(u)?_rcEsc(u):'';
 }
+// A line on every runner: the feed's comment where it has written one, else one
+// of our own made only from what's on the card. Nothing in it is an opinion.
+function rcSay(r,field){
+  const t=String(r.comment||r.spotlight||'').trim();
+  return t||_rcOwnLine(r,field||[]);
+}
+const _RC_NUM=['','one','two','three','four','five','six'];
+function _rcFormSay(form){
+  const f=String(form||'').toUpperCase().replace(/[^0-9A-Z]/g,'').slice(-6).split(''),n=f.length; // latest run last
+  if(!n)return'No form to go on yet';
+  const ORD={1:'Won',2:'Second',3:'Third',4:'Fourth',5:'Fifth',6:'Sixth',7:'Seventh',8:'Eighth',9:'Ninth',0:'Tenth or worse',F:'Fell',P:'Pulled up',U:'Unseated its rider',B:'Brought down',R:'Refused',S:'Slipped up'};
+  const last=f[n-1],prev=f[n-2],wins=f.filter(function(x){return x==='1';}).length;
+  let run=0;while(run<n&&f[n-1-run]==='1')run++;
+  if(run>1)return'Won its last '+_RC_NUM[run];
+  const close=function(x){return/[123]/.test(x);};
+  const l=ORD[last]?ORD[last]+' last time':'';
+  if(!l)return wins?'Won '+_RC_NUM[wins]+' of its last '+_RC_NUM[n]:'Didn’t finish last time';
+  if(n===1)return l+', the only run on its form';
+  if(n>2&&f.slice(-3).every(close))return l+', and in the first three in each of its last three';
+  if(wins>1||(wins&&last!=='1'))return l+(wins===1&&prev==='1'?', after winning the time before':', with '+_RC_NUM[wins]+' win'+(wins>1?'s':'')+' in its last '+_RC_NUM[n]);
+  const was={2:'finishing second',3:'finishing third',F:'falling',P:'being pulled up',U:'unseating',B:'being brought down'}[prev];
+  if(was)return l+', after '+was+' the time before';
+  const near=f.filter(close).length;
+  return l+(last==='1'?', its only win in the last '+_RC_NUM[n]:near?', in the first three '+['','once','twice','three times','four times','five times','six times'][near]+' in its last '+_RC_NUM[n]:', and not in the first three in its last '+_RC_NUM[n]);
+}
+function _rcOwnLine(r,field){
+  const out=[_rcFormSay(r.form)];
+  const or=function(x){return +orNumber(x.ofr||x.official_rating||x.officialRating||x.or||'')||0;};
+  const mine=or(r),all=field.filter(function(x){return !_rcIsRunnerNR(x);}).map(or).filter(Boolean).sort(function(a,b){return b-a;});
+  if(mine&&all.length>2){
+    const level=all.filter(function(x){return x===mine;}).length,place=all.indexOf(mine)+1;
+    if(place===1)out.push(level>1?'Joint top on official ratings':'Top on official ratings, '+(mine-all[1])+'lb clear');
+    else if(mine===all[all.length-1])out.push((level>1?'Joint lowest':'Lowest')+' on official ratings, '+(all[0]-mine)+'lb below the best');
+    else out.push((level>1?'Joint ':'')+ordinal(place)+' of '+all.length+' on official ratings');
+  }else if(!mine&&all.length)out.push('No official rating yet');
+  const d=parseInt(r.dslr!=null&&r.dslr!==''?r.dslr:r.last_run);
+  if(d>=330)out.push('Back after '+(Math.round(d/30.4)>=22?'about '+Math.round(d/365)+' years':'about a year')+' off');
+  else if(d>=100)out.push('Back after '+Math.round(d/30.4)+' months off');
+  else if(d>0&&d<=7)out.push('Out again after '+(d===1?'a day':d+' days'));
+  const t=r.trainer_14_days,tr=t&&+t.runs,tw=t&&+t.wins;
+  if(tr>=5&&tw>=0)out.push('Trainer has had '+(tw?tw+' winner'+(tw===1?'':'s'):'no winners')+' from '+tr+' runners in 14 days');
+  const c=_nuClaim(r.jockey||r.jockeyName);
+  if(c&&out.length<3)out.push('The jockey takes '+c+'lb off');
+  return out.slice(0,3).join('. ')+'.';
+}
 // Horse names as they arrive from the racing feed
 function tidyRaceNames(race){
   (race.races||[]).forEach(tidyRaceNames);
@@ -2128,7 +2173,7 @@ function rcSwRenderRunners(idx, course, el){
       const plateFg=silk?_rcReadableTextOn(silk.silk_1):'#fff';
       const cardId='nu-rc-'+_idBase+'-'+i;
       const panelId=cardId+'-panel';
-      const cmt=(r.comment||r.spotlight||'').trim();
+      const cmt=rcSay(r,runners);
       return '<div class="nu-runner-card" id="'+cardId+'" data-horse="'+name.replace(/"/g,'&quot;').toLowerCase()+'">'
         +'<button class="nu-runner-row" onclick="_nuRcRunnerToggle(\''+cardId+'\')" aria-expanded="false">'
           +_nuRowInner({no:no,silk:_rcSilkSrc(r),plate:'background:'+plateBg+';color:'+plateFg+';',name:name,hg:hg,jockey:jock==='—'?'':jock,trainer:trainer==='—'?'':trainer,
@@ -4880,7 +4925,7 @@ function rcSlRenderCard(){
           +'</div>'
           +'<div class="nu-ticket-divider" style="margin:0 -16px;"></div>'
           +_nuSpotHtml(r._spot)
-          +(_rcSlRace._day&&!(r.comment||'').trim()?'':'<div style="font-size:17px;line-height:1.4;min-height:60px;">'+(_rcEsc((r.comment||r.spotlight||'').trim())||'—')+'</div>')
+          +'<div style="font-size:17px;line-height:1.4;min-height:60px;">'+_rcEsc(rcSay(r,_rcSlAll))+'</div>'
           +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">'
             +'<div><div style="font-size:12px;opacity:.75;">'+'Form'+'</div><div style="font-size:15px;font-weight:600;">'+(form||'—')+'</div></div>'
             +'<div><div style="font-size:12px;opacity:.75;">'+'Age and weight'+'</div><div style="font-size:15px;font-weight:600;">'+([age,wt].filter(Boolean).join(', ')||'—')+'</div></div>'

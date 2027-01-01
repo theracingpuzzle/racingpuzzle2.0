@@ -288,7 +288,7 @@ function _pkListHTML(picks){
   const today=td();
   const row=function(r){
     const p=String(r.position||'').toUpperCase();
-    const badge=r.status==='pending'?r.race_time:r.status==='done'?(/^\d+$/.test(p)?ordinal(p):p):r.status==='void'?'NR':'–';
+    const badge=r.status==='pending'?(r.race_date===td()&&_rcCalledOff(r.course,r.race_time)?'Off':r.race_time):r.status==='done'?(/^\d+$/.test(p)?ordinal(p):p):r.status==='void'?'NR':'–';
     const how=r.kind==='knockout'?'Knockout'+(r.beat?', beat '+r.beat:''):'Cut to one';
     const day=r.race_date===today?'Today':new Date(r.race_date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
     const extra=r.status==='void'?'Didn’t run, so it doesn’t count':r.status==='none'?'No result came through':how;

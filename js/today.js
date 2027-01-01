@@ -379,7 +379,7 @@ function loadTodayCards(){
   if(!_todayCardsLoading){
     _todayCardsLoading=callRacingAPI('racecards/free',{}).then(function(data){
       window._todayMeetingsCache=data;window._todayMeetingsCacheDate=td();
-      setTimeout(pkBadge);
+      setTimeout(function(){pkBadge();_settleCalledOff();});
       return data;
     }).finally(function(){_todayCardsLoading=null;});
   }
@@ -3774,7 +3774,7 @@ async function _tpRefreshResults(){
   const had=typeof rcSwResultsData!=='undefined'?rcSwResultsData:[];
   window._todayResultsCache=null;
   if(typeof rcSwResultsData!=='undefined')rcSwResultsData=[];
-  try{ window._todayMeetingsCache=await callRacingAPI('racecards/free',{}); _rcMarkOutToday(window._todayMeetingsCache); }catch(e){}
+  try{ window._todayMeetingsCache=await callRacingAPI('racecards/free',{}); _rcMarkOutToday(window._todayMeetingsCache); _settleCalledOff(); }catch(e){}
   await fetchTodayResults();
   // The feed didn't answer: keep today's results we already had
   if(had.length&&!rcSwResultsData.length&&String(had[0].date||'').slice(0,10)===td())window._todayResultsCache=rcSwResultsData=had;
@@ -3811,6 +3811,18 @@ document.addEventListener('visibilitychange',function(){
   if(Date.now()-last<60000)return; // already fresh within the last minute
   _tpRefreshResults();
 });
+
+// A bet on a race that's been called off is refunded. It's put down as a
+// non-runner, so if the feed had it wrong the result still settles it.
+function _settleCalledOff(){
+  const today=td();let changed=false;
+  (D.bets||[]).concat(getVBank().bets||[]).forEach(function(b){
+    if(b.date!==today||(b.result&&b.result!=='pending')||!_rcCalledOff(b.track,b.time))return;
+    b.result='nr';b.returns=parseFloat(b.stake)||0;changed=true;
+  });
+  if(!changed)return;
+  save();updHdr();renderStats();renderToday();
+}
 
 // ── Auto-settle personal bets from race results ───────────────────────────────
 function syncBetResults(results){

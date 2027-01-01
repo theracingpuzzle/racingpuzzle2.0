@@ -7,8 +7,7 @@
 // One entry per day it ran, oldest first. Non-runners, missed targets and races
 // you only watched aren't runs of its own.
 function hpRuns(e){
-  const days=[...new Set((D.reviews||[]).filter(function(r){return r.profileId===e.id&&r.date;}).map(function(r){return r.date;}))].sort();
-  return days.map(function(d){return _wlReviewFor(e.id,d);}).filter(function(r){
+  return rvRuns(e).filter(function(r){return r.date;}).reverse().filter(function(r){
     return r.result!=='nr'&&r.result!=='missed'&&(r.position||['win','place','unplaced','loss'].includes(r.result));
   }).map(function(r){
     const n=parseInt(r.position)||0,won=r.result==='win'||n===1;
@@ -61,23 +60,64 @@ function _hpTarget(e){
   return(e.targets||[]).filter(function(t){return!t.date||t.date>=td();}).sort(function(a,b){return(a.date||'9').localeCompare(b.date||'9');})[0]||null;
 }
 function _hpTargetText(t){return[t.race,t.track].filter(Boolean).join(', ')+(t.date?', '+_rvShortDay(t.date):'');}
+// Today's race for a horse, off the cards: {say, next}. next is set until it's off
+let _hpIdx={src:null,by:{}};
+function hpToday(e){
+  const c=window._todayMeetingsCacheDate===td()&&window._todayMeetingsCache;
+  if(!c)return null;
+  if(_hpIdx.src!==c){
+    _hpIdx={src:c,by:{}};
+    (c.racecards||c.races||[]).forEach(function(r){if(!_rcIsAbandoned(r))(r.runners||r.horses||[]).forEach(function(h){if(!_rcIsRunnerNR(h)&&!/^nr$/i.test(h.status||''))_hpIdx.by[_rcTmwKey(h.horse||h.name)]=r;});});
+  }
+  const r=_hpIdx.by[_rcTmwKey(e.horse)];
+  if(!r)return null;
+  const course=r.course||r.venue||'',t=_rcRaceTime(r),at=t+' '+course.replace(/\s*\((AW|IRE|GB)\)\s*$/i,''),res=_rcResultFor(r,course);
+  const h=res&&(res.runners||[]).find(function(x){return _rcTmwKey(x.horse||x.name)===_rcTmwKey(e.horse);}),n=h&&parseInt(h.position||h.place);
+  if(h)return{say:n===1?'Won today':n?ordinal(n)+' today':'Ran today',next:''};
+  return _lgIsOff(t,course)?{say:'Ran today',next:''}:{say:'Runs today',next:at+', today'};
+}
+function _hpNext(e){
+  const now=hpToday(e),t=_hpTarget(e);
+  if(now&&now.next)return now.next;
+  const r=_frRunsTmw(e)&&_coTmw.races.find(function(x){return(x.runners||[]).some(function(h){return _frKey(h.horse||h.name)===_frKey(e.horse);});});
+  return r?_rcRaceTime(r)+' '+String(r.course||r.venue||'').replace(/\s*\([^)]*\)\s*$/,'')+', tomorrow':t&&t.date?_hpTargetText(t):'No entry seen yet';
+}
+// "Good to Soft or Soft, 2m 4f, Class 5"
+function _hpWants(e){
+  const any=function(l){return l.length<2?l.join(''):l.slice(0,-1).join(', ')+' or '+l[l.length-1];};
+  const ground=(e.goingPrefs||[]).filter(function(g){return!_WLE_GOING_JUNK.includes(String(g).toLowerCase());}).map(function(g){return String(g).replace(/ To /g,' to ');});
+  const trips=String(e.distancePref||'').split(',').map(function(x){x=x.trim();const plus=/\+$/.test(x);return/-/.test(x)?x:(_rvTrip(x.replace('+',''))||x)+(plus?' or more':'');}).filter(Boolean);
+  const t=_hpTarget(e),race=t&&!t.date?[t.race,/^any$/i.test(t.track||'')?'':t.track].filter(Boolean).join(', '):'';
+  return{line:[any(ground),any(trips),race?'':e.classPref==='Group'?'Group, Grade or Listed':e.classPref].filter(Boolean).join(', '),race:race};
+}
 function _hpFrontHTML(e,runs){
-  const t=_hpTarget(e),last=runs.slice(-6);
+  const why=rvSplit(e.reasonNote),grp=(_WLC_REASONS.find(function(r){return r.value===(e.reason||'eye-catcher');})||{}).label,tags=[grp].concat(why.tags).filter(Boolean);
+  const all=rvRuns(e).filter(function(r){return r.result!=='nr'&&r.result!=='missed'&&r.result!=='watched'&&(r.position||r.result);}),last=all[0],want=_hpWants(e),then=last&&(last.or||_rvMineThen(e,last));
+  const line=function(k,v){return v?'<span class="nu-hp-line"><span>'+k+'</span><span>'+esc(v)+'</span></span>':'';},mine=last?_rvMineThen(e,last):'';
   return'<span class="nu-hp-front">'
     +'<span class="nu-hp-top"><span class="mine"><b>'+(parseFloat(e.myRating)||'—')+'</b>My rating</span>'
       +'<span class="silk">'+(e.silkUrl?'<img src="'+esc(e.silkUrl)+'" alt="" onerror="this.remove()">':'')+'</span>'
       +'<span class="or"><b>'+(parseFloat(e.currentRating)||'—')+'</b>Official</span></span>'
-    +'<span class="nu-hp-gap">'+_hpGap(e)+'</span>'
+    +'<span class="nu-hp-gap">'+_hpGap(e)+(then&&parseFloat(e.myRating)?'<small>Last run: '+[last.or?'ran off '+last.or:'',mine?'you had it '+mine:'you hadn’t rated it yet'].filter(Boolean).join(', ')+'</small>':'')+'</span>'
     +'<span class="nu-hp-foot"><span class="nu-hp-name">'+esc(e.horse||'')+'</span>'
       +'<span class="nu-hp-sub">'+[e.age?esc(e.age)+'yo':'',esc(e.trainer||'')].filter(Boolean).join(', ')+'</span>'
-      +(last.length?'<span class="nu-hp-line"><span>'+(last.length===1?'Last run':'Last '+(['two','three','four','five','six'][last.length-2]))+'</span>'+_hpPips(last)+'</span>':'')
-      +(t?'<span class="nu-hp-line"><span>Next</span><span>'+esc(_hpTargetText(t))+'</span></span>':'')
+      +'<span class="nu-hp-tags">'+tags.map(function(x){return'<i>'+esc(x)+'</i>';}).join('')+'</span>'
+      +(why.words?'<span class="nu-hp-case">'+esc(why.words)+'</span>':'')
+      +line('Wants',want.line)+line('Target',want.race)
+      +line('Last run',last?[_rvFinish(_rvFromReview(last))||'Ran',last.course,_rvShortDay(last.date)].filter(Boolean).join(', '):'')
+      +line('Next',_hpNext(e))
     +'</span></span>';
+}
+// What the card can't say yet, by name. Nothing once it has the four that matter
+function _hpMissingHTML(e){
+  if(e.betReadiness==='cold')return'';
+  const miss=[!String(e.reasonNote||'').trim()&&'why you’re tracking it',!parseFloat(e.myRating)&&'your rating',!(e.goingPrefs||[]).length&&'the ground it wants',!String(e.distancePref||'').trim()&&'the trip it wants'].filter(Boolean);
+  return miss.length?'<button type="button" class="nu-hp-miss" onclick="openWLForm(\''+e.id+'\')"><span>Still to add: '+_nuListWords(miss)+'</span>'+_RC_CHEV+'</button>':'';
 }
 function _hpBackHTML(e,runs){
   const ground=_hpGroups(runs,'ground',HP_GROUND);
   const trips=_hpGroups(runs,'trip',[...new Set(runs.map(function(r){return r.trip;}).filter(Boolean))].sort(function(a,b){return a-b;}).map(function(f){return[f,_hpTrip(f)];}));
-  const says=runs.length?_hpSays(runs,ground):['No runs yet','Its record builds up here as you review its races.'];
+  const says=runs.length?_hpSays(runs,ground):['No runs yet','Its record builds up here as it runs.'];
   const list=function(gs){return gs.map(function(g){return'<span class="nu-hp-rec"><span><b>'+g.label+'</b><span>'+_hpFrom(g.runs)+'</span></span>'+_hpPips(g.runs)+'</span>';}).join('');};
   const intel=(e.intelEntries||[]).slice().sort(function(a,b){return(b.date||'').localeCompare(a.date||'');})[0];
   // What you've put in yourself. Trip and going only until its runs can show them.
@@ -86,8 +126,8 @@ function _hpBackHTML(e,runs){
   return'<span class="nu-hp-back"><span class="nu-hp-who">'+esc(e.horse||'')+'</span><span class="nu-hp-says">'+says[0]+'</span><span class="nu-hp-why">'+says[1]+'</span>'
     +list(ground)
     +(trips.length?'<span class="nu-hp-part">Trip</span>'+list(trips):'')
-    +(e.reasonNote||known.length?'<span class="nu-hp-part">What you know</span>'
-      +(e.reasonNote?'<span class="nu-hp-why">Why you’re watching: '+esc(e.reasonNote)+'</span>':'')
+    +(known.length||rvSplit(e.reasonNote).words.length>110?'<span class="nu-hp-part">What you know</span>'
+      +(rvSplit(e.reasonNote).words.length>110?'<span class="nu-hp-why">'+esc(rvSplit(e.reasonNote).words)+'</span>':'') // cut short on the front
       +known.map(function(r){return'<span class="nu-hp-line"><span>'+r[0]+'</span><span>'+esc(r[1])+'</span></span>';}).join(''):'')
   +'</span>';
 }
@@ -157,7 +197,7 @@ function _nuWlProfileHTML(e){
     +'<div class="nu-wlp-topbar"><button class="nu-wlp-back" onclick="_nuWlCloseProfile()">‹ '+src+'</button><button class="nu-wlp-edit" onclick="openWLForm(\''+e.id+'\')">Edit</button></div>'
     +'<button class="nu-hp-card" onclick="_nuWlFlip()">'+(back?_hpBackHTML(e,runs):_hpFrontHTML(e,runs))
       +'<span class="nu-hp-turn">'+(back?'Turn back to the front':'Turn over for its record')+'</span></button>'
-    +_frDetailBtn(e)
+    +_hpMissingHTML(e)
     +'<div class="nu-wlp-readiness"><h2 class="nu-hp-ask">How ready is it?</h2><div class="nu-wlp-stages">'
       +_NU_WL_STAGE_ORDER.map(function(id){
         const s=BR_STAGES.find(function(x){return x.id===id;}),on=(e.betReadiness||'watching')===id;

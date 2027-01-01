@@ -6,6 +6,8 @@
 // Field priority: distance_f (furlongs decimal) > distance_round > distance > dist
 // distance_round from the Racing API can be a bare number like "2" meaning 2 miles —
 // values ≤ 4 with no suffix are treated as miles since no UK race is under 4f shown this way.
+// Saved trips, in words: a horse tracked from a result used to keep "23" for 2m 7f
+function tripsTidy(s){return String(s||'').split(',').map(function(x){x=x.trim();return/^\d+(\.\d+)?$/.test(x)?formatDist(x):x;}).filter(Boolean).join(', ');}
 function formatDist(d){
   if(!d) return '';
   const s = String(d).trim();
@@ -4443,11 +4445,15 @@ function rcAddToWatchlist(horse, course, jockey, trainer, raceName, ofr, going, 
       date:    date||td(),
       course:  course||'',
       race:    raceName||'',
-      dist:    distF||'',
+      dist:    formatDist(distF),
       going:   cleanGoing,
       cls:     cleanClass,
       result:  resultVal,
-      position: position||''
+      position: position||'',
+      jockey:  position?_rvJockey(jockey):'', // before the off either can still change
+      or:      position?orNumber(ofr):'',
+      trainer: trainer||'',
+      time:    clock24(time||'',course)||''
     }
   });
 }

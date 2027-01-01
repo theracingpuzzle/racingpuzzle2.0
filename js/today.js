@@ -1062,8 +1062,9 @@ function _nuSetHeadline(n,mode){
   // (there's nothing to count) and with no Share button (nothing to share).
   if(mode==='quiet'){
     if(!isNew){el.style.display='none';return;}
+    const ran=getWL().filter(function(e){return e.betReadiness!=='cold'&&hpToday(e);}).length; // tracked once their race had gone
     el.style.display='block';
-    el.textContent='NO TRACKED HORSES TODAY';
+    el.textContent=ran?(ran===1?'ONE':ran)+' OF YOURS RAN TODAY':'NO TRACKED HORSES TODAY';
     return;
   }
   // New accounts get a welcome here until their setup list is done
@@ -1758,6 +1759,7 @@ async function checkWatchlistRunners(races){
       raceDist:a.raceDist||'',
       raceGoing:a.raceGoing||'',
       raceClass:a.raceClass||'',
+      jockey:a.jockey||'',or:a.or||'',trainer:a.trainer||'',
       result:(a.resultInfo&&a.resultInfo.result)||'',
       position:(a.resultInfo&&a.resultInfo.position)||'',
       sp:(a.resultInfo&&a.resultInfo.sp)||'',

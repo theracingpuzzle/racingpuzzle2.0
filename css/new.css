@@ -1469,6 +1469,9 @@ body.ui-new {
    something on the left with a figure on the right */
 .ui-new .nu-rr-no { width: 42px; flex-shrink: 0; align-self: flex-start; text-align: center; }
 .ui-new .nu-rr-no .nu-runner-plate { height: 40px; }
+.ui-new .nu-rr-silk { display: block; width: 48px; height: 48px; margin: -3px -3px 0; object-fit: contain; }
+.ui-new .nu-rr-no.has-silk .nu-runner-plate { width: auto; height: auto; margin-top: 1px; border: 0; background: none !important; color: inherit !important; font-size: 22px; line-height: 1; }
+.ui-new .nu-rr-no.has-silk .nu-rr-draw { margin-top: 0; }
 .ui-new .nu-rr-draw { display: block; margin: 4px -7px 0; font-size: 13px; font-weight: 600; line-height: 1.35; white-space: nowrap; }
 .ui-new .nu-rr-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; line-height: 1.35; }
 .ui-new .nu-rr-line .nu-runner-name-row { min-width: 0; padding-bottom: 2px; }
@@ -1562,6 +1565,9 @@ body.ui-new {
 .ui-new .nu-res-main { flex: 1; min-width: 0; }
 .ui-new .nu-res-name { font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .ui-new .nu-res-sub { font-size: 14px; line-height: 1.35; color: var(--nu-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-new .nu-res-silk { flex-shrink: 0; width: 40px; height: 40px; margin: 0 -4px; object-fit: contain; }
+.ui-new .nu-res-ran { font-size: 14px; line-height: 1.35; }
+.ui-new .nu-res-say { margin-top: 4px; font-size: 14px; line-height: 1.4; }
 .ui-new .nu-res-bet { font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--nu-accent); }
 .ui-new .nu-res-card.big .nu-res-row { min-height: 60px; }
 .ui-new .nu-res-card.big .nu-res-name { font-size: 17px; }
@@ -1650,6 +1656,14 @@ body.ui-new {
 .ui-new .nu-vs-plates { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 2px; border-bottom: 1px solid rgba(18,35,61,.18); }
 .ui-new .nu-vs-plate { box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; min-width: 0; }
 .ui-new .nu-vs-plate + .nu-vs-plate { text-align: right; }
+.ui-new .nu-vs-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; min-height: 20px; }
+.ui-new .nu-vs-plate + .nu-vs-plate .nu-vs-top { flex-direction: row-reverse; }
+.ui-new .nu-vs-silk { display: block; flex-shrink: 0; width: 48px; height: 48px; margin: -4px; object-fit: contain; }
+.ui-new .nu-vs-plate.has-silk, .ui-new .nu-sl-plate.has-silk { background: #dbe5f0 !important; color: var(--nu-card-fg) !important; }
+.ui-new .nu-sl-plate .nu-vs-silk { width: 64px; height: 64px; margin: -6px 0 6px -6px; }
+.ui-new .nu-vs-says { margin-top: 16px; }
+.ui-new .nu-vs-say { padding: 12px 0; border-top: 1px solid var(--nu-divider); font-size: 15px; line-height: 1.45; color: #fff; }
+.ui-new .nu-vs-say b { display: block; }
 .ui-new .nu-vs-tag { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; }
 .ui-new .nu-vs-tag svg { flex-shrink: 0; }
 .ui-new .nu-vs-plate + .nu-vs-plate .nu-vs-tag { justify-content: flex-end; }

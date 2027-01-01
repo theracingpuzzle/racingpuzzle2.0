@@ -29,7 +29,7 @@ function _vsFacts(r){
     mine:orNumber(prof&&prof.myRating),or:orNumber(e.or),form:e.form,wt:_rcSlWeight(r),
     draw:r.draw&&String(r.draw)!=='0'?String(r.draw):'',jockey:e.jockey,trainer:e.trainer,
     spot:_rcSpot(r._spot,true),rpr:orNumber(r._rpr),ts:orNumber(r._ts), // only on tomorrow's cards
-    bg:silk||'var(--nu-raised)',fg:silk?_rcReadableTextOn(silk):'#fff'
+    silk:_rcSilkSrc(r),bg:silk||'var(--nu-raised)',fg:silk?_rcReadableTextOn(silk):'#fff'
   };
 }
 // Bebas Neue is about .41em a letter: shrink a name whose longest word won't fit
@@ -38,9 +38,17 @@ function _vsFit(name,room,most){
   const longest=Math.max.apply(null,name.split(/\s+/).map(function(w){return w.length;}));
   return Math.max(18,Math.min(most,Math.floor(room/(longest*.42))));
 }
+function _vsSilk(src){return src?'<img class="nu-vs-silk" src="'+src+'" alt="" onerror="const p=this.closest(\'.has-silk\');if(p)p.classList.remove(\'has-silk\');this.remove()">':'';}
+// The feed's comment on each, under the buttons so they stay in reach
+function _vsComments(a,b){
+  const one=function(r){const t=String(r.comment||'').trim();return t?'<div class="nu-vs-say"><b>'+_rcEsc(_rcSlName(r))+'</b>'+_rcEsc(t)+'</div>':'';};
+  const t=one(a)+one(b);
+  return t?'<div class="nu-vs-says">'+t+'</div>':'';
+}
 function _vsPlate(f,tag,priced){
-  return '<div class="nu-vs-plate" style="background:'+f.bg+';color:'+f.fg+';">'
-    +'<div class="nu-vs-tag">'+tag+'</div>'
+  // The silks themselves where the feed has them, else a plate in their main colour
+  return '<div class="nu-vs-plate'+(f.silk?' has-silk':'')+'" style="background:'+f.bg+';color:'+f.fg+';">'
+    +'<div class="nu-vs-top"><div class="nu-vs-tag">'+tag+'</div>'+_vsSilk(f.silk)+'</div>'
     +'<div class="nu-vs-name" style="font-size:'+_vsNameSize(f.name)+'px;">'+_rcEsc(f.name)+'</div>'
     +(priced?'<div class="nu-vs-price">'+_rcEsc(f.price||'—')+'</div>':'')
   +'</div>';
@@ -300,7 +308,8 @@ function _rcKoMatchHtml(st){
     +_vsTicket(st.by[st.leader],st.by[st.next],lead,st.streak?'Challenger':'Up against')
     +'<div class="nu-sl-actions">'+btn(0,st.leader)+btn(1,st.next)+'</div>'
     +(st.done?'':'<div class="nu-sl-swipe-hint">'+_VS_SWIPE_HINT+'</div>')
-    +'<div class="nu-sl-swipe-hint">'+(after?'Next up: '+_rcEsc(st.after)+(price?', '+_rcEsc(price):''):'Last match-up')+'</div>';
+    +'<div class="nu-sl-swipe-hint">'+(after?'Next up: '+_rcEsc(st.after)+(price?', '+_rcEsc(price):''):'Last match-up')+'</div>'
+    +_vsComments(st.by[st.leader],st.by[st.next]);
 }
 function rcKoPick(side){
   const g=_rcKoGame(),st=g&&_rcKoPlay(g);

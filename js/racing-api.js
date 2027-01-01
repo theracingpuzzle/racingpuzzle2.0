@@ -37,14 +37,28 @@ function saveRacingCreds(){
   setTimeout(()=>{const el=document.getElementById('racing-api-status');if(el){el.textContent='';el.style.color='';}},3000);
 }
 
+// Everything asks for the free lists by name. On the Basic plan (1 Jan 2027)
+// the fuller ones are used in their place: silks, a comment on each runner,
+// starting prices and beaten distances. If the feed won't give one, the free
+// list is used and the fuller one is tried again later.
+const _RA_FULL={'racecards/free':'racecards/basic','results/today/free':'results/today'};
+const _raWait={};
 async function callRacingAPI(endpoint, params={}){
+  const full=_RA_FULL[endpoint];
+  if(full&&Date.now()>=(_raWait[full]||0)){
+    try{return await _raCall(full,params);}
+    catch(e){_raWait[full]=Date.now()+(e.status>=400&&e.status<500&&e.status!==429?30:2)*60000;}
+  }
+  return _raCall(endpoint,params);
+}
+async function _raCall(endpoint, params){
   // Credentials are stored as Cloudflare Worker secrets — never sent from the client
   const resp=await fetch('https://racing-proxy.theracingpuzzle.workers.dev',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({type:'racing',endpoint,params})
   });
-  if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error||e.detail||'API error '+resp.status);}
+  if(!resp.ok){const e=await resp.json().catch(()=>({}));const x=new Error(e.error||e.detail||'API error '+resp.status);x.status=resp.status;throw x;}
   const data=await resp.json();
   [data.racecards,data.results,data.races].forEach(function(l){if(Array.isArray(l))l.forEach(function(r){tidyRaceNames(raceTo24(r));});});
   return data;
@@ -73,6 +87,8 @@ async function testRacingAPI(){
   if(st){st.innerHTML='<div style="font-family:monospace;font-size:11px;color:var(--mut);">Testing…</div>';}
   const lines=['Credentials: stored server-side (Cloudflare Worker)','---'];
   const tests=[
+    {label:'racecards/basic (silks and comments)',endpoint:'racecards/basic',params:{}},
+    {label:'results/today (starting prices)',endpoint:'results/today',params:{}},
     {label:'racecards/free (today)',endpoint:'racecards/free',params:{}},
     {label:'results/today/free',endpoint:'results/today/free',params:{}},
     {label:'results/yesterday (needs paid plan)',endpoint:'results/yesterday',params:{}},

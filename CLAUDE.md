@@ -215,7 +215,7 @@ Simple key/value and ordered text rows — no complex schema.
 3. **`bet_stats`** — likely a DB view. Never attempt to upsert/insert into it.
 
 ### External APIs
-- **Racing API** — proxied through `https://racing-proxy.theracingpuzzle.workers.dev` (Cloudflare Worker). Credentials stored in `D.settings.racingCreds` (Supabase-synced) and cached in `localStorage` under `RACING_CREDS_KEY`. `callRacingAPI(endpoint, params)` in `racing-api.js` is the single call site.
+- **Racing API** — proxied through `https://racing-proxy.theracingpuzzle.workers.dev` (Cloudflare Worker). Credentials stored in `D.settings.racingCreds` (Supabase-synced) and cached in `localStorage` under `RACING_CREDS_KEY`. `callRacingAPI(endpoint, params)` in `racing-api.js` is the single call site. On the Basic plan (1 Jan 2027) it swaps `racecards/free` and `results/today/free` for the fuller lists (`_RA_FULL`), and falls back to the free ones. They add `silk_url` and `comment` (the feed's own pre-race note: it stopped sending Spotlight in June 2026) to each runner, and `sp`, `btn` to results. Show the comment live and don't save it. Odds, tip and verdict need the Standard plan.
 - **Claude API** (Coach, horse reports, filling in from a screenshot): only the account in `canCoach()` (config.js) has them. `_coFetch` in `coach.js` calls `supabase/functions/coach`, which checks the login and holds the key (`ANTHROPIC_API_KEY`); until that key is set it answers 503 and the old Cloudflare route is used.
 - **League rows are other people's typing**: `_lgClean` checks every row in `_lgFetch`; use `_lgEsc` in HTML and `_lgJs` inside an `onclick`. The database refuses the same characters.
 

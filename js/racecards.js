@@ -379,7 +379,7 @@ async function _rcTmwLoadForm(){
     (data.racecards||data.races||[]).forEach(function(race){
       if(String(race.date||race.off_dt||'').slice(0,10)!==day)return; // never today's by mistake
       cards.push(race);
-      (race.runners||[]).forEach(function(h){by[_rcTmwKey(h.horse||h.name)]={form:String(h.form||'').trim(),age:h.age||'',lbs:h.weight||h.lbs||h.weight_lbs||'',draw:+h.draw||''};});
+      (race.runners||[]).forEach(function(h){by[_rcTmwKey(h.horse||h.name)]={form:String(h.form||'').trim(),age:h.age||'',lbs:h.weight||h.lbs||h.weight_lbs||'',draw:+h.draw||'',silk:h.silk_url||'',comment:String(h.comment||'').trim()};});
     });
     if(Object.keys(by).length||f.day!==day){f.by=by;f.races=cards;}
     f.day=day;
@@ -399,7 +399,7 @@ function _rcTmwAddForm(){
     race._miss=now?_rcNotOnCard(race.runners||[],now.runners||now.horses||[]):[];
     (race.runners||[]).forEach(function(x){
       const h=_rcTmwForm.by[_rcTmwKey(x.horse)];
-      if(h){x.form=h.form;x.age=h.age;x.lbs=h.lbs;x.draw=x.draw||h.draw;}
+      if(h){x.form=h.form;x.age=h.age;x.lbs=h.lbs;x.draw=x.draw||h.draw;x.silk_url=h.silk;x.feedComment=h.comment;}
     });
   });
 }
@@ -410,8 +410,8 @@ function _rcTmwAddForm(){
 let _rcTmwOn=false,_rcTmwY=0,_rcTmwId='';
 function _rcTmwRunner(x,to){
   return Object.assign(to||{horse:x.horse,number:x.cloth,jockey:x.jockey,trainer:x.trainer,ofr:x.official_rating,
-    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,comment:pzNote(x.note),_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth,_spot:x.spotlight_score},
-    {form:x.form||'',age:x.age||'',lbs:x.lbs||'',draw:x.draw,_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
+    silk_1:x.silk_1,silk_2:x.silk_2,silk_3:x.silk_3,_rpr:x.rpr_best,_ts:x.topspeed,_cloth:x.cloth,_spot:x.spotlight_score},
+    {form:x.form||'',age:x.age||'',lbs:x.lbs||'',draw:x.draw,silk_url:x.silk_url||'',comment:pzNote(x.note)||x.feedComment||'',_slLive:x.live_price||'',_slPrice:x.live_price||x.forecast||'',_slEv:x.live_ev==null?null:x.live_ev});
 }
 function _rcTmwPlay(raceId){
   _pkFrom=false;
@@ -721,7 +721,7 @@ function _nuRowInner(o){
   const has=o.mine&&o.mine!=='—';
   const ratings=(o.mine===undefined?'':'<span class="nu-rr-mine'+(has?'':' none')+'">Mine <b data-mine>'+o.mine+'</b></span>')+(o.off?'<span>Off. <b>'+o.off+'</b></span>':'');
   const form=o.form===undefined?null:o.form?'<span>Form <b class="nu-rr-form">'+o.form+'</b></span>':'No form';
-  return'<span class="nu-rr-no"><span class="nu-runner-plate" style="'+o.plate+'">'+o.no+'</span>'+(o.draw?'<span class="nu-rr-draw">Draw '+o.draw+'</span>':'')+'</span>'
+  return'<span class="nu-rr-no'+(o.silk?' has-silk':'')+'">'+(o.silk?'<img class="nu-rr-silk" src="'+o.silk+'" alt="" loading="lazy" onerror="this.parentElement.classList.remove(\'has-silk\');this.remove()">':'')+'<span class="nu-runner-plate" style="'+o.plate+'">'+o.no+'</span>'+(o.draw?'<span class="nu-rr-draw">Draw '+o.draw+'</span>':'')+'</span>'
     +'<span class="nu-runner-body">'
       +'<span class="nu-rr-line"><span class="nu-runner-name-row"><span class="nu-runner-name">'+o.name+'</span>'+(o.hg?'<span class="nu-runner-hg">'+o.hg+'</span>':'')+'</span>'
         +'<span class="nu-rr-price'+(o.forecast?' fc':'')+'" data-price'+(o.base?' data-base="'+o.base+'"':'')+'>'+o.price+'</span></span>'
@@ -741,12 +741,13 @@ function _nuTomorrowRunnerRow(x,raceId){
   return '<div class="nu-runner-card'+(open?' nu-runner-open':'')+'" id="'+id+'"'+(nr?' style="opacity:.5;"':'')+'>'
     +'<button class="nu-runner-row"'+(nr?' disabled':' onclick="_nuToggleTomorrowRunner(\''+id+'\',\''+_rcEsc(key)+'\')" aria-expanded="'+open+'"')+'>'
       +(nr?'<span class="nu-runner-plate" style="background:#fff;color:var(--nu-card-fg);">'+(x.cloth||'')+'</span><span class="nu-runner-body"><span class="nu-runner-name">'+name+'</span><span class="nu-runner-sub">Non-runner</span></span>'
-        :_nuRowInner({no:x.cloth||'',plate:'background:#fff;color:var(--nu-card-fg);',name:name,jockey:_rcEsc(x.jockey||''),trainer:_rcEsc(x.trainer||''),draw:_rcEsc(x.draw||''),
+        :_nuRowInner({no:x.cloth||'',silk:_rcSilkSrc(x),plate:'background:#fff;color:var(--nu-card-fg);',name:name,jockey:_rcEsc(x.jockey||''),trainer:_rcEsc(x.trainer||''),draw:_rcEsc(x.draw||''),
           price:_rcEsc(live||fc||'—'),base:'—',forecast:!live&&!!fc,off:_rcEsc(x.official_rating||''),form:x.form===undefined?undefined:_rcEsc(x.form),extra:x.value_flag?'<span class="nu-runner-value">Value</span>':''}))
     +'</button>'
     +(nr?'':'<div class="nu-runner-panel-wrap" id="'+id+'-panel" style="display:'+(open?'block':'none')+';"><div class="nu-runner-panel">'
       +_nuPriceStripHtml({raceId:raceId,cloth:x.cloth,model:x.live_model_chance,market:x.live_market_chance,ev:x.live_ev,live:live,forecast:fc,only:x._only,fair:x._fair})
       +_nuSpotHtml(x.spotlight_score)
+      +(x.feedComment?'<div class="nu-runner-detail">'+_rcEsc(x.feedComment)+'</div>':'')
       +(ratings.length?'<div class="nu-tcard-rating-cols">'+ratings.map(function(r){return '<div class="nu-tcard-rating-col"><div class="nu-tcard-rating-num">'+_rcEsc(r[1])+'</div><div class="nu-tcard-rating-lbl">'+r[0]+'</div></div>';}).join('')+'</div>':'')
       +(x.note?'<div class="nu-runner-detail">'+_rcEsc(pzNote(x.note))+'</div>':'')
     +'</div></div>')
@@ -1512,10 +1513,16 @@ function stripCountrySuffix(name){
 function realSilk(url){
   return /body=solid:e0e0e0&sleeves=solid:e0e0e0&cap=solid:e0e0e0/i.test(url||'')?'':(url||'');
 }
+// The silks as a picture, or '' where the feed has none. Only the feed's own address
+function _rcSilkSrc(r){
+  const u=realSilk(r&&(r.silk_url||r.silkUrl)||'');
+  return /^https:\/\/silks\.theracingapi\.com\//.test(u)?_rcEsc(u):'';
+}
 // Horse names as they arrive from the racing feed
 function tidyRaceNames(race){
   (race.races||[]).forEach(tidyRaceNames);
   [].concat(race.runners||[],race.horses||[]).forEach(function(h){
+    if(h&&h.sp)h.sp=/^ev/i.test(h.sp)?'Evs':_rvOdds(h.sp); // 9/4F is 9/4, and was the favourite
     if(h&&h.horse)h.horse=stripCountrySuffix(h.horse);
     else if(h&&h.name)h.name=stripCountrySuffix(h.name);
   });
@@ -2124,13 +2131,13 @@ function rcSwRenderRunners(idx, course, el){
       const cmt=(r.comment||r.spotlight||'').trim();
       return '<div class="nu-runner-card" id="'+cardId+'" data-horse="'+name.replace(/"/g,'&quot;').toLowerCase()+'">'
         +'<button class="nu-runner-row" onclick="_nuRcRunnerToggle(\''+cardId+'\')" aria-expanded="false">'
-          +_nuRowInner({no:no,plate:'background:'+plateBg+';color:'+plateFg+';',name:name,hg:hg,jockey:jock==='—'?'':jock,trainer:trainer==='—'?'':trainer,
+          +_nuRowInner({no:no,silk:_rcSilkSrc(r),plate:'background:'+plateBg+';color:'+plateFg+';',name:name,hg:hg,jockey:jock==='—'?'':jock,trainer:trainer==='—'?'':trainer,
             draw:r.draw&&String(r.draw)!=='0'?r.draw:'',form:form&&form!=='-'?form:'',price:r.sp||r.price||r.odds||'—',mine:qr?qr.mr:'—',off:rpr==='-'?'':rpr,
             extra:betChipHtml+(valueText?'<span class="nu-runner-value">'+valueText+'</span>':'')})
         +'</button>'
         +'<div class="nu-runner-panel-wrap" id="'+panelId+'" style="display:none;">'
           +'<div class="nu-runner-panel">'
-            +(cmt?'<div class="nu-runner-detail">'+cmt+'</div>':'')
+            +(cmt?'<div class="nu-runner-detail">'+_rcEsc(cmt)+'</div>':'')
             +_nuFactsHtml(r,runners,_wtRaw,'<button class="nu-fact nu-fact-btn" aria-label="Change my rating" onclick="rcQuickRate(event,\''+name.replace(/'/g,"\\'")+'\',\''+rpr+'\',\''+trainer.replace(/'/g,"\\'")+'\',\''+String(r.age||'')+'\')"><span class="nu-fact-num" data-mine>'+(qr?qr.mr:'—')+'</span><span class="nu-fact-lbl">My rating</span></button>')
             +'<div class="nu-tcard-hero-actions">'
               +'<button class="nu-btn nu-btn-dark" onclick="event.stopPropagation();rcRunnerBet('+_rdi+',this)">Log a bet</button>'
@@ -2230,8 +2237,8 @@ function rcSwRenderRunners(idx, course, el){
           +(r.dslr!=null&&r.dslr!==''?'<div class="rc-runner-detail-row"><span class="rc-detail-lbl">Last run</span><span class="rc-runner-jt">'+r.dslr+' days ago</span></div>':'')
           +(r.owner?'<div class="rc-runner-detail-row"><span class="rc-detail-lbl">Owner</span><span class="rc-runner-jt" style="color:var(--mut);">'+r.owner+'</span></div>':'')
           +(_cmt?'<div style="margin-top:6px;padding:7px 10px;border-radius:7px;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2);">'
-            +'<div style="font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#f59e0b;margin-bottom:4px;">Spotlight</div>'
-            +'<div style="font-size:12px;line-height:1.6;color:var(--txt);">'+_cmt+'</div>'
+            +'<div style="font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#f59e0b;margin-bottom:4px;">Comment</div>'
+            +'<div style="font-size:12px;line-height:1.6;color:var(--txt);">'+_rcEsc(_cmt)+'</div>'
           +'</div>':'')
         +'</div>'
         :'';
@@ -3828,15 +3835,20 @@ function _rcResultCardHtml(race,course,inMeet){
     const pos=r.position||r.place||(i+1),num=parseInt(pos)>0;
     const horse=stripCountrySuffix(r.horse||r.name||'—'),jock=r.jockey||'',trainer=r.trainer||'';
     const ofr=r.ofr||r['or']||r.official_rating||r.officialRating||r.rpr||rcGetOFR(horse)||'';
-    const y=yours.find(function(x){return x.runner===r;}),line=_rcStakeText(y);
+    const y=yours.find(function(x){return x.runner===r;}),line=_rcStakeText(y),silk=_rcSilkSrc(r);
+    const away=parseInt(pos)>1?parseFloat(r.ovr_btn||r.btn):0;
+    const ran=[r.sp,away>0?'beaten '+formatBeatenDistance(away):''].filter(Boolean).join(', ');
     const btn=y&&y.wl
       ?'<button class="nu-res-act on" aria-label="Open '+_rcEsc(horse)+'’s profile" onclick="window._wlProfileSource=\'racecards\';openWLProfile(\''+esc(y.wl.id)+'\')">Profile</button>'
       :'<button class="nu-res-act" aria-label="Track '+_rcEsc(horse)+'" onclick="rcAddToWatchlist(\''+[horse,course,jock,trainer,name,ofr,race.going||race.going_description||'',time,race.date||td(),race.distance_f||race.distance_round||race.distance||race.dist||'',pos==='-'?'':pos,raceClass,r.silk_url||r.silk||'',r.age||''].map(esc).join('\',\'')+'\')">Track</button>';
     return '<div class="nu-res-row'+(parseInt(pos)===1?' won':'')+(line&&y.who!=='The Puzzler'?' yours':'')+'">'
       +'<span class="nu-res-pos">'+(num?ordinal(pos):_rcEsc(pos))+'</span>'
+      +(silk?'<img class="nu-res-silk" src="'+silk+'" alt="" loading="lazy" onerror="this.remove()">':'')
       +'<div class="nu-res-main"><div class="nu-res-name">'+_rcEsc(horse)+'</div>'
         +'<div class="nu-res-sub">'+_rcEsc([num?'':pos==='-'?'No finishing position':_rcFinishText(pos).replace(/^./,function(c){return c.toUpperCase();}),jock,trainer].filter(Boolean).join(', '))+'</div>'
+        +(ran?'<div class="nu-res-ran">'+_rcEsc(ran)+'</div>':'')
         +(line?'<div class="nu-res-bet">'+line+'</div>':'')
+        +(inMeet&&y&&r.comment?'<div class="nu-res-say">'+_rcEsc(r.comment)+'</div>':'') // how your own horses ran
       +'</div>'+btn+'</div>';
   };
   return (inMeet?'':'<button class="nu-res-hdr nu-res-open" data-course="'+_rcEsc(course)+'" data-time="'+_rcEsc(time)+'" onclick="rcOpenRaceAt(this.dataset.course,this.dataset.time)"><span class="nu-res-time">'+_rcEsc(time)+'</span><span class="nu-res-hdr-main"><span class="nu-res-course">'+_rcEsc(course)+'</span><span class="nu-res-info">'+_rcEsc(_rcResFacts(race)||name)+'</span></span>'+_RC_CHEV+'</button>')
@@ -4855,8 +4867,8 @@ function rcSlRenderCard(){
       +'</div>'
       +'<div class="nu-sl-dots" aria-hidden="true">'+dots.map(function(s){return'<span class="nu-sl-dot" style="'+s+'"></span>';}).join('')+'</div>'
       +'<div class="nu-runner-card" id="rc-sl-card" style="margin-top:18px;overflow:hidden;">'
-        +'<div style="background:'+plateBg+';color:'+plateFg+';padding:16px;display:flex;justify-content:space-between;align-items:flex-end;">'
-          +'<div><div style="font-size:15px;font-weight:600;">No. '+no+(draw?', Draw '+r.draw:'')+'</div>'
+        +'<div class="nu-sl-plate'+(_rcSilkSrc(r)?' has-silk':'')+'" style="background:'+plateBg+';color:'+plateFg+';padding:16px;display:flex;justify-content:space-between;align-items:flex-end;">'
+          +'<div>'+_vsSilk(_rcSilkSrc(r))+'<div style="font-size:15px;font-weight:600;">No. '+no+(draw?', Draw '+r.draw:'')+'</div>'
             +'<div style="font-family:var(--font-display);font-size:40px;line-height:.95;margin-top:8px;">'+name+'</div></div>'
           +'<div style="font-family:var(--font-display);font-size:44px;line-height:.9;">'+(sp||'—')+'</div>'
         +'</div>'
@@ -4868,7 +4880,7 @@ function rcSlRenderCard(){
           +'</div>'
           +'<div class="nu-ticket-divider" style="margin:0 -16px;"></div>'
           +_nuSpotHtml(r._spot)
-          +(_rcSlRace._day&&!(r.comment||'').trim()?'':'<div style="font-size:17px;line-height:1.4;min-height:60px;">'+((r.comment||r.spotlight||'').trim()||'—')+'</div>')
+          +(_rcSlRace._day&&!(r.comment||'').trim()?'':'<div style="font-size:17px;line-height:1.4;min-height:60px;">'+(_rcEsc((r.comment||r.spotlight||'').trim())||'—')+'</div>')
           +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">'
             +'<div><div style="font-size:12px;opacity:.75;">'+'Form'+'</div><div style="font-size:15px;font-weight:600;">'+(form||'—')+'</div></div>'
             +'<div><div style="font-size:12px;opacity:.75;">'+'Age and weight'+'</div><div style="font-size:15px;font-weight:600;">'+([age,wt].filter(Boolean).join(', ')||'—')+'</div></div>'
@@ -4991,8 +5003,8 @@ function rcSlRenderCard(){
       // Comment / Spotlight — always visible above stats grid
       +(r.comment||r.spotlight?
         '<div style="padding:10px 14px 12px;border-top:2px solid '+_slkC.body+';background:rgba(245,158,11,.04);">'
-          +'<div style="font-family:var(--font);font-size:8px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#f59e0b;margin-bottom:5px;">Spotlight</div>'
-          +'<div style="font-size:12px;line-height:1.65;color:var(--txt);">'+(r.comment||r.spotlight||'').trim()+'</div>'
+          +'<div style="font-family:var(--font);font-size:8px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#f59e0b;margin-bottom:5px;">Comment</div>'
+          +'<div style="font-size:12px;line-height:1.65;color:var(--txt);">'+_rcEsc((r.comment||r.spotlight||'').trim())+'</div>'
         +'</div>'
        :'')
 

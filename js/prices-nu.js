@@ -37,7 +37,7 @@ async function prcOpen(raceId,day){
   if(!data){mine.state='failed';mine.want=raceId;_prcRender();return;}
   data.races.forEach(raceTo24);
   if(day===td())_prcMarkOut(data.races);
-  mine.races=data.races.filter(function(r){return r.race_id===raceId||!(day===td()&&_lgIsOff(r.off_time,r.venue));})
+  mine.races=data.races.filter(function(r){return r.race_id===raceId||!(day===td()&&(_lgIsOff(r.off_time,r.venue)||_rcCalledOff(r.venue,r.off_time)));})
     .sort(function(a,b){return a.venue===b.venue?timeToMins(a.off_time,a.venue)-timeToMins(b.off_time,b.venue):data.races.indexOf(a)-data.races.indexOf(b);});
   mine.at=Math.max(0,mine.races.findIndex(function(r){return r.race_id===raceId;}));
   mine.state='';
@@ -56,6 +56,8 @@ function _prcRun(){const r=_prcRace();return r?(r.runners||[]).filter(function(x
 function _prcRender(){
   const el=document.getElementById('nu-prc');
   if(!el||!_prc)return;
+  // One abandoned while this is open is skipped too
+  if(_prc.day===td())_prc.races=_prc.races.filter(function(x,i){return i<=_prc.at||!_rcCalledOff(x.venue,x.off_time);});
   const r=_prcRace(),next=_prc.races[_prc.at+1];
   const nav='<div class="nu-prc-nav"><button class="nu-prc-link" onclick="prcClose()">‹ '+(_prc.day===td()?'Race':'Back')+'</button>'
     +(next?'<button class="nu-prc-link" onclick="prcNext()">Next: '+_rcEsc(next.off_time+(next.venue===r.venue?'':' '+next.venue))+' ›</button>':'')+'</div><h1 class="nu-prc-h">Prices</h1>';

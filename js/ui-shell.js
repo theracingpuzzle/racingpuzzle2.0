@@ -203,7 +203,7 @@ function rpos(off=0,isDrag=false){
 
 function goTo(i){
   if(i===RESULTS_CARD&&_noResultsCard()){i=RESULTS_CARD-1;rcSwSetDay('today');_rcMeet='';_rcShowResults=true;}
-  if(i!==1)_rcFromToday=null;
+  if(i!==1){_rcFromToday=null;_rcRead=null;}
   cur=i;
   rpos(0,false);
   // Sync bottom nav

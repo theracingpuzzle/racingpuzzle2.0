@@ -1062,7 +1062,18 @@ function rcOpenRaceAt(course,time){
 // and a way back to where you were on Today
 let _rcFromToday=null; // {course,y}
 function _rcTodayBox(){return document.querySelector('#c0 .cin');}
-function _rcSeeRace(course,time,horse){
+// Opened from a Morning Read story: {title, key, list:[{course,t,horse}]}. While
+// the race on show is one of its own, the page has only the story's races on it.
+let _rcRead=null;
+function _rcReadOn(m,race){
+  if(!_rcRead||!m||!race)return -1;
+  const c=_rcValNormCourse(m.course),t=timeToMins(_rcRaceTime(race),m.course);
+  return _rcRead.list.findIndex(function(x){return _rcValNormCourse(x.course)===c&&timeToMins(x.t,x.course)===t;});
+}
+function _rcReadGo(i){const x=_rcRead&&_rcRead.list[i];if(x&&rcOpenRaceAt(x.course,x.t)&&x.horse)_rcShowHorse(x.horse);}
+function _rcReadAll(){_rcRead=null;rcSwRenderUI();}
+function _rcSeeRace(course,time,horse,read){
+  _rcRead=read||null;
   const box=_rcTodayBox(),from={course:_rcValNormCourse(course),y:box?box.scrollTop:0};
   _rcFromToday=from;
   _rcGoToRace(course,time,horse);
@@ -1105,21 +1116,31 @@ function _rcTimeLabel(r,course,next){
   return'';
 }
 
-function _rcRenderMeeting(el,m){
-  const next=_rcNextRace(m.races,m.course);
+// The one picked, else the next off, else the last
+function _rcRaceShown(m){
   const picked=_rcMeetTimes[m.course];
-  const race=m.races.find(function(r){return _rcRaceTime(r)===picked;})||next||m.races[m.races.length-1];
+  return m.races.find(function(r){return _rcRaceTime(r)===picked;})||_rcNextRace(m.races,m.course)||m.races[m.races.length-1];
+}
+function _rcReadStrip(at){
+  if(_rcRead.list.length<2)return'';
+  const one=new Set(_rcRead.list.map(function(x){return _rcValNormCourse(x.course);})).size===1;
+  return '<div class="nu-time-strip nu-rd-strip" role="group" aria-label="'+_rcEsc(_rcRead.title)+'">'+_rcRead.list.map(function(x,i){
+    return '<button class="nu-time'+(i===at?' on':'')+'" aria-pressed="'+(i===at)+'" onclick="_rcReadGo('+i+')"><span class="nu-time-t">'+_rcEsc(x.t)+'</span>'+(x.horse||!one?'<span class="nu-time-l">'+_rcEsc(x.horse||x.course.replace(/\s*\([^)]*\)\s*$/,''))+'</span>':'')+'</button>';
+  }).join('')+'</div>';
+}
+function _rcRenderMeeting(el,m){
+  const next=_rcNextRace(m.races,m.course),race=_rcRaceShown(m),at=_rcReadOn(m,race);
   const time=_rcRaceTime(race),run=_rcIsRun(race,m.course),gone=_rcIsAbandoned(race);
   const res=gone?null:_rcResultFor(race,m.course),full=!!res&&_rcFullCard===race;
   const idx=_rcRegisterRace(m.course,race);
   const facts=res?['Finished, '+(res.runners||[]).filter(function(h){return !_rcIsRunnerNR(h);}).length+' ran.',_rcResFacts(res)].filter(Boolean).join(' '):[gone?'Abandoned.':run?'Went off at '+time+'. Result to come.':_rcOffIn(time,m.course).replace(/^in /,'Off in ').replace(/^s/,'S')+'.',_rcCourseHitRateText(m.course)].filter(Boolean).join(' ');
-  el.innerHTML='<div class="nu-time-strip" role="group" aria-label="Race times at '+_rcEsc(m.course)+'">'
+  el.innerHTML=(at>-1?_rcReadStrip(at):'<div class="nu-time-strip" role="group" aria-label="Race times at '+_rcEsc(m.course)+'">'
       +m.races.map(function(r){
         const on=r===race,lbl=_rcTimeLabel(r,m.course,next);
         return '<button class="nu-time'+(on?' on':'')+(_rcIsRun(r,m.course)||_rcIsAbandoned(r)?' run':'')+'" aria-pressed="'+on+'" data-time="'+_rcEsc(_rcRaceTime(r))+'" onclick="rcPickRaceTime(this)"><span class="nu-time-t">'+_rcRaceTime(r)+'</span>'+(lbl?'<span class="nu-time-l">'+lbl+'</span>':'')+'</button>';
       }).join('')
-    +'</div>'
-    +'<div class="nu-race-head"><div class="nu-race-head-main"><h2 class="nu-race-head-name">'+_rcEsc(race.race_name||race.name||race.title||'Race')+'</h2><div class="nu-race-head-sub">'+_rcEsc(facts)+'</div>'+(res&&!full?'':'<div class="nu-race-head-sub">'+_rcEsc(_rcCardFacts(race))+'</div>')+'</div>'
+    +'</div>')
+    +'<div class="nu-race-head"><div class="nu-race-head-main">'+(at>-1?'<div class="nu-race-head-sub">'+_rcEsc(m.course.replace(/\s*\([^)]*\)\s*$/,'')+' '+time)+'</div>':'')+'<h2 class="nu-race-head-name">'+_rcEsc(race.race_name||race.name||race.title||'Race')+'</h2><div class="nu-race-head-sub">'+_rcEsc(facts)+'</div>'+(res&&!full?'':'<div class="nu-race-head-sub">'+_rcEsc(_rcCardFacts(race))+'</div>')+'</div>'
       +(gone||(run&&!full)?'':full?'<button class="nu-race-head-btn quiet" onclick="rcToggleFullCard()">Result</button>'
         :'')
     +'</div>'
@@ -1205,8 +1226,13 @@ function _rcRenderRacesNew(uiEl){
   if(!m)_rcMeet='';
   // Keep the sideways position of the course tabs between redraws
   const old=uiEl.querySelector('.nu-meet-tabs'),x=old?old.scrollLeft:0;
+  const reading=m&&_rcReadOn(m,_rcRaceShown(m))>-1;
+  if(reading){
+    uiEl.innerHTML='<button class="nu-wlp-back nu-rc-from" onclick="mrReturn()">‹ The Morning Read</button>'
+      +'<div class="nu-rd-h"><h2>'+_rcEsc(_rcRead.title)+'</h2><button type="button" onclick="_rcReadAll()">All races</button></div><div id="rc-meet"></div>';
+  }
   const back=m&&_rcFromToday&&_rcFromToday.course===_rcValNormCourse(m.course)?'<button class="nu-wlp-back nu-rc-from" onclick="_rcBackToToday()">‹ Back to Today</button>':'';
-  uiEl.innerHTML=back+_rcDayToggleHtml('today')+(meetings.length?_rcMeetTabsHtml(meetings):'')+'<div id="rc-meet"></div>';
+  if(!reading)uiEl.innerHTML=back+_rcDayToggleHtml('today')+(meetings.length?_rcMeetTabsHtml(meetings):'')+'<div id="rc-meet"></div>';
   const body=uiEl.querySelector('#rc-meet');
   if(m)_rcRenderMeeting(body,m);else _rcRenderAll(body,meetings);
   const tabs=uiEl.querySelector('.nu-meet-tabs');

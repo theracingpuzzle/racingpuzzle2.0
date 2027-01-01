@@ -102,6 +102,15 @@ async function testRacingAPI(){
         const cnt=(data.racecards||data.results||data.races||[]).length;
         const run=[].concat.apply([],(data.racecards||[]).map(function(x){return x.runners||[];})),has=function(k){return run.filter(function(h){return String(h[k]||'').trim();}).length;};
         lines.push('✓ '+t.label+' — '+cnt+' items'+(/basic/.test(t.endpoint)?', '+run.length+' runners: '+has('comment')+' with comments, '+has('silk_url')+' with silks':''));
+        // Where the gaps are: a whole meeting, whole races, or horses here and there
+        if(/basic/.test(t.endpoint)){
+          const by={};
+          (data.racecards||[]).forEach(function(x){
+            const m=by[x.course]=by[x.course]||{n:0,c:0,none:0,all:0,r:0},rs=x.runners||[],c=rs.filter(function(h){return String(h.comment||'').trim();}).length;
+            m.n+=rs.length;m.c+=c;m.r++;if(!c)m.none++;else if(c===rs.length)m.all++;
+          });
+          Object.keys(by).sort().forEach(function(k){const m=by[k];lines.push('• '+_rcEsc(k)+': '+m.c+' of '+m.n+' have comments. Races: '+m.all+' full, '+(m.r-m.all-m.none)+' part, '+m.none+' none');});
+        }
       } else {
         lines.push('✗ '+t.label+' — '+resp.status+' '+(data.detail||data.error||''));
       }

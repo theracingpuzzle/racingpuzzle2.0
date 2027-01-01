@@ -371,11 +371,12 @@ function mrReturn(){
   if(!_mr)return;
   mrOpen();
   const i=_mr.stories.findIndex(function(s){return s.key===key;});
-  if(i>-1&&_mr.stories[i].today.length>1){_mrPage.list=i;_mrDraw();}
+  if(i>-1&&_mr.stories[i].today.length>1){_mrPage.list=i;_mrPage.y=_evY;_mrDraw();}
+  else document.getElementById('nu-mr').scrollTop=_evY;
 }
 function mrRace(i,j){
   const x=_mr.stories[i].today[j],read=_mrReadOf(i);
-  mrShut();_mrPage=null;
+  _evLeave();mrShut();_mrPage=null;
   _rcSeeRace(x.r.raw,x.r.t,x.horse||'',read);
 }
 function _mrFig(s,big){
@@ -404,7 +405,7 @@ function _mrRedraw(){const el=document.getElementById('nu-mr'),y=el.scrollTop;_m
 // Opens the race, then the Knockout or the Puzzler's chart once the page has it
 function mrDo(what,i){
   const s=_mr.stories[i],r=s.race,read=_mrReadOf(i);
-  mrShut();_mrPage=null;
+  _evLeave();mrShut();_mrPage=null;
   _rcSeeRace(r.raw,r.t,'',read);
   if(what==='value'&&!canSeeModel())return;
   const until=Date.now()+8000;
@@ -438,10 +439,11 @@ function _mrDraw(){
   const back=function(f,t){return'<button type="button" class="nu-prc-link" onclick="'+f+'()">‹ '+t+'</button>';},n=_mr.stories.length;
   if(_mrPage.list!=null){
     const s=_mr.stories[_mrPage.list],one=_mrWhere(s.today.map(function(x){return x.r;})).length===1;
-    el.innerHTML=back('mrBack',_mrTitle())+'<h1 class="nu-mr-h">'+_rcEsc(s.head)+'</h1>'+(s.rec?'<div class="nu-mr-sub">'+_nuStWinners(s.rec.won)+' from '+s.rec.n+', prices said '+_nuStSaid(s.rec.said)+'. '+_mrCap(_mrMoney(s.rec))+'.</div>':'')
+    const over=_mrOver(_mr),rec=s.rec?_nuStWinners(s.rec.won)+' from '+s.rec.n+', prices said '+_nuStSaid(s.rec.said)+'. '+_mrCap(_mrMoney(s.rec))+'.':'',sub=over?_evListSub(s):rec;
+    el.innerHTML=back('mrBack',_mrTitle())+'<h1 class="nu-mr-h">'+_rcEsc(s.head)+'</h1>'+(sub?'<div class="nu-mr-sub">'+_rcEsc(sub)+'</div>':'')+(over&&rec?'<div class="nu-mr-sub">Before today: '+_rcEsc(rec.charAt(0).toLowerCase()+rec.slice(1))+'</div>':'')
       +'<div class="nu-mr-l">'+s.today.map(function(x,j){
-        const off=_lgIsOff(x.r.t,x.r.raw);
-        return'<button type="button" onclick="mrRace('+_mrPage.list+','+j+')"><b>'+_rcEsc(x.r.t)+'</b><span><strong>'+_rcEsc(x.horse||(one?x.r.name:x.r.course)||x.r.course)+'</strong><small>'+_rcEsc((x.horse?x.r.course:one?'':x.r.name)||(x.r.run.length?x.r.run.length+' run':''))+(off?'. '+(_evWord(x)||'Gone off'):'')+'</small></span>'+_RC_CHEV+'</button>';
+        const off=_lgIsOff(x.r.t,x.r.raw),n=x.r.run.length,facts=[_mrTrip(x.r.f),x.r.c?'Class '+x.r.c:'',n?n+(off?' ran':' runners'):''].filter(Boolean).join(', ');
+        return'<button type="button" onclick="mrRace('+_mrPage.list+','+j+')">'+(off&&_evRowHTML(x,one&&!x.horse)||'<b>'+_rcEsc(x.r.t)+'</b><span><strong>'+_rcEsc(x.horse||(one?x.r.name:x.r.course)||x.r.course)+'</strong><small>'+_rcEsc(x.horse?x.r.course:facts)+(off?'. Result to come':'')+'</small></span>')+_RC_CHEV+'</button>';
       }).join('')+'</div>';
     el.querySelector('button').focus({preventScroll:true});
     return;

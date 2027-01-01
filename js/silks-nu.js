@@ -174,6 +174,7 @@ function skLeave(){
   _lgView=_skFrom==='detail'&&_lgCurrent?'detail':'list';
   lgRender();
   _skTop();
+  _lmCheckNow(); // the day's meeting may have been chosen meanwhile
 }
 function _skPick(a){return a[Math.floor(Math.random()*a.length)];}
 // Two or three colours used all over, so a random set still looks like silks

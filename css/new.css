@@ -295,11 +295,11 @@ body.ui-new {
    never push into the next column. */
 .ui-new .nu-tcard-compact-time { flex-shrink: 0; min-width: 44px; max-width: 104px; } /* fits Wolverhampton, the longest one-word course */
 /* A list of tickets: every time takes the same width, so the dashes and the
-   names line up down the page. The course goes under the horse. */
-.ui-new .nu-tk-time { width: 54px; min-width: 54px; }
+   names line up down the page (_tkWidth). */
+.ui-new .nu-tk-time { min-width: 54px; }
 .ui-new .nu-tcard-hero-top .nu-tk-time { margin-left: -2px; } /* its padding is 2px more */
-.ui-new .nu-tk-silk { flex: none; width: 34px; height: 34px; }
-.ui-new .nu-tk-course { font-size: 14px; font-weight: 600; }
+.ui-new .nu-tk-silk { flex: none; width: 30px; height: 30px; }
+.ui-new .nu-tk-silk .nu-bsilk { width: 30px; height: 30px; }
 .ui-new .nu-tcard-course { overflow-wrap: break-word; }
 .ui-new .nu-tcard-compact-mid { flex: 1; min-width: 0; }
 .ui-new .nu-tcard-time {
@@ -994,7 +994,7 @@ body.ui-new {
 .ui-new .nu-bet-ticket {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   background: var(--nu-card);
   color: var(--nu-card-fg);
   border: 2px solid #fff;
@@ -1023,26 +1023,14 @@ body.ui-new {
 .ui-new .nu-slip-head .nu-bsilk { width: 56px; height: 56px; align-self: center; }
 .ui-new .nu-slip-head .nu-bsilk + div { flex: 1; }
 .ui-new .nu-bet-ticket-info { flex: 1; min-width: 0; }
-.ui-new .nu-bet-ticket-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 3px; }
 .ui-new .nu-bet-ticket-name {
   overflow-wrap: anywhere;
   font-family: var(--font-display);
   font-size: 25px;
   line-height: 1;
 }
-.ui-new .nu-bet-ticket-pill {
-  flex-shrink: 0;
-  font-family: var(--font);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: var(--nu-card-fg);
-  color: #fff;
-}
-.ui-new .nu-bet-ticket-virt .nu-bet-ticket-pill { background: var(--nu-raised); }
+.ui-new .nu-bet-ticket-status .wait { font-size: 20px; opacity: .6; }
+.ui-new .nu-bet-ticket-status small { display: block; margin-top: 3px; font-family: var(--font); font-size: 13px; line-height: 1.2; opacity: .75; }
 .ui-new .nu-bet-ticket-desc {
   font-size: 14px;
   margin-top: 3px;

@@ -184,12 +184,13 @@ async function _lgFetchAll(path){
 // Load full detail for a league: all its members, and every pick since it began
 async function lgLoadDetail(leagueId){
   try{
-    const [members,picks]=await Promise.all([
+    const [members,picks,hidden]=await Promise.all([
       _lgFetch('league_members?league_id=eq.'+encodeURIComponent(leagueId)+'&order=joined_at.asc'),
       _lgFetchAll('league_picks?league_id=eq.'+encodeURIComponent(leagueId)+'&order=pick_date.desc,created_at.desc,id.desc'),
+      _lmHidden(leagueId),
     ]);
     _lgMembers[leagueId]=members;
-    _lgPicks[leagueId]=picks;
+    _lgPicks[leagueId]=hidden.concat(picks);
     await skLoad(members.map(function(m){return m.user_id;}));
   }catch(e){console.warn('lgLoadDetail',e);}
 }
@@ -252,7 +253,7 @@ function _nuLgFmtDateLong(d){
   }catch(e){return _lgFmtDate(d);}
 }
 function _nuLgPickDaysPhrase(l){
-  if(l.one_pick_a_day)return _nuLgPickDaysPhrase({pick_days:l.pick_days}).replace(/^picks/,'one pick a day').replace(/ every day$/,'');
+  if(l.one_pick_a_day||l.one_meeting)return _nuLgPickDaysPhrase({pick_days:l.pick_days}).replace(/^picks/,l.one_meeting?'one meeting a day':'one pick a day').replace(/ every day$/,'');
   if(!l.pick_days)return'picks every day';
   const days=l.pick_days.split(',');
   if(days.length===7)return'picks every day';
@@ -479,7 +480,10 @@ function _nuLgActionSheet(leagueId){
   ov.className='nu-lg-sheet-ov';
   let body='';
   if(isAdmin){
-    body+='<button class="nu-lg-sheet-opt" onclick="_nuLgSetOnePick(\''+l.id+'\','+!l.one_pick_a_day+')">'+(l.one_pick_a_day?'Allow more than one pick a day':'Only allow one pick a day')+'</button>';
+    const sw=function(k,t,say){return'<button type="button" class="nu-lm-sw" role="switch" aria-checked="'+!!l[k]+'" onclick="_nuLgSetRule(\''+l.id+'\',\''+k+'\','+!l[k]+')"><span class="t"><strong>'+t+'</strong><span>'+say+'</span></span><span class="tg" aria-hidden="true"></span></button>';};
+    body+=sw('one_meeting','One meeting a day','Everyone picks from the same course, one horse a race. The first pick of the day chooses it.')
+      +sw('hide_picks','Hide picks','Nobody sees a pick until everyone has picked in that race, or it goes off.')
+      +sw('one_pick_a_day','One pick a day','Just one horse each, from any meeting.');
   }
   if(l.is_community){
     // Everyone's league: nobody leaves or ends it from here
@@ -513,6 +517,7 @@ function lgRender(){
   if(_lgView==='detail'&&_lgCurrent)  {lgRenderDetail(el);return;}
   if(_lgView==='create')              {lgRenderCreate(el);return;}
   if(_lgView==='join')                {lgRenderJoin(el);return;}
+  if(_lgView==='pick'&&_lgCurrent&&_lgCurrent.one_meeting&&document.body.classList.contains('ui-new')){_lmRenderPick(el);return;}
   if(_lgView==='pick')                {lgRenderPick(el);return;}
   if(_lgView==='player'&&document.body.classList.contains('ui-new')){lgRenderPlayer(el);return;}
   if(_lgView==='silks'&&document.body.classList.contains('ui-new')){skRender(el);return;}
@@ -1018,7 +1023,7 @@ function lgShowCreate(){
   if(document.body.classList.contains('ui-new')){
     _lgCreateDraft={name:'',dname:'',end:''};
     _lgScoring='stakes';
-    _lgOnePick=false;
+    _lgOnePick=false;_lgHide=false;
     _lgPickDays=new Set(_LG_ALL_DAYS);
     _lgCreateScreen='form';
     _lgView='create';
@@ -1101,7 +1106,8 @@ function _lgRefreshDayBtns(){
 }
 
 let _lgScoring='stakes';
-let _lgOnePick=false; // new league: one pick a day, or as many as they like
+let _lgOnePick=false; // new league: true is one pick a day, 'meeting' one meeting a day, false as many as they like
+let _lgHide=false;    // new league: picks hidden until everyone's in
 function lgPickScoring(s){
   _lgScoring=s;
   if(document.body.classList.contains('ui-new')){lgRender();return;}
@@ -1177,7 +1183,10 @@ function _nuLgCreateFormHTML(){
       +'</div>'
       +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Pick days</div>'+_nuLgDayChipsHTML()+'</div>'
       +'<div><div class="nu-auth-label" style="margin-bottom:8px;">How many picks a day?</div><div style="display:flex;flex-wrap:wrap;gap:8px;">'
-        +[[false,'As many as you like'],[true,'Just one']].map(function(o){const on=_lgOnePick===o[0];return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_lgOnePick='+o[0]+';lgRender()">'+o[1]+'</button>';}).join('')
+        +[[false,'As many as you like'],[true,'Just one'],['meeting','One meeting a day']].map(function(o){const on=_lgOnePick===o[0];return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_lgOnePick='+(o[0]==='meeting'?'\'meeting\'':o[0])+';lgRender()">'+o[1]+'</button>';}).join('')
+      +'</div>'+(_lgOnePick==='meeting'?'<div style="margin-top:8px;font-size:14px;line-height:1.4;color:var(--nu-quiet);">Everyone picks from the same course, one horse a race. The first pick of the day chooses it.</div>':'')+'</div>'
+      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Who can see picks?</div><div style="display:flex;flex-wrap:wrap;gap:8px;">'
+        +[[false,'Everyone, straight away'],[true,'Hidden until all are in']].map(function(o){const on=_lgHide===o[0];return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_lgHide='+o[0]+';lgRender()">'+o[1]+'</button>';}).join('')
       +'</div></div>'
       +'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-new-end">Ends on <span style="font-weight:400;color:var(--nu-quiet);">(optional)</span></label>'
         +'<input id="lg-new-end" class="nu-auth-input" type="date" value="'+_lgEsc(_lgCreateDraft.end)+'" oninput="_lgCreateDraft.end=this.value"></div>'
@@ -1246,7 +1255,7 @@ async function lgCreateSubmit(){
     const pickDays=_lgPickDays.size?_LG_ALL_DAYS.filter(function(d){return _lgPickDays.has(d);}).join(','):null;
     const isCommunityChk=document.getElementById('lg-new-community');
     const isCommunity=isCommunityChk?isCommunityChk.checked:false;
-    await _lgFetch('leagues',{method:'POST',body:JSON.stringify({id:leagueId,name,created_by:uid,invite_code:code,scoring:_lgScoring,end_date:endDate,pick_days:pickDays,is_community:isCommunity,one_pick_a_day:isUiNew&&_lgOnePick})});
+    await _lgFetch('leagues',{method:'POST',body:JSON.stringify({id:leagueId,name,created_by:uid,invite_code:code,scoring:_lgScoring,end_date:endDate,pick_days:pickDays,is_community:isCommunity,one_pick_a_day:isUiNew&&_lgOnePick===true,one_meeting:isUiNew&&_lgOnePick==='meeting',hide_picks:isUiNew&&_lgHide})});
     try{await _lgAddMe(leagueId,dname);}
     catch(e){
       // Don't leave a league behind with nobody in it
@@ -1410,7 +1419,7 @@ async function lgJoinCommunitySubmit(leagueId){
 }
 
 // ─── Screen 5: Pick races ─────────────────────────────────────────────────────
-function lgShowPick(){_lgView='pick';lgRender();}
+function lgShowPick(){_lm.league='';_lgView='pick';lgRender();}
 
 function lgRenderPick(el){
   if(document.body.classList.contains('ui-new')){_nuLgRenderPick(el);return;}
@@ -2185,11 +2194,18 @@ function _lgPickOpen(p){return p.pick_date===_lgToday()&&(p.result||'pending')==
 function _lgCalledOff(p){return p.pick_date===_lgToday()&&/^(pending|void)$/.test(p.result||'pending')&&_rcCalledOff(p.course,p.race_time);}
 // Where someone stands in a league today. off = why they can't pick this horse;
 // swap = the pick it would replace in a one-a-day league.
-function _lgPickState(l,horse){
+// pk: {horse,course,time} where it's known, for leagues that play one meeting
+function _lgPickState(l,horse,pk){
   const mine=_lgMineToday(l.id).filter(function(p){return !_lgCalledOff(p)||(horse&&_lgSameHorse(p.horse,horse));}),open=mine.filter(_lgPickOpen);
   const st={mine:mine,open:open,off:'',swap:null};
   if(!_lgPickDayAllowed(l)){const s=_nuLgPickDaysPhrase(l);st.off=s.charAt(0).toUpperCase()+s.slice(1);}
   else if(horse&&mine.some(function(p){return _lgSameHorse(p.horse,horse);}))st.off='Already your pick';
+  else if(l.one_meeting&&pk){
+    const set=_lmCourse(l),was=_lmPickIn(l,_lgUid(),pk.course,pk.time);
+    if(set&&!_lmSameCourse(set,pk.course))st.off='Today\u2019s meeting is '+_lmShort(set);
+    else if(was&&_lmLocked(l,pk.course,pk.time))st.off='Everyone has picked in that race';
+    else st.swap=was;
+  }
   else if(l.one_pick_a_day&&mine.length){
     if(open.length)st.swap=open[0];
     else st.off='Your pick today has already run';
@@ -2203,6 +2219,13 @@ function _lgNeedsPrice(l,p){return l.scoring!=='wins'&&!p.odds&&_lgPickOpen(p)&&
 async function _lgSavePick(leagueId,pk,price,swap){
   const body={horse:pk.horse,course:pk.course,race_time:pk.time,odds:price?price.dec:null,odds_display:price?price.text:null};
   let id;
+  const l=_lgMyLeagues.find(function(x){return x.id===leagueId;})||{};
+  // Someone else may have set today's meeting since this page was drawn
+  if(l.one_meeting&&!swap){
+    await lgLoadDetail(leagueId);
+    const first=_lmFirst(l);
+    if(first&&!_lmSameCourse(first.course,pk.course))throw Object.assign(new Error('Today\u2019s meeting is '+_lmShort(first.course)+', so pick there'),{meeting:true});
+  }
   if(swap){
     id=swap.id;
     Object.assign(body,{result:'pending',returns:0,source:null});
@@ -2213,10 +2236,10 @@ async function _lgSavePick(leagueId,pk,price,swap){
     const pick=Object.assign({id:_lgGid(),league_id:leagueId,user_id:_lgUid(),pick_date:_lgToday(),result:'pending',returns:0},body);
     id=pick.id;
     await _lgFetch('league_picks',{method:'POST',body:JSON.stringify(pick)});
-    [_lgPicks,_lgMyPicks].forEach(function(store){(store[leagueId]=store[leagueId]||[]).push(pick);});
+    [_lgPicks,_lgMyPicks].forEach(function(store){(store[leagueId]=store[leagueId]||[]).push(Object.assign({created_at:new Date().toISOString()},pick));});
   }
   const me=(_lgMembers[leagueId]||[]).find(function(m){return m.user_id===_lgUid();});
-  lgWriteActivity(leagueId,'pick_made',(me?me.display_name:'Member')+(swap?' changed their pick to ':' picked ')+pk.horse+(pk.time?' · '+pk.time:'')+(pk.course?' · '+pk.course:''),id,null);
+  lgWriteActivity(leagueId,'pick_made',(me?me.display_name:'Member')+(l.hide_picks?(swap?' changed their pick':' picked'):(swap?' changed their pick to ':' picked ')+pk.horse)+(pk.time?' · '+pk.time:'')+(pk.course?' · '+pk.course:''),id,null);
 }
 
 // ── Choosing a horse ──
@@ -2331,7 +2354,7 @@ let _nuPks=null;
 function _nuPkSheet(pk,leagues,fromPage){
   if(_lgIsOff(pk.time,pk.course)){_lgToast('That race has gone off');if(fromPage)lgRender();return;}
   const rows=leagues.map(function(l){
-    const st=_lgPickState(l,pk.horse);
+    const st=_lgPickState(l,pk.horse,pk);
     return{l:l,st:st,on:!st.off};
   });
   if(!rows.some(function(r){return r.on;})){_lgToast(rows.length===1?rows[0].st.off:'You can\u2019t pick this horse in any league today');return;}
@@ -2355,7 +2378,7 @@ function _nuPkSheet(pk,leagues,fromPage){
     +mid+_nuPkPriceHtml(price?price.text:'')
     +'<div class="nu-pk-btns"><button type="button" id="nu-pk-go" class="nu-btn nu-btn-dark" onclick="_nuPkSave()"></button>'
       +'<button type="button" id="nu-pk-later" class="nu-btn nu-btn-outline" onclick="_nuPkSave({later:1})">Add the price later</button>'
-      +(one&&!one.st.swap&&one.st.open.length===1?'<button type="button" class="nu-btn nu-btn-outline" onclick="_nuPkSave({swap:1})">Swap for '+_lgEsc(one.st.open[0].horse)+'</button>':'')
+      +(one&&!one.l.one_meeting&&!one.st.swap&&one.st.open.length===1?'<button type="button" class="nu-btn nu-btn-outline" onclick="_nuPkSave({swap:1})">Swap for '+_lgEsc(one.st.open[0].horse)+'</button>':'')
     +'</div>',_nuPkSave);
   _nuPkSync();
   _nuPkFill(pk.horse);
@@ -2453,7 +2476,7 @@ async function _nuPkSave(o){
   const failed=[];
   for(const r of on){
     try{await _lgSavePick(r.l.id,s.pk,p,o.swap?r.st.open[0]:r.st.swap);}
-    catch(e){console.warn('pick',e);failed.push(r);}
+    catch(e){console.warn('pick',e);if(e.meeting)r.why=e.message+'.';failed.push(r);}
   }
   s.busy=false;
   const saved=on.length-failed.length;
@@ -2465,7 +2488,7 @@ async function _nuPkSave(o){
       const done=on.includes(r)&&!failed.includes(r),b=document.getElementById('nu-pk-lg-'+i);
       if(done){r.on=false;r.st.off='saved';if(b){b.disabled=true;b.setAttribute('aria-pressed','false');b.querySelector('.nu-setup-hint').textContent='Picked';}}
     });
-    _nuPkSync('Couldn\u2019t save your pick for '+failed.map(function(r){return r.l.name;}).join(' or ')+'. Check your connection and try again.');
+    _nuPkSync(failed.length===1&&failed[0].why||'Couldn\u2019t save your pick for '+failed.map(function(r){return r.l.name;}).join(' or ')+'. Check your connection and try again.');
     return;
   }
   if(s.rows.length>1)try{localStorage.setItem('rp-lg-last-picked',JSON.stringify(on.map(function(r){return r.l.id;})));}catch(e){}
@@ -2501,13 +2524,17 @@ async function _nuPkPriceSave(pickId){
   renderToday();
 }
 
-async function _nuLgSetOnePick(leagueId,on){
-  _nuLgCloseSheet();
+async function _nuLgSetRule(leagueId,rule,on){
+  const body={[rule]:on};
+  // A whole meeting and a single pick can't both be the rule
+  if(on&&rule==='one_meeting')body.one_pick_a_day=false;
+  if(on&&rule==='one_pick_a_day')body.one_meeting=false;
   try{
-    const rows=await _lgFetch('leagues?id=eq.'+encodeURIComponent(leagueId),{method:'PATCH',body:JSON.stringify({one_pick_a_day:on})});
+    const rows=await _lgFetch('leagues?id=eq.'+encodeURIComponent(leagueId),{method:'PATCH',body:JSON.stringify(body)});
     if(!rows.length)throw new Error('not saved');
-    _lgMyLeagues.concat(_lgCurrent||[]).forEach(function(l){if(l.id===leagueId)l.one_pick_a_day=on;});
+    _lgMyLeagues.concat(_lgCurrent||[]).forEach(function(l){if(l.id===leagueId)Object.assign(l,body);});
+    if(document.getElementById('_nu-lg-sheet-ov'))_nuLgActionSheet(leagueId);
+    if(rule==='hide_picks')await lgLoadDetail(leagueId);
     lgRender();
-    _lgToast(on?'One pick a day from now on':'As many picks as you like');
-  }catch(e){_lgToast('Couldn\u2019t save that. Try again.');}
+  }catch(e){_lgToast(/hidden picks still/.test(e.message)?'There are hidden picks still to run. Try again once those races have gone off.':'Couldn\u2019t save that. Try again.');}
 }

@@ -24,7 +24,7 @@ function _lgDayWord(d,short){
 // ── One pick ──
 // Its price can be put right by its owner until the off, and by whoever runs
 // the league at any time
-function _lgCanPrice(l,p){return l.created_by===_lgUid()||(p.user_id===_lgUid()&&_lgPickOpen(p));}
+function _lgCanPrice(l,p){return !p.hidden&&(l.created_by===_lgUid()||(p.user_id===_lgUid()&&_lgPickOpen(p)));}
 function _lgPriceWord(p){return p.odds?String(p.odds_display||p.odds):'';}
 // What it made, or what it is
 function _lgMade(l,p){
@@ -247,6 +247,7 @@ function _nuLgTodayTab(l,members,picks,ended){
   const uid=_lgUid(),st=_lgPickState(l),today=picks.filter(function(p){return p.pick_date===_lgToday();});
   const byTime=function(a,b){return timeToMins(a.race_time,a.course)-timeToMins(b.race_time,b.course);};
   if(ended)return'<div class="nu-lgp-msg">This league has finished. The final table is under Table.</div>';
+  if(l.one_meeting)return _lmTodayTab(l,members,st);
   const inIt=today.filter(function(p){return members.some(function(m){return m.user_id===p.user_id;});}),many=_lgIsMany(inIt);
   let h=many?_lgManyToday(l,members,inIt,st):_lgMyTicket(l,members,picks,today.filter(function(p){return p.user_id===uid;}).sort(byTime),st,ended);
   const others=many?[]:today.filter(function(p){return p.user_id!==uid&&members.some(function(m){return m.user_id===p.user_id;});}).sort(byTime);
@@ -408,6 +409,8 @@ function _lgIso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,
 // needed by, in minutes. say is safe to put in the page
 function _lgWhereYouAre(l){
   if(_lgIsEnded(l))return{need:'',say:'Ended '+_nuLgFmtDateLong(l.end_date)};
+  const meet=l.one_meeting&&_lmWhere(l);
+  if(meet)return meet;
   const off=function(p){return timeToMins(p.race_time,p.course);};
   const all=_lgMineToday(l.id),mine=all.filter(function(p){return!_lgCalledOff(p);}).sort(function(a,b){return off(a)-off(b);}),open=mine.filter(_lgPickOpen);
   const bare=open.filter(function(p){return _lgNeedsPrice(l,p);});

@@ -1258,7 +1258,7 @@ function _nuQuietLeagueTicketData(l){
   const standing=_lgComputeStanding(l);
   const pickedToday=picks.filter(function(p){return p.pick_date===today;});
   const pickedUserIds=[...new Set(pickedToday.map(function(p){return p.user_id;}))];
-  const leaderPick=(standing&&!standing.isLeader)?pickedToday.find(function(p){return p.user_id===standing.leaderUid;}):null;
+  const leaderPick=(standing&&!standing.isLeader)?pickedToday.find(function(p){return p.user_id===standing.leaderUid&&!p.hidden;}):null;
 
   const subParts=[];
   if(todayPick.race_time)subParts.push(clock24(todayPick.race_time,todayPick.course));

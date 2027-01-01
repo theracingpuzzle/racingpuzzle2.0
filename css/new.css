@@ -1865,49 +1865,6 @@ body.ui-new {
 .ui-new .nu-lg-invite-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* Create League — "How do you win?" scoring choice (redesign/designs/NewLeague.html) */
-.ui-new .nu-lg-score-opt {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 70px;
-  padding: 10px 14px;
-  border: 2px solid var(--nu-divider);
-  border-radius: 10px;
-  background: transparent;
-  color: #fff;
-  text-align: left;
-  cursor: pointer;
-  font-family: var(--font);
-}
-.ui-new .nu-lg-score-opt.on {
-  border-color: var(--nu-accent);
-  background: var(--nu-accent);
-  color: var(--nu-card-fg);
-}
-.ui-new .nu-lg-score-opt-label { display: block; font-size: 17px; font-weight: 700; }
-.ui-new .nu-lg-score-opt-sub { display: block; font-size: 14px; line-height: 1.35; margin-top: 2px; }
-.ui-new .nu-lg-score-opt.on .nu-lg-score-opt-sub { opacity: .85; }
-
-/* "Leave or end" action sheet — role-aware single entry point replacing the
-   old footer's three mutually-exclusive buttons. */
-.ui-new .nu-lg-sheet-ov { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; }
-.ui-new .nu-lg-sheet { width: 100%; background: var(--nu-raised); border-radius: 16px 16px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
-.ui-new .nu-lg-sheet-opt {
-  display: block;
-  width: 100%;
-  min-height: 52px;
-  border: 0;
-  border-top: 1px solid var(--nu-divider);
-  background: transparent;
-  color: #fff;
-  font-family: var(--font);
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-}
-.ui-new .nu-lg-sheet-opt:first-child { border-top: none; }
-.ui-new .nu-lg-sheet-opt.danger { color: #f87171; }
 
 /* ═══════════════════════════════════════════════════════════════════════
    TRACKER + HORSE PROFILE
@@ -3893,3 +3850,59 @@ body.ui-new {
 .ui-new .nu-lm-sw .tg::after { content: ''; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; }
 .ui-new .nu-lm-sw[aria-checked="true"] .tg { background: var(--nu-accent); }
 .ui-new .nu-lm-sw[aria-checked="true"] .tg::after { left: auto; right: 3px; background: var(--nu-card-fg); }
+
+/* ── Start a league, and League options (start-league-nu.js) ── */
+.ui-new .nu-ln-title { margin-bottom: 14px; }
+.ui-new .nu-ln-l { display: block; margin: 0 0 7px; font-family: var(--font); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; }
+.ui-new .nu-ln-l.next { margin-top: 14px; }
+.ui-new input.nu-ln-in { box-sizing: border-box; width: 100%; height: 52px; padding: 0 14px; border: 2px solid #56698a !important; border-radius: 10px; background: #0c1a30 !important; color: #fff !important; font-family: var(--font); font-size: 17px; font-weight: 600; }
+.ui-new input.nu-ln-in::placeholder { color: #8fa1bb; font-weight: 400; }
+.ui-new .nu-ln-me { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; font-size: 15px; color: var(--nu-quiet); }
+.ui-new .nu-ln-me b { color: #fff; overflow-wrap: anywhere; }
+.ui-new .nu-ln-ch { flex-shrink: 0; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--nu-accent); font: 700 16px var(--font); cursor: pointer; }
+.ui-new .nu-ln-ch.mid { display: block; width: 100%; margin-top: 8px; }
+.ui-new .nu-ln-ch.end { display: block; margin: 0 0 8px auto; }
+.ui-new .nu-ln-k { display: flex; align-items: center; gap: 13px; box-sizing: border-box; width: 100%; margin-bottom: 9px; padding: 13px 14px; border: 2px solid var(--nu-raised); border-radius: 12px; background: none; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-ln-k svg { flex-shrink: 0; }
+.ui-new .nu-ln-k .t { flex: 1; min-width: 0; }
+.ui-new .nu-ln-k strong { display: block; font-family: var(--font-display); font-size: 27px; font-weight: 400; line-height: 1; text-transform: uppercase; }
+.ui-new .nu-ln-k .t span { display: block; margin-top: 4px; font-size: 15px; line-height: 1.35; color: var(--nu-quiet); }
+.ui-new .nu-ln-k .r { box-sizing: border-box; flex-shrink: 0; width: 26px; height: 26px; border: 2px solid #7085a6; border-radius: 50%; }
+.ui-new .nu-ln-k[aria-pressed="true"] { border-color: var(--nu-card); background: var(--nu-card); color: var(--nu-card-fg); }
+.ui-new .nu-ln-k[aria-pressed="true"] .t span { color: #33475f; }
+.ui-new .nu-ln-k[aria-pressed="true"] .r { border: 8px solid var(--nu-card-fg); }
+.ui-new .nu-ln-sum { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 0; border-top: 1px solid var(--nu-divider); font-size: 16px; line-height: 1.4; color: #fff; }
+.ui-new .nu-ln-sum > span { flex: 1; min-width: 0; }
+.ui-new .nu-ln-sum small { display: block; font-size: 14px; color: var(--nu-quiet); }
+.ui-new .nu-btn.nu-ln-go { width: 100%; min-height: 54px; margin-top: 8px; font-size: 17px; }
+.ui-new .nu-ln-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; padding: 4px; border-radius: 11px; background: var(--nu-raised); }
+.ui-new .nu-ln-seg button { min-height: 44px; padding: 0 4px; border: 0; border-radius: 8px; background: none; color: #fff; font: 700 15px var(--font); cursor: pointer; }
+.ui-new .nu-ln-seg button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-ln-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.ui-new .nu-ln-days button { height: 46px; padding: 0; border: 2px solid var(--nu-raised); border-radius: 9px; background: none; color: #fff; font: 700 15px var(--font); cursor: pointer; }
+.ui-new .nu-ln-days button[aria-pressed="true"] { border-color: var(--nu-accent); background: var(--nu-accent); color: var(--nu-card-fg); }
+.ui-new .nu-ln-hint { margin: 0 0 18px; font-size: 14px; line-height: 1.4; color: var(--nu-quiet); }
+.ui-new .nu-ln-hint.days { margin-top: 8px; }
+.ui-new .nu-ln-row { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 0; border: 0; border-top: 1px solid var(--nu-divider); background: none; color: #fff; font-family: var(--font); font-size: 16px; text-align: left; }
+.ui-new button.nu-ln-row { cursor: pointer; }
+.ui-new .nu-ln-row .t { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; overflow-wrap: anywhere; }
+.ui-new .nu-ln-row .t small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; line-height: 1.35; color: var(--nu-quiet); }
+.ui-new .nu-ln-row .v { max-width: 55%; color: var(--nu-accent); font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.ui-new .nu-ln-row .v.f { color: #c3d0e2; font-weight: 500; }
+.ui-new .nu-ln-row.red { color: #ff8f8f; font-weight: 700; }
+.ui-new .nu-ln-row.wait .t { font-weight: 500; color: var(--nu-quiet); }
+.ui-new .nu-ln-row .box { box-sizing: border-box; width: 36px; height: 36px; border: 2px dashed #7085a6; border-radius: 9px; }
+.ui-new .nu-ln-row .t.code { font-family: var(--font-display); font-size: 32px; font-weight: 400; letter-spacing: 3px; }
+.ui-new .nu-ln-edit { padding: 2px 0 16px; }
+.ui-new .nu-ln-edit .nu-ln-hint { margin-bottom: 4px; }
+.ui-new .nu-ln-two { display: flex; align-items: center; gap: 12px; }
+.ui-new input.nu-ln-date { flex: 0 0 auto; box-sizing: border-box; width: 160px !important; height: 46px; padding: 0 10px; border: 2px solid #56698a !important; border-radius: 9px; background: #0c1a30 !important; color: #fff !important; color-scheme: dark; font-family: var(--font); font-size: 16px; }
+/* iPhones leave an empty date box blank */
+@supports (-webkit-touch-callout: none) { .ui-new input.nu-ln-date.none::before { content: 'None'; color: #c3d0e2; } }
+.ui-new .nu-ln-tk { padding: 16px; border-radius: 14px; background: var(--nu-card); color: var(--nu-card-fg); text-align: center; }
+.ui-new .nu-ln-tk .n { font-family: var(--font-display); font-size: 38px; line-height: .95; text-transform: uppercase; overflow-wrap: anywhere; }
+.ui-new .nu-ln-tk p { margin: 5px 0 0; font-size: 15px; }
+.ui-new .nu-ln-tk .code { margin: 14px 0 4px; padding-top: 14px; border-top: 2px dashed #c6cedb; font-family: var(--font-display); font-size: 58px; letter-spacing: 5px; line-height: 1; }
+.ui-new .nu-ln-tk .nu-btn { width: 100%; min-height: 50px; margin-top: 12px; font-size: 16px; }
+.ui-new .nu-btn.nu-ln-out { width: 100%; min-height: 50px; margin-top: 10px; border: 2px solid var(--nu-accent); background: none; color: var(--nu-accent); font-size: 16px; }
+.ui-new .nu-ln-h { margin: 20px 0 6px; font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--nu-quiet); }

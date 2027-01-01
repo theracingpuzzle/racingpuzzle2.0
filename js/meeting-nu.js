@@ -55,7 +55,7 @@ function _lmKeepFresh(l){
   clearTimeout(_lmTimer);
   _lmTimer=setTimeout(async function(){
     if(!_lgCurrent||_lgCurrent.id!==l.id||_lgView!=='detail'||_lgDetailTab!=='today')return;
-    if(document.visibilityState==='visible'&&!document.querySelector('#nu-pk-sheet,#_nu-lg-sheet-ov')&&!/INPUT/.test((document.activeElement||{}).tagName||'')){
+    if(document.visibilityState==='visible'&&!document.querySelector('#nu-pk-sheet')&&!/INPUT/.test((document.activeElement||{}).tagName||'')){
       await lgLoadDetail(l.id);
       if(_lgCurrent&&_lgCurrent.id===l.id&&_lgView==='detail'&&_lgDetailTab==='today'){const s=_rcScroller(),y=s.scrollTop;lgRender();s.scrollTop=y;return;}
     }

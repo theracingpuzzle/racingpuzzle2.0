@@ -467,42 +467,6 @@ function _nuLgInviteCard(l){
     +'</div>'
   +'</div>';
 }
-function _nuLgActionSheet(leagueId){
-  const l=_lgMyLeagues.find(function(x){return x.id===leagueId;});
-  if(!l)return;
-  const uid=_lgUid();
-  const isAdmin=l.created_by===uid;
-  const members=_lgMembers[l.id]||[];
-  const soloAdmin=isAdmin&&members.length<=1;
-  const old=document.getElementById('_nu-lg-sheet-ov');if(old)old.remove();
-  const ov=document.createElement('div');
-  ov.id='_nu-lg-sheet-ov';
-  ov.className='nu-lg-sheet-ov';
-  let body='';
-  if(isAdmin){
-    const sw=function(k,t,say){return'<button type="button" class="nu-lm-sw" role="switch" aria-checked="'+!!l[k]+'" onclick="_nuLgSetRule(\''+l.id+'\',\''+k+'\','+!l[k]+')"><span class="t"><strong>'+t+'</strong><span>'+say+'</span></span><span class="tg" aria-hidden="true"></span></button>';};
-    body+=sw('one_meeting','One meeting a day','Everyone picks from the same course, one horse a race. The first pick of the day chooses it.')
-      +sw('hide_picks','Hide picks','Nobody sees a pick until everyone has picked in that race, or it goes off.')
-      +sw('one_pick_a_day','One pick a day','Just one horse each, from any meeting.');
-  }
-  if(l.is_community){
-    // Everyone's league: nobody leaves or ends it from here
-  }else if(!isAdmin){
-    body+='<button class="nu-lg-sheet-opt danger" onclick="_nuLgCloseSheet();lgLeaveLeague(\''+l.id+'\')">Leave league</button>';
-  }else if(soloAdmin){
-    body+='<button class="nu-lg-sheet-opt danger" onclick="_nuLgCloseSheet();lgDeleteLeague(\''+l.id+'\')">Delete league</button>';
-  }else{
-    body+='<button class="nu-lg-sheet-opt danger" onclick="_nuLgCloseSheet();lgEndLeague(\''+l.id+'\')">End league</button>';
-  }
-  body+='<button class="nu-lg-sheet-opt" onclick="_nuLgCloseSheet()">Cancel</button>';
-  ov.innerHTML='<div class="nu-lg-sheet">'+body+'</div>';
-  ov.addEventListener('click',function(e){if(e.target===ov)_nuLgCloseSheet();});
-  document.body.appendChild(ov);
-}
-function _nuLgCloseSheet(){
-  const ov=document.getElementById('_nu-lg-sheet-ov');
-  if(ov)ov.remove();
-}
 
 
 // ─── Render (main entry) ─────────────────────────────────────────────────────
@@ -516,6 +480,7 @@ function lgRender(){
   }
   if(_lgView==='detail'&&_lgCurrent)  {lgRenderDetail(el);return;}
   if(_lgView==='create')              {lgRenderCreate(el);return;}
+  if(_lgView==='options'&&_lgCurrent) {_nuLgRenderOptions(el);return;}
   if(_lgView==='join')                {lgRenderJoin(el);return;}
   if(_lgView==='pick'&&_lgCurrent&&_lgCurrent.one_meeting&&document.body.classList.contains('ui-new')){_lmRenderPick(el);return;}
   if(_lgView==='pick')                {lgRenderPick(el);return;}
@@ -1021,7 +986,8 @@ function _lgCloseModal(){
 
 function lgShowCreate(){
   if(document.body.classList.contains('ui-new')){
-    _lgCreateDraft={name:'',dname:'',end:''};
+    const me=_lgDefaultDisplayName();
+    _lgCreateDraft={name:'',dname:me==='Member'?'':me,askName:me==='Member',end:'',community:false,hideSet:false};
     _lgScoring='stakes';
     _lgOnePick=false;_lgHide=false;
     _lgPickDays=new Set(_LG_ALL_DAYS);
@@ -1119,42 +1085,6 @@ function lgPickScoring(s){
   if(desc)desc.textContent=s==='stakes'?'Win at 5/1 = +5pts, loss = −1pt. Rewards value hunting.':'Simply counts your winning picks.';
 }
 
-// ─── ui-new Create League screen (redesign/designs/NewLeague.html) ─────────
-function _nuLgFreqKey(){
-  const days=Array.from(_lgPickDays).sort().join(',');
-  if(days===_LG_ALL_DAYS.slice().sort().join(','))return'all';
-  if(days===['sat','sun'].sort().join(','))return'weekend';
-  if(days==='sat')return'sat';
-  return'custom';
-}
-function _nuLgScoreOptHTML(key,label,sub){
-  const on=_lgScoring===key;
-  return'<button type="button" class="nu-lg-score-opt'+(on?' on':'')+'" onclick="lgPickScoring(\''+key+'\')">'
-    +'<span class="nu-lg-score-opt-label">'+label+'</span>'
-    +'<span class="nu-lg-score-opt-sub">'+sub+'</span>'
-  +'</button>';
-}
-function _nuLgDayChipsHTML(){
-  const freq=_nuLgFreqKey();
-  const freqDefs=[{k:'all',label:'Every day'},{k:'weekend',label:'Weekends'},{k:'sat',label:'Saturdays'},{k:'custom',label:'Choose days'}];
-  let h='<div style="display:flex;flex-wrap:wrap;gap:8px;">'
-    +freqDefs.map(function(f){
-      const on=freq===f.k;
-      // "Choose days" is a read-out of custom state, not a preset — it has
-      // nothing of its own to apply, so it carries no click handler.
-      const click=f.k==='custom'?'':' onclick="lgPresetDays(\''+f.k+'\')"';
-      return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'"'+click+'>'+f.label+'</button>';
-    }).join('')
-  +'</div>';
-  h+='<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">'
-    +_LG_ALL_DAYS.map(function(d){
-      const on=_lgPickDays.has(d);
-      const label=d.charAt(0).toUpperCase()+d.slice(1);
-      return'<button type="button" id="lgd-'+d+'" class="nu-auth-chip'+(on?' on':'')+'" onclick="lgToggleDay(\''+d+'\')">'+label+'</button>';
-    }).join('')
-  +'</div>';
-  return h;
-}
 function _lgShowCreateErr(msg){
   const el=document.getElementById('lg-create-err');
   if(!el)return;
@@ -1166,62 +1096,11 @@ function _lgShowCreateErr(msg){
     el.textContent=msg;
   }
 }
-function _nuLgCreateFormHTML(){
-  const showCommunity=SUPA_USER_ID===COMMUNITY_OWNER_ID;
-  return'<div class="nu-lg-detail-top">'
-      +'<button class="nu-lg-back" onclick="lgBack()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Leagues</button>'
-    +'</div>'
-    +'<h1 class="nu-list-title" style="font-size:50px;margin:4px 0 18px;">Start a league</h1>'
-    +'<div style="display:flex;flex-direction:column;gap:20px;">'
-      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-new-name">League name</label>'
-        +'<input id="lg-new-name" maxlength="60" class="nu-auth-input" type="text" placeholder="e.g. Friday Night Punters" autocomplete="off" value="'+_lgEsc(_lgCreateDraft.name)+'" oninput="_lgCreateDraft.name=this.value"></div>'
-      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">How do you win?</div>'
-        +'<div style="display:flex;flex-direction:column;gap:8px;">'
-          +_nuLgScoreOptHTML('stakes','£1 level stakes','A pretend £1 on every pick. Bigger prices win you more.')
-          +_nuLgScoreOptHTML('wins','Most winners','One point for each winner, whatever the price.')
-        +'</div>'
-      +'</div>'
-      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Pick days</div>'+_nuLgDayChipsHTML()+'</div>'
-      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">How many picks a day?</div><div style="display:flex;flex-wrap:wrap;gap:8px;">'
-        +[[false,'As many as you like'],[true,'Just one'],['meeting','One meeting a day']].map(function(o){const on=_lgOnePick===o[0];return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_lgOnePick='+(o[0]==='meeting'?'\'meeting\'':o[0])+';lgRender()">'+o[1]+'</button>';}).join('')
-      +'</div>'+(_lgOnePick==='meeting'?'<div style="margin-top:8px;font-size:14px;line-height:1.4;color:var(--nu-quiet);">Everyone picks from the same course, one horse a race. The first pick of the day chooses it.</div>':'')+'</div>'
-      +'<div><div class="nu-auth-label" style="margin-bottom:8px;">Who can see picks?</div><div style="display:flex;flex-wrap:wrap;gap:8px;">'
-        +[[false,'Everyone, straight away'],[true,'Hidden until all are in']].map(function(o){const on=_lgHide===o[0];return'<button type="button" class="nu-auth-chip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="_lgHide='+o[0]+';lgRender()">'+o[1]+'</button>';}).join('')
-      +'</div></div>'
-      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-new-end">Ends on <span style="font-weight:400;color:var(--nu-quiet);">(optional)</span></label>'
-        +'<input id="lg-new-end" class="nu-auth-input" type="date" value="'+_lgEsc(_lgCreateDraft.end)+'" oninput="_lgCreateDraft.end=this.value"></div>'
-      +'<div class="nu-auth-field"><label class="nu-auth-label" for="lg-new-dname">Your name in this league</label>'
-        +'<input id="lg-new-dname" maxlength="40" class="nu-auth-input" type="text" placeholder="e.g. Dan" autocomplete="off" value="'+_lgEsc(_lgCreateDraft.dname)+'" oninput="_lgCreateDraft.dname=this.value"></div>'
-      +(showCommunity?'<label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:#fff;font-size:14px;"><input type="checkbox" id="lg-new-community" style="width:16px;height:16px;accent-color:var(--nu-accent);"><span>Community League <span style="color:var(--nu-quiet);font-weight:400;font-size:12px;">— all users auto-join</span></span></label>':'')
-      +'<button id="lg-create-btn" class="nu-btn nu-btn-solid-accent" onclick="lgCreateSubmit()">Start the league</button>'
-      +'<div id="lg-create-err" class="nu-auth-err" style="display:none;"></div>'
-    +'</div>';
-}
-function _nuLgCreateDoneHTML(){
-  const l=_lgCurrent||{};
-  const name=_lgEsc(l.name||'');
-  return'<h1 class="nu-list-title" style="font-size:50px;margin:4px 0 18px;">'+name+'<br>is on</h1>'
-    +'<div style="display:flex;flex-direction:column;gap:18px;">'
-      +'<div class="nu-auth-ticket-accent">'
-        +'<div style="font-size:15px;font-weight:600;">Send this code to friends</div>'
-        +'<div class="nu-auth-ticket-title" style="font-size:64px;letter-spacing:.12em;margin-top:10px;">'+(l.invite_code||'')+'</div>'
-        +'<div class="nu-auth-ticket-divider"></div>'
-        +'<div style="font-size:15px;font-weight:500;">'+_nuLgDetailSubtitle(l,_lgMembers[l.id])+'</div>'
-      +'</div>'
-      +'<button class="nu-btn nu-btn-solid-accent" onclick="lgShareWhatsApp(\''+_lgJs(l.name)+'\',\''+(l.invite_code||'')+'\')">Invite on WhatsApp</button>'
-      +'<button class="nu-btn nu-btn-outline-light" onclick="lgCopyInviteLink(\''+(l.invite_code||'')+'\')">Copy invite link</button>'
-      +'<button onclick="_nuLgCreateGoToLeague()" style="width:100%;min-height:44px;background:none;border:none;color:var(--nu-accent);font-family:var(--font);font-weight:600;font-size:15px;cursor:pointer;">Go to the league</button>'
-    +'</div>';
-}
 function _nuLgCreateGoToLeague(){
   if(skShouldOffer()){skOpen(true);return;}
   _lgView=_lgCurrent?'detail':'list';
   lgRender();
 }
-function _nuLgRenderCreate(el){
-  el.innerHTML=_lgCreateScreen==='done'?_nuLgCreateDoneHTML():_nuLgCreateFormHTML();
-}
-
 function _lgSetBtnLoading(btnId, loading, label){
   const btn=document.getElementById(btnId);
   if(!btn)return;
@@ -1240,12 +1119,14 @@ function _lgSetBtnLoading(btnId, loading, label){
 
 async function lgCreateSubmit(){
   const isUiNew=document.body.classList.contains('ui-new');
-  const name=_lgTidyName((document.getElementById('lg-new-name')||{}).value,60);
-  const dname=_lgTidyName((document.getElementById('lg-new-dname')||{}).value,40);
-  const endDate=(document.getElementById('lg-new-end')||{value:''}).value.trim()||null;
+  const d=_lgCreateDraft;
+  const name=_lgTidyName(isUiNew?d.name:(document.getElementById('lg-new-name')||{}).value,60);
+  const dname=_lgTidyName(isUiNew?d.dname:(document.getElementById('lg-new-dname')||{}).value,40);
+  const endDate=(isUiNew?d.end:(document.getElementById('lg-new-end')||{value:''}).value.trim())||null;
   const createLabel=isUiNew?'Start the league':'Create League';
-  if(!name){_lgShowCreateErr('Please enter a league name.');return;}
-  if(!dname){_lgShowCreateErr('Please enter your display name.');return;}
+  if(!name){_lgShowCreateErr(isUiNew?'Give the league a name.':'Please enter a league name.');return;}
+  if(!dname){_lgShowCreateErr(isUiNew?'Put in the name your friends will see.':'Please enter your display name.');return;}
+  if(isUiNew&&endDate&&endDate<_lgToday()){_lgShowCreateErr('That end date has gone. Tap Change to pick another.');return;}
   _lgSetBtnLoading('lg-create-btn', true, isUiNew?'Starting…':'Creating…');
   _lgShowCreateErr('');
   const uid=_lgUid();
@@ -1254,7 +1135,7 @@ async function lgCreateSubmit(){
   try{
     const pickDays=_lgPickDays.size?_LG_ALL_DAYS.filter(function(d){return _lgPickDays.has(d);}).join(','):null;
     const isCommunityChk=document.getElementById('lg-new-community');
-    const isCommunity=isCommunityChk?isCommunityChk.checked:false;
+    const isCommunity=isUiNew?!!d.community:isCommunityChk?isCommunityChk.checked:false;
     await _lgFetch('leagues',{method:'POST',body:JSON.stringify({id:leagueId,name,created_by:uid,invite_code:code,scoring:_lgScoring,end_date:endDate,pick_days:pickDays,is_community:isCommunity,one_pick_a_day:isUiNew&&_lgOnePick===true,one_meeting:isUiNew&&_lgOnePick==='meeting',hide_picks:isUiNew&&_lgHide})});
     try{await _lgAddMe(leagueId,dname);}
     catch(e){
@@ -1267,7 +1148,7 @@ async function lgCreateSubmit(){
     if(l)_lgCurrent=l;
     if(isUiNew){
       _lgCreateScreen='done';
-      lgRender();
+      lgRender();_skTop();
     }else{
       if(l)_lgView='detail';
       _lgCloseModal();
@@ -2522,19 +2403,4 @@ async function _nuPkPriceSave(pickId){
   if(!ok){if(_nuPks===s)_nuPkSync('Couldn\u2019t save the price. Check your connection and try again.');return;}
   if(_nuPks===s)_nuPkClose();
   renderToday();
-}
-
-async function _nuLgSetRule(leagueId,rule,on){
-  const body={[rule]:on};
-  // A whole meeting and a single pick can't both be the rule
-  if(on&&rule==='one_meeting')body.one_pick_a_day=false;
-  if(on&&rule==='one_pick_a_day')body.one_meeting=false;
-  try{
-    const rows=await _lgFetch('leagues?id=eq.'+encodeURIComponent(leagueId),{method:'PATCH',body:JSON.stringify(body)});
-    if(!rows.length)throw new Error('not saved');
-    _lgMyLeagues.concat(_lgCurrent||[]).forEach(function(l){if(l.id===leagueId)Object.assign(l,body);});
-    if(document.getElementById('_nu-lg-sheet-ov'))_nuLgActionSheet(leagueId);
-    if(rule==='hide_picks')await lgLoadDetail(leagueId);
-    lgRender();
-  }catch(e){_lgToast(/hidden picks still/.test(e.message)?'There are hidden picks still to run. Try again once those races have gone off.':'Couldn\u2019t save that. Try again.');}
 }

@@ -2352,7 +2352,16 @@ body.ui-new {
 .ui-new .nu-st-link { display: block; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
 
 /* Rows that open: Coach, reviews, checklist, all bets */
-.ui-new .nu-st-top-coach { margin-top: 14px; border-top: 1px solid var(--nu-divider); }
+.ui-new .nu-st-coach-card.nu-tk-card { margin-top: 16px; padding: 16px; }
+.ui-new .nu-tk-card .nu-st-coach-h { margin-bottom: 10px; }
+.ui-new .nu-tk-card > .nu-btn { width: 100%; margin-top: 14px; }
+.ui-new .nu-tk-pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid rgba(18,35,61,.2); border-bottom: 1px solid rgba(18,35,61,.2); }
+.ui-new .nu-tk-pair div { min-width: 0; padding: 11px 12px 11px 0; }
+.ui-new .nu-tk-pair div + div { padding: 11px 0 11px 12px; border-left: 1px solid rgba(18,35,61,.2); }
+.ui-new .nu-tk-pair span { display: block; font-size: 14px; font-weight: 600; }
+.ui-new .nu-tk-pair strong { display: block; margin-top: 2px; font-size: 18px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.ui-new .nu-tk-pair b { display: block; margin-top: 5px; font-family: var(--font-display); font-size: 36px; font-weight: 400; line-height: 1; }
+.ui-new .nu-tk-pair small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.3; }
 .ui-new .nu-st-rows { margin-top: 18px; border-top: 1px solid var(--nu-divider); }
 .ui-new .nu-st-row { width: 100%; min-height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--nu-divider); background: transparent; color: #fff; font-family: var(--font); text-align: left; }
 .ui-new button.nu-st-row { cursor: pointer; }

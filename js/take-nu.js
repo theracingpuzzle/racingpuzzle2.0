@@ -109,7 +109,24 @@ function stTake(settled,scope){
   const look=_tkLook(settled,cuts,picks),by=function(k,d){return look.map(function(x){return x[k];}).filter(Boolean).sort(function(a,b){return d*(b.r.z-a.r.z);}).slice(0,4);};
   return{model:model,look:look,good:by('good',1),bad:by('bad',-1),habits:model?[]:_tkHabits(settled),ko:model?'':_tkPicks(),checks:model?null:_tkChecks(settled),now:model?[]:_tkNow(settled,scope)};
 }
-function stTakeSub(t){return t.now[0]&&/losers/.test(t.now[0])?t.now[0].split('.')[0]:t.good[0]||t.bad[0]?_rcEsc([t.good[0]?'Going best: '+t.good[0].label:'',t.bad[0]?(t.model?'Costing it: ':'Costing you: ')+t.bad[0].label:''].filter(Boolean).join('. ')):t.look.length+' measures, nothing clear yet';}
+// The card near the top of Stats: the best and the worst thing it found, and the way in
+function stTakeCard(t,n,open){
+  const btn=function(w){return'<button type="button" class="nu-btn nu-btn-dark" aria-expanded="'+open+'" onclick="tkToggle()">'+w+'</button>';};
+  if(open)return'<div class="nu-st-coach-card nu-tk-card" id="nu-tk-card">'+stTakeHTML(t,n)+btn('Close Coach')+'</div>';
+  const half=function(x,tag){return x?'<div><span>'+tag+'</span><strong>'+_rcEsc(x.label)+'</strong><b>'+fmt(x.r.p)+'</b><small>'+_nuStWinners(x.r.won)+', prices said '+_nuStSaid(x.r.said)+'</small></div>':'';};
+  const most=function(l,d){return l.slice().sort(function(a,b){return d*(b.r.p-a.r.p);})[0];};
+  const pair=half(most(t.good,1),'Going best')+half(most(t.bad,-1),t.model?'Costing it':'Costing you most'),found=t.good.length+t.bad.length,run=t.now.find(function(m){return/losers/.test(m);});
+  return'<div class="nu-st-coach-card nu-tk-card" id="nu-tk-card"><div class="nu-st-coach-h">'+(n<TK_MIN?'Coach is watching':found?'Coach has found '+_mrN(found)+' thing'+(found===1?'':'s'):'Coach’s take')+'</div>'
+    +(run?'<div class="nu-st-coach-alert">'+run+'</div>':'')
+    +(pair?'<div class="nu-tk-pair">'+pair+'</div>':'<div class="nu-st-coach-body">'+(n<TK_MIN?'It needs '+TK_MIN+' settled bets to start. You have '+n+'.':'It checked '+t.look.length+' measures and nothing stands out yet.')+'</div>')
+    +(n<TK_MIN?'':btn(t.model?'See the Puzzler’s strengths':'See what Coach thinks'))+'</div>';
+}
+function tkToggle(){
+  _nuStToggleRow('coach');
+  const el=document.getElementById('nu-tk-card'),box=el&&el.closest('.cin');
+  if(box&&el.getBoundingClientRect().top<box.getBoundingClientRect().top)el.scrollIntoView({block:'start'}); // closed from the bottom
+  const b=el&&el.querySelector('button[aria-expanded]');if(b)b.focus({preventScroll:true});
+}
 function stTakeHTML(t,n){
   if(n<TK_MIN)return'<div class="nu-st-coach-h">Coach’s take</div><div class="nu-st-coach-body">It needs '+TK_MIN+' settled bets to start. You have '+n+'.</div><div style="height:10px;"></div>';
   const row=function(tag,items,none){return items.length||none?'<div class="nu-st-coach-row"><div class="nu-st-coach-tag">'+tag+'</div>'+(items.length?items.map(function(i){return'<div class="nu-st-coach-body">'+i+'</div>';}).join(''):'<div class="nu-st-coach-body">'+none+'</div>')+'</div>':'';};

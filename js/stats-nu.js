@@ -171,7 +171,7 @@ function _nuStOverviewHTML(all){
   if(settled.length&&!own&&(bank.start||scope==='real'&&bankMoves().length))html+='<div class="nu-st-facts">Bank '+fp(bank.current).replace('£-','-£')+', '+(scope==='real'?bankFromSay():'from '+_nuStCash(bank.start))+'.</div>';
   if(settled.length){
     const take=stTake(settled,scope);
-    html+='<div class="nu-st-top-coach">'+_nuStRowHTML('coach','Coach',settled.length<TK_MIN?'Too early to say':stTakeSub(take),function(){return'<div class="nu-st-coach-card">'+stTakeHTML(take,settled.length)+'</div>';})+'</div>';
+html+=stTakeCard(take,settled.length,_nuStOpen==='coach');
   }
   if(waiting.length)html+='<button class="nu-st-row" onclick="_nuStShowBets(true)"><span class="nu-st-row-main"><strong>'+waiting.length+' waiting for a result</strong><span>'+_nuStCash(_nuStStaked(waiting))+' staked</span></span>'+_RC_CHEV+'</button>';
   const gaps=settled.filter(_nuStHasGaps).length;

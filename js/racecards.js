@@ -1068,14 +1068,14 @@ let _rcFromToday=null; // {course,y}
 function _rcTodayBox(){return document.querySelector('#c0 .cin');}
 // Opened from a Morning Read story: {title, key, list:[{course,t,horse}]}. While
 // the race on show is one of its own, the page has only the story's races on it.
-let _rcRead=null;
+let _rcRead=null,_rcFromRead=false; // _rcFromRead: all the results, opened from the Evening Read
 function _rcReadOn(m,race){
   if(!_rcRead||!m||!race)return -1;
   const c=_rcValNormCourse(m.course),t=timeToMins(_rcRaceTime(race),m.course);
   return _rcRead.list.findIndex(function(x){return _rcValNormCourse(x.course)===c&&timeToMins(x.t,x.course)===t;});
 }
 function _rcReadGo(i){const x=_rcRead&&_rcRead.list[i];if(x&&rcOpenRaceAt(x.course,x.t)&&x.horse)_rcShowHorse(x.horse);}
-function _rcReadAll(){_rcRead=null;rcSwRenderUI();}
+function _rcReadAll(){_rcRead=null;_rcFromRead=true;rcSwRenderUI();}
 function _rcSeeRace(course,time,horse,read){
   _rcRead=read||null;
   const box=_rcTodayBox(),from={course:_rcValNormCourse(course),y:box?box.scrollTop:0};
@@ -1235,7 +1235,7 @@ function _rcRenderRacesNew(uiEl){
     uiEl.innerHTML='<button class="nu-wlp-back nu-rc-from" onclick="mrReturn()">‹ '+_mrTitle()+'</button>'
       +'<div class="nu-rd-h"><h2>'+_rcEsc(_rcRead.title)+'</h2><button type="button" onclick="_rcReadAll()">All races</button></div><div id="rc-meet"></div>';
   }
-  const back=m&&_rcFromToday&&_rcFromToday.course===_rcValNormCourse(m.course)?'<button class="nu-wlp-back nu-rc-from" onclick="_rcBackToToday()">‹ Back to Today</button>':'';
+  const back=_rcFromRead?'<button class="nu-wlp-back nu-rc-from" onclick="evBack()">‹ '+_mrTitle()+'</button>':m&&_rcFromToday&&_rcFromToday.course===_rcValNormCourse(m.course)?'<button class="nu-wlp-back nu-rc-from" onclick="_rcBackToToday()">‹ Back to Today</button>':'';
   if(!reading)uiEl.innerHTML=back+_rcDayToggleHtml('today')+(meetings.length?_rcMeetTabsHtml(meetings):'')+'<div id="rc-meet"></div>';
   const body=uiEl.querySelector('#rc-meet');
   if(m)_rcRenderMeeting(body,m);else _rcRenderAll(body,meetings);

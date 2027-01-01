@@ -17,19 +17,13 @@ function _evRes(r){
   if(!res)return null;
   const run=(res.runners||[]).map(function(x){
     const p=String(x.position||x.place||'');
-    return{h:stripCountrySuffix(x.horse||x.name||''),key:_rcTmwKey(x.horse||x.name),n:/^\d+$/.test(p)?+p:0,p:p,sp:String(x.sp||'').replace(/\s*[FJC]+\d*$/i,''),j:_mrClean(x.jockey),t:_mrClean(x.trainer),by:parseFloat(x.ovr_btn||x.btn)||0};
+    return{h:stripCountrySuffix(x.horse||x.name||''),key:_rcTmwKey(x.horse||x.name),n:/^\d+$/.test(p)?+p:0,p:p,sp:String(x.sp||'').replace(/\s*[FJC]+\d*$/i,''),j:_mrClean(x.jockey),t:_mrClean(x.trainer),by:parseFloat(x.ovr_btn||x.btn)||0,silk:_rcSilkSrc(x)};
   });
   return{res:res,run:run,won:run.filter(function(x){return x.n===1;})};
 }
 function _evOf(x){const e=_evRes(x.r);return e?e.run.find(function(h){return h.key===_rcTmwKey(x.horse);})||null:null;}
 function _evPlace(h){return h.n?h.n===1?'won':ordinal(h.n):h.p&&h.p!=='-'?_rcFinishText(h.p):'finished out of the places';}
 function _evWon(e){return _mrJoin(e.won.map(function(x){return x.h;}))+(e.won.length>1?' dead-heated':' won')+(e.won.length===1&&e.won[0].sp?' at '+e.won[0].sp:'');}
-// For the list of a story's races
-function _evWord(x){
-  if(x.horse){const h=_evOf(x);return h&&(h.n||h.p&&h.p!=='-')?_mrCap(_evPlace(h))+(h.sp?' at '+h.sp:''):'';}
-  const e=_evRes(x.r);
-  return e&&e.won.length?_evWon(e):'';
-}
 
 // ── Your day ──
 function _evDay(){
@@ -92,7 +86,8 @@ function _evDayHTML(d,mine){
 }
 // Leaving for your day or a review, and coming back to the same spot
 let _evY=0,_evAgain=false;
-function _evLeave(){const el=document.getElementById('nu-mr');_evY=el?el.scrollTop:0;}
+function _evLeave(){const el=document.getElementById('nu-mr');_evY=_mrPage&&_mrPage.list!=null?_mrPage.y:el?el.scrollTop:0;}
+function evResults(){_evLeave();mrClose();_rcFromRead=true;navTo('results');rcSwRenderUI();}
 function evDay(){
   const virt=_evDay().virt;
   _evLeave();mrClose();navTo('stats');_nuStPickScope(virt?'virt':'real');_nuStOpenDay(td(),true);
@@ -120,10 +115,16 @@ function _evTop(list,kind){
   return{head:_mrCap(_mrN(top.length))+(j?' jockeys':' trainers')+' on '+did,text:'Nobody had more than '+_mrN(n)+'. '+p.name+' did it from '+(p.ran===n?'just ':'')+_mrPl(p.ran,j?'ride':'runner')+'.'};
 }
 function _evLen(by){return formatBeatenDistance(by).replace(/^(nose|head|neck)$/,'a $1').replace('short-head','a short head').replace(/ ?1\/4/,'¼').replace(/ ?1\/2/,'½').replace(/ ?3\/4/,'¾');}
+function _evDec(h){const o=_lgParseOdds(h.sp);return o?o.dec:0;}
+// The favourite, and whether it (or one it shared it with) won. null without the prices to tell
+function _evFav(e){
+  const p=e.run.map(function(h){return{h:h,o:_evDec(h)};}).filter(function(y){return y.o>1;}).sort(function(a,b){return a.o-b.o;});
+  return p.length<2||p.length<e.run.length*.6?null:{h:p[0].h,o:p[0].o,won:p.some(function(y){return y.o===p[0].o&&y.h.n===1;})};
+}
 function _evRacingHTML(){
   const home=_mr.races.filter(function(r){return isHomeCourse(r.raw);}),all=home.length?home:_mr.races,list=all.map(function(r){return{r:r,e:_evRes(r)};}).filter(function(x){return x.e&&x.e.won.length;}),left=all.length-list.length;
   if(list.length<3)return'';
-  const dec=function(h){const o=_lgParseOdds(h.sp);return o?o.dec:0;},at=function(x){return x.r.t+' '+x.r.course;},rows=[];
+  const dec=_evDec,at=function(x){return x.r.t+' '+x.r.course;},rows=[];
   const win=list.map(function(x){const w=x.e.won[0],two=x.e.run.find(function(h){return h.n===2;});return{x:x,w:w,o:dec(w),by:x.e.won.length===1&&two?two.by:0};});
   // The big races first, apart from the one that leads the page
   list.map(function(x){return{x:x,p:_mrPat(x.r)};}).filter(function(y){return y.p&&!(_mr.stories[0].race===y.x.r);}).sort(function(a,b){return a.p.s-b.p.s||a.x.r.m-b.x.r.m;}).slice(0,3).forEach(function(y){rows.push(_evRow(y.p.w,_evWon(y.x.e)+', '+at(y.x)));});
@@ -131,18 +132,18 @@ function _evRacingHTML(){
   if(big.o>1)rows.push(_evRow('Biggest price',big.w.h+' at '+big.w.sp+', '+at(big.x)));
   let favs=0,got=0,shock=null;
   list.forEach(function(x){
-    const p=x.e.run.map(function(h){return{h:h,o:dec(h)};}).filter(function(y){return y.o>1;}).sort(function(a,b){return a.o-b.o;});
-    if(p.length<2||p.length<x.e.run.length*.6)return;
+    const f=_evFav(x.e);
+    if(!f)return;
     favs++;
-    if(p.some(function(y){return y.o===p[0].o&&y.h.n===1;}))got++;
-    else if(p[0].o<2&&(!shock||p[0].o<shock.o))shock={o:p[0].o,h:p[0].h,x:x};
+    if(f.won)got++;
+    else if(f.o<2&&(!shock||f.o<shock.o))shock={o:f.o,h:f.h,x:x};
   });
   if(favs>2)rows.push(_evRow('Favourites','Won '+got+' of '+favs+' races'));
   if(shock)rows.push(_evRow('Turned over',shock.h.h+' at '+shock.h.sp+', '+at(shock.x)));
   if(easy.by>=5)rows.push(_evRow('Easiest win',easy.w.h+' by '+_evLen(easy.by)+', '+at(easy.x)));
   const j=_evTop(list,'j'),t=_evTop(list,'t'),box=function(x){return'<section><h3>'+_rcEsc(x.head)+'</h3><p>'+_rcEsc(x.text)+'</p></section>';};
   return'<section class="ground"><h4 style="margin:0 0 10px;">Who had a good day</h4></section>'+(j&&t?'<div class="two" style="border-top:0;">'+box(j)+box(t)+'</div>':j||t?box(j||t):'')
-    +'<section class="wide"><h3>Around the tracks</h3><dl>'+rows.join('')+'</dl>'+(left?'<p>'+_mrCap(_mrPl(left,'result'))+(left===1?' isn’t':' aren’t')+' in yet.</p>':'')+'<button type="button" class="go" onclick="mrClose();navTo(\'races\')">See all the results</button></section>';
+    +'<section class="wide"><h3>Around the tracks</h3><dl>'+rows.join('')+'</dl>'+(left?'<p>'+_mrCap(_mrPl(left,'result'))+(left===1?' isn’t':' aren’t')+' in yet.</p>':'')+'<button type="button" class="go" onclick="evResults()">See all the results</button></section>';
 }
 // The next festival in the next two weeks
 function _evNext(){
@@ -203,6 +204,29 @@ function evReview(key,id){_evLeave();mrClose();_evAgain=true;_rcReviewResult(key
 function _evTodoSay(todo){
   const say=function(l){return _mrJoin(l.slice(0,3).map(function(x){return x.h;}).concat(l.length>3?[_mrN(l.length-3)+' more']:[]));},old=todo.filter(function(x){return!x.fresh;}),now=todo.filter(function(x){return x.fresh;});
   return(old.length?say(old)+' ran today and '+(old.length===1?'needs':'need')+' a review. ':'')+(now.length?'You added '+say(now)+' today. Write down what you saw.':'');
+}
+
+// ── A story's races ──
+// "Your bet and Knockout pick", or '' where you had nothing on it
+function _evYourWord(w){
+  const a=[w.bets.length?w.virt?'virtual bet':'bet':'',w.ko?'Knockout pick':'',w.lg.length?'league pick':''].filter(Boolean);
+  return a.length?'Your '+_mrJoin(a):w.track==='old'?'You track it':'';
+}
+// A race that's been run: who won, or how the story's horse did, and yours in it
+function _evRowHTML(x,one){
+  const e=_evRes(x.r),h=e&&(x.horse?_evOf(x):e.won[0]);
+  if(!h)return'';
+  const mine=x.horse?[]:e.run.map(function(k){return{k:k,t:_evYourWord(_evWays(x.r,k))};}).filter(function(y){return y.t;}).sort(function(a,b){return(a.k.n||99)-(b.k.n||99);});
+  const say=x.horse?_evYourWord(_evWays(x.r,h)):mine.slice(0,2).map(function(y){return y.k.n===1?y.t:(y.t==='You track it'?'You track '+y.k.h+', ':y.t+' '+y.k.h+' ')+(y.k.n?'was '+ordinal(y.k.n):_rcFinishText(y.k.p));}).join('. ');
+  const where=[one?_mrTrip(x.r.f):x.r.course,x.horse?h.sp:e.run.length+' ran'].filter(Boolean).join(', ');
+  return'<b>'+_rcEsc(x.r.t)+'</b>'+(h.silk?'<img src="'+h.silk+'" alt="" loading="lazy" onerror="this.remove()">':'')
+    +'<span><strong>'+_rcEsc(x.horse?h.h:_mrJoin(e.won.map(function(w){return w.h;})))+'</strong><small>'+_rcEsc(where)+'</small>'+(say?'<em>'+_rcEsc(say)+'</em>':'')+'</span>'
+    +'<i'+(x.horse&&h.n===1?' class="w"':'')+'>'+_rcEsc(x.horse?h.n===1?'Won':h.n?ordinal(h.n):h.p&&h.p!=='-'?h.p:'–':h.sp||'')+'</i>';
+}
+// Under the title once it's all over: your day there, then the favourites
+function _evListSub(s){
+  const st=_evStory(s),f=s.today[0].horse?[]:s.today.map(function(x){const e=_evRes(x.r);return e&&e.won.length?_evFav(e):null;}).filter(Boolean),won=f.filter(function(x){return x.won;}).length;
+  return(st?(s.who&&s.today[0].horse&&st.h!==s.head?st.h+'. ':'')+st.text.trim():'')+(f.length>2?' Favourites won '+(won?_mrN(won):'none')+' of the '+_mrN(f.length)+'.':'');
 }
 
 // ── On the page ──

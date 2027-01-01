@@ -169,6 +169,10 @@ function _nuStOverviewHTML(all){
   const bank=scope==='real'?D.bank||{}:vBankOf(model);
   let html=_nuStTopHTML(settled);
   if(settled.length&&!own&&(bank.start||scope==='real'&&bankMoves().length))html+='<div class="nu-st-facts">Bank '+fp(bank.current).replace('£-','-£')+', '+(scope==='real'?bankFromSay():'from '+_nuStCash(bank.start))+'.</div>';
+  if(settled.length){
+    const take=stTake(settled,scope);
+    html+='<div class="nu-st-top-coach">'+_nuStRowHTML('coach','Coach',settled.length<TK_MIN?'Too early to say':stTakeSub(take),function(){return'<div class="nu-st-coach-card">'+stTakeHTML(take,settled.length)+'</div>';})+'</div>';
+  }
   if(waiting.length)html+='<button class="nu-st-row" onclick="_nuStShowBets(true)"><span class="nu-st-row-main"><strong>'+waiting.length+' waiting for a result</strong><span>'+_nuStCash(_nuStStaked(waiting))+' staked</span></span>'+_RC_CHEV+'</button>';
   const gaps=settled.filter(_nuStHasGaps).length;
   if(gaps)html+='<button class="nu-st-row" onclick="_nuStShowBets(true,\'gaps\')"><span class="nu-st-row-main"><strong>'+gaps+' bet'+(gaps===1?' has':'s have')+' details missing</strong><span>Fill them in so your stats count them properly</span></span>'+_RC_CHEV+'</button>';
@@ -176,9 +180,7 @@ function _nuStOverviewHTML(all){
   html+=_nuStDaysHTML(all);
   if(!settled.length)return html;
 
-  const take=stTake(settled,scope);
-  html+='<div class="nu-st-rows">'
-    +_nuStRowHTML('coach','Coach',settled.length<TK_MIN?'Too early to say':stTakeSub(take),function(){return'<div class="nu-st-coach-card">'+stTakeHTML(take,settled.length)+'</div>';});
+  html+='<div class="nu-st-rows">';
   if(scope==='real'&&!own){
     [true,false].forEach(function(isM){
       const v=vBets(isM).filter(_nuStSettled);

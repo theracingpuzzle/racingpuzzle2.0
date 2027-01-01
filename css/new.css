@@ -2352,6 +2352,7 @@ body.ui-new {
 .ui-new .nu-st-link { display: block; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--nu-accent); font-family: var(--font); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
 
 /* Rows that open: Coach, reviews, checklist, all bets */
+.ui-new .nu-st-top-coach { margin-top: 14px; border-top: 1px solid var(--nu-divider); }
 .ui-new .nu-st-rows { margin-top: 18px; border-top: 1px solid var(--nu-divider); }
 .ui-new .nu-st-row { width: 100%; min-height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--nu-divider); background: transparent; color: #fff; font-family: var(--font); text-align: left; }
 .ui-new button.nu-st-row { cursor: pointer; }

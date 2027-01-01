@@ -109,7 +109,7 @@ function stTake(settled,scope){
   const look=_tkLook(settled,cuts,picks),by=function(k,d){return look.map(function(x){return x[k];}).filter(Boolean).sort(function(a,b){return d*(b.r.z-a.r.z);}).slice(0,4);};
   return{model:model,look:look,good:by('good',1),bad:by('bad',-1),habits:model?[]:_tkHabits(settled),ko:model?'':_tkPicks(),checks:model?null:_tkChecks(settled),now:model?[]:_tkNow(settled,scope)};
 }
-function stTakeSub(t){return t.now[0]&&/losers/.test(t.now[0])?t.now[0].split('.')[0]:t.good[0]?'Going best: '+_rcEsc(t.good[0].label):t.look.length+' measures, nothing clear yet';}
+function stTakeSub(t){return t.now[0]&&/losers/.test(t.now[0])?t.now[0].split('.')[0]:t.good[0]||t.bad[0]?_rcEsc([t.good[0]?'Going best: '+t.good[0].label:'',t.bad[0]?(t.model?'Costing it: ':'Costing you: ')+t.bad[0].label:''].filter(Boolean).join('. ')):t.look.length+' measures, nothing clear yet';}
 function stTakeHTML(t,n){
   if(n<TK_MIN)return'<div class="nu-st-coach-h">Coach’s take</div><div class="nu-st-coach-body">It needs '+TK_MIN+' settled bets to start. You have '+n+'.</div><div style="height:10px;"></div>';
   const row=function(tag,items,none){return items.length||none?'<div class="nu-st-coach-row"><div class="nu-st-coach-tag">'+tag+'</div>'+(items.length?items.map(function(i){return'<div class="nu-st-coach-body">'+i+'</div>';}).join(''):'<div class="nu-st-coach-body">'+none+'</div>')+'</div>':'';};

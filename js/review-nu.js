@@ -10,7 +10,7 @@ const RV_SEEN={
   downgrade:['Hampered','Pulled hard','Weakened','Wrong trip','Wrong ground','No excuse'],
 };
 const RV_VERDICTS=[['upgrade','Better'],['hold','As expected'],['downgrade','Worse']];
-const RV_NEXT=[['watch','Keep'],['back','Back it'],['drop','Let go']];
+const RV_NEXT=[['watch','Following'],['back','Ready to back'],['drop','Let go']];
 // Reasons to track a horse. The first group only makes sense once it has run.
 const RV_WHY=[
   ['How it ran',['Hampered','Finished strongly','Travelled well','Slowly away','Easy race']],
@@ -200,12 +200,12 @@ function _rvCardHTML(it,i){
   const say=_rvRunSay(Object.assign({},it,{beatenDistance:''}),null),first=_rvBefore(it);
   let h=band+'<div class="nu-rv-hd"><h1 class="nu-rv-top"><span>'+esc(it.horse)+'</span>'+(finish?'<span'+(finish.length>4?' class="words"':'')+'>'+esc(finish)+'</span>':'')+'</h1><div class="nu-rv-line">'+esc(line)+'</div>'
     +(say.race?'<div class="nu-rv-line">'+esc(say.race)+'</div>':'')+(say.ride?'<div class="nu-rv-line">'+esc(say.ride)+'</div>':'')
-    +(e.reasonNote?'<div class="nu-rv-said">You said: '+esc(_rvLower(e.reasonNote))+'</div>':'')+'</div>'
+    +(e.reasonNote?'<div class="nu-rv-said">Why you’re tracking it: '+esc(_rvLower(e.reasonNote))+'</div>':'')+'</div>'
     +(!finish?'<button type="button" class="nu-rv-link" onclick="_rvDetails()">Add where it finished</button>':'')
     +(first?'':_rvLbl('How did it run?')+_rvBtns('verdict',RV_VERDICTS,s.verdict));
   if(first||s.verdict){
-    const words=(first?RV_WHY[0][1].concat('Unlucky','Won easily'):RV_SEEN[s.verdict]).filter(function(w){return w!=='Won easily'||it.result==='win'||parseInt(it.position)===1;});
-    const see=_rvLbl(first?'What caught your eye?':'What did you see?',first?'Pick any':'If you want to')
+    const words=(first?WHY[0][1]:RV_SEEN[s.verdict]).filter(function(w){return w!=='Won easily'||it.result==='win'||parseInt(it.position)===1;});
+    const see=_rvLbl('What did you see?',first?'Pick any':'If you want to')
       +_rvChips(words.concat(s.tags.filter(function(w){return!words.includes(w);})),s.tags,'_rvTag')+'</div>'
       +'<textarea class="nu-rv-words" rows="1" maxlength="300" aria-label="A short note" placeholder="A short note" data-f="words" oninput="_rvWords(this.value)">'+esc(s.words)+'</textarea>';
     const rate=_rvLbl('Your rating',or?'Official '+or:'')+_rvRateHTML(s,or,'_rvRate');
@@ -592,7 +592,7 @@ function _rvRatesHTML(e,d,x){
 // A day a rating moved with no run beside it
 function _rvRateSay(e,d,x,runs){
   const m=x.mr&&x.mr.on?x.mr:null,o=x.or&&x.or.on?x.or:null;
-  if(m&&m.est&&m.was===null)return'<div class="nu-ev-race">Started tracking it</div>';
+  if(m&&m.was===null&&(m.est||d===_wlAddedOn(e)))return'<div class="nu-ev-race">Started tracking it</div>';
   const title=o&&m?'Both ratings changed':o?(o.was===null?'First official mark':'New official mark'):m.was===null?'Your first rating':'You changed your rating';
   const next=_rvSoon(d,runs); // only a non-runner by now: a run has the mark on its own line
   const sub=o&&o.p.auto?(next?'It didn’t run on '+_rvShortDay(next.date):'No run logged that day'):m&&!o&&m.p.reviewId?'From a review you did later':'';
@@ -655,15 +655,7 @@ function rvOpenWait(id){
   if(e)rvOpen([_rvFromPending(p,e)]);
 }
 
-// ── Reasons, as buttons above a note box (Add and Edit a horse) ─────────────
-function rvReasonChipsHTML(id,note){
-  const on=rvSplit(note).tags;
-  return'<div class="nu-rv-why" data-for="'+id+'">'+RV_WHY.map(function(g){
-    return'<div><div class="nu-auth-label" style="margin-bottom:8px;">'+g[0]+'</div><div class="nu-lbo-chiprow">'+g[1].map(function(w){
-      return'<button type="button" class="nu-auth-chip'+(on.includes(w)?' on':'')+'" aria-pressed="'+on.includes(w)+'" data-w="'+w+'" onclick="_rvReasonTap(this)">'+w+'</button>';
-    }).join('')+'</div></div>';
-  }).join('')+'</div>';
-}
+// A reason tapped above a note box (a bet's checks, in racecards.js)
 function _rvReasonTap(b){
   const box=document.getElementById(b.closest('[data-for]').dataset.for),n=rvSplit(box.value),i=n.tags.indexOf(b.dataset.w);
   if(i>-1)n.tags.splice(i,1);else n.tags.push(b.dataset.w);
@@ -700,14 +692,11 @@ function rvTrackClose(){
 }
 function _rvTrackRender(focus){
   const t=_rvT,el=document.getElementById('rv-track'),or=orNumber(t.p.currentRating);
-  const words=RV_WHY.slice(t.ran?0:1).reduce(function(a,g){return a.concat(g[1]);},[]);
   const old=el.firstElementChild,top=old?old.scrollTop:0;
   el.innerHTML='<div class="nu-qr-sheet nu-rv-sheet" role="dialog" aria-modal="true" aria-label="Track '+esc(t.p.horse)+'">'
     +'<div class="nu-qr-hdr"><h2>Track '+esc(t.p.horse)+'</h2><button type="button" class="nu-qr-x" data-f="close" aria-label="Close" onclick="rvTrackClose()"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>'
-    +'<div>'+_rvLbl(t.ran?'What caught your eye?':'Why this one?','Pick any')+_rvChips(words,t.tags,'_rvTrackTag')+'</div>'
-      +'<textarea class="nu-rv-words" rows="1" data-f="words" aria-label="Your own words" placeholder="Or in your own words" oninput="_rvT.words=this.value">'+esc(t.words)+'</textarea></div>'
+    +'<div>'+whyTilesHTML(t.tags,'_rvTrackTag',t.ran)+whyWordsHTML(t.words,'_rvT.words=this.value')+'</div>'
     +'<div>'+_rvLbl('Your rating',or?'Official '+or:'')+_rvRateHTML(t,or,'_rvTrackRate')+'</div>'
-    +'<label class="nu-rv-group"><span>Group</span><select data-f="group" onchange="_rvT.reason=this.value">'+_WLC_REASONS.map(function(r){return'<option value="'+r.value+'"'+(r.value===t.reason?' selected':'')+'>'+r.label+'</option>';}).join('')+'</select></label>'
     +'<button type="button" class="nu-btn nu-btn-solid-accent" onclick="_rvTrackSave()">Track this horse</button>'
     +'<button type="button" class="nu-rv-link" onclick="_rvTrackMore()">Add more detail</button>'
   +'</div>';
@@ -716,15 +705,14 @@ function _rvTrackRender(focus){
   if(f)f.focus({preventScroll:true});
 }
 function _rvTrackTag(w){
-  const i=_rvT.tags.indexOf(w);
-  if(i>-1)_rvT.tags.splice(i,1);else _rvT.tags.push(w);
+  _rvT.tags=whyFlip(_rvT.tags,w);
   _rvTrackRender('t'+w);
 }
 function _rvTrackRate(el,n,typed){_rvStep(el,_rvT,orNumber(_rvT.p.currentRating),n,typed);}
 function _rvTrackSave(){
   const t=_rvT,p=t.p;
   wlAddHorse(Object.assign({horse:p.horse,trainer:p.trainer,age:parseInt(p.age)||0,currentRating:orNumber(p.currentRating),myRating:t.mr?String(t.mr):'',
-    reason:t.reason,reasonNote:rvJoin(t.tags,t.words),silkUrl:p.silkUrl||''}
+    reason:whyGroup(t.tags,t.reason),reasonNote:rvJoin(t.tags,t.words),silkUrl:p.silkUrl||''}
     ,t.more?{goingPrefs:t.more.going,distancePref:t.more.dist.join(', '),surface:t.more.surface,runStyle:t.more.style}:{}),p.firstSighting);
   rvTrackClose();
   renderWatchlist();

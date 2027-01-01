@@ -62,11 +62,22 @@ let _nuAuthInviteCode = null;
   // One from a visit in the last fortnight that never got as far as joining
   try {
     const kept = JSON.parse(localStorage.getItem(_NU_INVITE_KEY) || 'null');
-    if (kept && kept.code && Date.now() - kept.at < 14 * 86400000) _nuAuthInviteCode = kept.code;
+    // Once they've seen the join page it's only for a reload, such as a new version arriving
+    if (kept && kept.code && Date.now() - kept.at < 14 * 86400000 && !(kept.shown && Date.now() - kept.shown > 600000)) _nuAuthInviteCode = kept.code;
     else localStorage.removeItem(_NU_INVITE_KEY);
   } catch (e) {}
 })();
 function _nuInviteForget() { _nuAuthInviteCode = null; try { localStorage.removeItem(_NU_INVITE_KEY); } catch (e) {} }
+
+// The join page is up. Keep the code until they join or go back
+function _nuInviteShown() {
+  const code = _nuAuthInviteCode;
+  _nuAuthInviteCode = null;
+  try {
+    const kept = JSON.parse(localStorage.getItem(_NU_INVITE_KEY) || 'null') || { code: code, at: Date.now() };
+    localStorage.setItem(_NU_INVITE_KEY, JSON.stringify({ code: kept.code, at: kept.at, shown: kept.shown || Date.now() }));
+  } catch (e) {}
+}
 
 // Joins the league they were invited to. Gives back { league } or { err }.
 async function _nuInviteJoin(name) {
@@ -313,7 +324,7 @@ async function _nuSendReset() {
 // With no name saved they go to the join page, which asks for one.
 async function _nuAuthJoinPendingLeague() {
   const name = _lgDefaultDisplayName();
-  if (name === 'Member') { const code = _nuAuthInviteCode; _nuInviteForget(); lgOpenInvite(code); return; }
+  if (name === 'Member') { const code = _nuAuthInviteCode; _nuInviteShown(); lgOpenInvite(code); return; }
   const r = await _nuInviteJoin(name);
   _lgToast(r.league ? 'You\u2019re in ' + r.league : r.err);
   if (r.league) navTo('leagues');

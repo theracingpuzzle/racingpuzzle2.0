@@ -10,7 +10,9 @@
 async function _lmHidden(leagueId){
   const l=_lgMyLeagues.concat(_lgCurrent||[]).find(function(x){return x.id===leagueId;});
   if(!l||!l.hide_picks)return[];
-  const rows=await _lgFetch('rpc/league_hidden_picks',{method:'POST',body:JSON.stringify({p_league:leagueId})}).catch(function(e){console.warn('hidden picks',e);return[];});
+  const rows=await _lgFetch('rpc/league_hidden_picks',{method:'POST',body:JSON.stringify({p_league:leagueId})}).catch(function(e){console.warn('hidden picks',e);return null;});
+  // Couldn't ask: keep what we knew, or it looks as if nobody has picked
+  if(!rows)return(_lgPicks[leagueId]||[]).filter(function(p){return p.hidden;});
   return(rows||[]).map(function(r,i){
     return{id:'hidden-'+i,league_id:leagueId,user_id:r.user_id,pick_date:r.pick_date,course:r.course,race_time:r.race_time,created_at:r.created_at,horse:'Hidden pick',hidden:true,result:'pending',returns:0,odds:null,odds_display:null};
   });
@@ -50,18 +52,31 @@ function _lmWhere(l){
 
 // ── Today ──
 let _lmTimer=null;
-// Picks turn up as people make them and as races go off
+// Picks turn up as people make them and as races go off. Until there's a meeting
+// it looks every 10 seconds, since someone else may be choosing it right now
+function _lmOn(l){return _lgCurrent&&_lgCurrent.id===l.id&&(_lgView==='pick'||_lgView==='detail'&&_lgDetailTab==='today');}
 function _lmKeepFresh(l){
   clearTimeout(_lmTimer);
-  _lmTimer=setTimeout(async function(){
-    if(!_lgCurrent||_lgCurrent.id!==l.id||_lgView!=='detail'||_lgDetailTab!=='today')return;
-    if(document.visibilityState==='visible'&&!document.querySelector('#nu-pk-sheet')&&!/INPUT/.test((document.activeElement||{}).tagName||'')){
-      await lgLoadDetail(l.id);
-      if(_lgCurrent&&_lgCurrent.id===l.id&&_lgView==='detail'&&_lgDetailTab==='today'){const s=_rcScroller(),y=s.scrollTop;lgRender();s.scrollTop=y;return;}
-    }
-    _lmKeepFresh(l);
-  },60000);
+  _lmTimer=setTimeout(function(){_lmCheck(l);},_lmCourse(l)?60000:10000);
 }
+async function _lmCheck(l){
+  clearTimeout(_lmTimer);
+  if(!_lmOn(l))return;
+  const had=_lmCourse(l);
+  // On the picking pages only a change of meeting matters
+  if(document.visibilityState==='visible'&&!document.querySelector('#nu-pk-sheet')&&!_lm.busy&&(_lgView==='pick'?!had:!/INPUT/.test((document.activeElement||{}).tagName||''))){
+    await lgLoadDetail(l.id);
+    if(!_lmOn(l)||_lm.busy)return;
+    const now=_lmCourse(l),first=_lmFirst(l);
+    if(!had&&now&&first.user_id!==_lgUid())_lgToast((_lgNameOf(_lgMembers[l.id]||[],first.user_id)||'Someone')+' chose '+_lmShort(now)+' for today');
+    // Already picking there: leave what they've typed alone
+    const there=_lgView==='pick'&&_lm.league===l.id&&_lmSameCourse(_lm.course,now);
+    if(_lgView==='detail'||!had&&now&&!there){const s=_rcScroller(),y=s.scrollTop;lgRender();if(_lgView==='detail')s.scrollTop=y;}
+  }
+  if(_lmOn(l)&&(_lgView==='detail'||!_lmCourse(l)))_lmKeepFresh(l);
+}
+function _lmCheckNow(){if(_lgCurrent&&_lgCurrent.one_meeting&&document.body.classList.contains('ui-new'))_lmCheck(_lgCurrent);}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&window._rpBooted&&_lgLoaded)_lmCheckNow();});
 function _lmCell(l,p,race,course,mine){
   const time=_rcRaceTime(race),open=_nuPkOpen(race,course);
   const cell=function(cls,top,sub,act){

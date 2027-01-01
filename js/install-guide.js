@@ -259,6 +259,7 @@ function igMaybeShow() {
   // Don't show if already installed or permanently dismissed
   if (localStorage.getItem(_IG_KEY)) return;
   if (window._nuSignupWizardActive) return; // it's the last thing they see instead
+  if (_nuAuthInviteCode) return; // they're on their way to join a league
   if (obListOpen()) return; // it's one of the jobs on the list
   if (window.matchMedia('(display-mode: standalone)').matches) return;
   if (window.navigator.standalone === true) return;

@@ -171,7 +171,7 @@ async function bootApp() {
       // screens; already signed in, it goes straight to the join page
       if (typeof _nuAuthInviteCode !== 'undefined' && _nuAuthInviteCode) {
         const invite = _nuAuthInviteCode;
-        _nuInviteForget();
+        _nuInviteShown();
         lgOpenInvite(invite);
       }
     } else {

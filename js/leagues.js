@@ -1214,6 +1214,7 @@ function _lgJoinErrText(e){
   return'Couldn\'t join the league. Check your connection and try again.';
 }
 async function _lgOpenJoined(leagueId){
+  _nuInviteForget();
   await lgLoad();
   const joined=_lgMyLeagues.find(function(x){return x.id===leagueId;});
   if(joined){
@@ -1234,7 +1235,7 @@ function lgOpenInvite(code){
   // Already in it? Go to the league instead of asking
   const open=function(){
     const l=_lgMyLeagues.find(function(x){return(x.invite_code||'').toUpperCase()===code.toUpperCase();});
-    if(l&&_lgView==='join'){_lgCurrent=l;_lgView='detail';lgRender();_lgToast('You\'re already in '+l.name);}
+    if(l&&_lgView==='join'){_nuInviteForget();_lgCurrent=l;_lgView='detail';lgRender();_lgToast('You\'re already in '+l.name);}
   };
   if(_lgLoaded)open();else lgLoad().then(open);
 }
@@ -1263,6 +1264,7 @@ async function lgJoinSubmit(){
     const leagueId=await _lgFetch('rpc/lg_join_by_code',{method:'POST',body:JSON.stringify({p_code:code,p_display_name:dname})});
     await _lgOpenJoined(leagueId);
   }catch(e){
+    if(/no league found|already_member/i.test(e.message))_nuInviteForget();
     _lgSetBtnLoading('lg-join-btn', false, 'Join the league');
     _lgShowJoinErr('lg-join-err',_lgJoinErrText(e));
   }
@@ -1300,7 +1302,7 @@ async function lgJoinCommunitySubmit(leagueId){
 }
 
 // ─── Screen 5: Pick races ─────────────────────────────────────────────────────
-function lgShowPick(){_lm.league='';_lgView='pick';lgRender();}
+function lgShowPick(){_lm.league='';_lgView='pick';lgRender();if(_lgCurrent&&_lgCurrent.one_meeting)_lmCheckNow();}
 
 function lgRenderPick(el){
   if(document.body.classList.contains('ui-new')){_nuLgRenderPick(el);return;}
@@ -1746,6 +1748,7 @@ function _lgRowClick(id){
 function _lgToggleArchived(){ _lgShowArchived=!_lgShowArchived; lgRender(); }
 
 function lgBack(){
+  if(_lgView==='join')_nuInviteForget();
   if(_lgView==='detail'){_lgCurrent=null;_lgView='list';}
   else{_lgView='list';}
   lgRender();
@@ -1761,7 +1764,7 @@ function _lgInviteUrl(code){return location.origin+location.pathname.replace(/in
 
 function lgShareWhatsApp(leagueName, code){
   const appUrl=_lgInviteUrl(code);
-  const msg='Join my Racing Puzzle league *'+leagueName+'*! 🏇\n\nTap the link to join instantly:\n'+appUrl;
+  const msg='Join my Racing Puzzle league *'+leagueName+'*! 🏇\n\nTap the link to join:\n'+appUrl+'\n\nOr in the app, go to Leagues, tap Join and use the code '+code;
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
 }
 

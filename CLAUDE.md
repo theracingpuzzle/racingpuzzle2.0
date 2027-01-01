@@ -203,6 +203,9 @@ The price box on a league pick starts at the price typed on the racecard, else t
 
 `_lgWhereYouAre(l)` says where you are in a league today (`need`: 'pick', 'price' or ''); the leagues list, the switcher (`lgSwitch`) and the prices sheet (`lgPrices`) all come from it.
 
+### Starting a league, and its options
+`js/start-league-nu.js` (new design). A league's kind is two columns: `one_pick_a_day`, `one_meeting`, or neither. What's typed on Start a league is kept in `_lgCreateDraft`, so drawing the page again never loses it. League options saves each rule with `_loSave`; only the creator can change them, and scoring is fixed once the league has a pick.
+
 ### One meeting a day, and hidden picks
 `leagues.one_meeting` and `leagues.hide_picks` (1 Jan 2027, switches in League options). `js/meeting-nu.js` draws both for the new design: the day's first pick that isn't on an abandoned race sets the course (`_lmFirst`), `_lmTodayTab` lists the races with picks side by side, `_lmRenderPick` picks race by race, and `_lgSavePick` checks the course again before saving. Hiding is done by the database (`lp_select`, `la_select`, `league_pick_hidden`): the app gets stand-ins with `hidden:true` and no horse from `rpc/league_hidden_picks`. In both kinds of league it allows one pick a race, and with hidden picks nobody can change horse once everyone is in. Never add a function or a message that gives a hidden horse away.
 

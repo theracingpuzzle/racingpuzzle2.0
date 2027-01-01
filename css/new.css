@@ -294,6 +294,12 @@ body.ui-new {
    course names; capped and allowed to wrap so an extreme-length name can
    never push into the next column. */
 .ui-new .nu-tcard-compact-time { flex-shrink: 0; min-width: 44px; max-width: 104px; } /* fits Wolverhampton, the longest one-word course */
+/* A list of tickets: every time takes the same width, so the dashes and the
+   names line up down the page. The course goes under the horse. */
+.ui-new .nu-tk-time { width: 54px; min-width: 54px; }
+.ui-new .nu-tcard-hero-top .nu-tk-time { margin-left: -2px; } /* its padding is 2px more */
+.ui-new .nu-tk-silk { flex: none; width: 34px; height: 34px; }
+.ui-new .nu-tk-course { font-size: 14px; font-weight: 600; }
 .ui-new .nu-tcard-course { overflow-wrap: break-word; }
 .ui-new .nu-tcard-compact-mid { flex: 1; min-width: 0; }
 .ui-new .nu-tcard-time {
@@ -1012,12 +1018,12 @@ body.ui-new {
 }
 .ui-new .nu-bet-ticket-virt .nu-bet-ticket-sep { border-left-color: var(--nu-divider); }
 .ui-new .nu-bsilk { flex: none; width: 34px; height: 34px; object-fit: contain; }
-@media (max-width: 350px) { .ui-new .nu-bet-ticket .nu-bsilk { display: none; } }
+@media (max-width: 350px) { .ui-new .nu-tk-silk { display: none; } }
 .ui-new .nu-bl-row-horse .nu-bsilk { width: 24px; height: 24px; margin-right: 7px; vertical-align: -6px; }
 .ui-new .nu-slip-head .nu-bsilk { width: 56px; height: 56px; align-self: center; }
 .ui-new .nu-slip-head .nu-bsilk + div { flex: 1; }
 .ui-new .nu-bet-ticket-info { flex: 1; min-width: 0; }
-.ui-new .nu-bet-ticket-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ui-new .nu-bet-ticket-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 3px; }
 .ui-new .nu-bet-ticket-name {
   overflow-wrap: anywhere;
   font-family: var(--font-display);

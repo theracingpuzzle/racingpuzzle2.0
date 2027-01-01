@@ -281,7 +281,7 @@ Toggle via `setMode('sw'|'cmd')` in `ui-shell.js`.
 - **No module system** — all functions are global. Name collisions are avoided by prefixing (e.g. `rcSw*` for racecard swipe functions).
 - **`gid()`** generates IDs for new records (`Date.now().toString(36) + random`).
 - **`td()`** returns today's date as `YYYY-MM-DD`.
-- **Race times** are 24-hour, UK time. `raceTo24(race)` converts every card as it arrives; show saved times with `clock24(t, course)` and compare any two with `timeToMins(t, course)`, never as strings (saved bets may still hold `2.30`).
+- **Race times** are 24-hour, UK time. `raceTo24(race)` converts every card as it arrives; show saved times with `clock24(t, course)` and compare any two with `timeToMins(t, course)`, never as strings (saved bets may still hold `2.30`). `raceTo24` moves a Sha Tin race timed at 16:00 or later back 12 hours: nothing starts there after midnight.
 - EW bets store **total outlay** (stake × 2), not per-leg stake. A one-time migration in `state.js` handles legacy data.
 
 - **Tracker groups** (`fresh-nu.js`): `_frGroup(e, _frFacts())` gives active, rest or gone. The five to look at this week are in `D.settings.trackerFive`; `_frWhy` scores who's next. A horse let go (`cold`) gets no alerts and no reviews to do.

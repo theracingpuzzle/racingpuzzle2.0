@@ -4004,6 +4004,10 @@ body.ui-new {
 .ui-new .nu-tt input.nu-tt-num::-webkit-inner-spin-button, .ui-new .nu-tt input.nu-tt-num::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .ui-new .nu-tt input.nu-tt-num::placeholder { color: inherit; opacity: .6; }
 .ui-new .nu-tt-say { margin: 0; padding: 12px 15px 14px; border-top: 1px solid var(--nu-divider); font-size: 16px; line-height: 1.42; overflow-wrap: anywhere; }
+.ui-new .nu-tt-saw { padding: 0 15px 14px; }
+.ui-new .nu-tt-saw label, .ui-new .wlf-modal.nu-wlc-modal .nu-tt-saw label { display: block; margin: 0 0 8px; font-family: var(--font); font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; }
+.ui-new .nu-tt-saw textarea { box-sizing: border-box; width: 100%; min-height: 88px; }
+.ui-new .nu-tt-saw small { display: block; margin-top: 6px; font-size: 14px; line-height: 1.38; color: var(--nu-quiet); }
 .ui-new .nu-tt-why { padding: 12px 15px 15px; border-top: 1px solid var(--nu-divider); }
 .ui-new .nu-tt-why h2 { margin: 0 0 9px; font-family: var(--font); font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #fff; }
 .ui-new .nu-tt-why .nu-wle-hint { margin: -4px 0 10px; }

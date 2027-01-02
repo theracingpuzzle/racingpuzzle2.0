@@ -103,7 +103,8 @@ function tkOpen(p){
   el.addEventListener('keydown',function(ev){if(ev.key==='Escape')tkClose();});
   el.innerHTML='<div class="nu-lbo-screen"><div class="nu-lbo-wrap"><div class="nu-lbo-topbar"><button class="nu-auth-back accent" type="button" onclick="tkClose()">'+_NU_BF_BACK+'Cancel</button></div>'
     +'<div class="nu-tt"><div id="tk-head"></div>'+ttRateRow('tk-mr',t.mr,_tkOr(t),'_tk.mr=this.value;')+'<div id="tk-run" role="status"></div>'
-      +'<div class="nu-tt-why"><h2>Why this one?</h2><div id="tk-why"></div><input id="tk-saw" class="nu-auth-input" type="text" maxlength="160" autocomplete="off" aria-label="What you saw" placeholder="What you saw, in a line" value="'+esc(t.saw)+'" oninput="_tk.saw=this.value"></div>'
+      +'<div class="nu-tt-saw"><label for="tk-saw" id="tk-saw-lbl"></label><textarea id="tk-saw" class="nu-auth-textarea" rows="3" maxlength="600" placeholder="Flew home, just got going too late" aria-describedby="tk-saw-to" oninput="_tk.saw=this.value">'+esc(t.saw)+'</textarea><small id="tk-saw-to"></small></div>'
+      +'<div class="nu-tt-why"><h2>Why this one?</h2><div id="tk-why"></div></div>'
       +'<div id="tk-plan"></div><div id="tk-back"></div></div>'
     +'</div><div class="nu-wle-save"><button type="button" class="nu-btn nu-btn-solid-accent" onclick="tkSave()">Track this horse</button></div></div>';
   document.body.appendChild(el);
@@ -124,6 +125,10 @@ function _tkTop(){
   document.getElementById('tk-head').innerHTML=ttHead({horse:t.p.horse,age:parseInt(t.p.age)||x.age||0,createdAt:Date.now(),trainer:t.p.trainer||x.trainer||'',silkUrl:t.p.silkUrl||x.silk||''});
   document.getElementById('tk-run').innerHTML=ttRow('Official','',_tkOr(t)||'—')
     +(t.look?ttRow('Last run','Looking for it…','—'):t.x?tkLastRow(t.x.fs):ttRow('Last run','None on record in the last two weeks. Its next one goes in by itself','—'));
+  // The box is about the race it's just run, and says so
+  const at=t.x&&String(t.x.fs.course||'').replace(/\s*\(.*$/,'');
+  document.getElementById('tk-saw-lbl').textContent=at?'What did you see at '+at+'?':t.look?'What did you see?':'What have you noticed?';
+  document.getElementById('tk-saw-to').textContent=at?'Saved on this run, so there’s nothing to add after.':t.look?'':'Saved with your reasons, as there’s no run to put it on.';
   ttRateSync('tk-mr',_tkOr(t));
 }
 function _tkWhy(){document.getElementById('tk-why').innerHTML=whyTilesHTML(_tk.tags,'_tkTag');}

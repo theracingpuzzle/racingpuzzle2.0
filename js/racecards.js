@@ -591,7 +591,7 @@ function _rcMergeTomorrowChances(race,chances){
     x.live_model_chance=c.chance;
     x.live_market_chance=c.market_chance;
     x.live_ev=c.ev;
-    x._only=c.model_only;x._fair=c.fair_price_dec;x.signs=c.signs;x.record=c.record;
+    x._only=c.model_only;x._fair=c.fair_price_dec;x.signs=c.signs;x.record=c.record;x.since=c.since;
     if(c.value!=null)x.value_flag=c.value;
     x.is_live_price=c.is_live_price;
     // Without this the input you just typed into snaps back to blank on
@@ -2502,7 +2502,7 @@ function rcSwMergeChances(runners,chances){
     r.live_market_chance=c.market_chance;
     r.live_ev=c.ev;
     if(c.value!=null)r.value_flag=c.value;
-    r.signs=c.signs;r.record=c.record;r._val=c.value; // null on days before the rule
+    r.signs=c.signs;r.record=c.record;r.since=c.since;r._val=c.value; // null on days before the rule
     r.model_only=c.model_only;
     r.fair_price_dec=c.fair_price_dec;
     r.is_live_price=c.is_live_price;

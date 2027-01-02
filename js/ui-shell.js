@@ -344,7 +344,9 @@ function recordVisit(){
 // has to count too
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState!=='visible'||!window._rpBooted)return;
-  if(recordVisit()){updHdr();renderToday();}
+  const day=_newDay();
+  if(recordVisit()||day){updHdr();renderToday();}
+  if(day&&CARDS[cur]&&CARDS[cur].id==='cards')rcSwLoadMeetings();
 });
 
 function updHdr(){

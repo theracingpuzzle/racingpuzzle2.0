@@ -283,6 +283,8 @@ Two parallel UI modes exist side by side:
 Toggle via `setMode('sw'|'cmd')` in `ui-shell.js`.
 
 ### Racecard Cache
+Yesterday's races must never be taken for today's: a phone keeps the app in memory overnight and the feed can still be on yesterday just after midnight. Save today's cards only with `_todayKeep(data)`, pass any list through `_todayOnly(races)`, and `_newDay()` lets go of everything loaded the day before.
+
 `window._todayMeetingsCache` is a shared in-memory cache between `racecards.js` and `today.js` to avoid double-fetching the same API call in one session.
 
 ## Key Conventions

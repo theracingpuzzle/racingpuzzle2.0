@@ -373,12 +373,33 @@ function _showTodayDemo(){
 
 // Today's cards, shared via window._todayMeetingsCache. Asked for once, however
 // many places want them while they're on their way.
+// Every race here is today's. The feed can still be on yesterday just after
+// midnight, and a phone keeps the app in memory overnight, so yesterday's races
+// must never be taken for today's.
+function _todayOnly(races){const d=td();return(races||[]).filter(function(r){return!r.date||String(r.date).slice(0,10)===d;});}
+function _todayKeep(data){
+  const k=data&&data.racecards?'racecards':'races',all=data&&data[k]||[],now=_todayOnly(all);
+  if(now.length!==all.length)data=Object.assign({},data,{[k]:now});
+  window._todayMeetingsCache=data;
+  window._todayMeetingsCacheDate=all.length&&!now.length?'':td(); // still yesterday's: ask again next time
+  return data;
+}
+// A new day since the races were loaded: let go of them. True if it had to
+let _racesDay=td();
+function _newDay(){
+  if(_racesDay===td())return false;
+  _racesDay=td();
+  window._todayMeetingsCache=null;window._todayMeetingsCacheDate='';window._todayResultsCache=null;
+  window._lastCheckedRaces=[];window._wlAlerts=[];
+  rcSwResultsData=[];rcSwCurrentRaces=[];
+  return true;
+}
 let _todayCardsLoading=null;
 function loadTodayCards(){
   if(window._todayMeetingsCache&&window._todayMeetingsCacheDate===td())return Promise.resolve(window._todayMeetingsCache);
   if(!_todayCardsLoading){
     _todayCardsLoading=callRacingAPI('racecards/free',{}).then(function(data){
-      window._todayMeetingsCache=data;window._todayMeetingsCacheDate=td();
+      data=_todayKeep(data);
       setTimeout(function(){pkBadge();_settleCalledOff();});
       return data;
     }).finally(function(){_todayCardsLoading=null;});
@@ -1575,6 +1596,7 @@ function _nuRenderQuietDay(races){
 }
 
 async function checkWatchlistRunners(races){
+  races=_todayOnly(races);
   // Stashed so a review save elsewhere (js/watchlist.js) can reliably
   // re-render this list from the same data, without depending on whatever
   // racecard cache happens to still be populated at that later point.
@@ -3777,10 +3799,11 @@ async function initTrackPulse(){
 // suspend while the app isn't in the foreground — see the visibilitychange
 // listener's comment for why that matters here.
 async function _tpRefreshResults(){
+  _newDay();
   const had=typeof rcSwResultsData!=='undefined'?rcSwResultsData:[];
   window._todayResultsCache=null;
   if(typeof rcSwResultsData!=='undefined')rcSwResultsData=[];
-  try{ window._todayMeetingsCache=await callRacingAPI('racecards/free',{}); _rcMarkOutToday(window._todayMeetingsCache); _settleCalledOff(); }catch(e){}
+  try{ _todayKeep(await callRacingAPI('racecards/free',{})); _rcMarkOutToday(window._todayMeetingsCache); _settleCalledOff(); }catch(e){}
   await fetchTodayResults();
   // The feed didn't answer: keep today's results we already had
   if(had.length&&!rcSwResultsData.length&&String(had[0].date||'').slice(0,10)===td())window._todayResultsCache=rcSwResultsData=had;
@@ -3832,6 +3855,7 @@ function _settleCalledOff(){
 
 // ── Auto-settle personal bets from race results ───────────────────────────────
 function syncBetResults(results){
+  results=_todayOnly(results);
   if(!results||!results.length)return;
   const today=td();
 

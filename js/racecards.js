@@ -156,7 +156,7 @@ async function rcSwLoadMeetings(){
   try{
     // Credentials are server-side (Cloudflare Worker) — no client check needed
     // Share cache with today.js to avoid double-fetching
-    if(!window._todayMeetingsCache) window._todayMeetingsCache=await callRacingAPI('racecards/free',{});
+    if(!window._todayMeetingsCache) _todayKeep(await callRacingAPI('racecards/free',{}));
     const data=window._todayMeetingsCache;
     rcSwCurrentRaces=data.racecards||data.races||[];
     if(typeof wlPatchSilksFromRunners==='function') wlPatchSilksFromRunners(rcSwCurrentRaces);
@@ -984,7 +984,7 @@ async function rcRefreshRaces(btn){
   if(btn)btn.disabled=true;
   try{
     const data=await callRacingAPI('racecards/free',{});
-    if((data.racecards||data.races||[]).length)window._todayMeetingsCache=data;
+    if((data.racecards||data.races||[]).length)_todayKeep(data);
   }catch(e){}
   if(btn)btn.disabled=false;
   rcSwCurrentRaces=[];rcSwResultsData=[];

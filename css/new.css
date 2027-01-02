@@ -3974,6 +3974,8 @@ body.ui-new {
 .ui-new .nu-tk-sheet .nu-tiles.four button { min-height: 44px; font-size: 13px; }
 .ui-new .nu-tk-sheet .nu-rv-link { font-family: var(--font); }
 
+.ui-new .nu-why-h { margin: 0 0 10px; font-family: var(--font-display); font-size: 30px; font-weight: 400; line-height: 1; color: #fff; }
+
 /* ── A tracked horse's card: tracking it, its page and Edit (horse-nu.js) ── */
 .ui-new .nu-tt { border: 8px solid var(--nu-card); border-radius: 20px; background: var(--nu-bg); color: #fff; overflow: hidden; }
 .ui-new .nu-wlp > .nu-tt { margin-top: 8px; }

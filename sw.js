@@ -6,7 +6,7 @@
 // Bump CACHE_VERSION whenever you deploy a meaningful update — this forces
 // the old cache to be cleared and a fresh copy of all assets to be fetched.
 
-const CACHE_VERSION = 'rp-v847-race-note';
+const CACHE_VERSION = 'rp-v848-value-rule';
 
 const APP_SHELL = [
   './',
@@ -30,6 +30,7 @@ const APP_SHELL = [
   './js/racecards.js',
   './js/knockout.js',
   './js/prices-nu.js',
+  './js/value-nu.js',
   './js/morning-words.js',
   './js/morning-nu.js',
   './js/evening-nu.js',

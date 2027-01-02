@@ -12,7 +12,7 @@ A single-page progressive web app (PWA) for horse racing bet tracking and analys
 Scripts are loaded in this exact order in `index.html` and must stay that way:
 ```
 config.js → state.js → utils.js → supabase.js → auth.js → racing-api.js →
-racecards.js → knockout.js → prices-nu.js → ui-shell.js → today.js → betting.js → rules.js →
+racecards.js → knockout.js → prices-nu.js → value-nu.js → ui-shell.js → today.js → betting.js → rules.js →
 dashboard.js → stats-nu.js → take-nu.js → picks.js → virtual.js → watchlist.js → review-nu.js → why-nu.js → fresh-nu.js → horse-nu.js → festivals-nu.js → back-nu.js → track-nu.js → checks-nu.js → coach.js → profile-nu.js → bank-nu.js →
 coach-nu.js → guide-nu.js → morning-words.js → morning-nu.js → evening-nu.js → init.js
 ```
@@ -240,6 +240,8 @@ Simple key/value and ordered text rows — no complex schema.
 `shortlister.model_versions` holds each version; `race_days.model_version` says which one a day was judged on, so old days never change. From v8 (28 Dec 2026) `value_needs_live` is set: a runner is only value once a live price is typed (`shortlister.live_value`), and `c.value` comes back with each race's chances. `runners.factors` / `runners.card` keep each factor's score and the card facts; `shortlister.past_runs` has every logged run with its trip, class and going. `runners.days_off` (27 Dec 2026) is days since the last run, from the Racing Post card; `shortlister_race_analysis` returns it and `_nuFillDaysOff` shows it in the opened runner's facts grid when the racecard has no `dslr`.
 
 `runners.spotlight_score` is the Racing Post Spotlight verdict's view of each horse: 1 its pick, 0.6 main danger, 0.3 mentioned positively, 0 nothing. `_rcSpot(v,short)` words it. Never store or show Spotlight's own text.
+
+**The value rule** (2 Jan 2027, `shortlister.value_now(race_id)`): the old tag won no more often than the forecast prices said, so from that day a runner is value only in a handicap, at 16/1 or shorter, at +10% or better at the price now, with at least one of four signs (top two on best RPR, last RPR or Topspeed, or Spotlight's pick or main danger). Every Value tag reads it, never `runners.value_flag`, which stays as the old tag so the two can be compared. The Puzzler's bets (`contenders`) don't use it. `shortlister.value_record` has how the rule's horses have done at forecast prices: `since` is the fair test, as the rule was picked by looking back at the races before it. `js/value-nu.js` draws the race's value card and the gap for each runner (`vgHTML`). Starting prices (`runners.sp`, `sp_dec`) are saved by the results job from 2 Jan 2027, so value can be measured against them.
 
 `runners.finish_pos` is a number only; a horse that didn't finish has `runners.finish_code` (PU, F, UR, BD, NR...), both written by `shortlister_sync_results` from what the feed says. Never guess one: with nothing published it stays null and shows as "No finishing position".
 

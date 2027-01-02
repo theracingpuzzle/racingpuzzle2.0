@@ -591,7 +591,7 @@ function _rcMergeTomorrowChances(race,chances){
     x.live_model_chance=c.chance;
     x.live_market_chance=c.market_chance;
     x.live_ev=c.ev;
-    x._only=c.model_only;x._fair=c.fair_price_dec;
+    x._only=c.model_only;x._fair=c.fair_price_dec;x.signs=c.signs;x.record=c.record;
     if(c.value!=null)x.value_flag=c.value;
     x.is_live_price=c.is_live_price;
     // Without this the input you just typed into snaps back to blank on
@@ -695,6 +695,7 @@ function _rcSortTomorrowRunners(runners){
 // until at least one runner has a chance to plot (the race was just opened
 // and the fetch hasn't resolved yet), rather than drawing an empty chart.
 function _rcTomorrowChart(runners,raceId){
+  if(document.body.classList.contains('ui-new'))return runners.some(function(x){return x.live_model_chance!=null;})?vgLineHTML(raceId):'';
   const plottable=runners.filter(function(x){return x.live_model_chance!=null&&x.live_market_chance!=null;});
   if(!plottable.length)return'';
   const chartRunners=plottable.map(function(x){
@@ -2501,9 +2502,11 @@ function rcSwMergeChances(runners,chances){
     r.live_market_chance=c.market_chance;
     r.live_ev=c.ev;
     if(c.value!=null)r.value_flag=c.value;
+    r.signs=c.signs;r.record=c.record;r._val=c.value; // null on days before the rule
     r.model_only=c.model_only;
     r.fair_price_dec=c.fair_price_dec;
     r.is_live_price=c.is_live_price;
+    if(c.is_live_price!=null)r.live_price=c.is_live_price?c.price:null;
   });
 }
 
@@ -2530,7 +2533,8 @@ async function rcSwRefreshRaceChances(raceId){
   // _rcResolveLiveChanceRunners) current too, same re-blend the strips above
   // just got, so opening it later reflects this price move.
   const cached=window._rcChanceRunnersCache[raceId];
-  if(cached){rcSwMergeChances(cached,chances);_rcRedrawDots(raceId);}
+  if(cached)rcSwMergeChances(cached,chances);
+  vgRedraw(raceId);
   // A price move can reorder who's best value, so re-sort if that's the
   // active view — same container every strip in this race shares.
   const listEl=strips[0].closest('.rc-runners-inline');
@@ -2602,70 +2606,6 @@ function _rcChartY(h,pad,mx,v){return h-pad.b-v/mx*(h-pad.t-pad.b);}
 // opts: {w,h,pad,cssHeight,showNames}. showNames prints the horse's name
 // under its dot instead of relying on the title tooltip — only worth the
 // extra space in the big expand-overlay version, not the compact inline one.
-// Themed copy of rcSwAnalysisChart for ui-new (redesign/screenshots/
-// racecard.png's "Model against market" scatter) — same data, nu- colour
-// tokens, value runners labelled instead of relying on a tooltip.
-function _rcNuAnalysisChart(runners){
-  const W=_RC_CHART_W,H=_RC_CHART_H,pad=_RC_CHART_PAD;
-  const mx=Math.max(.2,...runners.map(function(r){return Math.max(r.model_chance||0,r.market_chance||0);}))*1.08;
-  const X=function(v){return _rcChartX(W,pad,mx,v);};
-  const Y=function(v){return _rcChartY(H,pad,mx,v);};
-  const step=mx>.6?.2:mx>.3?.1:.05;
-  let g='';
-  for(let v=0;v<=mx+1e-9;v+=step){
-    g+='<line x1="'+X(0)+'" x2="'+X(mx)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--nu-divider)"/>'
-      +'<text x="'+(pad.l-5)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="9" fill="var(--nu-quiet)">'+Math.round(v*100)+'%</text>'
-      +'<text x="'+X(v)+'" y="'+(H-pad.b+16)+'" text-anchor="middle" font-size="9" fill="var(--nu-quiet)">'+Math.round(v*100)+'%</text>';
-  }
-  g+='<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+X(mx)+'" y2="'+Y(mx)+'" stroke="var(--nu-quiet)" stroke-dasharray="5 5"/>'
-    +'<text x="'+(X(mx)-4)+'" y="'+(H-6)+'" text-anchor="end" font-size="9" fill="var(--nu-quiet)">Market chance →</text>';
-  runners.forEach(function(r){
-    if(r.model_chance==null||r.market_chance==null)return;
-    const val=!!r.value_flag;
-    const cx=X(r.market_chance),cy=Y(r.model_chance);
-    g+='<g class="nu-dot" tabindex="0" role="button" aria-label="'+_rcEsc(r.horse)+', Puzzler '+_nuPct(r.model_chance)+', market '+_nuPct(r.market_chance)+'" data-x="'+cx+'" data-y="'+cy+'" data-no="'+_rcEsc(r.cloth)+'" data-horse="'+_rcEsc(r.horse)+'" data-model="'+_nuPct(r.model_chance)+'" data-market="'+_nuPct(r.market_chance)+'">'
-      +'<circle cx="'+cx+'" cy="'+cy+'" r="'+(val?8:5)+'" fill="'+(val?'var(--nu-accent)':'var(--nu-quiet)')+'"/>'
-      +(val?'<text x="'+cx+'" y="'+(cy-11)+'" text-anchor="middle" font-size="11" font-weight="700" fill="var(--nu-accent)">'+_rcEsc(r.horse)+'</text>':'')
-      +'</g>';
-  });
-  return '<svg class="nu-dots" viewBox="0 0 '+W+' '+H+'" width="100%" height="200" role="group" aria-label="The Puzzler’s chance against market chance for each runner." onclick="_rcDotTap(event,this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();_rcDotTap(event,this)}">'+g+'</svg>'
-    +'<div class="nu-dot-out" role="status">Tap a dot to see the horse.</div>'
-    +'<div style="font-size:14px;color:var(--nu-quiet);margin-top:6px;">Above the line, the Puzzler thinks the price is too big.</div>';
-}
-// Dots are small for a thumb, so a tap picks the nearest one. Horses whose dots
-// sit on top of each other are all named together.
-function _rcDotTap(ev,svg){
-  const dots=[...svg.querySelectorAll('.nu-dot')];
-  let near=ev.type==='keydown'?ev.target.closest('.nu-dot'):null;
-  const gap=function(d,x,y){return Math.hypot(d.dataset.x-x,d.dataset.y-y);};
-  if(!near){
-    const p=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
-    near=dots.slice().sort(function(a,b){return gap(a,p.x,p.y)-gap(b,p.x,p.y);})[0];
-    if(!near||gap(near,p.x,p.y)>32)return;
-  }
-  _rcDotShow(svg,near);
-}
-function _rcDotShow(svg,near){
-  const dots=[...svg.querySelectorAll('.nu-dot')];
-  const gap=function(d,x,y){return Math.hypot(d.dataset.x-x,d.dataset.y-y);};
-  const on=dots.filter(function(d){return d===near||gap(d,near.dataset.x,near.dataset.y)<7;}).sort(function(a,b){return(a===near?-1:0)-(b===near?-1:0);});
-  dots.forEach(function(d){d.classList.toggle('on',on.includes(d));});
-  svg.parentNode.querySelector('.nu-dot-out').innerHTML='<table><thead><tr><th scope="col">'+(on.length>1?on.length+' horses here':'')+'</th><th scope="col">Puzzler</th><th scope="col">Market</th></tr></thead><tbody>'
-    +on.map(function(d){return'<tr><th scope="row">'+_rcEsc((d.dataset.no?d.dataset.no+'. ':'')+d.dataset.horse)+'</th><td>'+d.dataset.model+'</td><td>'+d.dataset.market+'</td></tr>';}).join('')+'</tbody></table>';
-  svg.dataset.picked=near.dataset.no;
-}
-// A price typed in moves every dot, so draw them again and keep the picked horse
-function _rcRedrawDots(raceId){
-  document.querySelectorAll('.nu-chart-body[data-race-id="'+CSS.escape(raceId)+'"]').forEach(function(box){
-    const old=box.querySelector('.nu-dots'),no=old&&old.dataset.picked;
-    box.innerHTML=_rcNuAnalysisChart(_rcResolveLiveChanceRunners(raceId));
-    const says=document.querySelector('[data-pz-says="'+CSS.escape(raceId)+'"]');
-    if(says)says.textContent=_rcPzSays(_rcResolveLiveChanceRunners(raceId));
-    const svg=box.querySelector('.nu-dots'),d=no&&[...svg.querySelectorAll('.nu-dot')].find(function(x){return x.dataset.no===no;});
-    if(d)_rcDotShow(svg,d);
-  });
-}
-
 function rcSwAnalysisChart(runners,opts){
   opts=opts||{};
   const W=opts.w||_RC_CHART_W,H=opts.h||_RC_CHART_H,pad=opts.pad||_RC_CHART_PAD;
@@ -2771,7 +2711,7 @@ function _rcOpenChartOverlay(runners,label){
   const ov=document.createElement('div');
   ov.id='_rc-chart-overlay';
   ov.style.cssText='position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.7);display:flex;flex-direction:column;justify-content:flex-end;opacity:0;transition:opacity .2s;';
-  const chartHtml=document.body.classList.contains('ui-new')?_rcNuAnalysisChart(runners):rcSwAnalysisChart(runners,{w:600,h:460,cssHeight:380,showNames:true});
+  const chartHtml=rcSwAnalysisChart(runners,{w:600,h:460,cssHeight:380,showNames:true});
   ov.innerHTML='<div id="_rc-chart-sheet" style="background:var(--sur);border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow-y:auto;box-sizing:border-box;transform:translateY(50px);transition:transform .28s cubic-bezier(.2,.8,.4,1),opacity .28s;opacity:0;">'
     +'<div style="display:flex;justify-content:center;padding:0 0 10px;"><div style="width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);"></div></div>'
     +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">'
@@ -2964,19 +2904,6 @@ function _nuSetRowValue(card,c){
   tag.textContent='Value '+_nuEvTxt(c.ev)+' at '+(c.price||'');
 }
 
-// The chart starts closed so the horses come first. Open it once and it stays
-// open from race to race until the app is closed.
-let _rcChartOpen=false;
-function _rcChartToggle(btn){
-  _rcChartOpen=!_rcChartOpen;
-  btn.setAttribute('aria-expanded',_rcChartOpen);
-  btn.querySelector('.nu-pz-go').textContent=_rcChartOpen?'Hide chart':'See chart';
-  btn.nextElementSibling.hidden=!_rcChartOpen;
-}
-function _rcPzSays(runners){
-  const v=runners.filter(function(r){return r.value_flag;}).map(function(r){return r.horse;});
-  return 'Puzzler: '+(!v.length?'nothing at a value price':v.length>2?v.length+' at a value price':'value in '+v.join(' and '));
-}
 // Horses the racing feed has that the Puzzler's card doesn't, so its figures
 // leave them out (Bacha, 31 Dec 2026: the favourite). One with the same number
 // as a horse on the card is only spelt another way.
@@ -3007,20 +2934,16 @@ function rcSwInjectAnalysis(el,data,raceLabel){
         market:r.live_market_chance!=null?r.live_market_chance:r.market_chance,
         ev:r.live_ev!=null?r.live_ev:r.ev,live:r.live_price,forecast:r.forecast_price,only:r.model_only,fair:r.fair_price_dec}));
       _nuSetRowPrice(card,r.live_price,r.forecast_price);
+      _nuSetRowValue(card,{value:r._val,ev:r.live_ev,price:r.live_price||r.forecast_price});
     });
     const pb=document.getElementById('rc-prices-btn');
     if(pb){pb.dataset.raceId=data.race_id;pb.hidden=false;}
     const off=_rcMeetRace?_rcNotOnCard(data.runners,_rcMeetRace.runners||_rcMeetRace.horses||[]):[];
     if(off.length)el.insertAdjacentHTML('afterbegin','<div class="nu-pz-miss" role="status">'+_rcEsc(_rcMissTxt(off))+'</div>');
-    // The same live figures as the opened runner, not the ones from when the card went in
-    const plottable=_rcResolveLiveChanceRunners(data.race_id).filter(function(r){return r.model_chance!=null&&r.market_chance!=null;});
-    if(!plottable.length)return;
     const wrap=document.createElement('div');
-    wrap.className='nu-pz-line';
-    wrap.innerHTML='<button class="nu-pz-btn" aria-expanded="'+_rcChartOpen+'" onclick="_rcChartToggle(this)"><span data-pz-says="'+_rcEsc(data.race_id)+'">'+_rcEsc(_rcPzSays(plottable))+'</span><span class="nu-pz-go">'+(_rcChartOpen?'Hide chart':'See chart')+'</span></button>'
-      +'<div class="nu-chart-body" data-race-id="'+_rcEsc(data.race_id)+'"'+(_rcChartOpen?'':' hidden')+'>'+_rcNuAnalysisChart(plottable)+'</div>';
+    wrap.innerHTML=vgLineHTML(data.race_id);
     const warn=el.querySelector('.nu-pz-miss');
-    el.insertBefore(wrap,warn?warn.nextSibling:el.firstChild);
+    if(wrap.firstChild)el.insertBefore(wrap.firstChild,warn?warn.nextSibling:el.firstChild);
     return;
   }
   const barWrap=document.createElement('div');

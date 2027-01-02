@@ -129,8 +129,18 @@ function _tkTop(){
 function _tkWhy(){document.getElementById('tk-why').innerHTML=whyTilesHTML(_tk.tags,'_tkTag');}
 function _tkTag(w,b){_tk.tags=whyFlip(_tk.tags,w);b.setAttribute('aria-pressed',String(_tk.tags.includes(w)));}
 function _tkPlan(){
-  const p=_tk.plan,row=function(k,label,html){return p[k]?'<div class="nu-tt-open">'+html+'</div>':'<button type="button" class="nu-tt-row" onclick="_tk.plan.'+k+'=true;_tkPlan();document.getElementById(\''+(k==='race'?'tk-race':'tk-say')+'\').focus()"><span>'+label+'</span><u>Add</u></button>';};
-  document.getElementById('tk-plan').innerHTML=row('race','Target',_tkRaceHTML(p,'_tk.plan'))+row('say','Comment',_tkSayHTML(p,'_tk.plan'));
+  const p=_tk.plan,row=function(k,label,html){return p[k]?'<div class="nu-tt-open">'+html+'</div>':'<button type="button" class="nu-tt-row" onclick="_tk.plan.'+k+'=true;_tkPlan();document.querySelector(\''+(k==='race'?'#tk-plan .nu-btn':'#tk-say')+'\').focus()"><span>'+label+'</span><u>Add</u></button>';};
+  document.getElementById('tk-plan').innerHTML=row('race','Target',_tkFestHTML(p.t)+_tkRaceHTML(p,'_tk.plan'))+row('say','Comment',_tkSayHTML(p,'_tk.plan'));
+}
+// A festival race goes in the same boxes, with no date: the days move from year to year
+function _tkFestHTML(t){
+  const f=t.race&&!t.date&&festOf(t);
+  return'<button type="button" class="nu-btn nu-btn-outline-accent2" onclick="_tkFest()">'+(f?'Pick another festival race':'Pick a festival race')+'</button>'+(f?'<p class="nu-wle-hint" role="status">'+esc(f.f.name)+', '+fixtureWhen(f.f)+'.</p>':'');
+}
+function _tkFest(){
+  const t=_tk,x=t.x||{};
+  fsPickFor({id:t.id,horse:t.p.horse,age:parseInt(t.p.age)||x.age||0,createdAt:Date.now(),surface:t.p.kind||x.kind||'',seen:x.fs?Object.assign({distance:x.fs.dist},x.fs):null,targets:t.plan.t.race?[t.plan.t]:[]},
+    function(r){if(_tk!==t)return;Object.assign(t.plan.t,r,{date:''});_tkPlan();});
 }
 function _tkBack(){document.getElementById('tk-back').innerHTML=bwStripHTML(bwSay({backWhen:_tk.back}),'_tkBackSet()');}
 function _tkBackSet(){

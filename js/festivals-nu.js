@@ -296,15 +296,19 @@ function _fsSpan(x){
   const s=x.toLowerCase().replace(/\s+/g,''),m=s.match(/^(\d+)-(\d+)f$/);if(m)return[+m[1],+m[2]];
   const f=_distToFurlongs(s.replace('+',''));return f?[f,/\+$/.test(s)?99:f]:null;
 }
+// The trips you've said suit it, else the one it last ran over
 function _fsTrips(e){
-  const l=String(e.distancePref||'').split(',').map(function(x){return _fsSpan(x);}).filter(Boolean),tags=rvSplit(e.reasonNote).tags;
+  let l=String(e.distancePref||'').split(',').map(function(x){return _fsSpan(x);}).filter(Boolean);
+  const tags=rvSplit(e.reasonNote).tags;
+  if(!l.length){const r=tkLastRun(e),s=r&&_fsSpan(formatDist(r.distance)||'');if(s)l=[s];}
   return l.map(function(s){return tags.includes('Needs further')?[s[0]+1,s[1]+2]:tags.includes('Needs shorter')?[Math.max(5,s[0]-2),s[1]-1]:s;});
 }
-function _fsSuits(r,e){return _fsTrips(e).some(function(s){return r.f>=s[0]-.6&&r.f<=s[1]+.6;});}
+function _fsSuits(r,trips){return trips.some(function(s){return r.f>=s[0]-.6&&r.f<=s[1]+.6;});}
 // The best fit in the list. Handicaps for those rated for one, the rest for the good ones
 function _fsBest(f,e){
   const mr=parseFloat(e.myRating)||0,floor=f.jumps?135:100;
-  const l=f.races.filter(function(r){return _fsCan(f,r,e)&&_fsSuits(r,e)&&(r.hcp?mr>=floor-18&&mr<=floor+8:mr>=floor);});
+  const can=f.races.filter(function(r){return _fsCan(f,r,e)&&(r.hcp?mr>=floor-18&&mr<=floor+8:mr>=floor);}),trips=can.length?_fsTrips(e):[];
+  const l=can.filter(function(r){return _fsSuits(r,trips);});
   // Its own age or sex first, then a handicap only under the top level
   return l.sort(function(a,b){return(b.fillies-a.fillies)||((mr>=floor+4?a.hcp-b.hcp:b.hcp-a.hcp))||((b.to<99)-(a.to<99));})[0]||null;
 }
@@ -360,7 +364,7 @@ function _fsAllHTML(){
   return h;
 }
 function _fsRowHTML(f,g,h,pick){
-  const e=h.e,ran=_fsRan(f,e),on=_fsPicked(f,g)===e.id,w=_hpWants(e).line.replace(/\b(Good|Firm|Soft|Heavy|Standard|Slow|Yielding)\b/g,function(x){return x.toLowerCase();}),off=!g.race.own&&_fsTrips(e).length&&!_fsSuits(g.race,e);
+  const e=h.e,ran=_fsRan(f,e),on=_fsPicked(f,g)===e.id,w=_hpWants(e).line.replace(/\b(Good|Firm|Soft|Heavy|Standard|Slow|Yielding)\b/g,function(x){return x.toLowerCase();}),off=!g.race.own&&_fsTrips(e).length&&!_fsSuits(g.race,_fsTrips(e));
   const sub=ran?[_rvFinish(_rvFromReview(ran))||'Ran',ran.raceName&&!_fsRace(f,ran.raceName)?'in another race':''].filter(Boolean).join(', '):[w?'Wants '+w:'No trip or ground set',off?'so '+g.race.trip+' is a question':''].filter(Boolean).join(', ');
   return'<div class="h">'+(pick?'<button type="button" class="pk" role="radio" aria-checked="'+on+'" aria-label="'+esc(e.horse)+' is your one" onclick="fsPick(\''+f.k+'\',\''+jsq(g.race.key)+'\',\''+e.id+'\')"><i></i></button>':'')
     +'<button type="button" class="n" onclick="fsHorse(\''+e.id+'\')"><b>'+esc(e.horse)+'</b><span>'+esc(sub)+'</span></button><strong>'+(parseFloat(e.myRating)||'–')+'</strong><strong>'+(orNumber(e.currentRating)||'–')+'</strong></div>';
@@ -389,7 +393,7 @@ function _fsOneHTML(f){
 // ── Giving a horse a race ──
 // A sheet: the festival, the horse and the race, skipping what's known already.
 // From Edit it only goes on the form, and is saved with the rest.
-let _fsA=null; // {k, id, edit, q}
+let _fsA=null; // {k, id, edit, q}, or {e, done} for a horse that isn't in the tracker yet
 function fsAdd(k,id,edit){
   fsAddClose();
   _fsA={k:k||'',id:id||'',edit:!!edit,q:'',from:document.activeElement};
@@ -399,9 +403,11 @@ function fsAdd(k,id,edit){
   el.addEventListener('keydown',function(ev){if(ev.key==='Escape')fsAddClose();});
   document.body.appendChild(el);_fsAddDraw();
 }
+// For one you're still adding: done is given the race, {race, track}
+function fsPickFor(e,done){fsAdd('','');Object.assign(_fsA,{e:e,done:done});_fsAddDraw();}
 function fsAddClose(){const el=document.getElementById('fs-add');if(!el)return;el.remove();const f=_fsA&&_fsA.from;_fsA=null;if(f&&f.isConnected)f.focus({preventScroll:true});}
 function _fsAddDraw(){
-  const a=_fsA,el=document.getElementById('fs-add'),f=a.k&&_fsGet(a.k),e=a.id&&_rvEntry(a.id);
+  const a=_fsA,el=document.getElementById('fs-add'),f=a.k&&_fsGet(a.k),e=a.e||a.id&&_rvEntry(a.id);
   let t,b;
   const row=function(on,name,sub,right){return'<button type="button" class="nu-fs-row" onclick="'+on+'"><span><b>'+esc(name)+'</b><span>'+esc(sub)+'</span></span>'+(right?'<em>'+right+'</em>':'')+'</button>';};
   if(!f){
@@ -415,20 +421,22 @@ function _fsAddDraw(){
       +(l.length>30?'<p class="nu-fs-p">Type a name to see the rest.</p>':l.length?'':'<p class="nu-fs-p">No horse of yours matches that.</p>');
   }else{
     t='Which race?';
-    const can=f.races.filter(function(r){return _fsCan(f,r,e);}),fit=can.filter(function(r){return _fsSuits(r,e);}),had=new Set((a.edit?_wlDossier.targets:e.targets||[]).map(function(x){const o=x.race&&festOf(x);return o&&o.f===f?o.race.key:'';}));
+    const as=e.surface?e:Object.assign({},e,{surface:f.jumps?'jumps':'flat'}),trips=_fsTrips(e),can=f.races.filter(function(r){return _fsCan(f,r,as);}),fit=can.filter(function(r){return _fsSuits(r,trips);}),had=new Set((a.edit?_wlDossier.targets:e.targets||[]).map(function(x){const o=x.race&&festOf(x);return o&&o.f===f?o.race.key:'';}));
     const rest=can.filter(function(r){return!fit.includes(r);}),no=f.races.filter(function(r){return!can.includes(r);});
     const list=function(l){return l.map(function(r){return row('fsSet(\''+f.k+'\',\''+e.id+'\',\''+jsq(r.key)+'\')',r.name,[r.trip,r.to===99?r.from+'yo and up':r.from+'yo',r.fillies?'fillies and mares':'',r.hcp?'handicap':''].filter(Boolean).join(', '),had.has(r.key)?'Aimed at it':'');}).join('');};
-    b=(fit.length?'<h3>Its trip</h3>'+list(fit):'')+(rest.length?'<h3>'+(fit.length?'Other trips':'Races it can run in')+'</h3>'+list(rest):'')+(no.length?'<details><summary>Show the other '+no.length+'</summary><p class="nu-fs-p">Not for its age, as far as the app knows, or for fillies and mares.</p>'+list(no)+'</details>':'');
+    b=(fit.length?'<h3>'+(String(e.distancePref||'').trim()?'Its trip':'About the trip it last ran over')+'</h3>'+list(fit):'')+(rest.length?'<h3>'+(fit.length?'Other trips':'Races it can run in')+'</h3>'+list(rest):'')+(no.length?'<details><summary>Show the other '+no.length+'</summary><p class="nu-fs-p">Not for its age, as far as the app knows, or for fillies and mares.</p>'+list(no)+'</details>':'');
   }
   el.innerHTML='<div class="nu-qr-sheet nu-wld-sheet nu-fs-sheet" role="dialog" aria-modal="true" aria-label="'+t+'"><div class="nu-qr-hdr"><h2>'+t+'</h2><button type="button" class="nu-qr-x" aria-label="Close" onclick="fsAddClose()"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
     +'<p class="nu-fs-p">'+esc([e&&e.horse,f&&f.name].filter(Boolean).join(', '))+'</p>'+b+'</div>';
 }
 // Tapping the race it's already aimed at takes it off
 function fsSet(k,id,key){
-  const f=_fsGet(k),r=f.races.find(function(x){return x.key===key;}),e=_rvEntry(id),edit=_fsA&&_fsA.edit;if(!e||!r)return;
+  const f=_fsGet(k),r=f.races.find(function(x){return x.key===key;}),e=_rvEntry(id),edit=_fsA&&_fsA.edit,done=_fsA&&_fsA.done,track=r&&f.also&&_FS_CURRAGH.includes(r.name)?'Curragh':f.course;
+  if(done&&r){fsAddClose();done({race:r.name,track:track});return;}
+  if(!e||!r)return;
   const list=edit?_wlDossier.targets:(e.targets=e.targets||[]),at=list.findIndex(function(t){const o=t.race&&festOf(t);return o&&o.f===f&&o.race.key===key;});
   let gone=null;
-  if(at>-1)gone=list.splice(at,1)[0];else list.push({id:gid(),race:r.name,track:f.also&&_FS_CURRAGH.includes(r.name)?'Curragh':f.course,date:'',condition:''});
+  if(at>-1)gone=list.splice(at,1)[0];else list.push({id:gid(),race:r.name,track:track,date:'',condition:''});
   fsAddClose();
   if(edit){_renderTargetsList();return;}
   if(gone&&gone.id)supaDeleteTargetsByIds([gone.id]).catch(function(){});

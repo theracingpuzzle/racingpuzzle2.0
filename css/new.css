@@ -2940,6 +2940,9 @@ body.ui-new {
 .ui-new .nu-pk-run:first-child { border-top: 0; }
 .ui-new .nu-pk-run:disabled, .ui-new .nu-pk-lg:disabled { cursor: default; }
 .ui-new .nu-pk-no { width: 22px; flex-shrink: 0; font-family: var(--font-display); font-size: 26px; line-height: 1; }
+.ui-new .nu-pk-run .nu-pk-no { width: 44px; text-align: center; }
+.ui-new .nu-pk-no.silk { font-size: 19px; }
+.ui-new .nu-pk-no img { display: block; width: 44px; height: 44px; margin: 0 auto 1px; object-fit: contain; }
 .ui-new .nu-pk-num { min-width: 34px; flex-shrink: 0; font-size: 12px; font-weight: 500; text-align: center; }
 .ui-new .nu-pk-num > span { display: block; font-family: var(--font-display); font-size: 24px; font-weight: 400; line-height: 1; }
 .ui-new .nu-pk-mine { flex-shrink: 0; padding: 4px 9px; border-radius: 6px; background: var(--nu-accent); font-size: 13px; font-weight: 700; }

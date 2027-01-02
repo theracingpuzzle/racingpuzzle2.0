@@ -3663,6 +3663,7 @@ body.ui-new {
 .ui-new .vg-signs svg { flex: none; width: 20px; height: 20px; fill: none; stroke: #8492a8; stroke-width: 3.4; }
 .ui-new .vg-signs .y svg { stroke: #1c7a45; }
 .ui-new .vg-rec { border-top: 1px solid #d5dde8; margin-top: 12px; padding-top: 12px; font-size: 15px; line-height: 1.4; }
+.ui-new .vg-pl { margin-top: 8px; }
 .ui-new .vg-none { margin: 0; color: var(--nu-quiet); font-size: 16px; line-height: 1.4; }
 .ui-new .vg-key { display: flex; align-items: center; gap: 16px; margin: 18px 0 8px; font-size: 14px; color: var(--nu-quiet); }
 .ui-new .vg-key span { display: flex; align-items: center; gap: 7px; }

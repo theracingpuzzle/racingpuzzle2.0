@@ -16,7 +16,7 @@ function _vgRunners(raceId){
     return{cloth:r.cloth,horse:r.horse||'',value:!!r.value_flag,nr:!!r.non_runner,pos:r.finish_pos||null,
       pz:pick(r.live_model_chance,r.model_chance),mk:pick(r.live_market_chance,r.market_chance),
       ev:pick(r.live_ev,r.ev),only:pick(r.model_only,r._only),fair:+pick(r.fair_price_dec,r._fair)||0,
-      fc:fc,live:live,price:live||fc,signs:r.signs||null,record:r.record||null};
+      fc:fc,live:live,price:live||fc,signs:r.signs||null,record:r.record||null,since:r.since||null};
   }).filter(function(r){return !r.nr&&r.pz!=null&&r.mk!=null;});
 }
 // Value first, best first; then the biggest gaps in the horse's favour
@@ -47,6 +47,13 @@ function _vgWhyNot(r){
   if(!s.count)return'It looks big, but none of the signs back it up.';
   return'It only looks big because the price has gone out.';
 }
+// £1 on every horse the rule has picked since it began, at starting price. The
+// races before then don't count: the rule was chosen by looking back at them.
+function _vgSince(s){
+  if(!s)return'';
+  const pl=+s[2]||0;
+  return'<div class="vg-pl">£1 on each since 2 January: '+(!s[0]?'no results yet.':'<b>'+(Math.abs(pl)<.005?'level':'£'+Math.abs(pl).toFixed(2)+(pl>0?' up':' down'))+'</b> at starting price, '+s[1]+' won from '+s[0]+'.')+'</div>';
+}
 function _vgCard(r,run){
   const now=_prcDec(r.live),was=_prcDec(r.fc),drift=now>1&&was>1&&now/was>=VG_DRIFT;
   const fair=PRC_LADDER.find(function(p){return _prcDec(p)>=r.fair-.005;});
@@ -60,7 +67,7 @@ function _vgCard(r,run){
     +(!r.value&&!run&&_vgWhyNot(r)?'<p>'+_rcEsc(_vgWhyNot(r))+'</p>':'')
     +(drift&&!run?'<div class="vg-warn"><b>Big drift from '+_rcEsc(r.fc)+'.</b> Horses that go out this far have won about half as often as their forecast price said.</div>':'')
     +(s?'<div class="vg-signs"><strong>'+(n?n+' of 4 signs back it up':'No signs back it up')+'</strong>'+signs.map(function(x){return'<div class="'+(x[0]?'y':'n')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(x[0]?'M4 12.5l5.5 5.5L20 6.5':'M6 12h12')+'"/></svg>'+_rcEsc(x[1])+'</div>';}).join('')+'</div>':'')
-    +(r.value&&r.record&&r.record[0]?'<div class="vg-rec"><b>'+r.record[1]+' won from '+r.record[0]+'</b> like this since 5 December. Their forecast prices said '+Math.round(r.record[2])+'.</div>':'')
+    +(r.value&&r.record&&r.record[0]?'<div class="vg-rec"><b>'+r.record[1]+' won from '+r.record[0]+'</b> like this since 5 December. Their forecast prices said '+Math.round(r.record[2])+'.'+_vgSince(r.since)+'</div>':'')
   +'</div>';
 }
 function vgHTML(raceId){

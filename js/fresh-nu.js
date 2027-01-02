@@ -108,30 +108,18 @@ function _frFive(f){
 }
 function _frKeepFive(five){D.settings.trackerFive={wk:five.wk,ids:five.ids,done:five.done};}
 function _frLeft(five){return five.ids.filter(function(id){return!five.done[id];});}
-function _frBars(five){
-  const n=five.ids.length-_frLeft(five).length;
-  return'<div class="nu-fr-bars" role="img" aria-label="'+n+' of '+five.ids.length+' done">'+five.ids.map(function(x,i){return'<i'+(i<n?' class="on"':'')+'></i>';}).join('')+'</div>';
-}
 function _frCounts(five){
   const n=function(k){return five.ids.filter(function(id){return five.done[id]===k;}).length;};
   return[[n('keep')+n('rest')+n('ready'),'kept'],[n('gone'),'let go']];
 }
 
-function _frCardHTML(f){
-  if(getWL().length<10)return'';
+// The button at the top of the Tracker
+function _frTileFacts(f){
+  if(getWL().length<10)return null;
   const five=_frFive(f),left=_frLeft(five);
-  if(!five.ids.length)return'';
-  const n=['','one','two','three','four','five'][five.ids.length]||five.ids.length;
-  if(!left.length){
-    const more=_frPick(5,five.ids,f).length;
-    return'<div class="nu-fr-card"><div class="nu-fr-h"><h2>This week’s '+n+'</h2><span>All done</span></div>'+_frBars(five)
-      +'<p>'+_frCounts(five).filter(function(c){return c[0];}).map(function(c){return c[0]+' '+c[1];}).join(', ')+'.'+(more?'':' Every horse is up to date.')+'</p>'
-      +(more?'<button type="button" onclick="frNextFive()">Start the next '+(more===1?'one':more<5?more:'five')+'</button>':'')+'</div>';
-  }
-  const e=_rvEntry(left[0]),w=_frWhy(e,f);
-  return'<div class="nu-fr-card"><div class="nu-fr-h"><h2>This week’s '+n+'</h2><span>'+(five.ids.length-left.length)+' done</span></div>'+_frBars(five)
-    +'<p>Next is <b>'+esc(e.horse)+'</b>.'+(w?' '+esc(w.why)+'.':'')+'</p>'
-    +'<button type="button" onclick="frOpen()">Check '+esc(e.horse)+'</button></div>';
+  if(!five.ids.length)return null;
+  if(left.length)return{sub:left.length+' to check',go:'frOpen()',todo:true};
+  return _frPick(5,five.ids,f).length?{sub:'Start the next',go:'frNextFive()'}:{sub:'All done',go:''};
 }
 
 let _nuWlTab='active';

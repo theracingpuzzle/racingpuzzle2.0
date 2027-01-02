@@ -4592,24 +4592,10 @@ function _nuWlEntries(){
   return entries.filter(function(e){return _frGroup(e,f)===_nuWlTab;});
 }
 
-function _nuWlRunningTodayMap(){
-  const races=(window._todayMeetingsCache&&(window._todayMeetingsCache.racecards||window._todayMeetingsCache.races))||[];
-  const names=new Set();
-  races.forEach(function(race){
-    (race.runners||[]).forEach(function(r){
-      if(r.non_runner||r.isNonRunner)return;
-      if(String(r.status||'').toLowerCase()==='nr')return;
-      if(!r.horse)return;
-      names.add((r.horse||'').toLowerCase().trim());
-    });
-  });
-  return names;
-}
-
 // "When" text for an album/list card — only ever derived from real stored
 // data (today's live racecard match, a dated target, or the last review),
 // never invented.
-function _nuWlWhenText(e,runningNames){
+function _nuWlWhenText(e){
   const today=td(),run=hpToday(e);
   if(run)return run.say;
   if(_frRunsTmw(e))return'Runs tomorrow';
@@ -4630,7 +4616,7 @@ function _nuWlWhenText(e,runningNames){
 function _nuWlHeaderHTML(){
   const wl=getWL();
   // The same groups as the tabs below. Horses you've let go aren't counted
-  const f=_frFacts(),here=wl.filter(function(e){return!tkGone(e);}),active=here.filter(function(e){return _frGroup(e,f)==='active';}).length,resting=here.length-active;
+  const f=_frFacts(),here=wl.filter(function(e){return!tkGone(e);});
   const targetCount=here.filter(function(e){return(e.targets||[]).some(function(t){return t.race&&!targetOver(t);});}).length;
   const due=rvDue();
 
@@ -4639,22 +4625,19 @@ function _nuWlHeaderHTML(){
     +'<button class="nu-wl-add-btn" onclick="openWLForm(null)">Add a horse</button>'
   +'</div>';
 
-  h+='<div class="nu-wl-stats">'+[active+' active',resting?resting+' resting':'',targetCount?targetCount+' with a target':''].filter(Boolean).join(', ')
-    +'. <span class="nu-wl-rated-link" onclick="wlShowRatedList()">See your ratings</span></div>';
+  h+='<div class="nu-wl-stats">'+(targetCount?targetCount+' with a target. ':'')
+    +'<button type="button" class="nu-wl-rated-link" onclick="wlShowRatedList()">See your ratings</button></div>';
 
-  if(due.length){
-    const names=due.slice(0,2).map(function(d){return esc(d.horse||'');}).join(' and ')+(due.length>2?' and '+(due.length-2)+' more':'');
-    h+='<button class="nu-wl-review-ticket" onclick="rvOpenDue()">'
-      +'<span><span class="nu-wl-review-ticket-n">'+due.length+(due.length===1?' run':' runs')+' to review</span>'
-      +'<span class="nu-wl-review-ticket-sub">'+names+'</span></span>'
-      +'<span class="nu-wl-review-ticket-action">Review</span>'
-    +'</button>';
-  }
+  // What's waiting: small buttons, so the horses start higher up the page
+  const five=_frTileFacts(f),fest=_fsTileFacts();
+  const tile=function(label,sub,go,todo,aria){return'<button type="button"'+(go?' onclick="'+go+'"':' disabled')+(todo?' class="todo"':'')+(aria?' aria-label="'+esc(aria)+'"':'')+'><b>'+label+'</b><span>'+esc(sub)+'</span></button>';};
+  const tiles=(due.length?tile('To review',due.length+(due.length===1?' run':' runs'),'rvOpenDue()',true):'')
+    +(five?tile('Weekly five',five.sub,five.go,five.todo):'')
+    +(fest?tile('Festivals',fest.sub,'fsOpen()',false,'Festivals. '+fest.full):'');
+  if(tiles)h+='<div class="nu-wl-tiles">'+tiles+'</div>';
+  if(_nuWlView!=='cal'&&!_nuWlSearchTerm)h+=_wlTodayHTML();
 
-  h+=_frCardHTML(_frFacts())+festCardHTML();
-
-  h+='<div><label for="nu-wl-search" style="font-size:14px;color:var(--nu-quiet);">Find a horse</label>'
-    +'<input id="nu-wl-search" type="search" value="'+esc(_nuWlSearchTerm)+'" oninput="_nuWlSearch(this.value)" class="nu-wl-search"></div>';
+  h+='<div class="nu-wl-find"><input id="nu-wl-search" type="search" aria-label="Find a horse" placeholder="Find a horse" value="'+esc(_nuWlSearchTerm)+'" oninput="_nuWlSearch(this.value)" class="nu-wl-search">'+(_nuWlView==='cal'?'':_nuWlSortBtnHTML())+'</div>';
 
   h+='<div class="nu-seg">'
     +['album','list','cal'].map(function(v){
@@ -4719,12 +4702,11 @@ function _nuWlRanks(by){
   return out;
 }
 
-function _nuWlSortBarHTML(){
+function _nuWlSortBtnHTML(){
   const s=_NU_WL_SORTS[_nuWlSort];
-  return'<div class="nu-wl-sortbar"><span>'+(s.group?'In groups':s.dir)+'</span>'
-    +'<button type="button" id="nu-wl-sort-btn" aria-haspopup="dialog" aria-label="Sort your horses. Now: '+s.label+'" onclick="_nuWlSortOpen()">'
+  return'<button type="button" id="nu-wl-sort-btn" aria-haspopup="dialog" aria-label="Sort your horses. Now: '+s.label+(s.group?'':', '+s.dir)+'" onclick="_nuWlSortOpen()">'
       +'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>'
-      +s.label+'</button></div>';
+      +'<span>'+s.label+'</span></button>';
 }
 function _nuWlSortOpen(){
   _nuWlSortClose();
@@ -4810,73 +4792,55 @@ function _nuWlGroupedSections(entries,renderGroupBody){
   return h;
 }
 
-// Real silk body colour (parsed from the stored silk URL, same mechanism
-// racecards.js already uses for runner silk plates) — null if there's no
-// saved silk, never an invented colour.
-function _nuWlSilkColor(e){
-  if(!e.silkUrl||typeof _rcParseSilkUrl!=='function')return null;
-  const parsed=_rcParseSilkUrl(e.silkUrl);
-  return parsed?parsed.silk_1:null;
+// ── A horse in the album and the list: its silks, and what's next for it ──
+// The day's runners you track, off or not, in race order
+function _wlToday(){
+  const c=window._todayMeetingsCacheDate===td()&&window._todayMeetingsCache;if(!c)return[];
+  return getWL().filter(function(e){return!tkGone(e);}).map(function(e){const t=hpToday(e),x=t&&_bwFind(c.racecards||c.races,e);return x?{e:e,t:t,race:x.race,r:x.r,day:'today',off:!t.next}:null;}).filter(Boolean)
+    .sort(function(a,b){const m=function(x){return timeToMins(_rcRaceTime(x.race),x.race.course||x.race.venue);};return a.off-b.off||m(a)-m(b);});
 }
-// Accent colour for a tracker row/card: the horse's real silk colour when
-// saved, otherwise the bet-readiness colour (still real, not invented).
-function _nuWlAccentColor(e){
-  return _nuWlSilkColor(e)||_brStage(e).col;
+function _wlTodayPrice(x){return x.off?(/^(Won|\d)/.test(x.t.say)?x.t.say.replace(/ today$/,''):'Ran'):_bwPrice(x)[0];}
+function _wlTodayHTML(){
+  const l=_wlToday();if(!l.length)return'';
+  _tdLoadPrices();
+  return'<h2 class="nu-wl-h2">'+(l.some(function(x){return!x.off;})?'Running today':'Ran today')+'</h2><div class="nu-wl-rows today">'+l.map(function(x){
+    const at=_rcRaceTime(x.race)+' '+String(x.race.course||x.race.venue||'').replace(/\s*\((AW|IRE|GB)\)\s*$/i,'');
+    return'<button type="button" class="nu-wl-row" onclick="_nuWlOpenProfile(\''+x.e.id+'\')">'+_wlSilk(x.e)+'<span class="m"><b>'+esc(x.e.horse||'')+'</b><span>'+esc(at)+'</span></span><strong class="p" data-wl-price="'+esc(x.e.id)+'">'+esc(_wlTodayPrice(x))+'</strong></button>';
+  }).join('')+'</div>';
 }
-
-// Style for the name panel on an album card: the silk's main colour behind the
-// name and its second colour as a band above. The text is white unless that
-// clashes, then navy. No saved silk leaves the panel plain navy.
-function _nuWlSilkPanelStyle(e){
-  const s=typeof _rcSilkColours==='function'?_rcSilkColours(e.silkUrl):null;
-  if(!s)return'';
-  const main=s.body[0],lum=_rcColorLuminance(main);
-  const second=s.body.concat(s.sleeves,s.cap).find(function(c){return c!==main;})||main;
-  const white=1.05/(lum+.05),navy=(lum+.05)/(_rcColorLuminance('#0c1a30')+.05);
-  return' style="background:'+main+';color:'+(white>=4.5||white>=navy?'#fff':'#0c1a30')+';border-top-color:'+second+';"';
+function _wlTodayPrices(){
+  const els=document.querySelectorAll('[data-wl-price]');if(!els.length)return;
+  const l=_wlToday();
+  els.forEach(function(el){const x=l.find(function(y){return y.e.id===el.dataset.wlPrice;});if(x)el.textContent=_wlTodayPrice(x);});
 }
-
-function _nuWlAlbumCardHTML(e,runningNames,rank){
-  const or=parseFloat(e.currentRating)||null;
-  const mr=parseFloat(e.myRating)||null;
-  const gap=(or&&mr)?(mr-or):null;
-  const when=_nuWlWhenText(e,runningNames);
-  return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-album-card">'
-    +'<span class="nu-wl-album-ticket">'
-      +'<span class="nu-wl-album-top">'
-        +(_nuWlSort==='or'
-          ?'<span><span class="nu-wl-album-mr">'+(or||'—')+'</span><span class="nu-wl-album-mr-lbl">Official rating</span></span>'
-          :'<span><span class="nu-wl-album-mr">'+(mr||'—')+'</span><span class="nu-wl-album-mr-lbl">My rating</span></span>')
-        +'<span style="text-align:right;"><span class="nu-wl-album-gap">'+(gap!==null?(gap>0?'+':'')+gap:'—')+'</span><span class="nu-wl-album-mr-lbl">Gap</span></span>'
-      +'</span>'
-      +'<span class="nu-wl-album-foot"'+_nuWlSilkPanelStyle(e)+'>'
-        +'<span class="nu-wl-album-name">'+esc(e.horse||'')+'</span>'
-        +(when?'<span class="nu-wl-album-when">'+esc(when)+'</span>':'')
-      +'</span>'
-    +'</span>'
-    +'<span class="nu-wl-album-stage">'+(_nuWlSearchTerm?tkStatusLabel(e):'')+(rank?'<b><span class="nu-sr">Position </span>'+rank+'</b>':'')+'</span>'
-  +'</a>';
+function _wlSilk(e){
+  const src=_rcSilkSrc(e);
+  return'<span class="nu-wl-silk'+(src?'':' none')+'">'+(src?'<img src="'+src+'" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add(\'none\');this.remove()">':'')+'</span>';
 }
-
-function _nuWlListRowHTML(e,runningNames){
-  const or=parseFloat(e.currentRating)||null;
-  const mr=parseFloat(e.myRating)||null;
-  const gap=(or&&mr)?(mr-or):null;
-  const accent=_nuWlAccentColor(e);
-  const when=_nuWlWhenText(e,runningNames);
-  const why=whySay(whyOf(e).tags);
-  const subParts=[_nuWlSearchTerm&&tkStatus(e)!=='active'?tkStatusLabel(e):'',why,when].filter(Boolean);
-  return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-list-row">'
-    +'<span class="nu-wl-list-bar" style="background:'+accent+';"></span>'
-    +'<span class="nu-wl-list-main">'
-      +'<span class="nu-wl-list-name">'+esc(e.horse||'')+'</span>'
-      +'<span class="nu-wl-list-sub">'+esc(subParts.join('. '))+'</span>'
-    +'</span>'
-    +'<span class="nu-wl-list-right">'
-      +'<span class="nu-wl-list-gap">'+(gap!==null?(gap>0?'+':'')+gap:(or||mr||'—'))+'</span>'
-      +(or&&mr?'<span class="nu-wl-list-sub2">'+mr+' v '+or+'</span>':'')
-    +'</span>'
-  +'</a>';
+// "Runs today", "Winter Derby, 20 Feb" or ''
+function _wlNext(e){
+  const now=hpToday(e);if(now)return now.say;
+  if(_frRunsTmw(e))return'Runs tomorrow';
+  if(_nuWlWhenText(e)==='Review due')return'Review due';
+  const g=_hpGoing(e);
+  return g&&g.label==='Target'?g.sub.split(',')[0].trim()+(g.val==='—'?'':', '+g.val):'';
+}
+function _wlGap(e,level){const m=parseFloat(e.myRating),o=parseFloat(e.currentRating);return m&&o?(m>o?'+'+(m-o):m<o?'−'+(o-m):level):'';}
+function _nuWlAlbumCardHTML(e,rank){
+  const or=parseFloat(e.currentRating)||null,mr=parseFloat(e.myRating)||null,next=_wlNext(e);
+  const fig=function(v,label,cls){return'<span'+(cls?' class="'+cls+'"':'')+'><strong>'+v+'</strong>'+label+'</span>';};
+  return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-card">'+_wlCardIn(e,[fig(mr||'—','Mine',mr&&or&&mr>or?'up':''),fig(or||'—','Official'),_nuWlSort==='gap'&&mr&&or?fig(_wlGap(e,'0'),'Gap'):''].join(''),next||e.trainer||'',rank)+'</a>';
+}
+function _wlCardIn(e,figs,sub,rank){
+  return'<span class="pic">'+_wlSilk(e)+(rank?'<i><span class="nu-sr">Position </span>'+rank+'</i>':'')+'</span>'
+    +'<span class="in"><b>'+esc(e.horse||'')+'</b><span class="s">'+esc([_nuWlSearchTerm&&e.id&&tkStatus(e)!=='active'?tkStatusLabel(e):'',sub].filter(Boolean).join('. '))+'</span><span class="f">'+figs+'</span></span>';
+}
+function _nuWlListRowHTML(e){
+  const or=parseFloat(e.currentRating)||null,mr=parseFloat(e.myRating)||null,today=hpToday(e);
+  const sub=[_nuWlSearchTerm&&tkStatus(e)!=='active'?tkStatusLabel(e):'',_wlNext(e),whySay(whyOf(e).tags)].filter(Boolean).join('. ')||e.trainer||'';
+  const gap=_wlGap(e,'Level'),both=mr&&or?mr+' v '+or:'';
+  const r=_nuWlSort==='or'?[or||'—',or?'Official':'']:_nuWlSort==='gap'?[gap||'—',both]:[mr||or||'—',mr?gap:or?'Official':''];
+  return'<a href="#" onclick="event.preventDefault();_nuWlOpenProfile(\''+e.id+'\')" class="nu-wl-row'+(today?' now':'')+'">'+_wlSilk(e)+'<span class="m"><b>'+esc(e.horse||'')+'</b><span>'+esc(sub)+'</span></span><span class="n"><strong>'+r[0]+'</strong>'+r[1]+'</span></a>';
 }
 
 function _nuWlCalendarHTML(){
@@ -4966,14 +4930,7 @@ function _nuWlStartHTML(){
     +'<h2 class="nu-wl-start-h">Spot one. Rate it.<br>Know when it runs.</h2>'
     +'<p class="nu-wl-start-p">Every horse you follow gets a card. Tap a reason to add your first.</p>'
     +'<div class="nu-wl-album-grid nu-wl-start-grid">'
-      +'<div class="nu-wl-album-card nu-wl-start-eg">'
-        +'<span class="nu-wl-album-ticket">'
-          +'<span class="nu-wl-album-top"><span><span class="nu-wl-album-mr">94</span><span class="nu-wl-album-mr-lbl">My rating</span></span>'
-            +'<span style="text-align:right;"><span class="nu-wl-album-gap">+4</span><span class="nu-wl-album-mr-lbl">Gap</span></span></span>'
-          +'<span class="nu-wl-album-foot" style="background:#0f5f3c;border-top-color:#0f5f3c;"><span class="nu-wl-album-name">Harbour Lights</span></span>'
-        +'</span>'
-        +'<span class="nu-wl-start-egfoot"><span>Runs Sat</span><span class="nu-wl-start-tag">Example</span></span>'
-      +'</div>'
+      +'<div class="nu-wl-card nu-wl-start-eg">'+_wlCardIn({horse:'Harbour Lights',silkUrl:'https://silks.theracingapi.com/silk?body=hoop:darkgreen,yellow&sleeves=solid:yellow&cap=solid:darkgreen'},'<span class="up"><strong>94</strong>Mine</span><span><strong>90</strong>Official</span>','Runs Saturday','')+'<span class="nu-wl-start-tag">Example</span></div>'
       +_WL_START_SLOTS.map(function(x){
         return'<button class="nu-wl-start-slot" onclick="openWLForm(null,{reasonNote:\''+x[0]+'\'})">'
           +'<span class="nu-wl-start-ico"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+x[2]+'</svg></span>'
@@ -4998,7 +4955,6 @@ function _nuWlListScreenHTML(){
 
   const entries=_nuWlEntries();
   if(!_nuWlSearchTerm)h+=_frTabsHTML(_frFacts());
-  h+=_nuWlSortBarHTML();
 
   if(!entries.length){
     h+='<div class="nu-empty-card"><div class="nu-empty-card-body">'+(_nuWlSearchTerm?'No horses match that.':_FR_EMPTY[_nuWlTab])+'</div></div>';
@@ -5006,11 +4962,10 @@ function _nuWlListScreenHTML(){
     return h;
   }
 
-  const runningNames=_nuWlRunningTodayMap();
   const album=_nuWlView==='album';
   h+=_nuWlSections(entries,function(group,ranks){
-    return'<div class="'+(album?'nu-wl-album-grid':'nu-wl-list-grid')+'">'+group.map(function(e){
-      return album?_nuWlAlbumCardHTML(e,runningNames,ranks[e.id]):_nuWlListRowHTML(e,runningNames);
+    return'<div class="'+(album?'nu-wl-album-grid':'nu-wl-rows')+'">'+group.map(function(e){
+      return album?_nuWlAlbumCardHTML(e,ranks[e.id]):_nuWlListRowHTML(e);
     }).join('')+'</div>';
   });
   h+='</div>';

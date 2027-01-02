@@ -1894,27 +1894,14 @@ body.ui-new {
   flex-shrink: 0;
 }
 .ui-new .nu-wl-stats { font-size: 15px; color: var(--nu-quiet); margin-bottom: 14px; }
-.ui-new .nu-wl-rated-link { text-decoration: underline; cursor: pointer; }
+.ui-new .nu-wl-rated-link { min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 
-.ui-new .nu-wl-review-ticket {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  min-height: 60px;
-  border: 0;
-  border-radius: 10px;
-  background: #fff;
-  color: var(--nu-card-fg);
-  padding: 10px 14px;
-  text-align: left;
-  cursor: pointer;
-  margin-bottom: 16px;
-  font-family: var(--font);
-}
-.ui-new .nu-wl-review-ticket-n { display: block; font-size: 17px; font-weight: 600; }
-.ui-new .nu-wl-review-ticket-sub { display: block; font-size: 14px; }
-.ui-new .nu-wl-review-ticket-action { font-size: 15px; font-weight: 600; text-decoration: underline; flex-shrink: 0; margin-left: 10px; }
+.ui-new .nu-wl-tiles { display: flex; gap: 8px; max-width: 560px; margin-bottom: 16px; }
+.ui-new .nu-wl-tiles button { flex: 1; min-width: 0; min-height: 58px; padding: 8px 4px; border: 0; border-radius: 10px; background: var(--nu-raised); color: #fff; font: 400 14px/1.3 var(--font); cursor: pointer; }
+.ui-new .nu-wl-tiles b { display: block; font-size: 15px; font-weight: 600; }
+.ui-new .nu-wl-tiles span { color: var(--nu-quiet); }
+.ui-new .nu-wl-tiles .todo span { color: var(--nu-accent); font-weight: 600; }
+.ui-new .nu-wl-h2 { margin: 4px 0 10px; font: 400 30px/1 var(--font-display); color: #fff; }
 
 .ui-new .nu-wl-search {
   display: block;
@@ -1933,10 +1920,11 @@ body.ui-new {
 }
 
 .ui-new .nu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.ui-new .nu-wl-sortbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0 12px; font-size: 16px; font-weight: 600; color: #fff; }
-.ui-new .nu-wl-sortbar button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: var(--nu-accent); color: var(--nu-card-fg); font: 700 15px var(--font); cursor: pointer; }
+.ui-new .nu-wl-find { display: flex; gap: 8px; margin-bottom: 14px; }
+.ui-new .nu-wl-find .nu-wl-search { flex: 1; min-width: 0; margin: 0; }
+.ui-new .nu-wl-find button { display: flex; align-items: center; gap: 8px; flex: none; max-width: 48%; min-height: 48px; padding: 0 13px; border: 0; border-radius: 9px; background: var(--nu-accent); color: var(--nu-card-fg); font: 700 15px/1.15 var(--font); text-align: left; cursor: pointer; }
+.ui-new .nu-wl-find svg { flex: none; }
 .ui-new .nu-wl-band { margin: 16px 0 6px; border-top: 2px dashed #8ba3c4; font-weight: 400; }
-.ui-new .nu-wl-sortbar + .nu-wl-band { margin-top: 0; }
 .ui-new .nu-wl-band button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 6px 0 0; border: 0; background: none; color: var(--nu-quiet); font: 400 15px var(--font); text-align: left; cursor: pointer; }
 .ui-new .nu-wl-band strong { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 400; font-size: 34px; line-height: 1; color: #fff; }
 .ui-new .nu-wl-band span { flex-shrink: 0; }
@@ -1960,59 +1948,28 @@ body.ui-new {
   gap: 12px;
   margin-bottom: 8px;
 }
-.ui-new .nu-wl-album-card {
-  display: block;
-  background: #fff;
-  color: var(--nu-card-fg);
-  border-radius: 12px;
-  padding: 6px;
-  text-decoration: none;
-}
-.ui-new .nu-wl-album-ticket {
-  display: block;
-  border-radius: 7px;
-  overflow: hidden;
-  background: var(--nu-accent);
-}
-.ui-new .nu-wl-album-top {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 10px 8px;
-}
-.ui-new .nu-wl-album-mr {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 44px;
-  line-height: .85;
-}
-.ui-new .nu-wl-album-mr-lbl { display: block; font-size: 12px; font-weight: 600; margin-top: 5px; }
-.ui-new .nu-wl-album-gap {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 28px;
-  line-height: .95;
-}
-/* Navy unless the horse has a saved silk, whose colours are set inline */
-.ui-new .nu-wl-album-foot { display: block; background: var(--nu-bg); color: #fff; padding: 8px 10px 9px; border-top: 6px solid var(--nu-bg); box-shadow: inset 1px 0 rgba(12,26,48,.18), inset -1px 0 rgba(12,26,48,.18), inset 0 -1px rgba(12,26,48,.18); border-radius: 0 0 7px 7px; }
-.ui-new .nu-wl-album-name {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 22px;
-  line-height: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ui-new .nu-wl-album-when { display: block; font-size: 13px; margin-top: 2px; }
-.ui-new .nu-wl-album-stage { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 7px 4px 2px; }
-.ui-new .nu-wl-album-stage b { font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: 1; }
+.ui-new .nu-wl-silk { display: block; flex: none; }
+.ui-new .nu-wl-silk img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ui-new .nu-wl-card { display: flex; flex-direction: column; min-width: 0; border-radius: 16px; overflow: hidden; background: #fff; color: var(--nu-card-fg); text-decoration: none; }
+.ui-new .nu-wl-card .pic { display: block; position: relative; background: #e3e9f2; }
+.ui-new .nu-wl-card .nu-wl-silk { height: 138px; padding: 6px 8px; box-sizing: border-box; }
+.ui-new .nu-wl-card .nu-wl-silk.none::after { content: "No silks yet"; display: block; padding-top: 52px; font-size: 14px; text-align: center; color: #4a5a70; }
+.ui-new .nu-wl-card .pic i { position: absolute; left: 11px; top: 9px; font: 400 20px/1 var(--font-display); color: #4a5a70; }
+.ui-new .nu-wl-card .in { display: flex; flex-direction: column; flex: 1; padding: 11px 13px 12px; }
+.ui-new .nu-wl-card .in > b { font-size: 18px; line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
+.ui-new .nu-wl-card .s { margin: 2px 0 10px; font-size: 14px; line-height: 1.3; color: #4a5a70; overflow-wrap: anywhere; }
+.ui-new .nu-wl-card .f { display: flex; gap: 6px; margin-top: auto; padding-top: 10px; border-top: 1px solid #d5dde8; font-size: 14px; }
+.ui-new .nu-wl-card .f > span { flex: 1; min-width: 0; }
+.ui-new .nu-wl-card .f strong { display: block; width: max-content; padding-top: 3px; font: 400 35px/1 var(--font-display); }
+.ui-new .nu-wl-card .f:has(span:nth-child(3)) strong { font-size: 28px; }
+.ui-new .nu-wl-card .f .up strong { margin-left: -7px; padding: 3px 7px 0; border-radius: 7px; background: var(--nu-accent); }
 
 /* Before the first horse is tracked */
 .ui-new .nu-wl-start-h { margin: 8px 0 0; font-family: var(--font-display); font-weight: 400; font-size: 36px; line-height: .95; color: #fff; }
 .ui-new .nu-wl-start-p { margin: 8px 0 16px; font-size: 17px; line-height: 1.4; color: #c6d4e6; }
 .ui-new .nu-wl-start-grid { gap: 10px; margin-bottom: 16px; }
-.ui-new .nu-wl-start-eg { display: flex; flex-direction: column; justify-content: space-between; }
-.ui-new .nu-wl-start-egfoot { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 4px 1px; font-size: 14px; font-weight: 600; }
+.ui-new .nu-wl-start-eg { position: relative; }
+.ui-new .nu-wl-start-eg > .nu-wl-start-tag { position: absolute; left: 9px; top: 9px; }
 .ui-new .nu-wl-start-tag { padding: 3px 8px; border-radius: 5px; background: var(--nu-bg); color: #fff; font-size: 13px; font-weight: 700; }
 .ui-new .nu-wl-start-slot { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-width: 0; min-height: 143px; box-sizing: border-box; padding: 11px 12px; border: 2px dashed #8ba3c4; border-radius: 12px; background: transparent; color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
 .ui-new .nu-wl-start-slot:active { background: var(--nu-raised); }
@@ -2050,32 +2007,23 @@ body.ui-new {
 .ui-new .nu-pk-cash { flex-shrink: 0; font-family: var(--font-display); font-size: 25px; line-height: 1; }
 
 /* ── List view ────────────────────────────────────────────────────────────── */
-.ui-new .nu-wl-list-grid { margin-bottom: 8px; }
-.ui-new .nu-wl-list-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  box-sizing: border-box;
-  padding: 8px 0;
-  border-top: 1px solid var(--nu-divider);
-  color: #fff;
-  text-decoration: none;
+.ui-new .nu-wl-rows { margin-bottom: 12px; border-radius: 16px; overflow: hidden; background: #fff; color: var(--nu-card-fg); }
+.ui-new .nu-wl-rows.today { margin-bottom: 20px; }
+.ui-new .nu-wl-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 74px; box-sizing: border-box; padding: 9px 14px; border: 0; border-top: 1px solid #d5dde8; margin-top: -1px; background: #fff; color: #4a5a70; font: 400 14.5px/1.3 var(--font); text-align: left; text-decoration: none; cursor: pointer; }
+.ui-new .nu-wl-row .nu-wl-silk { width: 56px; height: 56px; }
+.ui-new .nu-wl-row .m { flex: 1; min-width: 0; }
+.ui-new .nu-wl-row .m > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ui-new .nu-wl-row b { display: block; font-size: 17px; line-height: 1.2; font-weight: 600; color: var(--nu-card-fg); overflow-wrap: anywhere; }
+.ui-new .nu-wl-row .n { flex: none; text-align: right; }
+.ui-new .nu-wl-row .n strong, .ui-new .nu-wl-row .p { display: block; flex: none; font: 400 31px/1 var(--font-display); color: var(--nu-card-fg); }
+.ui-new .nu-wl-row .p { font-size: 27px; }
+.ui-new .nu-wl-row.now { background: #ffe3ab; color: var(--nu-card-fg); }
+/* A wide screen fits as many across as it can */
+@media (min-width: 700px) {
+  .ui-new .nu-wl-album-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+  .ui-new .nu-wl-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+  .ui-new .nu-wl-find { max-width: 560px; }
 }
-.ui-new .nu-wl-list-bar { width: 8px; align-self: stretch; border-radius: 4px; flex-shrink: 0; }
-.ui-new .nu-wl-list-main { flex: 1; min-width: 0; }
-.ui-new .nu-wl-list-name { display: block; font-size: 16px; font-weight: 600; }
-.ui-new .nu-wl-list-sub {
-  display: block;
-  font-size: 13px;
-  color: var(--nu-quiet);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ui-new .nu-wl-list-right { text-align: right; flex-shrink: 0; }
-.ui-new .nu-wl-list-gap { display: block; font-family: var(--font-display); font-size: 26px; line-height: 1; }
-.ui-new .nu-wl-list-sub2 { display: block; font-size: 12px; color: var(--nu-quiet); }
 
 /* ── Calendar view ────────────────────────────────────────────────────────── */
 .ui-new .nu-wl-cal-hdr { display: flex; justify-content: space-between; align-items: center; }
@@ -3417,15 +3365,6 @@ body.ui-new {
 .ui-new .nu-slip-seg.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
 /* Tracker: this week's five, the three groups, and checking a horse */
-.ui-new .nu-fr-card { margin: 4px 0 16px; padding: 16px 17px 17px; border-radius: 14px; background: var(--nu-accent); color: var(--nu-card-fg); }
-.ui-new .nu-fr-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.ui-new .nu-fr-h h2 { margin: 0; font-family: var(--font-display); font-size: 34px; font-weight: 400; line-height: 1; color: inherit; }
-.ui-new .nu-fr-h span { font-size: 15px; font-weight: 600; }
-.ui-new .nu-fr-bars { display: flex; gap: 6px; margin: 11px 0 12px; }
-.ui-new .nu-fr-bars i { flex: 1; height: 8px; border-radius: 4px; background: rgba(18,35,61,.16); }
-.ui-new .nu-fr-bars i.on { background: var(--nu-card-fg); }
-.ui-new .nu-fr-card p { margin: 0; font-size: 16px; line-height: 1.4; }
-.ui-new .nu-fr-card button { width: 100%; min-height: 50px; margin-top: 14px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--nu-card-fg); color: var(--nu-accent); font-family: var(--font); font-size: 16px; font-weight: 700; cursor: pointer; }
 .ui-new .nu-fr-tabs { margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .ui-new .nu-fr-tabs button { min-height: 46px; padding: 0 2px; border: 0; border-radius: 9px; background: var(--nu-raised); color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; cursor: pointer; }
 .ui-new .nu-fr-tabs button[aria-pressed="true"] { background: var(--nu-accent); color: var(--nu-card-fg); }
@@ -3951,9 +3890,8 @@ body.ui-new {
 .ui-new .nu-ln-h { margin: 20px 0 6px; font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--nu-quiet); }
 
 /* ── Festivals (js/festivals-nu.js) ── */
-.ui-new .nu-fs-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 60px; margin: 12px 0; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--nu-raised); color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
-.ui-new .nu-fs-link b, .ui-new .nu-fs-row b, .ui-new .nu-fs-idea b { display: block; font-size: 16px; font-weight: 700; }
-.ui-new .nu-fs-link span span, .ui-new .nu-fs-row span span, .ui-new .nu-fs-idea .n span { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: var(--nu-quiet); }
+.ui-new .nu-fs-row b, .ui-new .nu-fs-idea b { display: block; font-size: 16px; font-weight: 700; }
+.ui-new .nu-fs-row span span, .ui-new .nu-fs-idea .n span { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: var(--nu-quiet); }
 .ui-new .nu-fs-p { margin: 4px 0 0; font-size: 15px; line-height: 1.4; color: var(--nu-quiet); }
 .ui-new .nu-fs-p.small { font-size: 14px; }
 .ui-new .nu-fs-modal .nu-lbo-title + .nu-fs-p { margin-top: -10px; }

@@ -319,10 +319,10 @@ function _fsIdeas(f){
 }
 
 // ── On the Tracker page ──
-function festCardHTML(){
-  const l=_fsAhead(),f=l[0];if(!f||!getWL().length)return'';
+function _fsTileFacts(){
+  const l=_fsAhead(),f=l[0];if(!f||!getWL().length)return null;
   const n=_fsEntries(f).reduce(function(a,g){return a+g.horses.length;},0);
-  return'<button type="button" class="nu-fs-link" onclick="fsOpen()"><span><b>Festivals</b><span>'+esc(f.name)+(_fsOn(f)?' is on now':' '+_fsIn(f))+(n?', '+n+' of yours':'')+'</span></span>'+_RC_CHEV+'</button>';
+  return{sub:_fsOn(f)?'On now':_fsIn(f).replace(/^is /,'').replace(/^./,function(c){return c.toUpperCase();}),full:f.name+(_fsOn(f)?' is on now':' '+_fsIn(f))+(n?', '+n+' of yours':'')};
 }
 function _fsOn(f){return f.dates[0]<=td();}
 function _fsIn(f){const n=-_frDays(f.dates[0]);return n===1?'is tomorrow':'is in '+n+' days';}

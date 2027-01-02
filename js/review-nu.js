@@ -219,9 +219,11 @@ function _rvCardHTML(it,i){
     +(first?'':_rvLbl('How did it run?')+_rvBtns('verdict',RV_VERDICTS,s.verdict));
   if(first||s.verdict){
     const words=(first?WHY_RAN:RV_SEEN[s.verdict]).filter(function(w){return w!=='Won easily'||it.result==='win'||parseInt(it.position)===1;});
-    const see=_rvLbl('What did you see?',first?'Pick any':'If you want to')
-      +_rvChips(words.concat(s.tags.filter(function(w){return!words.includes(w);})),s.tags,'_rvTag')+'</div>'
-      +'<textarea class="nu-rv-words" rows="1" maxlength="300" aria-label="A short note" placeholder="A short note" data-f="words" oninput="_rvWords(this.value)">'+esc(s.words)+'</textarea>';
+    // A horse with its reasons chosen isn't asked for them again on the run you tracked it from
+    const note=first&&whyOf(e).tags.length&&!s.tags.length;
+    const see=_rvLbl('What did you see?',note?'':first?'Pick any':'If you want to')
+      +(note?'':_rvChips(words.concat(s.tags.filter(function(w){return!words.includes(w);})),s.tags,'_rvTag')+'</div>')
+      +'<textarea class="nu-rv-words" rows="'+(note?3:1)+'" maxlength="600" aria-label="A short note" placeholder="A short note" data-f="words" oninput="_rvWords(this.value)">'+esc(s.words)+'</textarea>';
     const rate=_rvLbl('Your rating',or?'Official '+or:'')+_rvRateHTML(s,or,'_rvRate');
     h+=first?see+rate:(_rvLatest(it)?_rvLbl('What next?')+_rvBtns('next',RV_NEXT,s.next||'watch'):'')+rate+see;
   }
@@ -507,7 +509,7 @@ function _rvSave(){
   if(!e)return;
   if(!_rvReady(s,it)){
     const card=document.querySelector('.nu-rv-card[data-i="'+_rv.open+'"]');
-    const el=card.querySelector(_rvBefore(it)?'.nu-rv-chips button':'.nu-rv-3 button');
+    const el=card.querySelector(_rvBefore(it)?'.nu-rv-chips button, .nu-rv-words':'.nu-rv-3 button');
     el.scrollIntoView({block:'center'});el.focus({preventScroll:true});
     return;
   }

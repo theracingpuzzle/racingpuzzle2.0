@@ -4802,8 +4802,27 @@ function _rcSlLoadRace(course,raceIdx){
       &&(''+r.jockey).toUpperCase()!=='NON-RUNNER';
   });
   _rcSlLoad();
-  _rcSlEnhanceSilks(course,race);
+  // The open racecard usually has these prices already; if not, Knockout waits for them
+  const names=new Set(_rcSlAll.map(function(r){return _rcHorseKey(r.horse||r.name);}));
+  const had=Object.values(window._rcChanceRunnersCache||{}).find(function(l){return l.filter(function(x){return names.has(_rcHorseKey(x.horse));}).length*2>Math.max(l.length,names.size);});
+  if(had)_rcSlMerge(had);
+  _rcKoQueued=false;_rcSlPricing=race;
+  const done=function(){if(_rcSlPricing===race){_rcSlPricing=null;_rcKoPriced();}};
+  Promise.race([_rcSlEnhanceSilks(course,race),new Promise(function(r){setTimeout(r,6000);})]).then(done,done);
   return true;
+}
+let _rcSlPricing=null; // the race whose prices are still on their way
+function _rcSlMerge(list){
+  list.forEach(function(dr){
+    const hn=stripCountrySuffix(dr.horse||'').toLowerCase().trim();
+    const match=_rcSlAll.find(function(r){return stripCountrySuffix(r.horse||r.name||'').toLowerCase().trim()===hn;});
+    if(!match)return;
+    if(dr.silk_1){match.silk_1=dr.silk_1;match.silk_2=dr.silk_2;match.silk_3=dr.silk_3;}
+    match._spot=dr.spotlight_score;
+    match._slLive=dr.live_price||'';
+    match._slPrice=dr.live_price||dr.forecast_price||'';
+    match._slEv=dr.live_ev!=null?dr.live_ev:dr.ev;
+  });
 }
 
 // Merges real silk colours (shortlister.runners silk_1/2/3) onto the Top-
@@ -4829,16 +4848,7 @@ async function _rcSlEnhanceSilks(course,race){
     const data=await resp.json().catch(function(){return{matched:false};});
     if(!data||!data.matched||!data.runners||!data.runners.length)return;
     if(race!==_rcSlRace)return; // user already moved to a different race
-    data.runners.forEach(function(dr){
-      const hn=stripCountrySuffix(dr.horse||'').toLowerCase().trim();
-      const match=_rcSlAll.find(function(r){return stripCountrySuffix(r.horse||r.name||'').toLowerCase().trim()===hn;});
-      if(!match)return;
-      if(dr.silk_1){match.silk_1=dr.silk_1;match.silk_2=dr.silk_2;match.silk_3=dr.silk_3;}
-      match._spot=dr.spotlight_score;
-      match._slLive=dr.live_price||'';
-      match._slPrice=dr.live_price||dr.forecast_price||'';
-      match._slEv=dr.live_ev!=null?dr.live_ev:dr.ev;
-    });
+    _rcSlMerge(data.runners);
     // Not if they've already gone back to the racecard
     if(document.body.classList.contains('ui-new')&&!document.querySelector('#sw-rc-ui .nu-sl-hdr-row'))return;
     if(_rcKoOn)rcKoRender();else rcSlRenderCard();

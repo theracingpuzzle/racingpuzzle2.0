@@ -828,7 +828,7 @@ async function _tdLoadPrices(){
     p.day=day;p.by=by;
   }catch(e){/* no signal: tickets go without, and it tries again later */}
   p.at=Date.now();p.busy=false;
-  _tdShowPrices();_bwTodayDraw();
+  _tdShowPrices();_bwTodayDraw();_wlTodayPrices();
 }
 window.addEventListener('shortlister:live-price-saved',function(){_tdPrices.at=0;}); // typed on a racecard: read them again
 function _tdShowPrices(){

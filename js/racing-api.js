@@ -79,7 +79,7 @@ async function callRacingAPIAll(endpoint, params={}, resultKey){
     skip+=LIMIT;
     if(skip>=1000)break; // safety cap — 1000 races covers any conceivable day
   }
-  return all;
+  return endpoint==='results/today/free'?_todayOnly(all):all;
 }
 
 async function testRacingAPI(){

@@ -77,7 +77,7 @@ async function bootApp() {
       pkLoad(); // sends any pick made with no signal
       await access;
       if (dot) { dot.style.background = '#34d399'; dot.title = 'Supabase: synced ✅'; }
-      if(window._rpSynced)wlTidyRatings();
+      if(window._rpSynced){wlTidyRatings();if(_rvTidyDoubles())save();}
       if(typeof wlBackfillInference==='function')wlBackfillInference();
       if (D.settings && D.settings.racingCreds) {
         const rc = typeof D.settings.racingCreds === 'string' ? JSON.parse(D.settings.racingCreds) : D.settings.racingCreds;

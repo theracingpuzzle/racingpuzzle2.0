@@ -65,6 +65,20 @@ function _rvFinish(it){
   return({win:'Won',place:'Placed',unplaced:'Unplaced'})[it.result]||'';
 }
 
+// A run put down again under the next day's date, from before 2 January 2027 when
+// yesterday's races could be taken for today's. Goes if it's the same race and
+// nothing was written on it. True if any did
+function _rvTidyDoubles(){
+  const key=function(x){return[x.profileId,String(x.course||'').toLowerCase().replace(/\s*\(.*$/,'').trim(),String(x.raceName||'').toLowerCase().trim()].join('|');},days={},before=function(d){return new Date(Date.parse(d+'T12:00:00Z')-864e5).toISOString().slice(0,10);};
+  const all=(D.reviews||[]).concat(D.pendingReviews||[]);
+  all.forEach(function(x){if(x.raceName&&x.course&&x.date)(days[key(x)]=days[key(x)]||new Set()).add(x.date);});
+  const twice=function(x){return!!(x.raceName&&x.course&&x.date&&(days[key(x)]||new Set()).has(before(x.date)));};
+  const n=all.length;
+  D.reviews=(D.reviews||[]).filter(function(r){return!(twice(r)&&!r.notes&&!r.verdict&&!r.mrAdjustment);});
+  D.pendingReviews=(D.pendingReviews||[]).filter(function(p){return!twice(p);});
+  return D.reviews.length+D.pendingReviews.length<n;
+}
+
 // ── What's waiting ─────────────────────────────────────────────────────────
 // Runs you haven't reviewed, newest first. Today's only count once there's a
 // result; non-runners never do.

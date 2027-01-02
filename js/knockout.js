@@ -256,6 +256,20 @@ function _rcKoOrderBy(pool){
   if(most(rate))return{label:'Lowest rated first',sub:'The top rated comes in last',val:rate};
   return null;
 }
+// Prices still loading, and the order needs them
+let _rcKoQueued=false; // Start was tapped while they were
+function _rcKoWaiting(){
+  if(!_rcSlPricing||_rcSlPricing!==_rcSlRace)return false;
+  const by=_rcKoOrderBy(_rcKoPool(_rcKoFrom));
+  return !by||!/prices/.test(by.label);
+}
+// They're in, or aren't coming. Start goes ahead only in the order it said it would
+function _rcKoPriced(){
+  const go=_rcKoQueued;_rcKoQueued=false;
+  if(!_rcKoOn||_rcKoGame()||!document.querySelector('#sw-rc-ui .nu-sl-hdr-row'))return;
+  const by=_rcKoOrderBy(_rcKoPool(_rcKoFrom));
+  if(go&&by&&/prices/.test(by.label))rcKoStart();else rcKoRender();
+}
 function _rcKoPool(from){return from==='list'?_rcSlShortlist.map(function(k){return k._raw;}):_rcSlAll;}
 
 function rcKoRender(){
@@ -271,7 +285,7 @@ function _rcKoStartHtml(){
   if(k<2&&_rcKoFrom==='list')_rcKoFrom='all';
   const opt=function(name,val,cur,t,sub){return '<button class="nu-ko-opt'+(val===cur?' on':'')+'" aria-pressed="'+(val===cur)+'" onclick="rcKoSet(\''+name+'\',\''+val+'\')"><span><span class="nu-vs-strong">'+t+'</span><span class="nu-ko-sub">'+sub+'</span></span><span class="nu-ko-radio" aria-hidden="true"></span></button>';};
   const m=function(x){return x+(x===2?' horses, 1 match-up':' horses, '+(x-1)+' match-ups');};
-  const by=_rcKoOrderBy(_rcKoPool(_rcKoFrom));
+  const by=_rcKoWaiting()?{label:'Biggest prices first',sub:'Getting the prices…'}:_rcKoOrderBy(_rcKoPool(_rcKoFrom));
   return _vsHead('Knockout',_vsRaceLabel(),'')
     +'<div class="nu-ko-intro">Winner stays on. Two horses at a time, and the next one has to beat your last winner.</div>'
     +'<div class="nu-ko-ask">Who’s in?</div>'
@@ -281,14 +295,16 @@ function _rcKoStartHtml(){
     +(by?'<div class="nu-ko-ask">Who goes first?</div>'
       +opt('order','best',_rcKoOrder,by.label,by.sub)
       +opt('order','card',_rcKoOrder,'Racecard order','Lowest number first'):'')
-    +'<button class="nu-sl-keep-btn nu-sl-again" onclick="rcKoStart()">Start</button>';
+    +'<button class="nu-sl-keep-btn nu-sl-again" onclick="rcKoStart()"'+(_rcKoQueued?' disabled>Getting the prices…':'>Start')+'</button>';
 }
 function rcKoSet(what,val){
+  _rcKoQueued=false;
   if(what==='from')_rcKoFrom=val;else _rcKoOrder=val;
   rcKoRender();
 }
 function rcKoStart(){
   if(_rcKoFrom==='cut'){_rcKoSave(null);_rcKoOn=false;rcSlStartAgain();_rcScroller().scrollTop=0;return;}
+  if(_rcKoOrder==='best'&&_rcKoWaiting()){_rcKoQueued=true;rcKoRender();return;}
   let pool=_rcKoPool(_rcKoFrom).slice();
   const by=_rcKoOrder==='best'&&_rcKoOrderBy(pool);
   pool.sort(by?function(a,b){return by.val(a)-by.val(b);}:function(a,b){return (+_rcSlEntry(a).no||0)-(+_rcSlEntry(b).no||0);});

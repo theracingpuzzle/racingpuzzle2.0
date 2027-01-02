@@ -1,9 +1,8 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-// Fetches the Racing API's free-tier results (results/today/free — the only
-// results endpoint the Free plan exposes; it has no `sp` field, so SP stays
-// null and is filled in later, by hand, same as Dan already does for his own
-// real bets) and hands the GB/IRE races to public.shortlister_sync_results(),
+// Fetches today's results from the Racing API (results/today, which has starting
+// prices; the free list, which doesn't, if that fails) and hands the GB/IRE races
+// to public.shortlister_sync_results(),
 // which does the course+time+horse matching, finish_pos/results writes, and
 // model_bets settlement server-side in one call.
 //
@@ -42,7 +41,7 @@ function londonDate(offsetDays = 0): string {
   return d.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 }
 
-async function fetchResultsFree(): Promise<any[]> {
+async function fetchResults(endpoint: string): Promise<any[]> {
   const all: any[] = [];
   let skip = 0;
   const LIMIT = 100;
@@ -50,7 +49,7 @@ async function fetchResultsFree(): Promise<any[]> {
     const resp = await fetch(PROXY, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "racing", endpoint: "results/today/free", params: { limit: LIMIT, skip } }),
+      body: JSON.stringify({ type: "racing", endpoint, params: { limit: LIMIT, skip } }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.detail || data.error || `proxy ${resp.status}`);
@@ -97,7 +96,7 @@ Deno.serve(async (req) => {
 
   let apiRaces: any[];
   try {
-    apiRaces = await fetchResultsFree();
+    apiRaces = await fetchResults("results/today").catch(() => fetchResults("results/today/free"));
   } catch (e) {
     return json({ error: `results fetch failed: ${String(e)}` }, 502);
   }

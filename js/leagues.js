@@ -2223,7 +2223,7 @@ function _nuPkMeetingHtml(l,m){
       const h=_nuPk.runners[i],picked=mine.some(function(p){return _lgSameHorse(p.horse,h.horse);});
       const or=r.ofr||r['or']||r.official_rating||'';
       const col=function(v,t){return'<span class="nu-pk-num"><span>'+_lgEsc(String(v||'—'))+'</span>'+t+'</span>';};
-      return'<button class="nu-pk-run"'+(picked?' disabled':'')+' onclick="_nuPkTap('+i+')"><span class="nu-pk-no">'+_lgEsc(String(r.number||''))+'</span>'
+      return'<button class="nu-pk-run"'+(picked?' disabled':'')+' onclick="_nuPkTap('+i+')"><span class="nu-pk-no'+(_rcSilkSrc(r)?' silk':'')+'">'+(_rcSilkSrc(r)?'<img src="'+_rcSilkSrc(r)+'" alt="" loading="lazy" onerror="this.parentElement.classList.remove(\'silk\');this.remove()">':'')+_lgEsc(String(r.number||''))+'</span>'
         +'<span class="nu-setup-txt"><span class="nu-setup-name">'+_lgEsc(h.horse)+'</span><span class="nu-setup-hint">'+_lgEsc([fmtJockey(r.jockey||''),r.trainer].filter(Boolean).join(', '))+'</span></span>'
         +(picked?'<span class="nu-pk-mine">Your pick</span>':col(_rcMyRating(h.horse).mr,'Mine')+col(or==='-'?'':or,'Off.'))+'</button>';
     }).join(''):'<div class="nu-setup-hint" style="padding:16px 0;">No runners listed yet.</div>')+'</div>';
